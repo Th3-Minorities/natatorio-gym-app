@@ -28,6 +28,7 @@ import { AthleteRoster } from './roster/AthleteRoster'
 import { StaffRoster } from './roster/StaffRoster'
 import { ActiveSessions } from './sessions/ActiveSessions'
 import { SessionDetail } from './sessions/SessionDetail'
+import { StaffStatistics } from './statistics/StaffStatistics'
 import { StaffTeam } from './team/StaffTeam'
 import { AcademicTerms } from './terms/AcademicTerms'
 import { useStaffSession, type StaffAccount } from './useStaffSession'
@@ -93,11 +94,9 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   if (path === STAFF_ROSTER_VIEW_PATH) return <StaffRoster shell={shell} />
   if (visitId !== null) return <SessionDetail key={visitId} shell={shell} sessionId={visitId} />
 
-  const { notice, ...shellProps } = shell
-  if (path === STAFF_STATISTICS_PATH) {
-    return <DashboardShell {...shellProps} title={texts.generalItems.statistics}>{notice}</DashboardShell>
-  }
+  if (path === STAFF_STATISTICS_PATH) return <StaffStatistics shell={shell} />
 
+  const { notice, ...shellProps } = shell
   return (
     // An address with no screen yet: no title and an empty main area.
     <DashboardShell {...shellProps}>{notice}</DashboardShell>
