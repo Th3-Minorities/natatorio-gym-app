@@ -46,6 +46,7 @@ export type DashboardNavigation = {
   roster: string
   /** A-16 (#86). */
   backups: string
+  statistics: string
 }
 
 /** Icons as drawn: 18px, line 1.5 (2 for Información and Cuentas del staff), orange only for the first two. */
@@ -157,11 +158,12 @@ export function DashboardShell({
           />
           <NavSection
             label={texts.generalSection}
+            navigation={navigation}
             items={[
               { label: general.schedules, icon: Clock },
               { label: general.notices, icon: Megaphone },
               { label: general.information, icon: Info, strokeWidth: 2 },
-              { label: general.statistics, icon: ChartColumn },
+              { label: general.statistics, icon: ChartColumn, href: navigation?.statistics },
             ]}
           />
           {/* Only Administrators see these (REQ-NF-10). The backend still checks every action (REQ-F-52). */}

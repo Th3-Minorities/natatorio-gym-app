@@ -34,6 +34,9 @@ export const STAFF_ROSTER_PATH = '/staff/atletas'
 /** A-16, the Administrator's backups screen (#86). */
 export const STAFF_BACKUPS_PATH = '/staff/respaldos'
 
+/** C-05, the dashboard entry for utilization analytics (#29). */
+export const STAFF_STATISTICS_PATH = '/staff/estadisticas'
+
 /** S-05, the read-only athlete roster for Staff and Administrators (#26). */
 export const STAFF_ROSTER_VIEW_PATH = '/staff/roster'
 

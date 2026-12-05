@@ -17,6 +17,7 @@ import {
   STAFF_RESET_PATH,
   STAFF_ROSTER_PATH,
   STAFF_ROSTER_VIEW_PATH,
+  STAFF_STATISTICS_PATH,
   STAFF_TEAM_PATH,
   STAFF_TERMS_PATH,
   useStaffPath,
@@ -57,6 +58,7 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
     terms: STAFF_TERMS_PATH,
     roster: STAFF_ROSTER_PATH,
     backups: STAFF_BACKUPS_PATH,
+    statistics: STAFF_STATISTICS_PATH,
   }
   const visitId = sessionIdIn(path)
   // A Staff account at an Administrator address sees the empty dashboard; the API refuses the list anyway.
@@ -92,6 +94,10 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   if (visitId !== null) return <SessionDetail key={visitId} shell={shell} sessionId={visitId} />
 
   const { notice, ...shellProps } = shell
+  if (path === STAFF_STATISTICS_PATH) {
+    return <DashboardShell {...shellProps} title={texts.generalItems.statistics}>{notice}</DashboardShell>
+  }
+
   return (
     // An address with no screen yet: no title and an empty main area.
     <DashboardShell {...shellProps}>{notice}</DashboardShell>
