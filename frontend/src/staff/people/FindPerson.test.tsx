@@ -167,6 +167,40 @@ describe('S-03 assisted Check In', () => {
     expect(screen.queryByRole('button', { name: t.photoMatches })).not.toBeInTheDocument()
   })
 
+  it('shows the new photo of a pending account and approves it, back to the identity check (#178)', async () => {
+    const fetchMock = await search('802612345', {
+      [BY_NUMBER]: () => json({ people: [{ ...camila, photo_pending: true, new_photo_waiting: true }] }),
+      'POST /api/staff/people/7/new-photo/approve': () => json({ person: { ...camila, photo_pending: false, new_photo_waiting: false } }),
+    })
+
+    expect(await screen.findByRole('heading', { name: t.refusals.photoPending.title })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: t.newPhotoAlt(camila.name) })).toHaveAttribute('src', '/api/staff/people/7/new-photo')
+    fireEvent.click(screen.getByRole('button', { name: t.approveNewPhoto }))
+
+    expect(await screen.findByText(t.newPhotoApproved)).toBeInTheDocument()
+    expect(callsTo(fetchMock, '/api/staff/people/7/new-photo/approve')).toEqual([['POST', undefined]])
+    expect(screen.queryByRole('heading', { name: t.refusals.photoPending.title })).not.toBeInTheDocument()
+  })
+
+  it('offers no approval while the pending person has not uploaded a new photo (#178)', async () => {
+    await search('802612345', { [BY_NUMBER]: () => json({ people: [{ ...camila, photo_pending: true, new_photo_waiting: false }] }) })
+
+    expect(await screen.findByRole('heading', { name: t.refusals.photoPending.title })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t.approveNewPhoto })).not.toBeInTheDocument()
+  })
+
+  it('keeps the refusal and shows the problem when the approval fails (#178)', async () => {
+    await search('802612345', {
+      [BY_NUMBER]: () => json({ people: [{ ...camila, photo_pending: true, new_photo_waiting: true }] }),
+      'POST /api/staff/people/7/new-photo/approve': () => apiError('new_photo_not_waiting', 409),
+    })
+
+    fireEvent.click(await screen.findByRole('button', { name: t.approveNewPhoto }))
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: t.refusals.photoPending.title })).toBeInTheDocument())
+    expect(screen.queryByText(t.newPhotoApproved)).not.toBeInTheDocument()
+  })
+
   it('shows the open visit instead of a second one (4288:1695)', async () => {
     const startedAt = new Date().toISOString()
     await search('802612345', { [BY_NUMBER]: () => json({ people: [{ ...camila, active_session: { id: 11, started_at: startedAt } }] }) })

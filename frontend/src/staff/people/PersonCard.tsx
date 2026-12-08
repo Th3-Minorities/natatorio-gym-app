@@ -15,6 +15,8 @@ export type Person = {
   authorization: { current: boolean; term: string | null }
   waiver: { accepted_at: string; version: string } | null
   photo_pending: boolean
+  /** A new photo after the pending mark waits for Staff approval (#178). */
+  new_photo_waiting?: boolean
   has_photo: boolean
   active_session: { id: number; started_at: string } | null
   masked_email?: string | null

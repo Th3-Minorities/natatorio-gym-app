@@ -14,6 +14,7 @@ import { PersonCard, type Person } from './PersonCard'
 import { ConfirmDialog, StaffLink } from './StaffParts'
 import '../team/staffTeam.css'
 import '../sessions/activeSessions.css'
+import './find.css'
 
 // S-03 "Buscar persona y Check in asistido" (Figma 4283:1011 and its states, REQ-F-46, #26): find a member by name or
 // an athlete by student number, compare the photo, and record the entry with the same rules as their own Check In.
@@ -61,6 +62,8 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
   const [photoReadyFor, setPhotoReadyFor] = useState<number | null>(null)
   const [photoFailedFor, setPhotoFailedFor] = useState<number | null>(null)
   const [photoAttempt, setPhotoAttempt] = useState(0)
+  // "Foto aprobada" after an approval (#178), until the next search.
+  const [approved, setApproved] = useState(false)
   const [asking, setAsking] = useState<'confirm' | 'pending' | null>(null)
   const [busy, setBusy] = useState(false)
   // While the entry is being recorded (Figma 4288:1305).
@@ -98,6 +101,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
     setPhotoReadyFor(null)
     setPhotoFailedFor(null)
     setPhotoAttempt(0)
+    setApproved(false)
     setView({ kind: 'searching' })
     try {
       const { people } = await apiRequest<{ people: Person[] }>(`/staff/people?${new URLSearchParams({ search: query })}`)
@@ -177,6 +181,25 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
     } finally {
       setBusy(false)
       setRegistering(false)
+    }
+  }
+
+  // #178: the new photo replaces the old one, the mark goes and the normal identity check follows.
+  async function approveNewPhoto(person: Person) {
+    if (busy) return
+    setBusy(true)
+    setProblem(null)
+    try {
+      const { person: updated } = await apiRequest<{ person: Person }>(`/staff/people/${person.user_id}/new-photo/approve`, { method: 'POST' })
+      setPhotoReadyFor(null)
+      setPhotoAttempt((attempt) => attempt + 1)
+      setApproved(true)
+      setView({ kind: 'person', person: updated })
+    } catch (error) {
+      session.reportError(error)
+      setProblem(error instanceof ApiError ? error : new ApiError('server_error', 500))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -305,6 +328,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
 
     return (
       <>
+        <p className="find-approved" role="status">{approved ? t.newPhotoApproved : ''}</p>
         <PersonCard
           key={person.user_id}
           person={person}
@@ -331,6 +355,14 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
           <section className="state state--error" role="alert">
             {heading(t.refusals[refusal].title)}
             <p className="state__detail">{t.refusals[refusal].text}</p>
+            {refusal === 'photoPending' && person.new_photo_waiting && (
+              <div className="find-new-photo">
+                <h3 className="state__title">{t.newPhotoTitle}</h3>
+                <img className="find-new-photo__img" src={`/api/staff/people/${person.user_id}/new-photo`} alt={t.newPhotoAlt(person.name ?? '')} />
+                <p className="state__detail">{t.newPhotoText}</p>
+                <Button aria-disabled={busy || undefined} onClick={() => void approveNewPhoto(person)}>{t.approveNewPhoto}</Button>
+              </div>
+            )}
             <div className="find-verify__actions">
               {refusal === 'photoRequired' || refusal === 'photoPending' ? (
                 // These two frames (4288:1207, 4288:1232) draw only the disabled button.
