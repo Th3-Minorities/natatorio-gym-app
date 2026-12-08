@@ -460,8 +460,7 @@ test('CI-35 a removed athlete gets the athlete refusal with a text-only action',
   await expect(heading(page, 'Tu acceso de atleta no está vigente')).toBeVisible()
   await expect(page.locator(HOLD)).toHaveCount(0)
   await expect(page.getByText('No encontramos una autorización de atleta vigente. Consulta con el personal para revisar tu acceso.', { exact: true })).toBeVisible()
-  await expect(page.getByText('Ver información de contacto', { exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Ver información de contacto' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Ver información de contacto' })).toHaveAttribute('href', '/gym/information')
 })
 
 test('CI-36 Revisar mi acceso opens Mi cuenta without an active authorization', async ({ page, baseURL }) => {

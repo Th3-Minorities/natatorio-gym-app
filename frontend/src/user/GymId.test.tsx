@@ -266,13 +266,16 @@ describe('Gimnasio occupancy', () => {
   it('keeps future destinations visible without interactive or focusable elements', async () => {
     render(<Gym ended={ended} />)
     await flush()
-    // Horarios opens C-02 (#199); the rest wait for their own issues.
+    // Horarios opens C-02 (#199); the machine guide waits for its own issue.
     expect(screen.getByRole('link', { name: 'Horarios' })).toHaveAttribute('href', '/schedule')
-    for (const label of ['Avisos', 'Banco de pesas', 'Jalón al pecho', 'Aprende a usarlo →', 'Aprende a usarla →']) {
+    for (const label of ['Banco de pesas', 'Jalón al pecho', 'Aprende a usarlo →', 'Aprende a usarla →']) {
       const text = screen.getByText(label)
       expect(text).toBeVisible()
       expect(text.closest('a, button, [role="link"], [role="button"], [tabindex]')).toBeNull()
     }
+    // C-03 and C-04 exist now (#200).
+    expect(screen.getByRole('link', { name: 'Avisos' })).toHaveAttribute('href', '/gym/notices')
+    expect(screen.getByRole('link', { name: 'Información' })).toHaveAttribute('href', '/gym/information')
   })
 
   async function openGym() {
