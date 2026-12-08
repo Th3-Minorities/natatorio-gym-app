@@ -109,6 +109,8 @@ class StaffPeople
                 ? ['name' => $waiver->emergency_contact_name, 'phone' => $waiver->emergency_contact_phone]
                 : null] : []),
             'photo_pending' => $current?->photo_pending_at !== null,
+            // The person uploaded a new photo after the mark; Staff approve it (#178).
+            'new_photo_waiting' => $current?->photo_pending_at !== null && $current->new_photo_path !== null,
             'has_photo' => $current?->photo_path !== null,
             'active_session' => $active ? ['id' => $active->id, 'started_at' => $active->started_at->toISOString()] : null,
         ];
