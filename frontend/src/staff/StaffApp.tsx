@@ -14,7 +14,9 @@ import {
   STAFF_BACKUPS_PATH,
   STAFF_FIND_PATH,
   STAFF_FORGOT_PATH,
+  STAFF_INFORMATION_PATH,
   STAFF_INVITE_PATH,
+  STAFF_NOTICES_PATH,
   STAFF_PATH,
   STAFF_RESET_PATH,
   STAFF_ROSTER_PATH,
@@ -28,6 +30,8 @@ import {
 import { UserAccounts } from './accounts/UserAccounts'
 import { AuditLog } from './audit/AuditLog'
 import { Backups } from './backups/Backups'
+import { InformationScreen } from './content/InformationScreen'
+import { NoticesScreen } from './content/NoticesScreen'
 import { AthleteRoster } from './roster/AthleteRoster'
 import { StaffRoster } from './roster/StaffRoster'
 import { ActiveSessions } from './sessions/ActiveSessions'
@@ -66,6 +70,8 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
     accounts: STAFF_ACCOUNTS_PATH,
     auditLog: STAFF_AUDIT_PATH,
     schedules: STAFF_SCHEDULE_PATH,
+    notices: STAFF_NOTICES_PATH,
+    information: STAFF_INFORMATION_PATH,
   }
   const visitId = sessionIdIn(path)
   // A Staff account at an Administrator address sees the empty dashboard; the API refuses the list anyway.
@@ -102,6 +108,9 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   if (path === STAFF_ROSTER_VIEW_PATH) return <StaffRoster shell={shell} />
   // C-02 for both roles; Administrators also edit it there (A-10, #199).
   if (path === STAFF_SCHEDULE_PATH) return <StaffSchedule shell={shell} admin={admin} />
+  // C-03 and C-04 for both roles; Administrators get the editors A-11 and A-12 on the same screens (#200).
+  if (path === STAFF_NOTICES_PATH) return <NoticesScreen shell={shell} admin={admin} />
+  if (path === STAFF_INFORMATION_PATH) return <InformationScreen shell={shell} admin={admin} />
   if (visitId !== null) return <SessionDetail key={visitId} shell={shell} sessionId={visitId} />
 
   const { notice, ...shellProps } = shell

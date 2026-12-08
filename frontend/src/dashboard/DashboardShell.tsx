@@ -52,6 +52,9 @@ export type DashboardNavigation = {
   auditLog: string
   /** C-02 and A-10 (#199). */
   schedules?: string
+  /** C-03 and A-11, C-04 and A-12 (#200). */
+  notices: string
+  information: string
 }
 
 /** Icons as drawn: 18px, line 1.5 (2 for Información and Cuentas del staff), orange only for the first two. */
@@ -166,8 +169,8 @@ export function DashboardShell({
             navigation={navigation}
             items={[
               { label: general.schedules, icon: Clock, href: navigation?.schedules },
-              { label: general.notices, icon: Megaphone },
-              { label: general.information, icon: Info, strokeWidth: 2 },
+              { label: general.notices, icon: Megaphone, href: navigation?.notices },
+              { label: general.information, icon: Info, strokeWidth: 2, href: navigation?.information },
               { label: general.statistics, icon: ChartColumn },
             ]}
           />
