@@ -52,8 +52,55 @@ class User extends Authenticatable
             'locale' => $this->locale,
             'account_type' => $authorization?->type ?? $accountType,
             'authorization' => $authorization === null ? null : ['type' => $authorization->type, 'term' => $authorization->academicTerm->name],
+            // "Actualizar foto" (#24): what the next photo is for, and whether a new one waits for Staff (#178).
+            'photo_update' => $this->photoUpdate($authorization),
+            'new_photo_waiting' => $authorization?->new_photo_path !== null,
             'updated_at' => now()->toISOString(),
         ];
+    }
+
+    /**
+     * What a new photo would do now: "term" claims the athlete's roster record for the new term (diagram 8), "required"
+     * fills an authorization with no photo, "pending" replaces one Staff marked as not matching (REQ-F-94), null: none.
+     */
+    public function photoUpdate(?Authorization $current = null): ?string
+    {
+        $current ??= $this->currentAuthorization();
+        if ($current !== null) {
+            return match (true) {
+                $current->photo_path === null => 'required',
+                $current->photo_pending_at !== null => 'pending',
+                default => null,
+            };
+        }
+
+        return $this->newTermClaim() === null ? null : 'term';
+    }
+
+    /**
+     * The roster record of the account's last athlete claim and today's term, when the record is still on the roster
+     * and nobody claimed it this term (REG-10, E-69). A paid member in a new term renews instead (diagram 6).
+     *
+     * @return array{RosterRecord, AcademicTerm}|null
+     */
+    public function newTermClaim(bool $lock = false): ?array
+    {
+        $today = today()->toDateString();
+        $term = AcademicTerm::query()->where('starts_on', '<=', $today)->where('ends_on', '>=', $today)->first();
+        $recordId = Authorization::query()->join('academic_terms', 'academic_terms.id', '=', 'authorizations.academic_term_id')
+            ->where('authorizations.user_id', $this->id)->where('authorizations.type', 'athlete')
+            ->whereNotNull('authorizations.roster_record_id')
+            ->orderByDesc('academic_terms.starts_on')->orderByDesc('authorizations.id')->value('authorizations.roster_record_id');
+        if ($term === null || $recordId === null) {
+            return null;
+        }
+        $record = RosterRecord::query()->whereKey($recordId)->whereNull('removed_at')
+            ->when($lock, fn (Builder $query) => $query->lockForUpdate())->first();
+        if ($record === null || Authorization::query()->where('roster_record_id', $record->id)->where('academic_term_id', $term->id)->exists()) {
+            return null;
+        }
+
+        return [$record, $term];
     }
 
     public function sendPasswordResetNotification($token): void

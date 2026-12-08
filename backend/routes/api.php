@@ -10,6 +10,7 @@ use App\Http\Controllers\EmergencyContactController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\OccupancyController;
 use App\Http\Controllers\PaidRegistrationController;
+use App\Http\Controllers\PhotoUpdateController;
 use App\Http\Controllers\PrivacyNoticeController;
 use App\Http\Controllers\RosterController;
 use App\Http\Controllers\RosterDownloadController;
@@ -141,6 +142,8 @@ Route::prefix('user')->group(function () {
     Route::middleware(EnsureUserSessionIsCurrent::class)->group(function () {
         Route::get('/me', [UserAccountController::class, 'me']);
         Route::get('/photo', [UserAccountController::class, 'photo']);
+        // "Actualizar foto": the new-term athlete photo, a missing photo, or a new one after a pending mark (#24).
+        Route::post('/photo-update', [PhotoUpdateController::class, 'store']);
         Route::get('/occupancy', OccupancyController::class);
         Route::post('/sign-out', [UserSessionController::class, 'signOut']);
         Route::patch('/locale', [UserAccountController::class, 'locale']);
