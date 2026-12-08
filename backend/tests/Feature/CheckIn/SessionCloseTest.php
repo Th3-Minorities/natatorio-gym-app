@@ -307,8 +307,11 @@ class SessionCloseTest extends TestCase
     {
         $user = User::factory()->create(['current_session_id' => 'current-device']);
         $session = FacilitySession::factory()->startedMinutesAgo(30)->create(['user_id' => $user->id]);
+        // One moment for both: a closure starts at the later of starts_at and created_at, and two now() calls can fall
+        // in different seconds.
+        $started = now()->subMinutes(10);
         $closure = ScheduleSlot::factory()->dated()->create([
-            'starts_at' => now()->subMinutes(10), 'ends_at' => now()->addHour(), 'created_at' => now()->subMinutes(10),
+            'starts_at' => $started, 'ends_at' => now()->addHour(), 'created_at' => $started,
         ]);
 
         $this->actingAs($user, 'web')->withSession(['user_session_id' => 'current-device'])->fromThePwa()
@@ -322,8 +325,9 @@ class SessionCloseTest extends TestCase
     public function test_a_started_closure_is_effective_for_check_out_before_the_task_runs(): void
     {
         $session = FacilitySession::factory()->startedMinutesAgo(30)->create();
+        $started = now()->subMinutes(10);
         ScheduleSlot::factory()->dated()->create([
-            'starts_at' => now()->subMinutes(10), 'ends_at' => now()->addHour(), 'created_at' => now()->subMinutes(10),
+            'starts_at' => $started, 'ends_at' => now()->addHour(), 'created_at' => $started,
         ]);
 
         $this->actingAs(StaffAccount::factory()->create(), 'staff')->fromThePwa()
