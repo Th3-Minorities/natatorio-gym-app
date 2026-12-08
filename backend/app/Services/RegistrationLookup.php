@@ -114,6 +114,25 @@ class RegistrationLookup
         return $record;
     }
 
+    /**
+     * "Soy atleta" for a signed-in User (diagram 7): the record must be on the roster and claimed by nobody, whoever
+     * owns the roster email. Counts toward the same lookup limits as registration.
+     */
+    public function findUnclaimedStudent(string $number, Request $request): RosterRecord
+    {
+        $this->ensureAllowed($request);
+        $record = RosterRecord::query()->where('student_number', $number)->whereNull('removed_at')->first();
+        if ($record === null) {
+            throw $this->failed($request, 'student_not_on_roster');
+        }
+        if (Authorization::query()->where('roster_record_id', $record->id)->exists()) {
+            throw $this->failed($request, 'roster_record_claimed');
+        }
+        RateLimiter::decrement($this->ipKey($request->ip()), config('registration.window_seconds'));
+
+        return $record;
+    }
+
     public function available(ImportedMembership $membership): bool
     {
         $term = $membership->academicTerm;

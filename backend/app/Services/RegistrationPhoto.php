@@ -11,6 +11,16 @@ use Throwable;
 
 class RegistrationPhoto
 {
+    /**
+     * Removes a saved photo that no claim ended up using; the scheduler retries if the file stays. Static, so a test
+     * that replaces save() still removes the files the real way.
+     */
+    public static function discard(string $path): void
+    {
+        DB::table('pending_photo_deletions')->insert(['path' => $path]);
+        app(UserPhotoCleanup::class)->deletePending([$path]);
+    }
+
     public function save(UploadedFile $file): string
     {
         // Fail closed on hosts without the native JPEG/PNG/HEIC decoder; never retain the original.
