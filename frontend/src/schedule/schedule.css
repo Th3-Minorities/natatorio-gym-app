@@ -1,0 +1,15 @@
+/* C-02 and A-10 (#199): the same lists on the phone and on the dashboard. */
+.schedule { display: flex; flex-direction: column; gap: var(--spacing-20); }
+.schedule-state { align-self: flex-start; margin: 0; padding: var(--spacing-4) var(--spacing-12); border-radius: 999px; border: 1px solid var(--border); font-weight: var(--weight-medium); }
+.schedule-state--open { border-color: currentColor; }
+.schedule-state--closed { color: var(--muted-foreground); }
+.schedule-title { margin: 0 0 var(--spacing-8); font-size: 1.125rem; }
+.schedule-empty { margin: 0; color: var(--muted-foreground); }
+.schedule-list { display: flex; flex-direction: column; gap: var(--spacing-8); margin: 0; padding: 0; list-style: none; }
+.schedule-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing-8); padding: var(--spacing-12); border: 1px solid var(--border); border-radius: var(--spacing-12); }
+.schedule-item--closure { border-left-width: 4px; }
+.schedule-item__main { display: flex; flex-direction: column; gap: var(--spacing-4); min-width: 0; overflow-wrap: anywhere; }
+.schedule-item__day { font-weight: var(--weight-medium); }
+.schedule-item__type, .schedule-item__text { color: var(--muted-foreground); font-size: 0.875rem; }
+.schedule-item__actions { display: flex; gap: var(--spacing-12); }
+.schedule-select { width: 100%; }

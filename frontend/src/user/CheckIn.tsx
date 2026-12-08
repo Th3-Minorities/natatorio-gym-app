@@ -276,7 +276,7 @@ export function CheckIn({ profile, reloadProfile, ended }: { profile: UserProfil
         <h2>{message.title}</h2>
         <p>{message.text}</p>
       </div>
-      <Action href={problem === 'authorization' && !athlete ? '/account' : problem === 'termPhoto' || problem === 'pendingPhoto' ? '/account/photo' : undefined}
+      <Action href={problem === 'authorization' && !athlete ? '/account' : problem === 'termPhoto' || problem === 'pendingPhoto' ? '/account/photo' : problem === 'closed' ? '/schedule' : undefined}
         onClick={RETRYABLE.includes(problem!) ? retry : undefined} disabled={busy}>{message.action}</Action>
       {problem === 'denied' && <>
         <Action secondary onClick={(event) => setHelp(event.currentTarget)}>{t.problems.denied.help}</Action>
@@ -293,8 +293,7 @@ export function CheckIn({ profile, reloadProfile, ended }: { profile: UserProfil
         <p>{t.canRegister}</p>
         <p className="check-in-period__time">{t.from(dates.time(period.ends_at))}</p>
         <p className="check-in-period__small">{t.membershipValid}</p>
-        {/* Text only until the schedules screen exists; #28 makes "Ver horarios" a link. */}
-        <span className="button check-in-period__action">{t.schedules}</span>
+        <a className="button check-in-period__action" href="/schedule">{t.schedules}</a>
       </div>
       <Note icon={LockKeyhole}>{t.availableAfter}</Note>
     </>}
@@ -331,7 +330,7 @@ function Note({ icon: Svg, children }: { icon: LucideIcon; children: string }) {
 
 /**
  * Destinations without a screen yet stay as text, not links (approved by the owner):
- * "Ver horarios" becomes a link with #28 (schedules); "Actualizar foto" opens the photo screen (#24);
+ * "Ver horarios" opens C-02 (#199); "Actualizar foto" opens the photo screen (#24);
  * "Ver cómo activar ubicación" with the location help screen; "Ver información de contacto" with the gym contact screen.
  */
 function Action({ href, onClick, disabled, secondary, children }: { href?: string; onClick?: MouseEventHandler<HTMLButtonElement>; disabled?: boolean; secondary?: boolean; children: string }) {

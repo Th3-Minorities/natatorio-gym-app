@@ -10,6 +10,7 @@ import { EmergencyContact } from './EmergencyContact'
 import { Gym } from './Gym'
 import { MyVisits } from './MyVisits'
 import { PhotoUpdate } from './PhotoUpdate'
+import { Schedule } from './Schedule'
 import { UserAccess } from './UserAccess'
 import { Registration } from './Registration'
 import { AccountHeading, OfflineBanner, UserLoading, UserNotice, UserPage } from './ui'
@@ -76,6 +77,7 @@ const USER_ROUTES: Record<string, Route> = {
   '/register/photo': register,
   '/register/waiver': register,
   '/reset-password': access('reset'),
+  '/schedule': { protected: true, render: (c) => <Schedule ended={c.ended} /> },
   '/sign-in': access('sign-in'),
   '/welcome': { render: (c) => <Welcome locale={c.deviceLocale} chooseLocale={c.chooseLocale} /> },
 }

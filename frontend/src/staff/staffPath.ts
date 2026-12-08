@@ -40,6 +40,9 @@ export const STAFF_BACKUPS_PATH = '/staff/respaldos'
 /** A-13, the Administrator's audit log (#69). */
 export const STAFF_AUDIT_PATH = '/staff/auditoria'
 
+/** C-02 Schedules for both roles, with the A-10 editor for Administrators (#199). */
+export const STAFF_SCHEDULE_PATH = '/staff/horarios'
+
 /** S-05, the read-only athlete roster for Staff and Administrators (#26). */
 export const STAFF_ROSTER_VIEW_PATH = '/staff/roster'
 

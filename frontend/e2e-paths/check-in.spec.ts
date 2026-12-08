@@ -586,8 +586,8 @@ test('CI-46 a closure shows the neutral closed screen', async ({ page, baseURL }
   try {
     await hold(page)
     await expectRefusal(page, 'El gimnasio está cerrado', 'Consulta los horarios y los avisos antes de tu próxima visita.')
-    await expect(page.getByText('Ver horarios', { exact: true })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Ver horarios' })).toHaveCount(0)
+    // Ver horarios opens C-02 (#199).
+    await expect(page.getByRole('link', { name: 'Ver horarios' })).toHaveAttribute('href', '/schedule')
     await expect(page.locator('.check-in-message')).toHaveClass(/check-in-message--neutral/)
   } finally { deleteSlot(closure) }
 })
