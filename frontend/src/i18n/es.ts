@@ -186,6 +186,28 @@ export const es = {
     schedules: 'Horarios', notices: 'Avisos', guide: 'Guía de máquinas', bench: 'Banco de pesas', pulldown: 'Jalón al pecho',
     learnBench: 'Aprende a usarlo →', learnPulldown: 'Aprende a usarla →',
   },
+  photoUpdate: {
+    title: 'Actualizar foto',
+    intro: {
+      term: 'Sube tu foto para este término. Con ella se activa tu acceso de atleta.',
+      required: 'Tu acceso necesita una foto antes de registrar tu entrada.',
+      pending: 'El personal marcó tu foto como pendiente. Sube una foto nueva para que la revisen en el mostrador.',
+    },
+    waitingTitle: 'Tu foto nueva espera revisión',
+    waitingText: 'El personal la revisará en el mostrador. Hasta entonces no puedes registrar tu entrada. Si quieres cambiarla, sube otra.',
+    save: 'Guardar foto',
+    saving: 'Guardando foto…',
+    saved: {
+      term: 'Tu acceso de atleta para este término está activo.',
+      required: 'Guardamos tu foto. Ya puedes registrar tu entrada.',
+      pending: 'Guardamos tu foto nueva. El personal la revisará en el mostrador.',
+    },
+    nothingTitle: 'No necesitas una foto nueva',
+    nothingText: 'Tu foto está al día.',
+    toCheckIn: 'Ir a Check-in',
+    failed: 'No pudimos guardar tu foto. Inténtalo de nuevo.',
+    offline: 'Necesitas conexión para guardar tu foto.',
+  },
   checkIn: {
     activeLead: 'Tu entrada está registrada', restoreCard: 'Restablece la conexión para validar tu tarjeta.',
     invalidNow: 'No válida ahora', staleDuration: 'Duración · Sin actualizar', connectCard: 'Conéctate para mostrar una tarjeta vigente.',
@@ -929,6 +951,7 @@ export const es = {
     check_in_gym_closed: 'Consulta los horarios y los avisos antes de tu próxima visita.',
     check_in_photo_required: 'Actualiza tu foto para el nuevo término antes de registrar tu entrada.',
     check_in_photo_pending: 'El personal marcó tu foto como pendiente. Carga una foto nueva desde tu teléfono.',
+    photo_update_not_needed: 'Tu foto ya está al día. No necesitas subir otra.',
     check_in_athletes_only: 'Check-in disponible al terminar este periodo.',
     check_out_session_not_active: 'Esta visita ya terminó.',
     // S-03 "Ya tiene una sesión activa" (Figma 4288:1695).

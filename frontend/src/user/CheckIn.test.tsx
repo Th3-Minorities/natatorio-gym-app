@@ -671,6 +671,25 @@ describe('U-01 Check In', () => {
     expect(screen.getByRole('button', { name: 'Mantén presionado para entrar' })).toBeInTheDocument()
   })
 
+  it.each(['check_in_photo_required', 'check_in_photo_pending'])('links Actualizar foto to the photo screen for %s (#24)', async (code) => {
+    post = async () => refuse(code)
+    await open()
+    await screen.findByText('¿Listo para entrenar?')
+    hold()
+    expect(await screen.findByRole('link', { name: 'Actualizar foto' })).toHaveAttribute('href', '/account/photo')
+  })
+
+  it('asks an athlete still on the roster in a new term for the term photo, not the no-access panel (#24)', async () => {
+    account = { ...athlete, account_type: 'athlete', authorization: null, photo_update: 'term' }
+    status = { ...idle, account_type: 'athlete' }
+    await open()
+
+    expect(await screen.findByRole('heading', { name: 'Necesitamos una foto nueva' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Actualizar foto' })).toHaveAttribute('href', '/account/photo')
+    expect(screen.queryByRole('heading', { name: 'Tu acceso de atleta no está vigente' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mantén presionado para entrar' })).not.toBeInTheDocument()
+  })
+
   it('shows members when they can enter during the exclusive period (4105:639)', async () => {
     status = { ...idle, athletes_period: { state: 'active', ...period } }
     await open()
