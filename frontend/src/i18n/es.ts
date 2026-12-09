@@ -760,6 +760,55 @@ export const es = {
     downloaded: 'Se descargó el roster.',
   },
 
+  // A-08 "Cuentas", Figma 107:1560 and the states in section 170:459 (#27).
+  userAccounts: {
+    title: 'Cuentas',
+    description: 'Busca una persona y administra sus autorizaciones por término.',
+    termText: 'Término activo',
+    // Figma 132:3719.
+    noTermText: 'No se pueden crear autorizaciones nuevas. Revisa las fechas en Términos.',
+    search: 'Buscar cuenta por nombre o correo',
+    loadingText: 'Buscando cuentas…',
+    noMatch: (text: string) => `No encontramos cuentas para “${text}”.`,
+    noMatchText: 'Revisa el nombre o busca por correo electrónico.',
+    photoPending: 'Foto pendiente',
+    photoPendingText: 'La foto no coincide. El Check In queda bloqueado hasta que la persona suba otra foto desde su teléfono.',
+    authorizationsTitle: 'Autorizaciones por término',
+    columns: { term: 'Término', origin: 'Origen', status: 'Estado', validUntil: 'Válida hasta', action: 'Acción' },
+    // Figma draws only "Membresía estudiantil" and "Acceso manual"; the other two reuse the S-01 chips.
+    origin: { student: 'Membresía estudiantil', employee: 'Socio empleado', athlete: 'Atleta', manual: 'Acceso manual' },
+    status: { active: 'Activa', expired: 'Vencida', revoked: 'Revocada' },
+    noActions: 'Sin acciones',
+    revoke: 'Revocar',
+    deleteAccount: 'Eliminar cuenta',
+    deleteBlockedText:
+      'Esta cuenta tiene una autorización activa. Revócala o espera a que venza. Luego podrás eliminarla si la persona lo solicita y verificas su identificación en persona.',
+    // Revocar autorización, Figma 107:1791, and Motivo insuficiente, 107:1813.
+    revokeTitle: 'Revocar autorización',
+    reason: 'Motivo obligatorio',
+    revokeHint:
+      'Mínimo 10 caracteres. El motivo se guardará en el registro de auditoría. Los reembolsos se hacen en el portal de pago, fuera de la tienda.',
+    revokeEffect:
+      'El Gym ID dejará de ser válido y no podrá hacer nuevos Check In. La sesión abierta cuenta hasta que termine. La autorización y su historial se conservan; el número no queda libre.',
+    revokeConfirm: 'Confirmar revocación',
+    shortTitle: 'Motivo insuficiente',
+    shortText: (count: number) =>
+      `Escribe un motivo de al menos 10 caracteres. Este motivo tiene ${count}.`,
+    cancel: 'Cancelar',
+    // Confirmar eliminación, Figma 107:1863.
+    deleteTitle: 'Confirmar eliminación',
+    noActive: 'Sin autorizaciones activas.',
+    confirmLead: 'Confirma antes de eliminar:',
+    confirmRequested: '1. La persona solicitó eliminar su cuenta.',
+    confirmIdentity: '2. Verificaste su identificación en persona en el gimnasio.',
+    confirmCheck: 'Confirmación: solicitud e identificación verificadas.',
+    // Eliminar cuenta bloqueado, Figma 107:1851: the server refused because access became active meanwhile.
+    blockedTitle: 'Eliminar cuenta bloqueado',
+    blockedLead: 'No se puede eliminar esta cuenta.',
+    blockedText:
+      'La cuenta tiene una autorización activa. Revócala o espera a que venza. Confirma la solicitud de la persona y verifica su identificación en el gimnasio.',
+  },
+
   // S-05 "Roster de atletas" read only, for Staff and Administrators: Figma 121:3383 and the states 4265:2957, 122:3214,
   // 122:3222, 122:3280 and 122:3253 (#26). A search with no match uses roster.noMatch, as A-05 does.
   staffRoster: {

@@ -18,6 +18,7 @@ use App\Http\Controllers\StaffInvitationController;
 use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffPeopleController;
 use App\Http\Controllers\StaffSessionController;
+use App\Http\Controllers\UserAccessController;
 use App\Http\Controllers\UserAccountController;
 use App\Http\Controllers\UserPasswordController;
 use App\Http\Controllers\UserSessionController;
@@ -90,6 +91,13 @@ Route::prefix('staff')->group(function () {
         Route::patch('/accounts/{account}/role', [StaffAccountController::class, 'changeRole'])->whereNumber('account');
         Route::post('/accounts/{account}/deactivate', [StaffAccountController::class, 'deactivate'])->whereNumber('account');
         Route::post('/accounts/{account}/reactivate', [StaffAccountController::class, 'reactivate'])->whereNumber('account');
+    });
+
+    // A-08 User accounts (#27): find an account, revoke an authorization by hand, delete the account when asked.
+    Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
+        Route::get('/users', [UserAccessController::class, 'index']);
+        Route::post('/authorizations/{authorization}/revoke', [UserAccessController::class, 'revoke'])->where('authorization', '[0-9]{1,18}');
+        Route::delete('/users/{user}', [UserAccessController::class, 'destroy'])->where('user', '[0-9]{1,18}');
     });
 
     // Academic terms screen (A-04, REQ-F-21). No delete route: terms are never deleted (E-107).

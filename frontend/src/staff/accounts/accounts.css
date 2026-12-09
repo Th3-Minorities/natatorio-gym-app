@@ -1,0 +1,99 @@
+/* A-08 "Cuentas", Figma 107:1560. The table, chips and term line come from staffTeam.css and roster.css. */
+
+.accounts-search {
+  max-width: 100%;
+}
+
+.accounts-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+}
+
+.accounts-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.accounts-card__name,
+.accounts-subtitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.accounts-card__email,
+.accounts-photo__text,
+.accounts-delete__text {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.accounts-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-8) var(--spacing-16);
+}
+
+.accounts-chip--pending {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+.accounts-chip--active {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.accounts-chip--expired,
+.accounts-chip--revoked {
+  background: var(--chip-off);
+  color: var(--muted-foreground);
+}
+
+.accounts-table {
+  min-width: 760px;
+}
+
+.accounts-delete {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-16);
+}
+
+.accounts-delete > .button {
+  flex: 0 0 auto;
+  min-width: 128px;
+}
+
+.accounts-modal-who {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.accounts-modal-lines {
+  margin: 0;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.accounts-confirm {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  line-height: 21px;
+}
