@@ -90,3 +90,25 @@
 [03:24:47] [WARNING] parameter 'Referer' does not seem to be injectable
 
 [03:24:47] [WARNING] parameter 'User-Agent' does not seem to be injectable
+=== POST /api/staff/password/validate token
+
+[04:03:28] [WARNING] the web server responded with an HTTP error code (422) which could interfere with the results of the tests
+
+[04:13:11] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+
+[04:13:11] [WARNING] (custom) POST parameter 'JSON token' does not seem to be injectable
+
+[04:13:11] [WARNING] HTTP error codes detected during run:
+
+422 (Unprocessable Entity) - 268 times
+=== POST /api/user/registration/athlete/validate token
+
+[04:13:14] [WARNING] the web server responded with an HTTP error code (422) which could interfere with the results of the tests
+
+[04:23:01] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+
+[04:23:01] [WARNING] (custom) POST parameter 'JSON token' does not seem to be injectable
+
+[04:23:01] [WARNING] HTTP error codes detected during run:
+
+422 (Unprocessable Entity) - 270 times

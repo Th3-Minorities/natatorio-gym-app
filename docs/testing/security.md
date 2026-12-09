@@ -61,12 +61,12 @@ sqlmap, level 3, risk 1 (no payloads that change data), against PostgreSQL. Resu
 | `POST /api/staff/password/validate` | `email`, `token` |
 | `POST /api/user/registration/athlete/validate` | `token` |
 
-Each run also tried the session cookie, `Referer` and `User-Agent`. The paid registration lookup could not be reached: registration answers `registration_privacy_required` while the privacy notice is a draft. `UserInputsTest` covers its SQL and script inputs.
+Each run also tried the session cookie, `Referer` and `User-Agent`. The `token` runs sent a base request the API answers with 422 (a well-formed token that matches no link), with a 2 second delay so the limit of 30 requests a minute did not answer 429: 268 and 270 requests, all answered 422. The paid registration lookup could not be reached: registration answers `registration_privacy_required` while the privacy notice is a draft. `UserInputsTest` covers its SQL and script inputs.
 
 ### Web scanner (ZAP)
 
 - Authenticated API scan: an Administrator and a User signed in on one session; ZAP sent 25 API requests (GET, POST, PATCH) and ran its active scan on every parameter. Report: [zap-api-local.md](evidence/security/zap-api-local.md). No high, medium or low finding other than #12. Sign-out, backups and account deletion were left out so the scan kept its session and the data.
-- Full scan of the PWA, not signed in, with the browser spider so it follows the React screens. Report: [zap-full-local.md](evidence/security/zap-full-local.md). ZAP found 90 addresses and passed 140 rules; nothing high or medium, only findings 11, 12, 14 and 15.
+- Full scan of the PWA, not signed in, with the browser spider so it follows the React screens. Report: [zap-full-local.md](evidence/security/zap-full-local.md). ZAP found 87 endpoints; nothing high or medium, only findings 11, 12, 14 and 15. The count of rules that passed is shown in the scan's console output and is not in the report.
 
 ### Access, sessions and other people's records
 
@@ -94,7 +94,7 @@ The session cookie is HttpOnly. On the local copy it is not Secure, because the 
 
 | Audit | Before | After |
 |---|---|---|
-| `composer audit` (backend) | 16 advisories, all in `laravel/framework` 13.40.0: 1 high, 14 medium, 1 low | none, with Laravel 13.46.0 |
+| `composer audit` (backend) | 16 advisories, all in `laravel/framework` 13.40.0: 1 high, 14 medium, 1 low | none, with Laravel 13.46.0 ([composer-audit.txt](evidence/security/composer-audit.txt)) |
 | `npm audit --omit=dev` (what the PWA ships) | none | none |
 | `npm audit` (with the development tools) | none | none |
 
@@ -113,7 +113,7 @@ Each item, how to repeat the check, and the result. List: https://owasp.org/Top1
 | A05 Injection | sqlmap and ZAP above; `StaffAccountInputsTest`, `UserInputsTest`, `StaffAccountInjectionTest` | Pass: no SQL or script injection found |
 | A06 Insecure Design | Read the limits in `AppServiceProvider` and `config/registration.php`; `StaffSignInThrottleTest`, `UserSignInThrottleTest` | Pass: sign-in, password reset, invitation, athlete link and Check In have per-minute limits, and registration has a global failure limit |
 | A07 Authentication Failures | The session checks above; `StaffSignInTest`, `UserSignInTest`, `StaffSessionTimeoutTest`, `UserSessionStorageTest` | Pass: new session id at sign-in, sessions end at sign-out, one active User session per account, Staff sessions end after two hours without activity and Administrator sessions after twenty minutes, new passwords are checked against known leaked passwords (`uncompromised()`) |
-| A08 Software or Data Integrity Failures | Read `.github/workflows/` and the image tags in `docker-compose.yml` and the Dockerfiles | Pass: GitHub actions and Docker images are pinned by version; a downloaded backup is encrypted with the Administrator's password (`BackupsTest`) |
+| A08 Software or Data Integrity Failures | Read `.github/workflows/` and the image tags in `docker-compose.yml` and the Dockerfiles | Pass: GitHub actions and Docker images are pinned by version tag; a downloaded backup is encrypted with the Administrator's password (`BackupsTest`) |
 | A09 Security Logging and Alerting Failures | `AuditLogTest` | Partly: staff actions go to an audit log with the client address, and an entry cannot be edited or deleted. Nobody is alerted on many failed sign-ins; see the follow-ups |
 | A10 Mishandling of Exceptional Conditions | `ApiErrorFormatTest`, `HealthCheckTest`; ZAP found no error with details | Pass: every API error has one format with a code and no internal detail |
 
@@ -144,6 +144,7 @@ To sign in from a script: `GET /api/sanctum/csrf-cookie` with a `Referer` from t
 
 ## Follow-ups (not done in this branch)
 
+- Pin the Docker images and GitHub actions by digest (`@sha256:...`), not only by version tag, so a moved tag cannot change what we run.
 - HSTS in Caddy once the real certificate is in place (finding 10).
 - Production should set `SESSION_SECURE_COOKIE=true`, so the session cookie is never sent over plain HTTP. With the variable empty, Laravel marks the cookie Secure only when it trusts the proxy's `X-Forwarded-Proto` header, which depends on `TRUSTED_PROXIES`. We could not read the production setting from the account used for the scans.
 - An alert to the Administrators when one address fails many sign-ins (A09).
