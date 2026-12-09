@@ -15,6 +15,7 @@ use App\Http\Controllers\PhotoUpdateController;
 use App\Http\Controllers\PrivacyNoticeController;
 use App\Http\Controllers\RosterController;
 use App\Http\Controllers\RosterDownloadController;
+use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffInvitationController;
 use App\Http\Controllers\StaffPasswordController;
@@ -82,6 +83,15 @@ Route::prefix('staff')->group(function () {
         Route::get('/people/{user}/photo', [StaffPeopleController::class, 'photo'])->where('user', '[0-9]{1,18}');
         Route::post('/people/{user}/photo-pending', [StaffPeopleController::class, 'photoPending'])->where('user', '[0-9]{1,18}');
         Route::post('/check-in', [StaffPeopleController::class, 'checkIn']);
+        // C-02 in the dashboard menu (REQ-F-55, #199).
+        Route::get('/schedule', [ScheduleController::class, 'show']);
+    });
+
+    // A-10 Schedules editor (REQ-F-55, #199): only Administrators change the schedule.
+    Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
+        Route::post('/schedule', [ScheduleController::class, 'store']);
+        Route::patch('/schedule/{slot}', [ScheduleController::class, 'update'])->whereNumber('slot');
+        Route::delete('/schedule/{slot}', [ScheduleController::class, 'destroy'])->whereNumber('slot');
     });
 
     // Staff accounts screen (A-15, REQ-F-88).
@@ -152,6 +162,8 @@ Route::prefix('user')->group(function () {
         // "Actualizar foto": the new-term athlete photo, a missing photo, or a new one after a pending mark (#24).
         Route::post('/photo-update', [PhotoUpdateController::class, 'store'])->middleware('throttle:user.photo-update');
         Route::get('/occupancy', OccupancyController::class);
+        // C-02 from Gimnasio; no gym authorization needed (REQ-F-55, #199).
+        Route::get('/schedule', [ScheduleController::class, 'show']);
         Route::post('/sign-out', [UserSessionController::class, 'signOut']);
         Route::patch('/locale', [UserAccountController::class, 'locale']);
         Route::delete('/account', [UserAccountController::class, 'delete']);

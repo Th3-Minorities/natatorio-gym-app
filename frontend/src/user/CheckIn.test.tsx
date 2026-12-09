@@ -710,6 +710,14 @@ describe('U-01 Check In', () => {
     expect(screen.queryByRole('button', { name: 'Mantén presionado para entrar' })).not.toBeInTheDocument()
   })
 
+  it('links Ver horarios to the schedules screen when the gym is closed (#199)', async () => {
+    post = async () => refuse('check_in_gym_closed')
+    await open()
+    await screen.findByText('¿Listo para entrenar?')
+    hold()
+    expect(await screen.findByRole('link', { name: 'Ver horarios' })).toHaveAttribute('href', '/schedule')
+  })
+
   it('shows members when they can enter during the exclusive period (4105:639)', async () => {
     status = { ...idle, athletes_period: { state: 'active', ...period } }
     await open()
@@ -718,6 +726,7 @@ describe('U-01 Check In', () => {
     for (const text of ['Horario exclusivo · 2:00–4:00 p. m.', 'Podrás registrar tu entrada', 'A partir de las 4:00 p. m.', 'Tu membresía sigue vigente.', 'Ver horarios']) {
       expect(within(panel).getByText(text)).toBeInTheDocument()
     }
+    expect(within(panel).getByRole('link', { name: 'Ver horarios' })).toHaveAttribute('href', '/schedule')
     expect(screen.getByText('Check-in disponible al terminar este periodo.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Mantén presionado para entrar' })).toBeNull()
   })

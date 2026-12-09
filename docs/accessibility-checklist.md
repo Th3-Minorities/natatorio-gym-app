@@ -46,6 +46,9 @@ Manual test evidence for [issue #82](https://github.com/Th3-Minorities/natatorio
 | Administrator A-05 roster `/staff/atletas` | Pass | Pass | Pass | Pass | Pass | N/A | Pass | Descargar roster, Añadir atleta, search, filters and each row's Editar and Retirar take visible focus. Offline shows "Sin conexión" in a status region. |
 | Administrator A-05 withdraw dialog | Pass | Pass | Pass | Pass | Pass | N/A | N/A | Retirar opens the dialog with focus on Retirar atleta. Tab stays between its two buttons and Escape closes it. |
 | Administrator A-05 download dialog | Pass | Pass | Pass | Pass | Pass | N/A | N/A | The format buttons, Descargar and Cancelar take visible focus. After the download, "Se descargó el roster." is read from a status region. |
+| C-02 schedules `/schedule` | Pass | Pass | Pass | Pending | Pending | N/A | Pass | December 7, 2026, by script on the iPhone 13 emulation (WebKit) and Chromium at 320 px: Horarios on Gimnasio opens it, its heading takes focus, and the page has no sideways scroll. Offline, the loaded schedule stays with "Dato no actualizado" in a status region (unit test). Screen readers not run yet (#199). |
+| Staff C-02 schedules `/staff/horarios` | Pass | Pass | Pass | N/A | Pending | N/A | Pass | December 7, 2026, by script on Desktop Chrome at 1440 px, 200% zoom and 320 px: no sideways scroll. Staff see no edit actions. Each Editar and Eliminar names its row for screen readers. NVDA not run yet (#199). |
+| Administrator A-10 schedule dialog | Pass | Pass | Pass | N/A | Pending | N/A | N/A | Añadir horario opens the dialog on Tipo, Tab moves through the fields with visible focus, and Escape returns focus to Añadir horario. A refused field takes focus and reads its error (unit test). NVDA not run yet (#199). |
 
 ## Findings
 
