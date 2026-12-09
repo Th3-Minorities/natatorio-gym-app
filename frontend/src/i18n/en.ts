@@ -1069,6 +1069,10 @@ export const en: Messages = {
     user_session_replaced: 'Sign in again to use your account here.',
     user_reset_link_invalid: 'This link expired or has already been used.',
     user_authorization_active: 'The account can be deleted when you no longer have an active authorization.',
+    authorization_not_active: 'This conflicts with the current data. Refresh and try again.',
+    term_ended: 'Manual access cannot be given.',
+    authorization_active: 'It can have only one active authorization per term. No other authorization was created.',
+    number_not_claimed: 'This number is not claimed.',
     // A-16 backups (#86).
     backup_running: 'A backup or a restore is already running. Wait for it to finish.',
     backup_not_found: 'That copy is no longer on the server. Refresh the page.',

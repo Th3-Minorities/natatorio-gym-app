@@ -1162,6 +1162,12 @@ export const es = {
     user_session_replaced: 'Vuelve a iniciar sesión para usar tu cuenta aquí.',
     user_reset_link_invalid: 'Este enlace venció o ya se utilizó.',
     user_authorization_active: 'La cuenta puede eliminarse cuando ya no tengas una autorización activa.',
+    // A-08 manual grant (107:1833, 107:1845) and A-09 release (108:1966), #27. authorization_not_active has no frame:
+    // A-09 asks again and shows the claim with no release, so this reuses the conflict text.
+    term_ended: 'No se puede dar acceso manual.',
+    authorization_active: 'Solo puede tener una autorización activa por término. No se creó otra autorización.',
+    number_not_claimed: 'Este número no está reclamado.',
+    authorization_not_active: 'Esto choca con los datos actuales. Actualiza e intenta de nuevo.',
     // A-16 backups (#86).
     backup_running: 'Ya hay un respaldo o una restauración en curso. Espera a que termine.',
     backup_not_found: 'Esa copia ya no está en el servidor. Actualiza la página.',
