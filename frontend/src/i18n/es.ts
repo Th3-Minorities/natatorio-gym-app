@@ -183,7 +183,7 @@ export const es = {
     lead: 'Tu espacio para entrenar', title: 'Ocupación estimada', people: 'personas',
     updated: (time: string) => `Actualizado a las ${time}`, stale: (time?: string) => time ? `Dato no actualizado · Último dato a las ${time}` : 'Dato no actualizado',
     loading: 'Actualizando ocupación…', failed: 'No pudimos actualizar', offline: 'Sin conexión',
-    schedules: 'Horarios', notices: 'Avisos', information: 'Información', guide: 'Guía de máquinas', bench: 'Banco de pesas', pulldown: 'Jalón al pecho',
+    schedules: 'Horarios', notices: 'Avisos', guide: 'Guía de máquinas', bench: 'Banco de pesas', pulldown: 'Jalón al pecho',
     learnBench: 'Aprende a usarlo →', learnPulldown: 'Aprende a usarla →',
   },
   photoUpdate: {
@@ -1064,7 +1064,6 @@ export const es = {
     downloadCsv: 'Descargar CSV',
   },
 
-  // Shared loading, empty, error and no connection states (Figma A-08: 107:1884, 107:1898, 132:3759, 132:3777).
   // C-03, C-04, A-11 and A-12 (#200). No Figma frame yet: the screens reuse the dashboard and User app parts.
   content: {
     noticesTitle: 'Avisos',
@@ -1124,6 +1123,8 @@ export const es = {
     settingsSaved: 'Contacto y tienda guardados.',
     save: 'Guardar',
   },
+
+  // Shared loading, empty, error and no connection states (Figma A-08: 107:1884, 107:1898, 132:3759, 132:3777).
   states: {
     loading: 'Cargando',
     empty: 'Sin resultados',

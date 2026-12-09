@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CallsTheApiFromThePwa;
 use Tests\TestCase;
 
@@ -185,5 +186,22 @@ class NoticesTest extends TestCase
         $this->asUser('/api/user/notices')->assertOk()
             ->assertJsonPath('notices.0.text_es', $script)->assertJsonPath('notices.0.text_en', $sql)
             ->assertHeader('Content-Type', 'application/json');
+    }
+
+    /** @return array<string, array{string}> */
+    public static function injections(): array
+    {
+        return ['SQL' => ["' OR '1'='1"], 'script' => ['<script>alert(1)</script>']];
+    }
+
+    #[DataProvider('injections')]
+    public function test_injection_in_the_dates_is_refused(string $text): void
+    {
+        $this->asAdmin('POST', '/api/staff/notices', ['text_es' => 'Hola', 'shown_from' => $text])
+            ->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['shown_from']]]);
+        $this->asAdmin('POST', '/api/staff/notices', ['text_es' => 'Hola', 'shown_from' => '2026-12-07', 'shown_until' => $text])
+            ->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['shown_until']]]);
+
+        $this->assertSame(0, Notice::query()->count());
     }
 }

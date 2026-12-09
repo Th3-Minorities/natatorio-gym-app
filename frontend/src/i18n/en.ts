@@ -174,7 +174,7 @@ export const en: Messages = {
     lead: 'Your space to train', title: 'Estimated occupancy', people: 'people',
     updated: (time: string) => `Updated at ${time}`, stale: (time?: string) => time ? `Data not updated · Last data at ${time}` : 'Data not updated',
     loading: 'Updating occupancy…', failed: 'We could not update', offline: 'No connection',
-    schedules: 'Schedules', notices: 'Notices', information: 'Information', guide: 'Machine guide', bench: 'Weight bench', pulldown: 'Lat pulldown',
+    schedules: 'Schedules', notices: 'Notices', guide: 'Machine guide', bench: 'Weight bench', pulldown: 'Lat pulldown',
     learnBench: 'Learn to use it →', learnPulldown: 'Learn to use it →',
   },
   photoUpdate: {

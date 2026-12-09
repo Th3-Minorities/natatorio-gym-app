@@ -43,7 +43,7 @@ function open(path: string) {
 }
 
 describe('Gimnasio links', () => {
-  it('opens the notices and the information from Gimnasio', async () => {
+  it('opens the notices from Gimnasio', async () => {
     answer = async (path) => path.endsWith('/me') ? json(account)
       : path.endsWith('/user/occupancy') ? json({ count: 3, capacity: null, updated_at: '2026-12-07T14:00:00Z' })
       : path.endsWith('/user/notices') ? json({ notices }) : json(information)

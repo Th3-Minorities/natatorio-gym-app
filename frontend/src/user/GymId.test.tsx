@@ -273,9 +273,9 @@ describe('Gimnasio occupancy', () => {
       expect(text).toBeVisible()
       expect(text.closest('a, button, [role="link"], [role="button"], [tabindex]')).toBeNull()
     }
-    // C-03 and C-04 exist now (#200).
+    // C-03 exists now (#200); no frame draws an Información shortcut.
     expect(screen.getByRole('link', { name: 'Avisos' })).toHaveAttribute('href', '/gym/notices')
-    expect(screen.getByRole('link', { name: 'Información' })).toHaveAttribute('href', '/gym/information')
+    expect(screen.queryByText('Información')).toBeNull()
   })
 
   async function openGym() {

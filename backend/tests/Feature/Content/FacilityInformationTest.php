@@ -11,6 +11,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CallsTheApiFromThePwa;
 use Tests\TestCase;
 
@@ -177,6 +178,20 @@ class FacilityInformationTest extends TestCase
         $this->actingAs($staff, 'staff')->fromThePwa()->putJson('/api/staff/facility-information/rules', ['text_es' => 'No'])->assertForbidden();
         $this->actingAs($staff, 'staff')->fromThePwa()->getJson('/api/staff/gym-settings')->assertForbidden();
         $this->actingAs($staff, 'staff')->fromThePwa()->putJson('/api/staff/gym-settings', ['contact_number' => '265-3866'])->assertForbidden();
+        $this->assertSame(0, FacilityInformation::query()->count());
+    }
+
+    /** @return array<string, array{string}> */
+    public static function injections(): array
+    {
+        return ['SQL' => ["' OR '1'='1"], 'script' => ['<script>alert(1)</script>']];
+    }
+
+    #[DataProvider('injections')]
+    public function test_injection_in_the_topic_is_not_found(string $text): void
+    {
+        $this->asAdmin('PUT', '/api/staff/facility-information/'.rawurlencode($text), ['text_es' => 'Hola'])->assertNotFound();
+
         $this->assertSame(0, FacilityInformation::query()->count());
     }
 }

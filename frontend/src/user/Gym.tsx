@@ -1,4 +1,4 @@
-import { Calendar, Image, Info, Megaphone, TriangleAlert, Users, WifiOff } from 'lucide-react'
+import { Calendar, Image, Megaphone, TriangleAlert, Users, WifiOff } from 'lucide-react'
 import { useDateFormat } from '../format/dateTime'
 import { useMessages } from '../i18n'
 import { occupancyLevel, occupancyPercent, useOccupancy } from '../occupancy/useOccupancy'
@@ -29,9 +29,8 @@ export function Gym({ ended }: { ended: (error: unknown) => boolean }) {
     {/* Horarios opens C-02 (#199). The machine guide comes with its own issue. */}
     <div className="gym-shortcuts">
       <a href="/schedule"><Calendar aria-hidden="true" /><span>{t.schedules}</span></a>
-      {/* C-03 and C-04 (#200). */}
+      {/* C-03 (#200). */}
       <a href="/gym/notices"><Megaphone aria-hidden="true" /><span>{t.notices}</span></a>
-      <a href="/gym/information"><Info aria-hidden="true" /><span>{t.information}</span></a>
     </div>
     <h2 className="gym-guide-title">{t.guide}</h2>
     <div className="gym-machine"><Image aria-hidden="true" /><div><h3>{t.bench}</h3><p>{t.learnBench}</p></div></div>
