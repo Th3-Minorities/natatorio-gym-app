@@ -41,20 +41,40 @@ function photo() {
 }
 
 describe('U-07 no-authorization home', () => {
-  it('shows the expired banner, the number field, Soy atleta and the gym phone', async () => {
+  it('shows the Check In panel, the expired card, the number field, Soy atleta and the gym phone to call', async () => {
     open('/access')
 
-    expect(await screen.findByText(t.expiredTitle)).toBeInTheDocument()
-    expect(screen.getByLabelText(t.numberLabel)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: t.unavailableTitle })).toBeInTheDocument()
+    expect(screen.getByText(t.expiredPanel)).toBeInTheDocument()
+    expect(screen.getByText(t.expiredTitle)).toBeInTheDocument()
+    expect(screen.getByText(t.expiredText)).toBeInTheDocument()
+    expect(screen.getByLabelText(es.registration.unavailable.label)).toHaveAttribute('placeholder', t.numberPlaceholder)
     expect(screen.getByRole('link', { name: t.athleteAction })).toHaveAttribute('href', '/access/athlete')
-    expect(screen.getByText(t.contact('787-265-3866'))).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: es.registration.unavailable.help('787-265-3866') })).toHaveAttribute('href', 'tel:787-265-3866')
   })
 
-  it('shows the other banner for any other cause', async () => {
+  it('shows the other card with the gym phone for any other cause', async () => {
     routes['/user/access'] = () => json({ status: 'none', contact_number: '787-265-3866' })
     open('/access')
 
     expect(await screen.findByText(t.noneTitle)).toBeInTheDocument()
+    expect(screen.getByText(t.nonePanel)).toBeInTheDocument()
+    expect(screen.getByText(es.registration.athlete.claimedDetail('787-265-3866'))).toBeInTheDocument()
+  })
+
+  it('opened offline, says it could not verify the access instead of loading', async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+    try {
+      open('/access')
+
+      expect(await screen.findByText(t.offlineTitle)).toBeInTheDocument()
+      expect(screen.queryByText(t.loading)).not.toBeInTheDocument()
+      expect(screen.getByLabelText(es.registration.unavailable.label)).toBeDisabled()
+      expect(screen.getByRole('button', { name: t.lookup })).toBeDisabled()
+      expect(fetchMock.mock.calls.some(([path]) => String(path).endsWith('/user/access'))).toBe(false)
+    } finally {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
+    }
   })
 
   it('sends a User with current access to Check-in', async () => {
@@ -64,31 +84,33 @@ describe('U-07 no-authorization home', () => {
     expect(await screen.findByRole('link', { name: t.goCheckIn })).toHaveAttribute('href', '/check-in')
   })
 
-  it('shows the refusal with the gym phone for a number that cannot be claimed', async () => {
+  it('shows a number that cannot be claimed under the field, with the gym phone', async () => {
     routes['/user/renewal/lookup'] = () => refuse('registration_number_unavailable', 422, { contact_number: ['787-265-3866'] })
     open('/access')
 
-    fireEvent.change(await screen.findByLabelText(t.numberLabel), { target: { value: 'ZZ9999' } })
+    fireEvent.change(await screen.findByLabelText(es.registration.unavailable.label), { target: { value: 'ZZ9999' } })
     fireEvent.click(screen.getByRole('button', { name: t.lookup }))
 
-    expect(await screen.findByText(`${es.errors.registration_number_unavailable} ${t.contact('787-265-3866')}`)).toBeInTheDocument()
+    expect(await screen.findByText(es.registration.numberUnavailable('787-265-3866'))).toBeInTheDocument()
   })
 
-  it('renews with the number and a new photo, then reloads the profile', async () => {
-    routes['/user/renewal/lookup'] = () => json({ masked_email: 'o***a@gmail.com', same_email: false })
+  it('renews with the number and a new photo, then reloads the profile and opens Check In', async () => {
+    routes['/user/renewal/lookup'] = () => json({ masked_email: 'o***a@gmail.com', same_email: false, term: 'Agosto - diciembre 2026' })
     routes['/user/renewal/complete'] = () => json({ ...member, authorization: { type: 'paid', term: 'Agosto - diciembre 2026' } }, 201)
     open('/access')
 
-    fireEvent.change(await screen.findByLabelText(t.numberLabel), { target: { value: 'ab12c3' } })
+    fireEvent.change(await screen.findByLabelText(es.registration.unavailable.label), { target: { value: 'ab12c3' } })
     fireEvent.click(screen.getByRole('button', { name: t.lookup }))
-    expect(await screen.findByText(t.paidEmail('o***a@gmail.com'))).toBeInTheDocument()
-    expect(screen.getByText(t.otherEmail)).toBeInTheDocument()
+    expect(await screen.findByText(t.found)).toBeInTheDocument()
+    expect(screen.getByText(t.paidEmail('o***a@gmail.com'))).toBeInTheDocument()
+    expect(screen.getByText(t.term('Agosto - diciembre 2026'))).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: es.registration.student.changeNumber })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.confirm })).toBeDisabled()
 
     fireEvent.change(screen.getByTestId('upload-input'), { target: { files: [photo()] } })
     fireEvent.click(screen.getByRole('button', { name: t.confirm }))
 
-    expect(await screen.findByRole('heading', { name: t.renewedTitle })).toBeInTheDocument()
+    await waitFor(() => expect(window.location.pathname).toBe('/check-in'))
     const sent = fetchMock.mock.calls.find(([path]) => String(path).endsWith('/user/renewal/complete'))![1].body as FormData
     expect(sent.get('authorization_number')).toBe('ab12c3')
     expect(sent.get('photo')).toBeInstanceOf(File)
@@ -100,10 +122,10 @@ describe('U-06 Soy atleta', () => {
   it('asks for nine digits before sending anything', async () => {
     open('/access/athlete')
 
-    fireEvent.change(await screen.findByLabelText(t.studentLabel), { target: { value: '80212' } })
+    fireEvent.change(await screen.findByLabelText(es.registration.student.label), { target: { value: '80212' } })
     fireEvent.click(screen.getByRole('button', { name: t.send }))
 
-    expect(screen.getByLabelText(t.studentLabel)).toHaveAccessibleDescription(`${t.studentHelp} ${es.validation.digits}`)
+    expect(screen.getByLabelText(es.registration.student.label)).toHaveAccessibleDescription(`${t.studentHelp} ${es.validation.digits}`)
     expect(fetchMock.mock.calls.some(([path]) => String(path).endsWith('/user/athlete/lookup'))).toBe(false)
   })
 
@@ -111,51 +133,56 @@ describe('U-06 Soy atleta', () => {
     routes['/user/athlete/lookup'] = () => json({ masked_email: 'd***a@upr.edu', resend_in: 300 })
     open('/access/athlete')
 
-    fireEvent.change(await screen.findByLabelText(t.studentLabel), { target: { value: '802-12-3456' } })
+    fireEvent.change(await screen.findByLabelText(es.registration.student.label), { target: { value: '802-12-3456' } })
     fireEvent.click(screen.getByRole('button', { name: t.send }))
 
-    expect(await screen.findByRole('heading', { name: t.sentTitle })).toBeInTheDocument()
-    expect(screen.getByText(t.sentText('d***a@upr.edu'))).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: t.resend })).toBeDisabled()
+    expect(await screen.findByRole('heading', { name: es.registration.athlete.sentTitle })).toBeInTheDocument()
+    expect(screen.getByText('d***a@upr.edu')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: es.registration.athlete.resendIn('05:00') })).toBeDisabled()
     const body = JSON.parse(String(fetchMock.mock.calls.find(([path]) => String(path).endsWith('/user/athlete/lookup'))![1].body))
     expect(body).toEqual({ student_number: '802123456', locale: 'es' })
   })
 
-  it('shows not on the roster with the gym phone', async () => {
-    routes['/user/athlete/lookup'] = () => refuse('student_not_on_roster', 422, { contact_number: ['787-265-3866'] })
+  it.each([
+    ['student_not_on_roster', es.registration.student.notOnRoster('787-265-3866')],
+    ['roster_record_claimed', t.linkErrors.claimed],
+  ])('shows %s under the field', async (code, text) => {
+    routes['/user/athlete/lookup'] = () => refuse(code, 422, { contact_number: ['787-265-3866'] })
     open('/access/athlete')
 
-    fireEvent.change(await screen.findByLabelText(t.studentLabel), { target: { value: '802999999' } })
+    fireEvent.change(await screen.findByLabelText(es.registration.student.label), { target: { value: '802999999' } })
     fireEvent.click(screen.getByRole('button', { name: t.send }))
 
-    expect(await screen.findByText(`${es.errors.student_not_on_roster} ${t.contact('787-265-3866')}`)).toBeInTheDocument()
+    expect(await screen.findByText(text)).toBeInTheDocument()
   })
 })
 
 describe('Mi cuenta without an authorization', () => {
-  it('links to the renewal screen and to Soy atleta', async () => {
+  it('links to Soy atleta and has no renew button', async () => {
     open('/account')
 
-    expect(await screen.findByRole('link', { name: t.renew })).toHaveAttribute('href', '/access')
-    expect(screen.getByRole('link', { name: es.user.iAmAthlete })).toHaveAttribute('href', '/access/athlete')
+    expect(await screen.findByRole('link', { name: es.user.iAmAthlete })).toHaveAttribute('href', '/access/athlete')
+    expect(screen.queryByRole('link', { name: /renovar/i })).not.toBeInTheDocument()
   })
 })
 
 describe('the Soy atleta link page', () => {
   beforeEach(() => {
-    routes['/user/athlete-link/validate'] = () => json({ name: 'Daniel Rivera' })
+    routes['/user/athlete-link/validate'] = () => json({ name: 'Daniel Rivera', account_email: 'd***l@gmail.com' })
   })
 
-  it('names the athlete, asks only for the photo and offers Continue to the signed-in account', async () => {
+  it('names the account that receives the access, asks only for the photo and offers Continue to it', async () => {
     routes['/user/athlete-link/complete'] = () => json({ signed_in: true }, 201)
     open('/athlete-link?token=abc')
 
-    expect(await screen.findByText(t.linkHello('Daniel Rivera'))).toBeInTheDocument()
+    expect(await screen.findByText(t.linkAccount('d***l@gmail.com'))).toBeInTheDocument()
     expect(screen.queryByLabelText(/contraseña/i)).not.toBeInTheDocument()
     fireEvent.change(screen.getByTestId('upload-input'), { target: { files: [photo()] } })
     fireEvent.click(screen.getByRole('button', { name: t.linkSave }))
 
     expect(await screen.findByRole('heading', { name: t.linkDoneTitle })).toBeInTheDocument()
+    expect(screen.getByText(t.linkDoneAccount('d***l@gmail.com'))).toBeInTheDocument()
+    expect(screen.getByText(t.linkDoneSignedIn)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.continue })).toBeInTheDocument()
     const sent = fetchMock.mock.calls.find(([path]) => String(path).endsWith('/user/athlete-link/complete'))![1].body as FormData
     expect(sent.get('token')).toBe('abc')

@@ -53,8 +53,11 @@ export function PhotoPicker({ photo, onChange, problem, disabled }: {
     </div>
     <input ref={camera} type="file" accept="image/*" capture="user" hidden onChange={choose} data-testid="camera-input" />
     <input ref={upload} type="file" accept="image/jpeg,image/png,image/heic,image/heif" hidden onChange={choose} data-testid="upload-input" />
-    <Button className="user-action" disabled={disabled} onClick={() => camera.current?.click()}>{t.takePhoto}</Button>
-    <Button className="user-action" variant="secondary" disabled={disabled} onClick={() => upload.current?.click()}>{t.uploadPhoto}</Button>
+    {/* Side by side, "Tomar foto" first (U-08 4643:4618, N-05 4665:3767). */}
+    <div className="registration-photo-actions">
+      <Button className="user-action" disabled={disabled} onClick={() => camera.current?.click()}>{t.takePhoto}</Button>
+      <Button className="user-action" variant="secondary" disabled={disabled} onClick={() => upload.current?.click()}>{t.uploadPhoto}</Button>
+    </div>
     <p className="registration-caption">{t.photoFormats}</p>
   </div>
 }

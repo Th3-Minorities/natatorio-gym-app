@@ -8,7 +8,8 @@ import { useConnection } from './useConnection'
 import './registration.css'
 
 // The page the "Soy atleta" email opens (N-05 for an existing account, diagram 7, REQ-F-80, #24). The link names the
-// account, so it needs no sign-in and never signs anyone in. It asks only for the photo. No Figma frame yet.
+// account, so it needs no sign-in and never signs anyone in. It asks only for the photo. Figma N-05 4717:4168, 4665:3767,
+// 4667:3867 and 4816:15052 (the account that receives the access).
 
 type LinkError = keyof ReturnType<typeof useMessages>['access']['linkErrors']
 const LINK_ERRORS: Record<string, LinkError> = {
@@ -16,7 +17,7 @@ const LINK_ERRORS: Record<string, LinkError> = {
   athlete_link_replaced: 'replaced', roster_record_claimed: 'claimed', authorization_active: 'active',
 }
 
-type View = { state: 'checking' } | { state: 'broken'; error: LinkError } | { state: 'failed' } | { state: 'ready'; name: string } | { state: 'done'; signedIn: boolean }
+type View = { state: 'checking' } | { state: 'broken'; error: LinkError } | { state: 'failed' } | { state: 'ready' } | { state: 'done'; signedIn: boolean }
 
 export function AthleteLink({ navigate }: { navigate: (path: string) => void }) {
   const texts = useMessages()
@@ -29,13 +30,14 @@ export function AthleteLink({ navigate }: { navigate: (path: string) => void }) 
   const [photoProblem, setPhotoProblem] = useState<PhotoProblem | null>(null)
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
+  const [account, setAccount] = useState('')
   const sending = useRef(false)
 
   useEffect(() => {
     if (!online) return
     let current = true
-    apiRequest<{ name: string }>('/user/athlete-link/validate', { method: 'POST', body: { token } }).then(
-      ({ name }) => { if (current) setView({ state: 'ready', name }) },
+    apiRequest<{ account_email: string }>('/user/athlete-link/validate', { method: 'POST', body: { token } }).then(
+      ({ account_email }) => { if (current) { setAccount(account_email); setView({ state: 'ready' }) } },
       (error: unknown) => { if (current) setView(refusal(error)) },
     )
     return () => { current = false }
@@ -72,7 +74,7 @@ export function AthleteLink({ navigate }: { navigate: (path: string) => void }) 
   }
 
   return <div className="registration registration--step">
-    <UserPage large back="/sign-in" offline={!online}>
+    <UserPage large back="/sign-in" offline={!online} className="registration access">
       {view.state === 'checking' ? <UserLoading detail={t.linkChecking} />
         : view.state === 'broken' ? <>
           <h1 tabIndex={-1}>{t.linkTitle}</h1>
@@ -86,15 +88,20 @@ export function AthleteLink({ navigate }: { navigate: (path: string) => void }) 
           </>
             : view.state === 'done' ? <>
               <h1 tabIndex={-1}>{t.linkDoneTitle}</h1>
+              <p>{t.linkDoneText}</p>
+              <div className="access-found">
+                <p className="access-found__title">{t.linkDoneAccount(account)}</p>
+                <p>{view.signedIn ? t.linkDoneSignedIn : t.linkDoneSignedOut}</p>
+              </div>
               {view.signedIn
                 ? <Button className="user-action" onClick={() => navigate('/check-in')}>{t.continue}</Button>
-                : <><p>{t.linkDoneSignedOut}</p><a className="button button--primary user-action" href="/sign-in">{t.signIn}</a></>}
+                : <a className="button button--primary user-action" href="/sign-in">{t.signIn}</a>}
             </>
               : <>
                 <h1 tabIndex={-1}>{t.linkTitle}</h1>
-                <p>{t.linkHello(view.name)}</p>
-                <p className="registration-caption">{t.photoText}</p>
+                <p>{t.linkAccount(account)}</p>
                 <PhotoPicker photo={photo} problem={photoProblem} disabled={busy} onChange={(file) => { setPhoto(file); setPhotoProblem(null) }} />
+                <p className="registration-caption">{texts.registration.photoFinal}</p>
                 <div role="status">{busy ? <p>{t.saving}</p> : problem && <p className="registration-field-error">{problem}</p>}</div>
                 <Button className="user-action" disabled={!online || busy || !photo} onClick={() => void save()}>{t.linkSave}</Button>
               </>}

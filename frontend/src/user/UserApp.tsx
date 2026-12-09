@@ -380,7 +380,6 @@ function AccountPrivacy() {
 
 function AccountOverview({ profile, offline }: { profile: UserProfile; offline: boolean }) {
   const t = useMessages().user
-  const renew = useMessages().access.renew
   const dates = useDateFormat()
   const { authorization, account_type: type } = profile
   const badge = type && Object.hasOwn(t.accountTypes, type) ? t.accountTypes[type] : null
@@ -418,8 +417,7 @@ function AccountOverview({ profile, offline }: { profile: UserProfile; offline: 
       <AccountRow icon={Download} title={t.installApp} detail={t.installAppDetail} href="/install" />
       <AccountRow icon={ShieldCheck} title={t.privacyRow} detail={t.privacyRowDetail} href="/account/privacy" />
       <AccountRow icon={Settings} title={t.settings} detail={t.settingsDetail} href="/account/settings" />
-      {/* U-07 and U-06 only without an active authorization (#24). */}
-      {!authorization && <a className="button button--primary user-action" href="/access">{renew}</a>}
+      {/* U-06 only without an active authorization (#24). */}
       {!authorization && <a className="button button--secondary user-action" href="/access/athlete">{t.iAmAthlete}</a>}
     </div>
     {more && <p className="user-scroll-hint" aria-hidden="true">{t.scrollForMore}<ChevronDown size={16} absoluteStrokeWidth /></p>}
