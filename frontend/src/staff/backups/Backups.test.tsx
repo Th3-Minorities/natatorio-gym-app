@@ -27,8 +27,16 @@ function status(changes: object = {}) {
 }
 
 /** A restore of the 4 nov copy that ended on 10 nov, after the newest copy. */
-function restored(ok: boolean, at = '2026-11-10T15:00:00.000000Z') {
-  return { name: nov4.name, ok, at, audit_csv: 'audit-after-2026-11-04-020000-restored-2026-11-10-110000.csv' }
+function restored(ok: boolean, at = '2026-11-10T15:00:00.000000Z', staff: { staff_deactivated?: string[]; staff_password_reset?: string[] } = {}) {
+  return {
+    name: nov4.name,
+    ok,
+    at,
+    audit_csv: 'audit-after-2026-11-04-020000-restored-2026-11-10-110000.csv',
+    staff_deactivated: [],
+    staff_password_reset: [],
+    ...staff,
+  }
 }
 
 let saved: string[] = []
@@ -349,6 +357,48 @@ describe('the restore', () => {
     expect(message.closest('[role="status"]')).not.toBeNull()
     expect(message.closest('.saved-card')).not.toBeNull()
     expect(screen.queryByRole('heading', { name: t.restoreFailedTitle })).not.toBeInTheDocument()
+  })
+
+  it('lists the staff accounts the restore set back, each list only when it has emails (Figma 4815:671)', async () => {
+    await openScreen([
+      status({
+        last_restore: restored(true, undefined, {
+          staff_deactivated: ['juan.perez@upr.edu', 'maria.lopez@upr.edu'],
+          staff_password_reset: ['luis.torres@upr.edu'],
+        }),
+      }),
+    ])
+
+    const message = await screen.findByText(t.restored('4 nov 2026'))
+    const card = message.closest('.saved-card') as HTMLElement
+    const deactivated = within(card).getByRole('table', { name: t.deactivatedTitle })
+    expect(within(card).getByText(t.deactivatedText)).toBeInTheDocument()
+    expect(within(deactivated).getByRole('columnheader', { name: t.emailColumn })).toBeInTheDocument()
+    expect(within(deactivated).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['juan.perez@upr.edu', 'maria.lopez@upr.edu'])
+    const reset = within(card).getByRole('table', { name: t.passwordResetTitle })
+    expect(within(card).getByText(t.passwordResetText)).toBeInTheDocument()
+    expect(within(reset).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['luis.torres@upr.edu'])
+    cleanup()
+
+    await openScreen([status({ last_restore: restored(true, undefined, { staff_password_reset: ['luis.torres@upr.edu'] }) })])
+    expect(await screen.findByRole('table', { name: t.passwordResetTitle })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: t.deactivatedTitle })).not.toBeInTheDocument()
+    cleanup()
+
+    await openScreen([status({ last_restore: restored(true) })])
+    expect(await screen.findByText(t.restored('4 nov 2026'))).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: t.deactivatedTitle })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: t.passwordResetTitle })).not.toBeInTheDocument()
+  })
+
+  it('shows an email with markup as text, not as HTML', async () => {
+    const email = '<img src=x onerror=alert(1)>@upr.edu'
+    await openScreen([status({ last_restore: restored(true, undefined, { staff_deactivated: [email] }) })])
+
+    const cell = within(await screen.findByRole('table', { name: t.deactivatedTitle })).getByRole('cell')
+    expect(cell).toHaveTextContent(email)
+    expect(cell.querySelector('img')).toBeNull()
+    expect(document.querySelector('img[onerror]')).toBeNull()
   })
 
   it('shows a failed restore when the Admin opens the screen, until Volver a respaldos', async () => {

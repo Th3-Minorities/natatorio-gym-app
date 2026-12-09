@@ -823,6 +823,12 @@ export const es = {
     restoreFailedText: 'Revisa el estado del sistema antes de volver a intentarlo.',
     // Restauración correcta, Figma 4803:2731: the confirmation card above the list, announced like E-187's.
     restored: (date: string) => `Se restauró la copia del ${date}. Por seguridad, se cerraron todas las sesiones.`,
+    // Restauración completada · cuentas corregidas, Figma 4815:671: the staff accounts the restore set back.
+    deactivatedTitle: 'Cuentas desactivadas otra vez',
+    deactivatedText: 'Se desactivaron después de la copia, así que siguen desactivadas.',
+    passwordResetTitle: 'Cuentas que deben pedir una contraseña nueva',
+    passwordResetText: 'Cambiaron su contraseña después de la copia. Deben pedir una nueva para entrar.',
+    emailColumn: 'Correo electrónico',
     backToBackups: 'Volver a respaldos',
     offlineTitle: 'Sin conexión',
     offlineLead: 'Sin conexión. No se puede confirmar el estado de los respaldos.',
