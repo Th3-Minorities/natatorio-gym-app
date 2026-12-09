@@ -41,7 +41,7 @@ export function StaffLink({
  */
 export function PersonPhoto({ src, name, size, caption, fresh = false, onSettled, showLoadingCaption = true }: {
   src: string | null
-  /** Names the photo when S-02 shows two (Figma 4816:17795): "Foto guardada" and "Foto nueva". */
+  /** Names the photo when S-02 shows two (Figma 4816:17795); the label under it is the caller's. */
   caption?: string
   /** The new photo waiting for approval, with the primary border Figma draws. */
   fresh?: boolean
@@ -60,8 +60,8 @@ export function PersonPhoto({ src, name, size, caption, fresh = false, onSettled
           {initials(name)}
         </span>
       )}
-      {size === 'large' && (state === 'failed' || (state === 'loading' && showLoadingCaption)) && (
-        <span className="person-photo__caption">{state === 'loading' ? t.photoLoading : (caption ?? t.photo)}</span>
+      {size === 'large' && ((state === 'failed' && !caption) || (state === 'loading' && showLoadingCaption)) && (
+        <span className="person-photo__caption">{state === 'loading' ? t.photoLoading : t.photo}</span>
       )}
       {src && state !== 'failed' && (
         <img

@@ -136,6 +136,10 @@ describe('S-02 detail', () => {
 
       expect(await screen.findByRole('img', { name: t.savedPhoto })).toHaveAttribute('src', '/api/staff/sessions/11/photo')
       expect(screen.getByRole('img', { name: t.newPhoto })).toHaveAttribute('src', '/api/staff/people/7/new-photo?id=abc')
+      // The labels show under both photos even once they load (Carlos, 2026-12-09).
+      for (const img of screen.getAllByRole('img')) fireEvent.load(img)
+      expect(screen.getByText(t.savedPhoto, { selector: 'figcaption' })).toBeInTheDocument()
+      expect(screen.getByText(t.newPhoto, { selector: 'figcaption' })).toBeInTheDocument()
       expect(screen.getByText(t.pendingTitle)).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: t.newPhotoTitle })).toBeInTheDocument()
       expect(screen.getByText(t.newPhotoText)).toBeInTheDocument()
@@ -176,7 +180,7 @@ describe('S-02 detail', () => {
       fireEvent.click(await screen.findByRole('button', { name: t.approveNewPhoto }))
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: t.approveConfirm }))
 
-      expect(await within(screen.getByRole('dialog')).findByText(es.errors.new_photo_not_waiting)).toBeInTheDocument()
+      expect(await within(screen.getByRole('dialog')).findByText('La foto nueva cambió. Revisa la foto otra vez antes de aprobar.')).toBeInTheDocument()
       await waitFor(() => expect(screen.getByRole('img', { name: t.newPhoto })).toHaveAttribute('src', '/api/staff/people/7/new-photo?id=def'))
     })
 

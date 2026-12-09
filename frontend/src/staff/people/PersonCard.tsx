@@ -40,8 +40,15 @@ export function PersonCard({ person, photo, newPhoto, extra, onPhotoSettled, sho
     <section className="person-card" aria-label={person.name ?? t.photo}>
       {newPhoto ? (
         <div className="person-card__photos">
-          <PersonPhoto key={photo} src={photo} name={person.name} size="large" caption={t.savedPhoto} />
-          <PersonPhoto key={newPhoto} src={newPhoto} name={person.name} size="large" caption={t.newPhoto} fresh />
+          {/* The labels stay under both photos, loaded or not (Carlos, 2026-12-09). */}
+          <figure className="person-card__photo">
+            <PersonPhoto key={photo} src={photo} name={person.name} size="large" caption={t.savedPhoto} />
+            <figcaption className="person-card__muted">{t.savedPhoto}</figcaption>
+          </figure>
+          <figure className="person-card__photo">
+            <PersonPhoto key={newPhoto} src={newPhoto} name={person.name} size="large" caption={t.newPhoto} fresh />
+            <figcaption className="person-card__muted">{t.newPhoto}</figcaption>
+          </figure>
         </div>
       ) : (
         <PersonPhoto key={photo} src={photo} name={person.name} size="large" onSettled={onPhotoSettled} showLoadingCaption={showLoadingCaption} />

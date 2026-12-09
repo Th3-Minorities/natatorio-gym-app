@@ -964,7 +964,7 @@ export const en: Messages = {
     check_in_photo_required: 'Update your photo for the new term before registering your entry.',
     check_in_photo_pending: 'The staff marked your photo as pending. Upload a new photo from your phone.',
     photo_update_not_needed: 'Your photo is already up to date. You do not need to upload another.',
-    new_photo_not_waiting: 'No new photo is waiting for approval. Search for the person again.',
+    new_photo_not_waiting: 'The new photo changed. Check it again before approving.',
     check_in_athletes_only: 'Check-in available when this period ends.',
     check_out_session_not_active: 'This visit has already ended.',
     check_in_session_active: 'This person already has an active session.',
