@@ -83,16 +83,19 @@ class StaffPeopleController extends Controller
 
     /**
      * Staff approve the new photo (#178, REQ-F-94): it becomes the photo, the mark goes and Check In works again. The
-     * old file is deleted after the commit. The system never accepts a new photo by itself.
+     * old file is deleted after the commit. The system never accepts a new photo by itself. The request names the photo
+     * Staff saw (new_photo_id); a newer upload since then is refused, so Staff look again.
      */
     public function approveNewPhoto(Request $request, int $user, AuditLog $log): JsonResponse
     {
         $person = User::query()->find($user) ?? throw new ApiException('not_found', 404);
+        $seen = $request->validate(['new_photo_id' => ['required', 'string', 'max:64']])['new_photo_id'];
 
-        $old = DB::transaction(function () use ($person, $request, $log) {
+        $old = DB::transaction(function () use ($person, $request, $log, $seen) {
             $current = $person->currentAuthorization() ?? throw new ApiException('check_in_no_authorization', 409);
             $current = $current->newQuery()->whereKey($current->id)->lockForUpdate()->firstOrFail();
-            if ($current->photo_pending_at === null || $current->new_photo_path === null) {
+            $waiting = StaffPeople::newPhotoId($current);
+            if ($waiting === null || ! hash_equals($waiting, $seen)) {
                 throw new ApiException('new_photo_not_waiting', 409);
             }
             $old = $current->photo_path;

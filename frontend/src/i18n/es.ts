@@ -452,6 +452,16 @@ export const es = {
     markPending: 'Marcar foto pendiente',
     pendingTitle: 'Foto pendiente',
     pendingText: 'Debe subir una foto nueva desde su teléfono. No puede hacer Check In ni Check In asistido.',
+    // "Foto nueva por aprobar" (Figma 4816:17795) and its confirmation (4816:17932), E-168 (#178).
+    savedPhoto: 'Foto guardada',
+    newPhoto: 'Foto nueva',
+    newPhotoTitle: 'Foto nueva por aprobar',
+    newPhotoText: 'Compara la foto nueva con la persona. Al aprobarla, se borra la foto anterior y vuelve a funcionar el Check In.',
+    approveNewPhoto: 'Aprobar foto nueva',
+    approveHeading: '¿Aprobar la foto nueva?',
+    approveText: (name: string) =>
+      `La foto anterior de ${name} se borrará para siempre y no se puede recuperar. La foto nueva queda como su foto de identificación y vuelve a funcionar el Check In.`,
+    approveConfirm: 'Aprobar foto',
     // The confirmations, Figma 122:3040, 122:3058, 122:3076 and 122:3094: the title, then the question, then the text.
     checkOutHeading: 'Confirmar salida',
     endEarlyHeading: 'Confirmar fin anticipado',
@@ -521,11 +531,6 @@ export const es = {
     noSession: 'Sin sesión activa. Revisa la foto antes de continuar.',
     verifyTitle: 'Verifica la identidad',
     verifyText: 'Compara la foto con la persona que está frente a ti. Continuar todavía no registra la entrada.',
-    newPhotoTitle: 'Foto nueva',
-    newPhotoText: 'La persona subió esta foto desde su teléfono. Compárala con la persona antes de aprobarla.',
-    newPhotoAlt: (name: string) => `Foto nueva de ${name}`,
-    approveNewPhoto: 'Aprobar foto nueva',
-    newPhotoApproved: 'Foto aprobada. La persona ya puede hacer Check in.',
     photoMatches: 'La foto coincide · Continuar',
     photoDiffers: 'La foto no coincide',
     confirmTitle: 'Confirmar Check in',

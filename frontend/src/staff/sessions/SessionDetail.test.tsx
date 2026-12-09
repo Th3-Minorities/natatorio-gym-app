@@ -120,6 +120,74 @@ describe('S-02 detail', () => {
     expect(callsTo(fetchMock, '/api/staff/people/7/photo-pending')).toEqual([['POST', undefined]])
   })
 
+  describe('a new photo to approve (4816:17795, 4816:17932, #178)', () => {
+    const waiting = (id: string) => ({ ...camilaDetail, person: { ...camilaDetail.person, photo_pending: true, new_photo_id: id } })
+    const APPROVE = '/api/staff/people/7/new-photo/approve'
+
+    it('shows the saved and the new photo side by side and approves the one Staff saw after asking', async () => {
+      let detail: object = waiting('abc')
+      const fetchMock = openDetail({
+        [DETAIL]: () => json(detail),
+        [`POST ${APPROVE}`]: () => {
+          detail = camilaDetail
+          return json({ person: camilaDetail.person })
+        },
+      })
+
+      expect(await screen.findByRole('img', { name: t.savedPhoto })).toHaveAttribute('src', '/api/staff/sessions/11/photo')
+      expect(screen.getByRole('img', { name: t.newPhoto })).toHaveAttribute('src', '/api/staff/people/7/new-photo?id=abc')
+      expect(screen.getByText(t.pendingTitle)).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: t.newPhotoTitle })).toBeInTheDocument()
+      expect(screen.getByText(t.newPhotoText)).toBeInTheDocument()
+      expect(screen.queryByText(t.pendingText)).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: t.approveNewPhoto }))
+      const dialog = screen.getByRole('dialog', { name: t.approveHeading })
+      expect(within(dialog).getByText(t.approveText(name))).toBeInTheDocument()
+      expect(within(dialog).getByRole('button', { name: t.approveConfirm })).not.toHaveClass('button--danger')
+      fireEvent.click(within(dialog).getByRole('button', { name: t.approveConfirm }))
+
+      await waitFor(() => expect(screen.getByRole('heading', { name: t.photoQuestion })).toHaveFocus())
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: t.newPhotoTitle })).not.toBeInTheDocument()
+      expect(callsTo(fetchMock, APPROVE)).toEqual([['POST', { new_photo_id: 'abc' }]])
+    })
+
+    it('cancels without approving', async () => {
+      const fetchMock = openDetail({ [DETAIL]: () => json(waiting('abc')) })
+
+      fireEvent.click(await screen.findByRole('button', { name: t.approveNewPhoto }))
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: t.cancel }))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(callsTo(fetchMock, APPROVE)).toEqual([])
+    })
+
+    it('keeps the mark and shows the newer photo when the person uploaded again meanwhile', async () => {
+      let detail: object = waiting('abc')
+      openDetail({
+        [DETAIL]: () => json(detail),
+        [`POST ${APPROVE}`]: () => {
+          detail = waiting('def')
+          return apiError('new_photo_not_waiting', 409)
+        },
+      })
+
+      fireEvent.click(await screen.findByRole('button', { name: t.approveNewPhoto }))
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: t.approveConfirm }))
+
+      expect(await within(screen.getByRole('dialog')).findByText(es.errors.new_photo_not_waiting)).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('img', { name: t.newPhoto })).toHaveAttribute('src', '/api/staff/people/7/new-photo?id=def'))
+    })
+
+    it('offers no approval while the person has not uploaded a new photo', async () => {
+      openDetail({ [DETAIL]: () => json({ ...camilaDetail, person: { ...camilaDetail.person, photo_pending: true, new_photo_id: null } }) })
+
+      expect(await screen.findByRole('heading', { name: t.pendingTitle })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: t.approveNewPhoto })).not.toBeInTheDocument()
+    })
+  })
+
   it('shows a finished session with how it ended and no actions', async () => {
     openDetail({}, ended('expired'))
 

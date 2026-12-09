@@ -109,11 +109,19 @@ class StaffPeople
                 ? ['name' => $waiver->emergency_contact_name, 'phone' => $waiver->emergency_contact_phone]
                 : null] : []),
             'photo_pending' => $current?->photo_pending_at !== null,
-            // The person uploaded a new photo after the mark; Staff approve it (#178).
-            'new_photo_waiting' => $current?->photo_pending_at !== null && $current->new_photo_path !== null,
+            // The person uploaded a new photo after the mark; Staff approve it on S-02 (#178). The id names that photo,
+            // so an approval never applies to a newer upload Staff did not see.
+            'new_photo_id' => self::newPhotoId($current),
             'has_photo' => $current?->photo_path !== null,
             'active_session' => $active ? ['id' => $active->id, 'started_at' => $active->started_at->toISOString()] : null,
         ];
+    }
+
+    /** An opaque id of the new photo waiting for approval (#178), or null when none waits. */
+    public static function newPhotoId(?Authorization $current): ?string
+    {
+        return $current?->photo_pending_at !== null && $current->new_photo_path !== null
+            ? hash('sha256', $current->new_photo_path) : null;
     }
 
     /** The chip Figma draws (121:3066): Atleta, Socio estudiante, Socio empleado or Acceso manual (E-148). */
