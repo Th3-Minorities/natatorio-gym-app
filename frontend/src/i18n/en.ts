@@ -843,6 +843,7 @@ export const en: Messages = {
     to: 'To',
     action: 'Action',
     allActions: 'All actions',
+    rosterChanges: 'Roster changes',
     account: 'Staff account',
     allAccounts: 'All accounts',
     readOnly: 'Read only',
@@ -909,7 +910,7 @@ export const en: Messages = {
     errorText: "We couldn't load the audit log. Your filters were kept.",
     exportTitle: 'Export entries',
     exportText: (count: number) =>
-      count === 1 ? 'The entry shown with the current filters will be exported.' : `The ${count} entries shown with the current filters will be exported.`,
+      count === 1 ? 'The entry that matches the current filters will be exported.' : `The ${count} entries that match the current filters will be exported.`,
     downloadCsv: 'Download CSV',
   },
 

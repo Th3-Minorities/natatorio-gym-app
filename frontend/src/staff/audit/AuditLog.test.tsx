@@ -131,7 +131,7 @@ describe('the audit log screen', () => {
     await screen.findByText(t.count(2))
 
     const options = within(screen.getByLabelText(t.action)).getAllByRole('option').map((option) => option.textContent)
-    expect(options).toEqual([t.allActions, 'future.thing', 'Inicio de sesión', 'Restauración fallida'])
+    expect(options).toEqual([t.allActions, t.rosterChanges, 'future.thing', 'Inicio de sesión', 'Restauración fallida'])
     const detail = screen.getByRole('region', { name: t.detailTitle })
     expect(within(detail).getByText(/^Inicio de sesión/)).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { pressed: false })[0])
@@ -165,6 +165,32 @@ describe('the audit log screen', () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`${LOG}?from=2026-11-01&action=roster.update&account=system`, expect.anything()))
     expect(screen.getByLabelText(t.to)).toHaveAttribute('min', '2026-11-01')
+  })
+
+  it('offers every roster change right after all actions and asks the server for the group', async () => {
+    const fetchMock = await openScreen({ [`${LOG}?action=roster`]: () => json(page({ total: 1, entries: [edit] })) })
+    await screen.findByText(t.count(3))
+
+    const options = within(screen.getByLabelText(t.action)).getAllByRole('option')
+    expect(options.slice(0, 2).map((option) => option.textContent)).toEqual([t.allActions, t.rosterChanges])
+    fireEvent.change(screen.getByLabelText(t.action), { target: { value: 'roster' } })
+
+    expect(await screen.findByText(t.count(1))).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(`${LOG}?action=roster`, expect.anything())
+  })
+
+  it('sends nothing while the range ends before it starts, and keeps Export off', async () => {
+    const fetchMock = await openScreen({ [`${LOG}?from=2026-11-10`]: () => json(page({ total: 1, entries: [edit] })) })
+    await screen.findByText(t.count(3))
+    fireEvent.change(screen.getByLabelText(t.from), { target: { value: '2026-11-10' } })
+    await screen.findByText(t.count(1))
+    const calls = fetchMock.mock.calls.length
+
+    fireEvent.change(screen.getByLabelText(t.to), { target: { value: '2026-11-05' } })
+
+    expect(fetchMock).toHaveBeenCalledTimes(calls)
+    expect(screen.getByText(t.count(1))).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t.export })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('says when no entry matches and clears the filters', async () => {

@@ -920,6 +920,7 @@ export const es = {
     to: 'Hasta',
     action: 'Acción',
     allActions: 'Todas las acciones',
+    rosterChanges: 'Cambios del roster',
     account: 'Cuenta del staff',
     allAccounts: 'Todas las cuentas',
     readOnly: 'Solo lectura',
@@ -991,8 +992,8 @@ export const es = {
     exportTitle: 'Exportar entradas',
     exportText: (count: number) =>
       count === 1
-        ? 'Se exportará la entrada que se muestra con los filtros actuales.'
-        : `Se exportarán las ${count} entradas que se muestran con los filtros actuales.`,
+        ? 'Se exportará la entrada con los filtros actuales.'
+        : `Se exportarán las ${count} entradas con los filtros actuales.`,
     downloadCsv: 'Descargar CSV',
   },
 

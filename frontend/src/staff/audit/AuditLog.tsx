@@ -40,6 +40,12 @@ type Load = { status: 'loading' } | { status: 'error' } | { status: 'offline' } 
 
 const NO_FILTERS: Filters = { from: '', to: '', action: '', account: '' }
 
+/** The action filter value for every roster.* action; the server reads it the same way. */
+const ROSTER_CHANGES = 'roster'
+
+/** A range that ends before it starts: typed dates skip the inputs' min and max, and the server would refuse it. */
+const backwards = (filters: Filters) => filters.from !== '' && filters.to !== '' && filters.from > filters.to
+
 /** The filters in the address, only those that are set: "?from=2026-11-01&action=roster.add". */
 function query(filters: Filters): string {
   const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '')).toString()
@@ -111,7 +117,9 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
   const report = useEffectEvent((error: unknown) => session.reportError(error))
 
   const key = `${query(filters)}#${attempt}`
+  const rangeIsBackwards = backwards(filters)
   useEffect(() => {
+    if (rangeIsBackwards) return
     let current = true
     apiRequest<Data>(`/staff/audit-log${query(filters)}`).then(
       (data) => current && setAnswer({ key, load: { status: 'ready', data } }),
@@ -124,11 +132,12 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
     return () => {
       current = false
     }
-  }, [filters, key])
+  }, [filters, key, rangeIsBackwards])
 
-  const load: Load = answer?.key === key ? answer.load : { status: 'loading' }
+  // A backwards range sends nothing: what is on screen stays until the dates make sense.
+  const load: Load = answer && (rangeIsBackwards || answer.key === key) ? answer.load : { status: 'loading' }
   const data = load.status === 'ready' ? load.data : null
-  const canExport = online && data !== null && data.total > 0
+  const canExport = online && data !== null && data.total > 0 && !rangeIsBackwards
   const set = (field: keyof Filters) => (value: string) => setFilters((shown) => ({ ...shown, [field]: value }))
   const actionName = (action: string) => t.actions[action] ?? action
 
@@ -175,13 +184,14 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
         </div>
         <SelectField label={t.action} value={filters.action} onChange={set('action')}>
           <option value="">{t.allActions}</option>
+          <option value={ROSTER_CHANGES}>{t.rosterChanges}</option>
           {data?.actions.map((code) => (
             <option key={code} value={code}>
               {code === 'registration_lookup_slow_mode' ? t.lookupAlerts : actionName(code)}
             </option>
           ))}
           {/* The chosen action stays listed while the list reloads. */}
-          {!data && filters.action && <option value={filters.action}>{actionName(filters.action)}</option>}
+          {!data && filters.action && filters.action !== ROSTER_CHANGES && <option value={filters.action}>{actionName(filters.action)}</option>}
         </SelectField>
         <SelectField label={t.account} value={filters.account} onChange={set('account')}>
           <option value="">{t.allAccounts}</option>
