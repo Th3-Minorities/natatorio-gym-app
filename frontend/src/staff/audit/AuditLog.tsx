@@ -1,0 +1,411 @@
+import { useEffect, useEffectEvent, useId, useState, type ReactNode } from 'react'
+import { ApiError, apiDownload, apiRequest } from '../../api/client'
+import { Button, Modal, OfflineState } from '../../components'
+import { DashboardShell } from '../../dashboard/DashboardShell'
+import { useDateFormat } from '../../format/dateTime'
+import { useMessages } from '../../i18n'
+import { useConnection } from '../../user/useConnection'
+import { ProblemNotice } from '../ProblemNotice'
+import { save } from '../saveFile'
+import { TermChip, TermStatus } from '../team/TermStatus'
+import type { ShellProps } from '../team/StaffTeam'
+import { useDocumentTitle } from '../useDocumentTitle'
+import { useStaffSession } from '../useStaffSession'
+import '../team/staffTeam.css'
+import './audit.css'
+
+// A-13 "Registro de auditoría" (Figma 115:2088 and the states in section 170:2222, #69). Only Administrators reach
+// it; the API checks the role too. Read only: nothing here edits or deletes an entry (E-108).
+
+type Values = Record<string, unknown> | null
+
+type Entry = {
+  id: number
+  occurred_at: string
+  account: { name: string; email: string } | null
+  action: string
+  subject: { name: string; student_number?: string } | null
+  ip_address: string | null
+  user_agent: string | null
+  before_values: Values
+  after_values: Values
+  reason: string | null
+}
+
+type Data = { total: number; entries: Entry[]; accounts: { id: number; name: string }[]; actions: string[] }
+
+type Filters = { from: string; to: string; action: string; account: string }
+
+type Load = { status: 'loading' } | { status: 'error' } | { status: 'offline' } | { status: 'ready'; data: Data }
+
+const NO_FILTERS: Filters = { from: '', to: '', action: '', account: '' }
+
+/** The filters in the address, only those that are set: "?from=2026-11-01&action=roster.add". */
+function query(filters: Filters): string {
+  const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '')).toString()
+  return params ? `?${params}` : ''
+}
+
+/** The browser and system in a user agent, like Chrome 130 on Windows; null parts when it is not one we know. */
+function device(userAgent: string): { browser: string | null; version: string; os: string | null } {
+  const browser = (
+    [
+      ['Edge', /Edg(?:A|iOS)?\/(\d+)/],
+      ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/],
+      ['Chrome', /(?:Chrome|CriOS)\/(\d+)/],
+      ['Safari', /Version\/(\d+).*Safari/],
+    ] as const
+  )
+    .map(([name, pattern]) => [name, pattern.exec(userAgent)?.[1]] as const)
+    .find(([, version]) => version !== undefined)
+  const os = (
+    [
+      ['Windows', /Windows/],
+      ['iOS', /iPhone|iPad/],
+      ['Android', /Android/],
+      ['macOS', /Mac OS X/],
+      ['ChromeOS', /CrOS/],
+      ['Linux', /Linux/],
+    ] as const
+  ).find(([, pattern]) => pattern.test(userAgent))?.[0]
+  return { browser: browser?.[0] ?? null, version: browser?.[1] ?? '', os: os ?? null }
+}
+
+/** A value from before or after a change, as plain text. */
+function shown(value: unknown): string {
+  if (value === null || value === undefined) return ''
+  return typeof value === 'string' ? value : JSON.stringify(value)
+}
+
+function SelectField({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode }) {
+  const id = useId()
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={id}>
+        {label}
+      </label>
+      <select id={id} className="field__input" value={value} onChange={(event) => onChange(event.target.value)}>
+        {children}
+      </select>
+    </div>
+  )
+}
+
+export function AuditLog({ shell }: { shell: ShellProps }) {
+  const { notice, ...shellProps } = shell
+  const t = useMessages().auditLog
+  const states = useMessages().states
+  const session = useStaffSession()
+  const format = useDateFormat()
+  useDocumentTitle(t.title)
+  const online = useConnection()
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS)
+  const [attempt, setAttempt] = useState(0)
+  // The answer for one request: filters and attempt. Until the answer for the current ones arrives, it is loading.
+  const [answer, setAnswer] = useState<{ key: string; load: Load } | null>(null)
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const listId = useId()
+  const detailId = useId()
+
+  const report = useEffectEvent((error: unknown) => session.reportError(error))
+
+  const key = `${query(filters)}#${attempt}`
+  useEffect(() => {
+    let current = true
+    apiRequest<Data>(`/staff/audit-log${query(filters)}`).then(
+      (data) => current && setAnswer({ key, load: { status: 'ready', data } }),
+      (error: unknown) => {
+        if (!current) return
+        report(error)
+        setAnswer({ key, load: { status: error instanceof ApiError && error.code === 'offline' ? 'offline' : 'error' } })
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [filters, key])
+
+  const load: Load = answer?.key === key ? answer.load : { status: 'loading' }
+  const data = load.status === 'ready' ? load.data : null
+  const canExport = online && data !== null && data.total > 0
+  const set = (field: keyof Filters) => (value: string) => setFilters((shown) => ({ ...shown, [field]: value }))
+  const actionName = (action: string) => t.actions[action] ?? action
+
+  const action = (
+    <Button aria-disabled={!canExport || undefined} onClick={() => canExport && setExporting(true)}>
+      {t.export}
+    </Button>
+  )
+
+  return (
+    <DashboardShell {...shellProps} title={t.title} description={t.description} action={action}>
+      {notice}
+      {exporting && data && <ExportDialog filters={filters} total={data.total} onClose={() => setExporting(false)} />}
+      <TermStatus text={t.activeTerm} />
+      {/* The entries on screen stay, marked as maybe out of date (Figma 132:3796). */}
+      {!online && load.status === 'ready' && <OfflineState online={online} />}
+
+      <div className="audit-filters">
+        <div className="field">
+          <label className="field__label" htmlFor={`${listId}-from`}>
+            {t.from}
+          </label>
+          <input
+            id={`${listId}-from`}
+            className="field__input"
+            type="date"
+            value={filters.from}
+            max={filters.to || undefined}
+            onChange={(event) => set('from')(event.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label className="field__label" htmlFor={`${listId}-to`}>
+            {t.to}
+          </label>
+          <input
+            id={`${listId}-to`}
+            className="field__input"
+            type="date"
+            value={filters.to}
+            min={filters.from || undefined}
+            onChange={(event) => set('to')(event.target.value)}
+          />
+        </div>
+        <SelectField label={t.action} value={filters.action} onChange={set('action')}>
+          <option value="">{t.allActions}</option>
+          {data?.actions.map((code) => (
+            <option key={code} value={code}>
+              {code === 'registration_lookup_slow_mode' ? t.lookupAlerts : actionName(code)}
+            </option>
+          ))}
+          {/* The chosen action stays listed while the list reloads. */}
+          {!data && filters.action && <option value={filters.action}>{actionName(filters.action)}</option>}
+        </SelectField>
+        <SelectField label={t.account} value={filters.account} onChange={set('account')}>
+          <option value="">{t.allAccounts}</option>
+          <option value="system">{t.system}</option>
+          {data?.accounts.map((account) => (
+            <option key={account.id} value={String(account.id)}>
+              {account.name}
+            </option>
+          ))}
+          {!data && filters.account && filters.account !== 'system' && <option value={filters.account}>{filters.account}</option>}
+        </SelectField>
+      </div>
+
+      {content()}
+      <p className="audit-footnote">{t.footnote}</p>
+    </DashboardShell>
+  )
+
+  function content() {
+    switch (load.status) {
+      case 'loading':
+        return (
+          <section className="state" role="status">
+            <h2 className="state__title">{states.loading}</h2>
+            <p className="state__lead">{t.loadingLead}</p>
+            <p className="state__detail">{t.loadingText}</p>
+          </section>
+        )
+      case 'offline':
+        return <OfflineState online={online} onRetry={() => setAttempt((n) => n + 1)} />
+      case 'error':
+        return (
+          <section className="state state--error" role="alert">
+            <h2 className="state__title">{states.errorTitle}</h2>
+            <p className="state__detail">{t.errorText}</p>
+            <div className="state__action">
+              <Button className="state__button" onClick={() => setAttempt((n) => n + 1)}>
+                {states.retry}
+              </Button>
+            </div>
+          </section>
+        )
+    }
+
+    const { entries, total } = load.data
+    if (entries.length === 0) {
+      return (
+        <section className="state" role="status">
+          <h2 className="state__title">{t.emptyTitle}</h2>
+          <p className="state__detail">{t.emptyText}</p>
+          <div className="state__action">
+            <Button variant="secondary" className="state__button" onClick={() => setFilters(NO_FILTERS)}>
+              {t.clearFilters}
+            </Button>
+          </div>
+        </section>
+      )
+    }
+
+    const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0]
+
+    return (
+      <>
+        <div className="audit-results" role="status">
+          <span className="team-chip team-chip--invited-outline">{t.readOnly}</span>
+          <span className="audit-results__count">{t.count(total)}</span>
+        </div>
+        <div className="audit-box">
+          {/* Scrolls sideways on a narrow window; tabIndex lets the keyboard scroll it too (WCAG 2.1.1). */}
+          {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+          <div className="audit-scroll" role="region" aria-labelledby={listId} tabIndex={0}>
+            <table className="audit-table">
+              <caption className="visually-hidden" id={listId}>
+                {t.title}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t.columns.date}</th>
+                  <th scope="col">{t.columns.account}</th>
+                  <th scope="col">{t.columns.action}</th>
+                  <th scope="col">{t.columns.subject}</th>
+                  <th scope="col">{t.columns.ip}</th>
+                  <th scope="col">{t.columns.device}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map((entry, index) => {
+                  const parsed = entry.user_agent ? device(entry.user_agent) : null
+                  const isSelected = entry.id === selected.id
+                  return (
+                    <tr key={entry.id} className={isSelected ? 'audit-row audit-row--selected' : 'audit-row'}>
+                      <td>
+                        {/* The button selects the row for the detail below; its text is the date and time. */}
+                        <button
+                          type="button"
+                          className="audit-row__select"
+                          aria-pressed={isSelected}
+                          aria-controls={detailId}
+                          onClick={() => setSelectedId(entry.id)}
+                        >
+                          <span className={index === 0 ? 'audit-row__date audit-row__date--latest' : 'audit-row__date'}>
+                            {format.dayMonth(entry.occurred_at)} · {format.time(entry.occurred_at)}
+                          </span>
+                          {index === 0 && <span className="audit-row__latest">{t.latest}</span>}
+                        </button>
+                      </td>
+                      <td>{entry.account?.name ?? t.system}</td>
+                      <td>{actionName(entry.action)}</td>
+                      <td>{entry.subject?.name}</td>
+                      <td>{entry.ip_address ?? t.notApplicable}</td>
+                      <td>
+                        {!entry.account
+                          ? t.systemService
+                          : parsed?.browser && parsed.os
+                            ? `${parsed.browser} · ${parsed.os}`
+                            : (entry.user_agent ?? t.notApplicable)}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <Detail id={detailId} entry={selected} actionName={actionName} />
+        </div>
+      </>
+    )
+  }
+}
+
+/** "Detalle de la entrada seleccionada": who, what, each field before and after, and where from. */
+function Detail({ id, entry, actionName }: { id: string; entry: Entry; actionName: (action: string) => string }) {
+  const t = useMessages().auditLog
+  const format = useDateFormat()
+  const titleId = useId()
+  const before = entry.before_values ?? {}
+  const after = entry.after_values ?? {}
+  const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+  const parsed = entry.user_agent ? device(entry.user_agent) : null
+  const system = !entry.account
+
+  return (
+    <section className="audit-detail" id={id} aria-labelledby={titleId}>
+      <h2 className="audit-detail__title" id={titleId}>
+        {t.detailTitle}
+      </h2>
+      <p className="audit-detail__who">
+        {[`${format.date(entry.occurred_at)}, ${format.time(entry.occurred_at)}`, entry.account?.name ?? t.system, entry.account?.email]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      <p className="audit-detail__what">
+        {[actionName(entry.action), entry.subject?.name, entry.subject?.student_number && t.studentNumber(entry.subject.student_number)]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      {fields.length > 0 && (
+        <table className="audit-detail__table">
+          <thead>
+            <tr>
+              <th scope="col">{t.field}</th>
+              <th scope="col">{t.before}</th>
+              <th scope="col">{t.after}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fields.map((field) => (
+              <tr key={field}>
+                <td>{t.fields[field] ?? field}</td>
+                <td>{shown(before[field])}</td>
+                <td>{shown(after[field])}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="audit-detail__where">
+        {t.where(
+          entry.ip_address ?? t.notApplicable,
+          system ? t.systemService : (parsed?.os ?? entry.user_agent ?? t.notApplicable),
+          system ? t.notApplicable : parsed?.browser ? `${parsed.browser} ${parsed.version}` : (entry.user_agent ?? t.notApplicable),
+        )}
+      </p>
+    </section>
+  )
+}
+
+/** "Exportar entradas" (Figma 115:2330): every entry the current filters match, as a CSV file. */
+function ExportDialog({ filters, total, onClose }: { filters: Filters; total: number; onClose: () => void }) {
+  const t = useMessages().auditLog
+  const session = useStaffSession()
+  const online = useConnection()
+  const titleId = useId()
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<ApiError | null>(null)
+
+  async function download() {
+    if (busy || !online) return
+    setBusy(true)
+    setProblem(null)
+    try {
+      const { blob, filename } = await apiDownload(`/staff/audit-log/export${query(filters)}`)
+      save(blob, filename)
+      onClose()
+    } catch (error) {
+      session.reportError(error)
+      setProblem(error instanceof ApiError ? error : new ApiError('server_error', 500))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal labelledBy={titleId} onClose={() => !busy && onClose()}>
+      <div className="modal__body">
+        <TermChip />
+        <h2 className="modal__title" id={titleId}>
+          {t.exportTitle}
+        </h2>
+        <p className="modal__text">{t.exportText(total)}</p>
+        <ProblemNotice problem={problem} tone="error" />
+        <Button variant="secondary" className="audit-export__button" aria-disabled={busy || !online || undefined} onClick={() => void download()}>
+          {t.downloadCsv}
+        </Button>
+      </div>
+    </Modal>
+  )
+}

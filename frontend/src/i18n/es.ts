@@ -910,6 +910,65 @@ export const es = {
     restoreConfirm: 'Restaurar y reemplazar',
   },
 
+  // A-13 "Registro de auditoría", Figma 115:2088 and its states in section 170:2222 (#69).
+  auditLog: {
+    title: 'Registro de auditoría',
+    description: 'Consulta acciones del staff y los valores antes y después de cada cambio.',
+    export: 'Exportar',
+    activeTerm: 'Término activo',
+    from: 'Desde',
+    to: 'Hasta',
+    action: 'Acción',
+    allActions: 'Todas las acciones',
+    account: 'Cuenta del staff',
+    allAccounts: 'Todas las cuentas',
+    readOnly: 'Solo lectura',
+    count: (count: number) => `${count} ${count === 1 ? 'entrada' : 'entradas'} · De la más reciente a la más antigua`,
+    columns: {
+      date: 'Fecha y hora',
+      account: 'Cuenta del staff',
+      action: 'Acción',
+      subject: 'Persona o registro',
+      ip: 'Dirección IP',
+      device: 'Dispositivo',
+    },
+    latest: 'Última actividad',
+    system: 'Sistema',
+    notApplicable: 'No aplica',
+    systemService: 'Servicio del sistema',
+    detailTitle: 'Detalle de la entrada seleccionada',
+    studentNumber: (number: string) => `Núm. estudiante: ${number}`,
+    field: 'Campo',
+    before: 'Antes',
+    after: 'Después',
+    where: (ip: string, device: string, browser: string) => `Dirección IP: ${ip} · Dispositivo: ${device} · Navegador: ${browser}`,
+    footnote: 'Cada entrada se conserva durante 5 años. Las contraseñas y otros secretos no se registran.',
+    // The action names drawn in Figma; any other action shows its code until it has a drawn name.
+    actions: {
+      'roster.add': 'Añadir atleta',
+      'roster.update': 'Editar atleta',
+      'roster.withdraw': 'Retirar atleta',
+      registration_lookup_slow_mode: 'Alerta de búsqueda',
+    } as Record<string, string>,
+    // The option in the Acción menu (Figma 132:3812).
+    lookupAlerts: 'Alertas de búsqueda',
+    // The field names drawn in Figma; any other field shows its code.
+    fields: { institutional_email: 'Correo institucional en el roster', sport: 'Deporte' } as Record<string, string>,
+    loadingLead: 'Cargando entradas de auditoría…',
+    loadingText: 'Conservamos los filtros seleccionados.',
+    emptyTitle: 'Sin entradas para el filtro',
+    emptyText: 'No hay entradas para estas fechas, acción y cuenta del staff.',
+    clearFilters: 'Limpiar filtros',
+    errorText: 'No pudimos cargar el registro de auditoría. Los filtros se conservaron.',
+    // Exportar entradas, Figma 115:2330.
+    exportTitle: 'Exportar entradas',
+    exportText: (count: number) =>
+      count === 1
+        ? 'Se exportará la entrada que se muestra con los filtros actuales.'
+        : `Se exportarán las ${count} entradas que se muestran con los filtros actuales.`,
+    downloadCsv: 'Descargar CSV',
+  },
+
   // Shared loading, empty, error and no connection states (Figma A-08: 107:1884, 107:1898, 132:3759, 132:3777).
   states: {
     loading: 'Cargando',

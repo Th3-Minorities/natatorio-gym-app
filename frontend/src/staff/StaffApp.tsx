@@ -10,6 +10,7 @@ import { FindPerson } from './people/FindPerson'
 import {
   sessionIdIn,
   STAFF_ACCOUNTS_PATH,
+  STAFF_AUDIT_PATH,
   STAFF_BACKUPS_PATH,
   STAFF_FIND_PATH,
   STAFF_FORGOT_PATH,
@@ -24,6 +25,7 @@ import {
   type Navigate,
 } from './staffPath'
 import { UserAccounts } from './accounts/UserAccounts'
+import { AuditLog } from './audit/AuditLog'
 import { Backups } from './backups/Backups'
 import { AthleteRoster } from './roster/AthleteRoster'
 import { StaffRoster } from './roster/StaffRoster'
@@ -60,6 +62,7 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
     roster: STAFF_ROSTER_PATH,
     backups: STAFF_BACKUPS_PATH,
     accounts: STAFF_ACCOUNTS_PATH,
+    auditLog: STAFF_AUDIT_PATH,
   }
   const visitId = sessionIdIn(path)
   // A Staff account at an Administrator address sees the empty dashboard; the API refuses the list anyway.
@@ -87,6 +90,7 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   if (admin && path === STAFF_ROSTER_PATH) return <AthleteRoster shell={shell} />
   if (admin && path === STAFF_BACKUPS_PATH) return <Backups shell={shell} />
   if (admin && path === STAFF_ACCOUNTS_PATH) return <UserAccounts shell={shell} />
+  if (admin && path === STAFF_AUDIT_PATH) return <AuditLog shell={shell} />
   // S-01, the first screen after sign-in for both roles (#26).
   if (path === STAFF_PATH) return <ActiveSessions shell={shell} />
   // S-03 and S-02, for both roles (#26).

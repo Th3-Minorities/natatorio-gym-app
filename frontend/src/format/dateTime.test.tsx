@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { I18nProvider } from '../i18n'
-import { formatDate, formatDateTime, formatTime, useDateFormat } from './dateTime'
+import { formatDate, formatDateTime, formatDayMonth, formatTime, useDateFormat } from './dateTime'
 
 // REQ-NF-38 (E-152): the short form of each language, as in the Figma wireframes.
 // REQ-NF-37: in Puerto Rico time. The API sends UTC (docs/design/api-conventions.md).
@@ -92,5 +92,12 @@ describe('useDateFormat', () => {
     render(<Probe value={NOV_5_830_AM} />)
 
     expect(screen.getByText('5 nov 2026, 8:30 a. m.')).toBeInTheDocument()
+  })
+})
+
+describe('formatDayMonth', () => {
+  it('gives the day and month as the A-13 table draws them', () => {
+    expect(formatDayMonth(NOV_5_830_AM, 'es')).toBe('05 nov')
+    expect(formatDayMonth(NOV_5_830_AM, 'en')).toBe('Nov 05')
   })
 })

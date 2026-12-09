@@ -37,6 +37,9 @@ export const STAFF_ACCOUNTS_PATH = '/staff/cuentas'
 /** A-16, the Administrator's backups screen (#86). */
 export const STAFF_BACKUPS_PATH = '/staff/respaldos'
 
+/** A-13, the Administrator's audit log (#69). */
+export const STAFF_AUDIT_PATH = '/staff/auditoria'
+
 /** S-05, the read-only athlete roster for Staff and Administrators (#26). */
 export const STAFF_ROSTER_VIEW_PATH = '/staff/roster'
 
