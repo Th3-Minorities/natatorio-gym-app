@@ -1,0 +1,119 @@
+<?php
+
+namespace Tests\Feature\CheckIn;
+
+use App\Models\FacilitySession;
+use App\Models\StaffAccount;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\CallsTheApiFromThePwa;
+use Tests\TestCase;
+
+class StatisticsTest extends TestCase
+{
+    use CallsTheApiFromThePwa, RefreshDatabase;
+
+    public function test_the_endpoint_requires_a_staff_sign_in(): void
+    {
+        $this->fromThePwa()->getJson('/api/staff/statistics')->assertUnauthorized();
+        $this->actingAs(User::factory()->create(), 'web')->fromThePwa()
+            ->getJson('/api/staff/statistics')->assertUnauthorized();
+    }
+
+    public function test_checks_in_the_puerto_rico_week_use_distinct_people_and_session_intervals(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-07T12:00:00-04:00'));
+        $person = User::factory()->create();
+        $staff = StaffAccount::factory()->create();
+        $time = static fn (string $local) => CarbonImmutable::parse($local, 'America/Puerto_Rico');
+        $this->visit($time('2026-12-06 23:30'), 60);
+        $this->visit($time('2026-12-07 10:00'), 60, ['user_id' => $person->id]);
+        $this->visit($time('2026-12-07 11:30'), 30, ['user_id' => $person->id]);
+        $this->visit($time('2026-12-07 10:30'), 60, [
+            'authorization_type' => 'athlete', 'member_group' => null, 'sport' => 'Voleibol',
+        ]);
+        $this->visit($time('2026-12-07 10:30'), 60, ['status' => 'void']);
+        $this->visit($time('2026-12-07 10:30'), 60, ['entered_by_staff_account_id' => $staff->id]);
+        $this->visit($time('2026-12-07 13:00'), 60);
+
+        $this->actingAs($staff, 'staff')->fromThePwa()->getJson('/api/staff/statistics')
+            ->assertOk()
+            ->assertJsonPath('start_date', '2026-12-07')
+            ->assertJsonPath('end_date', '2026-12-13')
+            ->assertJsonPath('visits', 3)
+            ->assertJsonPath('unique_people', 2)
+            ->assertJsonPath('average_occupancy', 0.25)
+            ->assertJsonPath('maximum_occupancy', 2)
+            ->assertJsonPath('days.0', ['date' => '2026-12-07', 'visits' => 3, 'peak_occupancy' => 2])
+            ->assertJsonPath('days.1', ['date' => '2026-12-08', 'visits' => 0, 'peak_occupancy' => 0])
+            ->assertJsonPath('member_visits', ['student' => 2, 'employee' => 0, 'athlete' => 1, 'unclassified' => 0])
+            ->assertJsonPath('sports', [['sport' => 'Voleibol', 'visits' => 1]])
+            ->assertJsonMissingPath('user_id')
+            ->assertJsonMissingPath('days.0.user_id');
+    }
+
+    public function test_an_administrator_gets_zeroes_for_an_empty_week(): void
+    {
+        $this->actingAs(StaffAccount::factory()->admin()->create(), 'staff')->fromThePwa()
+            ->getJson('/api/staff/statistics')
+            ->assertOk()
+            ->assertJsonPath('visits', 0)
+            ->assertJsonPath('unique_people', 0)
+            ->assertJsonPath('average_occupancy', 0)
+            ->assertJsonPath('maximum_occupancy', 0)
+            ->assertJsonCount(7, 'days');
+    }
+
+    public function test_a_past_month_counts_only_its_visits_and_deduplicates_across_weeks(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05T12:00:00-04:00'));
+        $person = User::factory()->create();
+        $time = static fn (string $local) => CarbonImmutable::parse($local, 'America/Puerto_Rico');
+        $this->visit($time('2026-10-31 23:30'), 60);
+        $this->visit($time('2026-11-02 09:00'), 60, ['user_id' => $person->id]);
+        $this->visit($time('2026-11-23 09:00'), 60, ['user_id' => $person->id]);
+        $this->visit($time('2026-12-01 00:00'), 60);
+        $staff = StaffAccount::factory()->create();
+
+        $this->actingAs($staff, 'staff')->fromThePwa()
+            ->getJson('/api/staff/statistics?period=month&date=2026-11-17')
+            ->assertOk()
+            ->assertJsonPath('start_date', '2026-11-01')
+            ->assertJsonPath('end_date', '2026-11-30')
+            ->assertJsonPath('visits', 2)
+            ->assertJsonPath('unique_people', 1)
+            ->assertJsonPath('days.0.peak_occupancy', 1)
+            ->assertJsonCount(30, 'days');
+
+        $this->fromThePwa()->getJson('/api/staff/statistics?period=week&date=2026-11-25')
+            ->assertOk()
+            ->assertJsonPath('start_date', '2026-11-23')
+            ->assertJsonPath('end_date', '2026-11-29')
+            ->assertJsonPath('visits', 1);
+    }
+
+    public function test_period_and_reference_date_are_validated(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05T12:00:00-04:00'));
+        $this->actingAs(StaffAccount::factory()->create(), 'staff')->fromThePwa()
+            ->getJson('/api/staff/statistics?period=year&date=2026-12-06')
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'validation_failed')
+            ->assertJsonStructure(['error' => ['details' => ['period', 'date']]]);
+
+        $this->fromThePwa()->getJson('/api/staff/statistics?period=month&date=2026-11-31')
+            ->assertUnprocessable();
+    }
+
+    private function visit(CarbonImmutable $start, int $minutes, array $overrides = []): void
+    {
+        FacilitySession::factory()->paid()->create([
+            'started_at' => $start,
+            'ends_at' => $start->addHours(2),
+            'ended_at' => $start->addMinutes($minutes),
+            'status' => 'checked_out',
+            ...$overrides,
+        ]);
+    }
+}
