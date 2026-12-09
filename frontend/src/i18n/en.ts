@@ -178,12 +178,12 @@ export const en: Messages = {
     learnBench: 'Learn to use it →', learnPulldown: 'Learn to use it →',
   },
   photoUpdate: {
-    title: 'Update photo',
-    intro: {
-      term: 'Upload your photo for this term. It turns on your athlete access.',
-      required: 'Your access needs a photo before you can check in.',
-      pending: 'The staff marked your photo as pending. Upload a new photo so they can review it at the front desk.',
-    },
+    title: 'Update your photo',
+    account: 'Personal account',
+    intro: 'We need a current photo before you can check in.',
+    term: (name: string) => `Term: ${name}`,
+    historyKept: 'Your account and its history are kept.',
+    note: 'This photo stays for this authorization unless the gym asks for another.',
     waitingTitle: 'Your new photo is waiting for review',
     waitingText: 'The staff will review it at the front desk. Until then you cannot check in. To change it, upload another one.',
     save: 'Save photo',

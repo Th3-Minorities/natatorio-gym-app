@@ -14,7 +14,7 @@ let sent: FormData[]
 
 beforeEach(() => {
   sent = []
-  profile = { ...base, authorization: null, photo_update: 'term', new_photo_waiting: false }
+  profile = { ...base, authorization: null, photo_update: 'term', new_photo_waiting: false, photo_update_term: 'Enero - mayo 2027' }
   answer = async () => {
     profile = { ...base, authorization: { type: 'athlete', term: 'Enero - mayo 2027' }, photo_update: null, new_photo_waiting: false }
     return new Response(JSON.stringify(profile))
@@ -50,7 +50,13 @@ function pick(name = 'face.jpg', size = 2048) {
 describe('Actualizar foto', () => {
   it('asks an athlete in a new term for the photo and activates the access', async () => {
     await open()
-    expect(await screen.findByText(t.intro.term)).toBeInTheDocument()
+    expect(await screen.findByText(t.intro)).toBeInTheDocument()
+    // U-02 (Figma 4668:9372): the account and term cards, "Tomar foto" as the main action next to "Subir foto".
+    expect(screen.getByText('Valeria Ramos')).toBeInTheDocument()
+    expect(screen.getByText(t.term('Enero - mayo 2027'))).toBeInTheDocument()
+    expect(screen.getByText(t.note)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: es.registration.takePhoto })).not.toHaveClass('button--secondary')
+    expect(screen.getByRole('button', { name: es.registration.uploadPhoto })).toHaveClass('button--secondary')
 
     const save = screen.getByRole('button', { name: t.save })
     expect(save).toHaveAttribute('aria-disabled', 'true')
@@ -68,7 +74,7 @@ describe('Actualizar foto', () => {
     answer = async () => new Response(JSON.stringify(profile))
     await open()
 
-    expect(await screen.findByText(t.intro.pending)).toBeInTheDocument()
+    expect(await screen.findByText(t.intro)).toBeInTheDocument()
     expect(screen.getByText(t.waitingTitle)).toBeInTheDocument()
     pick()
     fireEvent.click(screen.getByRole('button', { name: t.save }))
@@ -78,7 +84,7 @@ describe('Actualizar foto', () => {
 
   it('refuses a photo over 10 MB before sending it', async () => {
     await open()
-    await screen.findByText(t.intro.term)
+    await screen.findByText(t.intro)
 
     pick('big.jpg', 10 * 1024 * 1024 + 1)
 
@@ -90,7 +96,7 @@ describe('Actualizar foto', () => {
   it('shows the format error the server gives and keeps the screen', async () => {
     answer = async () => new Response(JSON.stringify({ error: { code: 'registration_photo_invalid' } }), { status: 422 })
     await open()
-    await screen.findByText(t.intro.term)
+    await screen.findByText(t.intro)
 
     pick()
     fireEvent.click(screen.getByRole('button', { name: t.save }))
@@ -109,7 +115,7 @@ describe('Actualizar foto', () => {
 
   it('cannot save without a connection', async () => {
     await open()
-    await screen.findByText(t.intro.term)
+    await screen.findByText(t.intro)
     pick()
 
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })

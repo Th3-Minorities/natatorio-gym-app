@@ -27,6 +27,8 @@ export type UserProfile = {
   photo_update?: 'term' | 'required' | 'pending' | null
   /** A new photo after a pending mark waits for Staff (#178). */
   new_photo_waiting?: boolean
+  /** The term of a new term photo, which has no authorization yet (U-02). */
+  photo_update_term?: string | null
   updated_at: string
 }
 

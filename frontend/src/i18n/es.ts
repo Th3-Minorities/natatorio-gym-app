@@ -187,12 +187,13 @@ export const es = {
     learnBench: 'Aprende a usarlo →', learnPulldown: 'Aprende a usarla →',
   },
   photoUpdate: {
-    title: 'Actualizar foto',
-    intro: {
-      term: 'Sube tu foto para este término. Con ella se activa tu acceso de atleta.',
-      required: 'Tu acceso necesita una foto antes de registrar tu entrada.',
-      pending: 'El personal marcó tu foto como pendiente. Sube una foto nueva para que la revisen en el mostrador.',
-    },
+    // U-02 (Figma 4668:9228).
+    title: 'Actualiza tu foto',
+    account: 'Cuenta personal',
+    intro: 'Necesitamos una foto actual antes de que puedas registrar tu entrada.',
+    term: (name: string) => `Término: ${name}`,
+    historyKept: 'Tu cuenta y su historial se conservan.',
+    note: 'Foto fija durante esta autorización, salvo que el gimnasio solicite otra.',
     waitingTitle: 'Tu foto nueva espera revisión',
     waitingText: 'El personal la revisará en el mostrador. Hasta entonces no puedes registrar tu entrada. Si quieres cambiarla, sube otra.',
     save: 'Guardar foto',
