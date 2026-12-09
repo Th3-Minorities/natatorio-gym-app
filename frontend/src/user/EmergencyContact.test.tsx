@@ -62,6 +62,53 @@ it('marks each field the server refused', async () => {
   expect(screen.getByLabelText('Nombre completo')).toHaveFocus()
 })
 
+it('marks only the phone when the server refuses only the phone', async () => {
+  open()
+  await screen.findByLabelText('Nombre completo')
+  answer = async () => json({ error: { code: 'validation_failed', details: { emergency_contact_phone: ['regex'] } } }, 422)
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  expect(await screen.findByText('Escribe un teléfono válido.')).toBeInTheDocument()
+  expect(screen.getByLabelText('Teléfono')).toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getByLabelText('Teléfono')).toHaveFocus()
+  expect(screen.getByLabelText('Nombre completo')).not.toHaveAttribute('aria-invalid', 'true')
+})
+
+it('shows the server error and keeps the typed values when saving fails with a 500', async () => {
+  open()
+  fireEvent.change(await screen.findByLabelText('Nombre completo'), { target: { value: 'Luis Pérez' } })
+  answer = async () => json({ error: { code: 'server_error' } }, 500)
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Algo salió mal de nuestro lado. Intenta más tarde.')
+  expect(screen.getByLabelText('Nombre completo')).toHaveValue('Luis Pérez')
+  expect(screen.getByLabelText('Teléfono')).toHaveValue('787 555 0100')
+})
+
+it.each([
+  ['an unreachable API while the device reports online', () => new Response('<html>Bad Gateway</html>', { status: 502 })],
+  ['a 500', () => json({ error: { code: 'server_error' } }, 500)],
+])('shows the load error with Retry, never an empty form, after %s', async (_name, failure) => {
+  let fail = true
+  answer = async (path) => path.endsWith('/me') ? json(account) : fail ? failure() : json(contact)
+  open()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Algo salió mal de nuestro lado. Intenta más tarde.')
+  expect(screen.queryByLabelText('Nombre completo')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Guardar cambios' })).toBeNull()
+  fail = false
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+  expect(await screen.findByLabelText('Nombre completo')).toHaveValue('Ana Rodríguez')
+  expect(screen.getByLabelText('Teléfono')).toHaveValue('787 555 0100')
+})
+
+it('fills only the untouched field when the contact arrives after offline typing', async () => {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+  open()
+  fireEvent.change(await screen.findByLabelText('Nombre completo'), { target: { value: 'Luis Pérez' } })
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
+  act(() => { window.dispatchEvent(new Event('online')) })
+  await waitFor(() => expect(screen.getByLabelText('Teléfono')).toHaveValue('787 555 0100'))
+  expect(screen.getByLabelText('Nombre completo')).toHaveValue('Luis Pérez')
+})
+
 it('keeps the typed data and blocks saving offline', async () => {
   open()
   fireEvent.change(await screen.findByLabelText('Teléfono'), { target: { value: '939 555 0100' } })
