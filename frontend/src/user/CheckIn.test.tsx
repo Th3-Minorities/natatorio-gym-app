@@ -389,7 +389,7 @@ describe('U-01 Check In', () => {
     expect(screen.queryByRole('button', { name: 'Continuar' })).not.toBeInTheDocument()
   })
 
-  it('shows the visit date on the visit-ended screen when the visit was on another day', async () => {
+  it('shows one date line on the visit-ended screen when the visit was on another day', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-11-09T15:00:00Z'))
     status = { ...idle, last_session: { id: 7, started_at: '2026-11-07T16:42:00Z', ended_at: '2026-11-07T18:00:00Z', end_reason: 'checked_out' } }
@@ -398,12 +398,14 @@ describe('U-01 Check In', () => {
     vi.useRealTimers()
   })
 
-  it('shows the date line as "Hoy" on the visit-ended screen when the visit was today, as My visits does', async () => {
+  it('shows no date line on the visit-ended screen when the visit was today', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-11-07T19:00:00Z'))
     status = { ...idle, last_session: { id: 7, started_at: '2026-11-07T16:42:00Z', ended_at: '2026-11-07T18:00:00Z', end_reason: 'checked_out' } }
     await open()
-    expect(await screen.findByText('Hoy', { selector: '.check-in-id__small' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Continuar' })).toBeInTheDocument()
+    expect(screen.queryByText('7 nov 2026')).not.toBeInTheDocument()
+    expect(screen.queryByText('Hoy')).not.toBeInTheDocument()
     vi.useRealTimers()
   })
 
