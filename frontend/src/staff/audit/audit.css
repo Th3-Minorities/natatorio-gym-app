@@ -117,6 +117,7 @@
 .audit-detail__title,
 .audit-detail__who,
 .audit-detail__what,
+.audit-detail__reason,
 .audit-detail__where {
   margin: 0;
   font-size: 14px;

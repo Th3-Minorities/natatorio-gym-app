@@ -101,8 +101,8 @@ describe('the audit log screen', () => {
     expect(within(rows[2]).getByText('Mariela Torres Rivera')).toBeInTheDocument()
     expect(within(rows[2]).getByText('192.0.2.24')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Chrome · Windows')).toBeInTheDocument()
-    // An action with no drawn name shows its code.
-    expect(within(rows[3]).getByText('staff.sign_in')).toBeInTheDocument()
+    // Every action the app records has a readable name.
+    expect(within(rows[3]).getByText('Inicio de sesión')).toBeInTheDocument()
     expect(within(rows[3]).getByText('Firefox · Windows')).toBeInTheDocument()
     expect(screen.getByText(t.footnote)).toBeInTheDocument()
   })
@@ -121,6 +121,32 @@ describe('the audit log screen', () => {
     expect(within(change).getByText('Voleibol femenino')).toBeInTheDocument()
     expect(within(detail).getByText('Dirección IP: 192.0.2.24 · Dispositivo: Windows · Navegador: Chrome 130')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '05 nov · 9:42 a. m.' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('names every action in the list, the detail and the action filter, and shows an unknown code as it is', async () => {
+    const unknown = { ...signIn, id: 1, action: 'future.thing' }
+    await openScreen({
+      [LOG]: () => json(page({ total: 2, entries: [signIn, unknown], actions: ['future.thing', 'staff.sign_in', 'backup.restore_failed'] })),
+    })
+    await screen.findByText(t.count(2))
+
+    const options = within(screen.getByLabelText(t.action)).getAllByRole('option').map((option) => option.textContent)
+    expect(options).toEqual([t.allActions, 'future.thing', 'Inicio de sesión', 'Restauración fallida'])
+    const detail = screen.getByRole('region', { name: t.detailTitle })
+    expect(within(detail).getByText(/^Inicio de sesión/)).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { pressed: false })[0])
+    expect(within(detail).getByText(/^future\.thing/)).toBeInTheDocument()
+  })
+
+  it('shows the reason of an entry in its detail only when it has one', async () => {
+    const withReason = { ...edit, id: 5, action: 'staff.deactivate', reason: 'Cuenta sin uso por un año' }
+    await openScreen({ [LOG]: () => json(page({ total: 2, entries: [withReason, signIn] })) })
+    await screen.findByText(t.count(2))
+
+    const detail = screen.getByRole('region', { name: t.detailTitle })
+    expect(within(detail).getByText(`${t.reason}: Cuenta sin uso por un año`)).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { pressed: false })[0])
+    expect(within(detail).queryByText(new RegExp(`^${t.reason}:`))).not.toBeInTheDocument()
   })
 
   it('asks the server again with each filter', async () => {

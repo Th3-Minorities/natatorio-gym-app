@@ -338,6 +338,7 @@ function Detail({ id, entry, actionName }: { id: string; entry: Entry; actionNam
           .filter(Boolean)
           .join(' · ')}
       </p>
+      {entry.reason && <p className="audit-detail__reason">{`${t.reason}: ${entry.reason}`}</p>}
       {fields.length > 0 && (
         <table className="audit-detail__table">
           <thead>
