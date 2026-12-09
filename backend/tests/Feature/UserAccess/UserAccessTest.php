@@ -363,7 +363,8 @@ class UserAccessTest extends TestCase
             ->assertJsonPath('claim.term', 'Agosto - diciembre 2026')
             ->assertJsonPath('claim.name', 'Mariela Torres Rivera')
             ->assertJsonPath('claim.masked_email', 'm***s@example.edu')
-            ->assertJsonPath('claim.claimed_at', $authorization->fresh()->created_at->toIso8601String());
+            ->assertJsonPath('claim.claimed_at', $authorization->fresh()->created_at->toIso8601String())
+            ->assertJsonPath('claim.releasable', true);
         $this->asAdmin('GET', '/api/staff/users?search=Mariela')->assertOk()
             ->assertJsonPath('accounts.0.authorizations.0.number', 'AX7K2P');
     }
@@ -418,6 +419,20 @@ class UserAccessTest extends TestCase
         $this->assertSame($this->admin->id, $entry->staff_account_id);
         $this->assertSame($released->id, $entry->subject_id);
         $this->assertEquals(['number' => 'AX7K2P', 'user_id' => $this->user->id, 'term' => 'Agosto - diciembre 2026', 'status' => 'active'], $entry->before_values);
+    }
+
+    public function test_a_revoked_or_expired_authorization_keeps_its_number(): void
+    {
+        $revoked = $this->paid(status: 'revoked');
+        $expired = $this->paid('B1C2D3', $this->past);
+
+        foreach (['AX7K2P' => $revoked, 'B1C2D3' => $expired] as $number => $row) {
+            $this->asAdmin('GET', "/api/staff/claims?number={$number}")->assertOk()->assertJsonPath('claim.releasable', false);
+            $this->asAdmin('DELETE', "/api/staff/authorizations/{$row->id}")
+                ->assertConflict()->assertJsonPath('error.code', 'authorization_not_active');
+            $this->assertNotNull($row->fresh());
+        }
+        $this->assertSame(0, AuditLogEntry::query()->count());
     }
 
     public function test_releasing_the_only_authorization_keeps_the_account(): void

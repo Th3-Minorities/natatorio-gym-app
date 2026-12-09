@@ -18,7 +18,16 @@ import './accounts.css'
 // A-09 "Liberar número de autorización" (Figma 108:1782; states 108:1946, 108:1966, 132:3769, 132:3789; #27). It opens
 // from "Liberar número" on A-08. A release deletes only that authorization and its term photo; the account stays (E-106).
 
-type Claim = { id: number; number: string; term: string; name: string | null; masked_email: string | null; claimed_at: string }
+type Claim = {
+  id: number
+  number: string
+  term: string
+  name: string | null
+  masked_email: string | null
+  claimed_at: string
+  /** False for a revoked or expired authorization: its number stays claimed (team decision 2026-12-09). */
+  releasable: boolean
+}
 
 type View =
   | { kind: 'start' }
@@ -107,6 +116,8 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
       session.reportError(error)
       // Someone released it meanwhile: the number is free now.
       if (error instanceof ApiError && error.code === 'number_not_claimed') setView({ kind: 'unclaimed' })
+      // Revoked meanwhile: show the claim as it is now, with no release.
+      else if (error instanceof ApiError && error.code === 'authorization_not_active') void run(claim.number)
       else setProblem(error instanceof ApiError ? error : new ApiError('server_error', 500))
     } finally {
       setReleasing(false)
@@ -211,22 +222,24 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
             {t.claimedAt(`${dates.date(claim.claimed_at)}, ${dates.time(claim.claimed_at)}`)}
           </p>
         </section>
-        <section className="accounts-card" aria-labelledby={`${numberId}-keeps`}>
-          <h2 className="accounts-card__name" id={`${numberId}-keeps`}>
-            {t.keepsTitle}
-          </h2>
-          <p className="release-muted">{t.keepsText}</p>
-          <p className="release-muted">{t.freeText(claim.number)}</p>
-          <ProblemNotice problem={problem} tone="error" />
-          <div className="modal__actions release-actions">
-            <Button variant="secondary" onClick={startOver}>
-              {t.cancel}
-            </Button>
-            <Button aria-disabled={releasing || !online || undefined} onClick={() => void release(claim)}>
-              {t.confirm}
-            </Button>
-          </div>
-        </section>
+        {claim.releasable && (
+          <section className="accounts-card" aria-labelledby={`${numberId}-keeps`}>
+            <h2 className="accounts-card__name" id={`${numberId}-keeps`}>
+              {t.keepsTitle}
+            </h2>
+            <p className="release-muted">{t.keepsText}</p>
+            <p className="release-muted">{t.freeText(claim.number)}</p>
+            <ProblemNotice problem={problem} tone="error" />
+            <div className="modal__actions release-actions">
+              <Button variant="secondary" onClick={startOver}>
+                {t.cancel}
+              </Button>
+              <Button aria-disabled={releasing || !online || undefined} onClick={() => void release(claim)}>
+                {t.confirm}
+              </Button>
+            </div>
+          </section>
+        )}
       </>
     )
   }

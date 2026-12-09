@@ -173,20 +173,22 @@ describe('giving access by hand', () => {
       ...routes,
     })
     await screen.findByRole('heading', { name: javier.name })
-    fireEvent.click(screen.getByRole('button', { name: t.grant }))
+    fireEvent.click(screen.getByRole('button', { name: `${t.grant}, ${javier.name}` }))
     const dialog = await screen.findByRole('dialog', { name: t.grant })
     await within(dialog).findByRole('option', { name: 'Agosto - diciembre 2026' })
     return { fetchMock, dialog }
   }
 
-  it('needs one account found before the heading button works', async () => {
+  it('offers the button in each account found, for that account', async () => {
     await find('Torres', {
       [search('Torres')]: () => json({ accounts: [mariela, javier] }),
+      '/api/staff/terms': () => json({ terms }),
     })
     await screen.findByRole('heading', { name: javier.name })
-    fireEvent.click(screen.getByRole('button', { name: t.grant }))
-    expect(screen.getByRole('button', { name: t.grant })).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: `${t.grant}, ${mariela.name}` })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: `${t.grant}, ${javier.name}` }))
+    const dialog = await screen.findByRole('dialog', { name: t.grant })
+    expect(within(dialog).getByText(javier.name)).toBeInTheDocument()
   })
 
   it('offers only terms that have not ended, needs student or employee and a reason, then shows the photo is required', async () => {
@@ -254,6 +256,7 @@ describe('releasing a number (A-09)', () => {
     name: 'Alba Serrano Méndez',
     masked_email: 'a***z@uprm.example.edu',
     claimed_at: '2026-11-04T14:42:00Z',
+    releasable: true,
   }
   const claims = (number: string) => `/api/staff/claims?${new URLSearchParams({ number })}`
 
@@ -278,6 +281,16 @@ describe('releasing a number (A-09)', () => {
     await waitFor(() => expect(screen.getByLabelText(r.number)).toHaveValue(''))
     expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([['DELETE', undefined]])
     expect(screen.queryByRole('heading', { name: r.claimedTitle })).toBeNull()
+  })
+
+  it('shows a revoked or expired claim with no release', async () => {
+    window.history.pushState(null, '', releasePath('AX7K2P'))
+    fakeApi({ '/api/staff/me': () => json(lorena), [claims('AX7K2P')]: () => json({ claim: { ...claim, releasable: false } }) })
+    render(<StaffApp />)
+
+    expect(await screen.findByRole('heading', { name: r.claimedTitle })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: r.confirm })).toBeNull()
+    expect(screen.queryByText(r.keepsTitle)).toBeNull()
   })
 
   it('says when a number is not claimed, and Buscar otro número starts over', async () => {

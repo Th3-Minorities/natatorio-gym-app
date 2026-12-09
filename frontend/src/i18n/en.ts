@@ -828,7 +828,7 @@ export const en: Messages = {
     back: '← Back to Accounts',
     intro:
       'Use this if someone claimed a number from the wrong account. Once released, the right person can claim it.',
-    number: 'Authorization Number · 6 characters',
+    number: 'Authorization Number',
     find: 'Find number',
     finding: 'Finding…',
     hint: 'It can contain letters and numbers.',

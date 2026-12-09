@@ -132,16 +132,8 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
     if (error instanceof ApiError && error.status === 409) reload()
   }
 
-  // "Dar acceso manual" sits in the page heading (107:1560), so it acts on the one account the search found.
-  const only = load?.status === 'ready' && load.accounts.length === 1 ? load.accounts[0] : null
-  const grantButton = (
-    <Button aria-disabled={!only || !online || undefined} onClick={() => only && online && setDialog({ kind: 'grant', account: only })}>
-      {t.grant}
-    </Button>
-  )
-
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description} action={grantButton}>
+    <DashboardShell {...shellProps} title={t.title} description={t.description}>
       {notice}
       {dialog?.kind === 'grant' && (
         <GrantDialog account={dialog.account} onClose={() => setDialog(null)} onDone={afterGrant} onError={dialogError} />
@@ -213,6 +205,15 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
               <p className="accounts-photo__text">{t.photoPendingText}</p>
             </div>
           )}
+          {/* In each account's block, not the page heading of 107:1560, so it is clear whose access it is (team, 2026-12-09). */}
+          <Button
+            className="accounts-grant"
+            aria-label={`${t.grant}, ${label}`}
+            aria-disabled={!online || undefined}
+            onClick={() => online && setDialog({ kind: 'grant', account })}
+          >
+            {t.grant}
+          </Button>
         </div>
         {granted?.id === account.id && granted.key === key && (
           <div className="accounts-card accounts-granted" role="status" aria-labelledby={`${titleId}-granted`}>

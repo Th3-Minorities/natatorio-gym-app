@@ -904,7 +904,7 @@ export const es = {
     back: '← Volver a Cuentas',
     intro:
       'Usa esta opción si alguien reclamó un número desde la cuenta equivocada. Al liberarlo, queda disponible para que lo reclame la persona correcta.',
-    number: 'Número de autorización · 6 caracteres',
+    number: 'Número de autorización',
     find: 'Buscar número',
     finding: 'Buscando…',
     hint: 'Puede contener letras y números.',

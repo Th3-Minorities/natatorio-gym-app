@@ -37,6 +37,10 @@
   line-height: 21px;
 }
 
+.accounts-grant {
+  align-self: flex-start;
+}
+
 .accounts-photo {
   display: flex;
   flex-wrap: wrap;
