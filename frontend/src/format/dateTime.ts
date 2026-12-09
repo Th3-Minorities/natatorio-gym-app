@@ -41,6 +41,16 @@ export function formatDate(value: DateInput, locale: Locale): string {
   return format(value, locale, { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
+/** "05 nov" or "Nov 05", as A-13's table draws it (Figma 115:2088). */
+export function formatDayMonth(value: DateInput, locale: Locale): string {
+  // es-PR writes "05-nov"; the parts give the drawn "05 nov".
+  return new Intl.DateTimeFormat(INTL_LOCALE[locale], { day: '2-digit', month: 'short', timeZone: TIME_ZONE })
+    .formatToParts(toDate(value))
+    .filter((part) => part.type === 'day' || part.type === 'month')
+    .map((part) => part.value)
+    .join(' ')
+}
+
 /** "9:28 a. m." or "9:28 AM". */
 export function formatTime(value: DateInput, locale: Locale, seconds = false): string {
   return format(value, locale, { hour: 'numeric', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}), hour12: true })
@@ -68,6 +78,7 @@ export function useDateFormat() {
   const locale = useLocale()
   return {
     date: (value: DateInput) => formatDate(value, locale),
+    dayMonth: (value: DateInput) => formatDayMonth(value, locale),
     time: (value: DateInput, seconds = false) => formatTime(value, locale, seconds),
     dateTime: (value: DateInput, now?: Date) => formatDateTime(value, locale, now),
     day: (value: DateInput, now?: Date) => formatDay(value, locale, now),

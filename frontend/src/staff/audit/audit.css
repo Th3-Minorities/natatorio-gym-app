@@ -1,0 +1,151 @@
+/* A-13 "Registro de auditoría", Figma 115:2088. The chip comes from staffTeam.css. */
+
+/* Desde, Hasta, Acción and Cuenta del staff: 204, 204, 320 and 344 pixels; they wrap on a narrow window. */
+.audit-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--spacing-16);
+}
+
+@media (min-width: 1200px) {
+  .audit-filters {
+    grid-template-columns: 204fr 204fr 320fr 344fr;
+  }
+}
+
+.audit-results {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-16);
+}
+
+.audit-results__count,
+.audit-footnote {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+/* The table and the selected entry's detail share one card. */
+.audit-box {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.audit-scroll {
+  overflow-x: auto;
+}
+
+.audit-table,
+.audit-detail__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 21px;
+  text-align: left;
+}
+
+/* Figma's columns: 154, 166, 154, 210, 140 and 264 pixels. */
+.audit-table {
+  min-width: 1088px;
+}
+
+.audit-table th,
+.audit-detail__table th {
+  height: 52px;
+  padding: 0 var(--spacing-8);
+  color: var(--muted-foreground);
+  font-weight: var(--weight-medium);
+}
+
+.audit-table td,
+.audit-detail__table td {
+  height: 58px;
+  padding: 0 var(--spacing-8);
+  color: var(--foreground);
+  vertical-align: middle;
+}
+
+.audit-table th:first-child,
+.audit-table td:first-child,
+.audit-detail__table th:first-child,
+.audit-detail__table td:first-child {
+  padding-left: var(--spacing-16);
+}
+
+.audit-row--selected {
+  background: var(--background);
+}
+
+/* The date is the button that selects the row; at least 24 x 24 pixels (WCAG 2.5.8). */
+.audit-row__select {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.audit-row__date--latest {
+  font-weight: 600;
+}
+
+.audit-row__latest {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: normal;
+}
+
+.audit-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  padding: var(--spacing-20);
+  border-top: 1px solid var(--border);
+}
+
+.audit-detail__title,
+.audit-detail__who,
+.audit-detail__what,
+.audit-detail__reason,
+.audit-detail__where {
+  margin: 0;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.audit-detail__title {
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.audit-detail__who,
+.audit-detail__where {
+  color: var(--muted-foreground);
+}
+
+.audit-detail__what {
+  color: var(--foreground);
+  font-weight: var(--weight-medium);
+}
+
+.audit-detail__table td {
+  height: 52px;
+  overflow-wrap: anywhere;
+}
+
+.audit-export__button {
+  width: 216px;
+}

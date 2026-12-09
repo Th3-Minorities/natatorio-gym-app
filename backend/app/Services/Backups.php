@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\ApiException;
 use App\Models\StaffAccount;
+use App\Support\SafeCsv;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -292,12 +293,9 @@ class Backups
 
         $out = fopen($partial, 'wb');
         try {
-            fputcsv($out, Schema::getColumnListing('audit_log_entries'), escape: '');
+            SafeCsv::put($out, Schema::getColumnListing('audit_log_entries'));
             foreach (DB::table('audit_log_entries')->where('occurred_at', '>', $copyTime->toIso8601String())->orderBy('id')->cursor() as $row) {
-                fputcsv($out, array_map(
-                    fn ($cell) => is_string($cell) && preg_match('/^[=+\-@\t\r]/', $cell) ? "'{$cell}" : $cell,
-                    (array) $row,
-                ), escape: '');
+                SafeCsv::put($out, (array) $row);
             }
         } finally {
             fclose($out);

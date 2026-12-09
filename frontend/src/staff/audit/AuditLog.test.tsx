@@ -1,0 +1,262 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { es } from '../../i18n/es'
+import { StaffApp } from '../StaffApp'
+import { STAFF_AUDIT_PATH, STAFF_PATH } from '../staffPath'
+import { fakeApi, goOffline, goOnline, json, lorena, offline } from '../team/fakeTeamApi'
+
+// A-13 "Registro de auditoría" (Figma 115:2088 and the states in section 170:2222, #69).
+
+const t = es.auditLog
+const LOG = '/api/staff/audit-log'
+const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:131.0) Gecko/20100101 Firefox/131.0'
+
+const lookupAlert = {
+  id: 4, occurred_at: '2026-11-05T14:12:00.000000Z', account: null, action: 'registration_lookup_slow_mode', subject: null,
+  ip_address: null, user_agent: null, before_values: null, after_values: { failure_count: 50 }, reason: null,
+}
+const edit = {
+  id: 3, occurred_at: '2026-11-05T13:42:00.000000Z', account: { name: 'Lorena Ortiz', email: 'lorena.ortiz@example.edu' },
+  action: 'roster.update', subject: { name: 'Mariela Torres Rivera', student_number: '802287614' }, ip_address: '192.0.2.24',
+  user_agent: CHROME, before_values: { sport: 'Baloncesto femenino' }, after_values: { sport: 'Voleibol femenino' }, reason: null,
+}
+const signIn = {
+  id: 2, occurred_at: '2026-11-03T12:05:00.000000Z', account: { name: 'Lorena Ortiz', email: 'lorena.ortiz@example.edu' },
+  action: 'staff.sign_in', subject: { name: 'Lorena Ortiz', email: 'lorena.ortiz@example.edu' }, ip_address: '198.51.100.18',
+  user_agent: FIREFOX, before_values: null, after_values: null, reason: null,
+}
+
+function page(changes: object = {}) {
+  return {
+    total: 3,
+    entries: [lookupAlert, edit, signIn],
+    accounts: [{ id: 1, name: 'Lorena Ortiz' }],
+    actions: ['registration_lookup_slow_mode', 'roster.update', 'staff.sign_in'],
+    ...changes,
+  }
+}
+
+let saved: string[] = []
+
+beforeEach(() => {
+  window.history.pushState(null, '', STAFF_AUDIT_PATH)
+  saved = []
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:audit'), revokeObjectURL: vi.fn() }))
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    saved.push(this.download)
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  goOnline()
+  window.history.pushState(null, '', '/')
+})
+
+async function openScreen(routes: Parameters<typeof fakeApi>[0] = {}) {
+  const fetchMock = fakeApi({ '/api/staff/me': () => json(lorena), [LOG]: () => json(page()), ...routes })
+  render(<StaffApp />)
+  await screen.findByRole('heading', { level: 1, name: t.title })
+  return fetchMock
+}
+
+describe('the audit log screen', () => {
+  it('opens from "Registro de auditoría" in the menu', async () => {
+    window.history.pushState(null, '', STAFF_PATH)
+    fakeApi({ '/api/staff/me': () => json(lorena), [LOG]: () => json(page()) })
+    render(<StaffApp />)
+
+    fireEvent.click(await screen.findByRole('link', { name: es.dashboard.adminItems.auditLog }))
+
+    expect(window.location.pathname).toBe(STAFF_AUDIT_PATH)
+    expect(await screen.findByRole('heading', { level: 1, name: t.title })).toBeInTheDocument()
+  })
+
+  it('a Staff account at the address does not get the screen', async () => {
+    fakeApi({ '/api/staff/me': () => json({ ...lorena, role: 'staff' }) })
+    render(<StaffApp />)
+
+    await screen.findByText(es.dashboard.staffItems.activeSessions)
+    expect(screen.queryByRole('heading', { level: 1, name: t.title })).not.toBeInTheDocument()
+    expect(screen.queryByText(es.dashboard.adminItems.auditLog)).not.toBeInTheDocument()
+  })
+
+  it('lists each entry newest first with who, what, where and the device', async () => {
+    await openScreen()
+
+    expect(await screen.findByText(t.count(3))).toBeInTheDocument()
+    expect(screen.getByText(t.readOnly)).toBeInTheDocument()
+    const rows = within(screen.getByRole('table', { name: t.title })).getAllByRole('row')
+    expect(rows).toHaveLength(4)
+    expect(within(rows[1]).getByText('05 nov · 10:12 a. m.')).toBeInTheDocument()
+    expect(within(rows[1]).getByText(t.latest)).toBeInTheDocument()
+    expect(within(rows[1]).getByText(t.system)).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Alerta de búsqueda')).toBeInTheDocument()
+    expect(within(rows[1]).getByText(t.notApplicable)).toBeInTheDocument()
+    expect(within(rows[1]).getByText(t.systemService)).toBeInTheDocument()
+    expect(within(rows[2]).getByText('Editar atleta')).toBeInTheDocument()
+    expect(within(rows[2]).getByText('Mariela Torres Rivera')).toBeInTheDocument()
+    expect(within(rows[2]).getByText('192.0.2.24')).toBeInTheDocument()
+    expect(within(rows[2]).getByText('Chrome · Windows')).toBeInTheDocument()
+    // Every action the app records has a readable name.
+    expect(within(rows[3]).getByText('Inicio de sesión')).toBeInTheDocument()
+    expect(within(rows[3]).getByText('Firefox · Windows')).toBeInTheDocument()
+    expect(screen.getByText(t.footnote)).toBeInTheDocument()
+  })
+
+  it('shows the selected entry with its values before and after', async () => {
+    await openScreen()
+
+    fireEvent.click(await screen.findByRole('button', { name: '05 nov · 9:42 a. m.' }))
+
+    const detail = screen.getByRole('region', { name: t.detailTitle })
+    expect(within(detail).getByText('5 nov 2026, 9:42 a. m. · Lorena Ortiz · lorena.ortiz@example.edu')).toBeInTheDocument()
+    expect(within(detail).getByText('Editar atleta · Mariela Torres Rivera · Núm. estudiante: 802287614')).toBeInTheDocument()
+    const change = within(detail).getAllByRole('row')[1]
+    expect(within(change).getByText('Deporte')).toBeInTheDocument()
+    expect(within(change).getByText('Baloncesto femenino')).toBeInTheDocument()
+    expect(within(change).getByText('Voleibol femenino')).toBeInTheDocument()
+    expect(within(detail).getByText('Dirección IP: 192.0.2.24 · Dispositivo: Windows · Navegador: Chrome 130')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '05 nov · 9:42 a. m.' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('names every action in the list, the detail and the action filter, and shows an unknown code as it is', async () => {
+    const unknown = { ...signIn, id: 1, action: 'future.thing' }
+    await openScreen({
+      [LOG]: () => json(page({ total: 2, entries: [signIn, unknown], actions: ['future.thing', 'staff.sign_in', 'backup.restore_failed'] })),
+    })
+    await screen.findByText(t.count(2))
+
+    const options = within(screen.getByLabelText(t.action)).getAllByRole('option').map((option) => option.textContent)
+    expect(options).toEqual([t.allActions, t.rosterChanges, 'future.thing', 'Inicio de sesión', 'Restauración fallida'])
+    const detail = screen.getByRole('region', { name: t.detailTitle })
+    expect(within(detail).getByText(/^Inicio de sesión/)).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { pressed: false })[0])
+    expect(within(detail).getByText(/^future\.thing/)).toBeInTheDocument()
+  })
+
+  it('shows the reason of an entry in its detail only when it has one', async () => {
+    const withReason = { ...edit, id: 5, action: 'staff.deactivate', reason: 'Cuenta sin uso por un año' }
+    await openScreen({ [LOG]: () => json(page({ total: 2, entries: [withReason, signIn] })) })
+    await screen.findByText(t.count(2))
+
+    const detail = screen.getByRole('region', { name: t.detailTitle })
+    expect(within(detail).getByText(`${t.reason}: Cuenta sin uso por un año`)).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { pressed: false })[0])
+    expect(within(detail).queryByText(new RegExp(`^${t.reason}:`))).not.toBeInTheDocument()
+  })
+
+  it('asks the server again with each filter', async () => {
+    const fetchMock = await openScreen({
+      [`${LOG}?action=roster.update`]: () => json(page({ total: 1, entries: [edit] })),
+      [`${LOG}?action=roster.update&account=system`]: () => json(page({ total: 0, entries: [] })),
+      [`${LOG}?from=2026-11-01&action=roster.update&account=system`]: () => json(page({ total: 0, entries: [] })),
+    })
+    await screen.findByText(t.count(3))
+
+    fireEvent.change(screen.getByLabelText(t.action), { target: { value: 'roster.update' } })
+    expect(await screen.findByText(t.count(1))).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(t.account), { target: { value: 'system' } })
+    expect(await screen.findByText(t.emptyTitle)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(t.from), { target: { value: '2026-11-01' } })
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`${LOG}?from=2026-11-01&action=roster.update&account=system`, expect.anything()))
+    expect(screen.getByLabelText(t.to)).toHaveAttribute('min', '2026-11-01')
+  })
+
+  it('offers every roster change right after all actions and asks the server for the group', async () => {
+    const fetchMock = await openScreen({ [`${LOG}?action=roster`]: () => json(page({ total: 1, entries: [edit] })) })
+    await screen.findByText(t.count(3))
+
+    const options = within(screen.getByLabelText(t.action)).getAllByRole('option')
+    expect(options.slice(0, 2).map((option) => option.textContent)).toEqual([t.allActions, t.rosterChanges])
+    fireEvent.change(screen.getByLabelText(t.action), { target: { value: 'roster' } })
+
+    expect(await screen.findByText(t.count(1))).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(`${LOG}?action=roster`, expect.anything())
+  })
+
+  it('sends nothing while the range ends before it starts, and keeps Export off', async () => {
+    const fetchMock = await openScreen({ [`${LOG}?from=2026-11-10`]: () => json(page({ total: 1, entries: [edit] })) })
+    await screen.findByText(t.count(3))
+    fireEvent.change(screen.getByLabelText(t.from), { target: { value: '2026-11-10' } })
+    await screen.findByText(t.count(1))
+    const calls = fetchMock.mock.calls.length
+
+    fireEvent.change(screen.getByLabelText(t.to), { target: { value: '2026-11-05' } })
+
+    expect(fetchMock).toHaveBeenCalledTimes(calls)
+    expect(screen.getByText(t.count(1))).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t.export })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('says when no entry matches and clears the filters', async () => {
+    await openScreen({ [`${LOG}?account=system`]: () => json(page({ total: 0, entries: [] })) })
+    await screen.findByText(t.count(3))
+
+    fireEvent.change(screen.getByLabelText(t.account), { target: { value: 'system' } })
+
+    expect(await screen.findByText(t.emptyText)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t.export })).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(screen.getByRole('button', { name: t.clearFilters }))
+    expect(await screen.findByText(t.count(3))).toBeInTheDocument()
+    expect(screen.getByLabelText(t.account)).toHaveValue('')
+  })
+
+  it('says it is loading and keeps Export off until entries arrive', async () => {
+    fakeApi({ '/api/staff/me': () => json(lorena), [LOG]: () => new Promise(() => {}) })
+    render(<StaffApp />)
+
+    expect(await screen.findByText(t.loadingLead)).toBeInTheDocument()
+    expect(screen.getByText(t.loadingText)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t.export })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('says the log could not load and tries again with the same filters', async () => {
+    let calls = 0
+    await openScreen({ [LOG]: () => (calls++ === 0 ? json({ error: { code: 'server_error' } }, 500) : json(page())) })
+
+    expect(await screen.findByText(t.errorText)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: es.states.retry }))
+
+    expect(await screen.findByText(t.count(3))).toBeInTheDocument()
+  })
+
+  it('says there is no connection and keeps Retry off while offline', async () => {
+    goOffline()
+    await openScreen({ [LOG]: offline })
+
+    expect(await screen.findByText(es.states.offlineLead)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: es.states.retry })).toBeDisabled()
+  })
+
+  it('exports the filtered entries as a CSV file', async () => {
+    const fetchMock = await openScreen({
+      [`${LOG}?action=roster.update`]: () => json(page({ total: 1, entries: [edit] })),
+      [`${LOG}/export?action=roster.update`]: () =>
+        new Response('id,occurred_at', { headers: { 'Content-Disposition': 'attachment; filename=audit-log-2026-11-08.csv' } }),
+    })
+    fireEvent.change(await screen.findByLabelText(t.action), { target: { value: 'roster.update' } })
+    await screen.findByText(t.count(1))
+
+    fireEvent.click(screen.getByRole('button', { name: t.export }))
+    const dialog = await screen.findByRole('dialog', { name: t.exportTitle })
+    expect(within(dialog).getByText(t.exportText(1))).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: t.downloadCsv }))
+
+    await waitFor(() => expect(saved).toEqual(['audit-log-2026-11-08.csv']))
+    expect(fetchMock).toHaveBeenCalledWith(`${LOG}/export?action=roster.update`, expect.anything())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows text saved in an entry as plain text', async () => {
+    const script = '<script>alert(1)</script>'
+    await openScreen({ [LOG]: () => json(page({ total: 1, entries: [{ ...edit, subject: { name: script }, after_values: { sport: script } }] })) })
+
+    expect(await screen.findAllByText(script)).toHaveLength(2)
+    expect(document.querySelector('script')).toBeNull()
+  })
+})
