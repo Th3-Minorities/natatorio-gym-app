@@ -39,8 +39,9 @@ class UserAccessController extends Controller
     }
 
     /**
-     * "Revocar" (107:1791): the Gym ID stops at once and an open visit stays open until it ends (G-22). The row and
-     * its number stay; only an active authorization of a term that has not ended can be revoked.
+     * "Revocar" (107:1791): the Gym ID stops at once and an open visit stays open until it ends (team decision 2026-12-09,
+     * recorded as E-206). The row and its number stay; only an active, non-athlete authorization of a term that has
+     * not ended can be revoked: athletes leave through the roster (A-05), which can be undone.
      */
     public function revoke(Request $request, int $authorization, AuditLog $log): JsonResponse
     {
@@ -49,11 +50,12 @@ class UserAccessController extends Controller
         $user = DB::transaction(function () use ($authorization, $input, $log) {
             $row = Authorization::query()->whereKey($authorization)->lockForUpdate()->first()
                 ?? throw new ApiException('not_found', 404);
-            if ($row->status !== 'active' || $row->academicTerm->ends_on->lt(today())) {
+            if ($row->type === 'athlete' || $row->status !== 'active' || $row->academicTerm->ends_on->lt(today())) {
                 throw new ApiException('conflict', 409);
             }
+            $before = ['status' => 'active', 'reason' => $row->reason];
             $row->forceFill(['status' => 'revoked', 'reason' => $input['reason']])->save();
-            $log->record('authorization.revoke', $row, ['status' => 'active'], ['status' => 'revoked'], $input['reason']);
+            $log->record('authorization.revoke', $row, $before, ['status' => 'revoked', 'reason' => $input['reason']], $input['reason']);
 
             return $row->user;
         });
@@ -91,6 +93,7 @@ class UserAccessController extends Controller
                 'origin' => StaffPeople::type($authorization->type, CheckIns::memberGroup($authorization)),
                 // Vencida: active in a term that has ended (107:1560).
                 'status' => $authorization->status === 'revoked' ? 'revoked' : ($ended ? 'expired' : 'active'),
+                'revocable' => $authorization->status === 'active' && ! $ended && $authorization->type !== 'athlete',
             ];
         });
 

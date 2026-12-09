@@ -23,6 +23,7 @@ export type AccountAuthorization = {
   ends_on: string
   origin: 'student' | 'employee' | 'athlete' | 'manual'
   status: 'active' | 'expired' | 'revoked'
+  revocable: boolean
 }
 
 export type Account = {
@@ -184,12 +185,12 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
             </div>
           )}
         </div>
-        <h3 className="accounts-subtitle">{t.authorizationsTitle}</h3>
+        <h3 className="accounts-subtitle" id={`${titleId}-authorizations`}>{t.authorizationsTitle}</h3>
         {account.authorizations.length > 0 && (
           // Scrolls sideways on a narrow window; tabIndex lets the keyboard scroll it too (WCAG 2.1.1).
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           <div className="team-table" role="region" aria-label={`${t.authorizationsTitle}, ${label}`} tabIndex={0}>
-            <table className="accounts-table" aria-label={`${t.authorizationsTitle}, ${label}`}>
+            <table className="accounts-table" aria-labelledby={`${titleId}-authorizations`}>
               <thead>
                 <tr>
                   <th scope="col">{t.columns.term}</th>
@@ -210,7 +211,7 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
                     {/* Noon in Puerto Rico, so the date never moves a day. */}
                     <td>{dates.date(`${row.ends_on}T12:00:00-04:00`)}</td>
                     <td>
-                      {row.status === 'active' ? (
+                      {row.revocable ? (
                         <Button
                           variant="secondary"
                           className="accounts-revoke"

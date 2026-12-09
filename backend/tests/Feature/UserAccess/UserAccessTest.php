@@ -77,6 +77,9 @@ class UserAccessTest extends TestCase
                 ->assertJsonPath('accounts.0.authorizations.0.status', 'active')
                 ->assertJsonPath('accounts.0.authorizations.0.origin', 'student')
                 ->assertJsonPath('accounts.0.authorizations.0.ends_on', '2026-12-18')
+                ->assertJsonPath('accounts.0.authorizations.0.revocable', true)
+                ->assertJsonPath('accounts.0.authorizations.1.revocable', false)
+                ->assertJsonPath('accounts.0.authorizations.2.revocable', false)
                 ->assertJsonPath('accounts.0.authorizations.1.status', 'expired')
                 ->assertJsonPath('accounts.0.authorizations.2.status', 'revoked')
                 ->assertJsonPath('accounts.0.authorizations.2.origin', 'manual');
@@ -89,6 +92,14 @@ class UserAccessTest extends TestCase
 
         $this->asAdmin('GET', '/api/staff/users?search=Mariela')->assertOk()->assertJsonCount(0, 'accounts');
         $this->asAdmin('GET', '/api/staff/users?search=%25')->assertOk()->assertJsonCount(0, 'accounts');
+    }
+
+    public function test_like_wildcards_and_backslashes_are_searched_as_plain_text(): void
+    {
+        foreach (['%', '_', '\\', 'mariela_torres', 'mariela\\'] as $search) {
+            $this->asAdmin('GET', '/api/staff/users?'.http_build_query(['search' => $search]))->assertOk()
+                ->assertJsonCount(0, 'accounts');
+        }
     }
 
     public function test_the_search_must_be_a_short_string(): void
@@ -115,6 +126,7 @@ class UserAccessTest extends TestCase
     public function test_revoking_keeps_the_row_stores_the_reason_and_logs_it(): void
     {
         $authorization = $this->authorization();
+        $authorization->forceFill(['reason' => 'Granted earlier at the front desk.'])->save();
         $session = FacilitySession::factory()->create(['user_id' => $this->user->id, 'authorization_id' => $authorization->id]);
 
         $this->revoke($authorization)->assertOk()->assertJsonPath('account.authorizations.0.status', 'revoked');
@@ -122,13 +134,14 @@ class UserAccessTest extends TestCase
         $this->assertSame('revoked', $authorization->fresh()->status);
         $this->assertSame(self::REASON, $authorization->fresh()->reason);
         $this->assertNull($this->user->currentAuthorization());
-        // G-22: the open visit counts until it ends.
+        // Team decision 2026-12-09 (E-206): the open visit counts until it ends.
         $this->assertSame('active', $session->fresh()->status);
         $entry = AuditLogEntry::query()->where('action', 'authorization.revoke')->sole();
         $this->assertSame($this->admin->id, $entry->staff_account_id);
         $this->assertSame($authorization->id, $entry->subject_id);
         $this->assertSame(self::REASON, $entry->reason);
-        $this->assertSame(['status' => 'active'], $entry->before_values);
+        $this->assertEquals(['status' => 'active', 'reason' => 'Granted earlier at the front desk.'], $entry->before_values);
+        $this->assertEquals(['status' => 'revoked', 'reason' => self::REASON], $entry->after_values);
     }
 
     public function test_a_reason_shorter_than_10_characters_is_refused(): void
@@ -154,6 +167,19 @@ class UserAccessTest extends TestCase
         $this->assertTrue(Schema::hasTable('authorizations'));
         $this->assertSame($reason, $authorization->fresh()->reason);
         $this->assertSame($reason, AuditLogEntry::query()->where('action', 'authorization.revoke')->sole()->reason);
+    }
+
+    public function test_an_athlete_authorization_is_not_revoked_here(): void
+    {
+        $athlete = Authorization::factory()->athlete()->create(['user_id' => $this->user->id, 'academic_term_id' => $this->term->id]);
+
+        $this->revoke($athlete)->assertConflict()->assertJsonPath('error.code', 'conflict');
+
+        $this->assertSame('active', $athlete->fresh()->status);
+        $this->assertNull($athlete->fresh()->reason);
+        $this->assertSame(0, AuditLogEntry::query()->count());
+        $this->asAdmin('GET', '/api/staff/users?search=Mariela')->assertOk()
+            ->assertJsonPath('accounts.0.authorizations.0.revocable', false);
     }
 
     public function test_revoked_or_ended_authorizations_cannot_be_revoked(): void

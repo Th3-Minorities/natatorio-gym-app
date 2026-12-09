@@ -8,8 +8,8 @@ import { apiError, callsTo, fakeApi, json, lorena } from '../team/fakeTeamApi'
 // A-08 "Cuentas" (Figma 107:1560, 107:1791, 107:1813, 107:1863, 107:1851, 107:1897, #27).
 
 const t = es.userAccounts
-const current = { id: 11, term: 'Agosto - diciembre 2026', ends_on: '2026-12-18', origin: 'student', status: 'active' }
-const ended = { id: 10, term: 'Enero - mayo 2026', ends_on: '2026-05-22', origin: 'manual', status: 'expired' }
+const current = { id: 11, term: 'Agosto - diciembre 2026', ends_on: '2026-12-18', origin: 'student', status: 'active', revocable: true }
+const ended = { id: 10, term: 'Enero - mayo 2026', ends_on: '2026-05-22', origin: 'manual', status: 'expired', revocable: false }
 const mariela = {
   id: 5,
   name: 'Mariela Torres Rivera',
@@ -61,6 +61,7 @@ describe('A-08 accounts', () => {
     expect(within(rows[1]).getByText('18 dic 2026')).toBeInTheDocument()
     expect(within(rows[2]).getByText(t.status.expired)).toBeInTheDocument()
     expect(within(rows[2]).getByText(t.noActions)).toBeInTheDocument()
+    expect(screen.getByRole('table')).toHaveAccessibleName(t.authorizationsTitle)
     const remove = screen.getByRole('button', { name: `${t.deleteAccount}, ${mariela.name}` })
     expect(remove).toHaveAttribute('aria-disabled', 'true')
     expect(remove).toHaveAccessibleDescription(t.deleteBlockedText)
@@ -106,6 +107,17 @@ describe('revoking an authorization', () => {
     ])
     expect(screen.getByText(t.status.revoked)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: `${t.deleteAccount}, ${mariela.name}` })).not.toHaveAttribute('aria-disabled')
+  })
+})
+
+describe('an athlete authorization', () => {
+  it('shows no revoke button, as the roster removes athletes', async () => {
+    const athlete = { ...current, origin: 'athlete', revocable: false }
+    await find('Mariela', { [search('Mariela')]: () => json({ accounts: [{ ...mariela, authorizations: [athlete] }] }) })
+
+    await screen.findByRole('heading', { name: mariela.name })
+    expect(screen.queryByRole('button', { name: `${t.revoke}, ${athlete.term}` })).toBeNull()
+    expect(within(screen.getByRole('table')).getByText(t.noActions)).toBeInTheDocument()
   })
 })
 
