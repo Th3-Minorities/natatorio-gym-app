@@ -73,7 +73,7 @@ code_setup() {
 }
 
 health() {
-    curl -fsS "http://127.0.0.1:$APP_PORT/api/health" | grep -q '"status":"ok"' || die "/api/health did not answer ok on port $APP_PORT"
+    grep -q '"status":"ok"' <<<"$(curl -fsS "http://127.0.0.1:$APP_PORT/api/health" || true)" || die "/api/health did not answer ok on port $APP_PORT"
     echo "App is up: http://127.0.0.1:$APP_PORT/api/health answers ok."
 }
 
