@@ -578,6 +578,16 @@ describe('U-03 and U-05', () => {
 })
 
 describe('User destinations', () => {
+  it('sends the bare address to the welcome screen without a history entry', () => {
+    window.history.replaceState({}, '', '/')
+    const historyLength = window.history.length
+    render(<UserEntry><p>Health page</p></UserEntry>)
+    expect(window.location.pathname).toBe('/welcome')
+    expect(window.history.length).toBe(historyLength)
+    expect(screen.getByRole('heading', { name: 'Bienvenido' })).toBeInTheDocument()
+    expect(screen.queryByText('Health page')).toBeNull()
+  })
+
   it('opens the welcome screen collapsed, then expands it with the Figma copy and its links', () => {
     window.history.replaceState({}, '', '/welcome')
     render(<UserEntry><p>Health page</p></UserEntry>)
