@@ -455,7 +455,7 @@ describe('U-03 and U-05', () => {
     open('/account')
     expect(await screen.findByText('Sin autorización activa')).toBeInTheDocument()
     expect(screen.queryByText(/^(Miembro|Atleta|Acceso manual)$/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Contacto de emergencia|Mis visitas/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Mis visitas/ })).not.toBeInTheDocument()
   })
 
   it.each([['paid', 'Miembro'], ['athlete', 'Atleta'], ['manual', 'Acceso manual']])('shows the confirmed %s account type and cached access offline', async (type, label) => {

@@ -151,8 +151,7 @@ class PaidRegistrationController extends Controller
             ],
             'waiver_accepted' => ['required', 'accepted'],
             'waiver_version' => ['required', 'string', Rule::in([config('registration.waiver.version')])],
-            'emergency_contact_name' => ['required', 'string', 'max:255'],
-            'emergency_contact_phone' => ['required', 'string', 'max:30', 'regex:/^\+?[0-9() .-]{7,30}$/', 'regex:/[0-9].*[0-9].*[0-9].*[0-9].*[0-9].*[0-9].*[0-9]/'],
+            ...WaiverAcceptance::CONTACT_RULES,
             'locale' => ['required', Rule::in(['es', 'en'])],
         ]);
         if (! config('registration.waiver.'.$input['locale'])) {

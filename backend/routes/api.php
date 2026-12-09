@@ -6,6 +6,7 @@ use App\Http\Controllers\AthleteRegistrationController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\CheckOutController;
+use App\Http\Controllers\EmergencyContactController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\OccupancyController;
 use App\Http\Controllers\PaidRegistrationController;
@@ -136,6 +137,8 @@ Route::prefix('user')->group(function () {
         Route::post('/sign-out', [UserSessionController::class, 'signOut']);
         Route::patch('/locale', [UserAccountController::class, 'locale']);
         Route::delete('/account', [UserAccountController::class, 'delete']);
+        Route::get('/emergency-contact', [EmergencyContactController::class, 'show']);
+        Route::put('/emergency-contact', [EmergencyContactController::class, 'update']);
         Route::get('/check-in', [CheckInController::class, 'show']);
         Route::post('/check-in', [CheckInController::class, 'store'])
             ->name('user.check-in')->middleware('throttle:user.check-in');
