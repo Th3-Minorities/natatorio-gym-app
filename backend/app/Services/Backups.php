@@ -257,7 +257,7 @@ class Backups
             Cache::flush();
             // Also before migrate, so a failed migration never gives back access that was taken away after the copy.
             // All or none, so the emails saved in state.json always match what was changed.
-            $staff = $this->redoStaffChanges($name, $staffChanges);
+            $staff = DB::transaction(fn () => $this->redoStaffChanges($name, $staffChanges));
             // The copy may come from before a migration that has run since.
             if (Artisan::call('migrate', ['--force' => true]) !== 0) {
                 throw new RuntimeException('The migrations failed after the restore: '.Artisan::output());
@@ -365,7 +365,7 @@ class Backups
                 $account->forceFill(['deactivated_at' => $at])->save();
                 $log->recordSystem('staff.deactivate', $account, ['status' => $before], ['status' => $account->status()], $reason);
                 $done['staff_deactivated'][] = $account->email;
-            } elseif (false) {
+            } elseif ($account->deactivated_at->lt(Carbon::parse($at))) {
                 $account->forceFill(['deactivated_at' => $at])->save();
             }
         }
