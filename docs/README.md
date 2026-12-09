@@ -52,6 +52,10 @@ All documents are in the `docs` folder.
 | The saved test results and screenshots | [Test evidence](testing/evidence/summary.md) |
 | The manual accessibility checks of each screen | [Accessibility checklist](accessibility-checklist.md) |
 | The security scans, attacks and package audits, and what they found | [Security testing](testing/security.md) |
+| How to use the app, for members and athletes | User manual: [Español](manuals/user.es.md), [English](manuals/user.en.md) |
+| How the front desk uses the dashboard, and the paper log | Staff manual: [Español](manuals/staff.es.md), [English](manuals/staff.en.md) |
+| How the Department's secretaries run the system | Gym Administrator manual: [Español](manuals/admin.es.md), [English](manuals/admin.en.md) |
+| How the code is organized and how to change it | Developer manual: [Español](manuals/developer.es.md), [English](manuals/developer.en.md) |
 
 ### How each part of the app works
 
@@ -79,13 +83,17 @@ The backend (Laravel, in PHP) keeps the data and the rules. The frontend (React)
 |---|---|
 | The addresses the app calls, like `/api/health` | `backend/routes/api.php` |
 | The code that answers each address | `backend/app/Http/Controllers/` |
+| The rules: Check In, sessions, backups, registration, staff accounts, audit log | `backend/app/Services/` |
+| The checks on each route, such as the role and the staff idle time | `backend/app/Http/Middleware/` |
 | The data types, like a user | `backend/app/Models/` |
 | The tables in the database | `backend/database/migrations/`. Fake data for testing is in `factories/` and `seeders/` next to it |
 | Every text of the app in Spanish and English | `frontend/src/i18n/` |
+| The scheduled jobs: closing sessions after 2 hours, backups, deleting expired data | `backend/routes/console.php` |
 | Backend tests | `backend/tests/` |
 | The screens | `frontend/src/` |
 | Frontend tests | Next to each screen in `frontend/src/` (`*.test.tsx`). Browser tests in `frontend/e2e/`, the path tests in `frontend/e2e-paths/`, and the evidence screenshots in `frontend/e2e-evidence/` |
 | The containers: proxy, PHP, database | `docker-compose.yml` and the `docker/` folder |
+| The script that installs and updates the production server | `deploy/install.sh` |
 | The checks GitHub runs on every pull request | `.github/workflows/` |
 | The templates for new issues | `.github/ISSUE_TEMPLATE/` |
 

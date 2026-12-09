@@ -1,0 +1,134 @@
+# Manual del personal de recepción (Staff)
+
+Para quien trabaja en la recepción del Gimnasio de Pesas del RUM. Explica cómo usar el dashboard en la computadora de la recepción y qué hacer si la app no funciona.
+
+[English version](staff.en.md)
+
+## Tu cuenta
+
+Cada persona del equipo tiene su propia cuenta. Un Administrador te invita.
+
+### La primera vez
+
+1. Abre el correo de invitación y toca el enlace.
+2. En **Crear tu contraseña**, escribe una contraseña de al menos 10 caracteres dos veces.
+3. Toca **Crear contraseña**.
+
+Si el enlace ya no funciona, pide a un Administrador que te envíe una invitación nueva.
+
+### Entrar y salir
+
+1. En la computadora de la recepción, abre `https://gimnasiopesas.uprm.edu/staff`.
+2. Escribe tu correo y tu contraseña y toca **Iniciar sesión**.
+3. Al terminar tu turno, toca **Cerrar sesión**, abajo en el menú de la izquierda.
+
+Si pasas 2 horas sin usar el dashboard, la sesión se cierra sola y verás **Sesión vencida**. Inicia sesión otra vez.
+
+Si olvidaste la contraseña, toca **¿Olvidaste tu contraseña?**, escribe tu correo y toca **Enviar enlace**. Abre el enlace del correo, escribe la contraseña nueva dos veces y toca **Guardar contraseña**.
+
+Si ves **Cuenta desactivada**, pide a un Administrador que revise tu acceso.
+
+## El menú
+
+El menú de la izquierda tiene tres pantallas para el personal:
+
+- **Sesiones activas:** quién está dentro ahora. Es la primera pantalla al entrar.
+- **Buscar persona:** para hacer el Check In de alguien que no tiene el teléfono.
+- **Roster de atletas:** la lista de atletas, solo para consultar.
+
+Las opciones de **General** (Horarios, Avisos, Información, Estadísticas) todavía no abren.
+
+## Sesiones activas
+
+Esta pantalla muestra cuántas personas hay dentro y la lista de quienes hicieron Check In. Para cada persona ves el nombre, la hora del Check In, el tiempo dentro y el tipo de autorización.
+
+Para buscar a alguien, escribe su nombre en **Buscar por nombre**.
+
+### Registrar la salida
+
+Hazlo cuando la persona se va.
+
+1. Busca a la persona en la lista.
+2. Haz clic en **Marcar salida**.
+3. Confirma con **Sí, marcar salida**.
+
+Si nadie marca la salida, la sesión se cierra sola 2 horas después del Check In.
+
+### Ver a una persona
+
+Haz clic en el nombre de una persona para abrir **Persona y sesión**. Ahí ves su foto, su número de estudiante si es atleta, si su autorización está activa, el término, cuándo aceptó el relevo, su contacto de emergencia y su sesión.
+
+Desde esa pantalla puedes:
+
+| Botón | Cuándo usarlo |
+|---|---|
+| **Marcar salida** | La persona se va. La visita se guarda |
+| **Terminar antes** | Para corregir una sesión que debió terminar antes. La sesión termina ahora y la visita se guarda con su duración real |
+| **Anular** | Para corregir un Check In equivocado. La sesión no cuenta en la ocupación ni en las visitas |
+| **Marcar foto pendiente** | La foto no corresponde a la persona (ver más abajo) |
+
+Cada botón pide que confirmes. Si ves **La sesión cambió**, otra computadora ya cambió esa sesión: haz clic en **Actualizar datos** antes de seguir. Tu acción no se aplicó.
+
+## Check In asistido
+
+Úsalo cuando una persona autorizada llega sin teléfono.
+
+1. Abre **Buscar persona**.
+2. Escribe el nombre del socio, o el número de estudiante completo si es atleta. Haz clic en **Buscar**.
+3. Si salen varias personas con ese nombre, haz clic en **Seleccionar** junto a la persona que tienes enfrente.
+4. Compara la foto de la cuenta con la persona.
+5. Si es la misma persona, haz clic en **La foto coincide · Continuar** y luego en **Confirmar Check in**.
+6. Si no es la misma persona, haz clic en **La foto no coincide** (ver Foto pendiente).
+
+Para un atleta también puedes abrir **Roster de atletas**, buscar por nombre o número de estudiante y hacer clic en **Check in** en su fila. Te lleva a la misma verificación de foto.
+
+### Cuando no se puede registrar la entrada
+
+| La pantalla dice | Qué significa |
+|---|---|
+| Sin autorización vigente | La cuenta no tiene acceso activo. Envía a la persona a Administración |
+| Falta la foto del término | La app todavía no deja a la persona subir la foto del término. Envía a la persona a Administración. El personal no toma fotos |
+| Foto pendiente de actualizar | La foto está marcada como pendiente |
+| Gimnasio cerrado | No se puede registrar la entrada mientras el gimnasio está cerrado |
+| Horario exclusivo para atletas | Un socio debe esperar al horario general |
+| Ya tiene una sesión activa | La persona ya está dentro. **Ver sesión** abre su sesión |
+
+Si ves **No pudimos confirmar la entrada**, actualiza los datos y revisa si la sesión ya existe antes de intentarlo otra vez.
+
+## Foto pendiente
+
+Marca la foto como pendiente cuando la foto de la cuenta no es de la persona que tienes enfrente.
+
+1. En **Persona y sesión**, haz clic en **Marcar foto pendiente**. En el Check In asistido, haz clic en **La foto no coincide**.
+2. Confirma.
+
+Desde ese momento la persona no puede hacer Check In, ni con su teléfono ni con tu ayuda. La marca no termina la sesión que ya tiene abierta.
+
+La app todavía no deja a la persona subir una foto nueva, ni al personal aprobarla. Esa parte llega en una próxima versión. Mientras tanto, envía a la persona a Administración.
+
+## Si la app no funciona
+
+Primero revisa:
+
+1. Que la computadora tenga internet: abre otra página web.
+2. Que la dirección sea `https://gimnasiopesas.uprm.edu/staff`.
+3. Cierra la pestaña, ábrela otra vez e inicia sesión.
+
+Si la app sigue sin abrir, avisa a un Administrador y usa la hoja de papel.
+
+### La hoja de papel
+
+Mientras la app no funcione, registra cada entrada a mano, como antes de la app:
+
+1. Revisa el acceso a mano: el recibo de pago con el número de autorización si es socio, o la lista de atletas si es atleta.
+2. Anota en la hoja, para cada persona:
+   - el nombre completo,
+   - el número de autorización o el número de estudiante,
+   - la fecha,
+   - la hora de entrada,
+   - la hora de salida.
+3. Guarda las hojas y entrégalas a un Administrador cuando la app vuelva.
+
+Entrega las hojas a un Administrador, que las guarda.
+
+La app puede estar caída hasta una semana sin causar un problema serio. Si pasa más tiempo, el Administrador sigue la sección "Si algo falla" del [manual del Administrador](admin.es.md).
