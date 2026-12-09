@@ -1,0 +1,150 @@
+# Security testing
+
+The scans, attacks and package audits of the whole app, what each one found, and what we fixed. Issues #210 and #88. Run on 12/08/2026 (Puerto Rico time) on branch `210-security-scans`, starting from `main` at `4031af8`.
+
+The saved tool reports are in [evidence/security](evidence/security/).
+
+## What we tested, and where
+
+| Target | What ran | Why there |
+|---|---|---|
+| The production server | OWASP ZAP baseline scan (passive), testssl.sh, response headers with curl | It is live, so only checks that read answers and change nothing. The tools ran on the server itself, because the app's address only answers inside the UPRM network |
+| A local copy of the app, seeded like CI (`php artisan db:seed --force`) | OWASP ZAP full scan (active, with the browser spider), an authenticated ZAP scan of the API, sqlmap, and the access checks below | Active attacks write data and send thousands of requests, so they never run against production |
+| The packages | `composer audit` and `npm audit --omit=dev` | Known holes in the libraries the app ships |
+
+Tool versions: OWASP ZAP 2.17.1 (`ghcr.io/zaproxy/zaproxy:stable`), testssl.sh 3.2, sqlmap from PyPI on Python 3.12, Composer 2.8.12, npm from Node 22.
+
+On the local copy the sign-in limits were switched off during the attacks (`CACHE_STORE=array` in `backend/.env`), so every payload reached the code instead of being stopped after a few tries. The limits themselves are tested by `StaffSignInThrottleTest` and `UserSignInThrottleTest`.
+
+The production server uses its own certificate (Caddy `tls internal`) on purpose, until CTI opens ports 80 and 443 to the internet. testssl.sh therefore reports the certificate chain as not trusted. That is expected and is not a finding to fix in the app.
+
+## Findings
+
+Sorted by severity. "Real issue" says whether it matters for this app.
+
+| # | Severity | Tool | Where | What it means | Real issue | Result |
+|---|---|---|---|---|---|---|
+| 1 | High | ZAP baseline, rule 20020 | Production, every answer (`Server: nginx/1.27.5`) | nginx 1.27.5 has known holes (ZAP lists 4 high and 22 medium CVEs) | Yes: the proxy serves every request | Fixed: the proxy image is now `nginx:1.30.8-alpine`, and `server_tokens off` hides the version |
+| 2 | High | `composer audit` | `laravel/framework` 13.40.0 | CVE-2026-142610: a number with a huge exponent sent to a numeric rule can use up the server | Yes: many inputs use `numeric` (for example the Check In location) | Fixed: Laravel 13.46.0. `composer audit` now finds nothing |
+| 3 | Medium | `composer audit` | `laravel/framework` 13.40.0 | 14 medium holes, among them signed links that stay valid after they expire, a validation bypass, a mass assignment bypass and an IP spoofing case in TrustProxies | Yes for the signed links (athlete links, password resets) and validation | Fixed by the same update |
+| 4 | Medium | ZAP baseline, rule 10038 | Production, pages | No Content Security Policy, so an injected script would run with no limit | Yes | Fixed: `Content-Security-Policy` with `default-src 'self'`, images also from `data:` and `blob:` (the photo preview), no plugins, no framing |
+| 5 | Medium | ZAP baseline, rule 10020 | Production, pages | No protection against another site showing the app in a frame (clickjacking) | Yes | Fixed: `X-Frame-Options: DENY` and `frame-ancestors 'none'` |
+| 6 | Medium | curl, ZAP | Production and local, every `/api` answer | `Access-Control-Allow-Origin: *`, Laravel's default. Cookies are not sent with it, but any site could read public API answers | Low risk, no use: the PWA only calls its own address | Fixed: `backend/config/cors.php` turns CORS off; `CorsTest` checks it |
+| 7 | Low | ZAP baseline, rule 10036 | Production, every answer | The `Server` header shows the nginx version | Yes, it tells an attacker which holes to try | Fixed with `server_tokens off` |
+| 8 | Low | ZAP baseline, rule 10021 | Production, every answer | No `X-Content-Type-Options` | Yes | Fixed: `nosniff` |
+| 9 | Low | ZAP baseline, rule 10063 | Production, every answer | No `Permissions-Policy` | Yes | Fixed: camera and location allowed for the app's own address only (registration photo and Check In need them), microphone, payment and USB off |
+| 10 | Low | ZAP baseline, rule 10035; testssl.sh | Production | No `Strict-Transport-Security` (HSTS) | Yes, later | Not fixed: HSTS belongs on Caddy, which ends HTTPS, and Caddy's setup is not in this repository. With today's own certificate, HSTS would also stop people from clicking past the browser warning. Add it in Caddy once the real certificate is in place |
+| 11 | Low | ZAP baseline and full scan, rule 90004 | Production and local, pages | No `Cross-Origin-Embedder-Policy`, `-Opener-Policy` or `-Resource-Policy` | No: the app opens no windows on other sites and needs no cross-origin isolation | Stays, for this reason |
+| 12 | Low | ZAP API and full scans, rule 10010 | Local, `XSRF-TOKEN` cookie | The cookie is not HttpOnly | No: Sanctum's design. The PWA must read this cookie to send it back as a header, and it holds no session | Stays, for this reason |
+| 13 | Low | testssl.sh | Production | Grade B, capped by the certificate chain | No: the own certificate (see above) | Stays until the real certificate |
+| 14 | Low | ZAP full scan, rule 90027 | Local, images and fonts in `/assets` | "Cookie Slack Detector": the answer is the same with or without some cookies | No: static files do not depend on cookies | Stays, for this reason |
+| 15 | Info | ZAP | Production and local | Modern web application, cacheable content, authentication and session requests found | No: descriptions, not problems | None |
+
+Not found by any tool: SQL injection, script injection (XSS), path traversal, server errors with details, debug pages, old TLS versions (only TLS 1.2 and 1.3, all ciphers with forward secrecy), and the known TLS attacks testssl.sh checks (Heartbleed, ROBOT, POODLE and others).
+
+Production answers were taken before these fixes were deployed. The fixes take effect on the next deploy.
+
+## Attacks on the local copy
+
+### SQL injection (sqlmap)
+
+sqlmap, level 3, risk 1 (no payloads that change data), against PostgreSQL. Result in [sqlmap-summary.txt](evidence/security/sqlmap-summary.txt): no parameter is injectable.
+
+| Address | Parameters tested |
+|---|---|
+| `GET /api/staff/people` (signed in) | `search` |
+| `GET /api/staff/sessions` (signed in) | `search` |
+| `GET /api/staff/roster` (signed in) | `search`, `status` |
+| `POST /api/staff/check-in` (signed in) | `user_id` |
+| `POST /api/staff/sign-in` | `email`, `password` |
+| `POST /api/user/sign-in` | `email`, `password` |
+| `POST /api/staff/password/validate` | `email`, `token` |
+| `POST /api/user/registration/athlete/validate` | `token` |
+
+Each run also tried the session cookie, `Referer` and `User-Agent`. The paid registration lookup could not be reached: registration answers `registration_privacy_required` while the privacy notice is a draft. `UserInputsTest` covers its SQL and script inputs.
+
+### Web scanner (ZAP)
+
+- Authenticated API scan: an Administrator and a User signed in on one session; ZAP sent 25 API requests (GET, POST, PATCH) and ran its active scan on every parameter. Report: [zap-api-local.md](evidence/security/zap-api-local.md). No high, medium or low finding other than #12. Sign-out, backups and account deletion were left out so the scan kept its session and the data.
+- Full scan of the PWA, not signed in, with the browser spider so it follows the React screens. Report: [zap-full-local.md](evidence/security/zap-full-local.md). ZAP found 90 addresses and passed 140 rules; nothing high or medium, only findings 11, 12, 14 and 15.
+
+### Access, sessions and other people's records
+
+Run with curl against the local copy. Every line matched what was expected: [access-control.txt](evidence/security/access-control.txt).
+
+| Check | Expected | Got |
+|---|---|---|
+| 15 protected addresses with no session | 401 | 401 on all |
+| 11 Staff and Administrator addresses with a User session | 401 | 401 on all |
+| 4 User addresses with a Staff session | 401 | 401 on all |
+| Administrator addresses (accounts, terms, backups, roster download, change a role, restore a backup) with the Staff role | 403 | 403 on all |
+| The same addresses as an Administrator | 200 | 200 |
+| A POST without the CSRF token | 419 | 419 |
+| A signed-in cookie sent from another site | 401 | 401 |
+| The session id changes at sign-in, and the old id no longer works | changed, 401 | changed, 401 |
+| A Staff cookie reused after sign-out | 401 | 401 |
+| A User cookie reused after sign-out | 401 | 401 |
+| A User's first device after the same account signs in on a second one | 401 | 401 (`user_session_replaced`) |
+
+Another person's record by changing an id: the User addresses take no id; each one answers for the signed-in person only (`/api/user/me`, `/api/user/photo`, `/api/user/check-in`). The addresses with an id (`/api/staff/sessions/{id}`, `/api/staff/people/{id}/photo`, `/api/staff/accounts/{id}/role`) are for Staff, who may see every person by design, and are checked by role above.
+
+The session cookie is HttpOnly. On the local copy it is not Secure, because the local copy runs on plain HTTP; see the follow-ups for production.
+
+## Package audits
+
+| Audit | Before | After |
+|---|---|---|
+| `composer audit` (backend) | 16 advisories, all in `laravel/framework` 13.40.0: 1 high, 14 medium, 1 low | none, with Laravel 13.46.0 |
+| `npm audit --omit=dev` (what the PWA ships) | none | none |
+| `npm audit` (with the development tools) | none | none |
+
+CI now runs both audits and fails on a high or critical advisory: `composer audit` in the backend workflow and `npm audit --omit=dev --audit-level=high` in the frontend workflow. Before the Laravel update, the backend check failed on this branch as expected. Medium and low advisories still show in the log without failing the build; we fix those by hand, as above.
+
+## OWASP Top 10 (2025)
+
+Each item, how to repeat the check, and the result. List: https://owasp.org/Top10/2025/
+
+| Item | How to repeat it | Result |
+|---|---|---|
+| A01 Broken Access Control | The access checks above; `RouteProtectionTest`, `StaffRolesTest`, `StaffGuardTest` | Pass: every role gets only its own addresses; no User address takes another person's id |
+| A02 Security Misconfiguration | ZAP baseline and testssl.sh against the server; `curl -I` on `/`, `/sw.js` and `/api/health` | Fixed in this branch: headers, nginx version, CORS (findings 1, 4 to 9). HSTS waits for the real certificate (finding 10). Errors show only a code, never a trace (`ApiErrorFormatTest`; production answers `{"error":{"code":"not_found"}}`) |
+| A03 Software Supply Chain Failures | `composer audit`, `npm audit --omit=dev` | Fixed: Laravel updated (findings 2 and 3). CI now fails on a high or critical advisory. Packages are pinned by `composer.lock` and `package-lock.json`, and the Docker images by version |
+| A04 Cryptographic Failures | testssl.sh against the server | Pass: TLS 1.2 and 1.3 only, forward secrecy on every cipher. Plain HTTP gets a 308 redirect to HTTPS. Passwords are stored with Laravel's bcrypt hash. Not yet: the trusted certificate, which waits on CTI |
+| A05 Injection | sqlmap and ZAP above; `StaffAccountInputsTest`, `UserInputsTest`, `StaffAccountInjectionTest` | Pass: no SQL or script injection found |
+| A06 Insecure Design | Read the limits in `AppServiceProvider` and `config/registration.php`; `StaffSignInThrottleTest`, `UserSignInThrottleTest` | Pass: sign-in, password reset, invitation, athlete link and Check In have per-minute limits, and registration has a global failure limit |
+| A07 Authentication Failures | The session checks above; `StaffSignInTest`, `UserSignInTest`, `StaffSessionTimeoutTest`, `UserSessionStorageTest` | Pass: new session id at sign-in, sessions end at sign-out, one active User session per account, Staff sessions end after two hours without activity and Administrator sessions after twenty minutes, new passwords are checked against known leaked passwords (`uncompromised()`) |
+| A08 Software or Data Integrity Failures | Read `.github/workflows/` and the image tags in `docker-compose.yml` and the Dockerfiles | Pass: GitHub actions and Docker images are pinned by version; a downloaded backup is encrypted with the Administrator's password (`BackupsTest`) |
+| A09 Security Logging and Alerting Failures | `AuditLogTest` | Partly: staff actions go to an audit log with the client address, and an entry cannot be edited or deleted. Nobody is alerted on many failed sign-ins; see the follow-ups |
+| A10 Mishandling of Exceptional Conditions | `ApiErrorFormatTest`, `HealthCheckTest`; ZAP found no error with details | Pass: every API error has one format with a code and no internal detail |
+
+## How to run the scans again
+
+On a computer with Docker, against a local copy on `APP_PORT` 8104 (use the app's address instead for the passive checks on the server):
+
+```bash
+# Passive scan (safe on production)
+docker run --rm --network host -v "$PWD:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+  zap-baseline.py -t http://localhost:8104 -I -w zap-baseline.md
+# Active scan with the browser spider (local copy only)
+docker run --rm --network host -v "$PWD:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+  zap-full-scan.py -t http://localhost:8104 -j -m 3 -T 40 -I -w zap-full.md
+# Certificate and TLS (production only, the local copy has no HTTPS)
+docker run --rm --network host drwetter/testssl.sh:3.2 --quiet <address>:443
+# SQL injection on one parameter, with a signed-in session cookie and its CSRF token
+sqlmap -u "http://localhost:8104/api/staff/people?search=ana" -p search --batch --level=3 --risk=1 \
+  --dbms=PostgreSQL --cookie="<cookies>" --headers="Referer: http://localhost:8104/
+X-XSRF-TOKEN: <token>
+Accept: application/json"
+# Packages
+docker compose exec -T app composer audit
+cd frontend && npm audit --omit=dev
+```
+
+To sign in from a script: `GET /api/sanctum/csrf-cookie` with a `Referer` from the app's address, then `POST /api/staff/sign-in` (or `/api/user/sign-in`) with the `XSRF-TOKEN` cookie value, URL-decoded, in the `X-XSRF-TOKEN` header.
+
+## Follow-ups (not done in this branch)
+
+- HSTS in Caddy once the real certificate is in place (finding 10).
+- Production should set `SESSION_SECURE_COOKIE=true`, so the session cookie is never sent over plain HTTP. With the variable empty, Laravel marks the cookie Secure only when it trusts the proxy's `X-Forwarded-Proto` header, which depends on `TRUSTED_PROXIES`. We could not read the production setting from the account used for the scans.
+- An alert to the Administrators when one address fails many sign-ins (A09).
+- The checks of ASVS 5.0 level 1 and 2 that #210 asks for are not in this document.
