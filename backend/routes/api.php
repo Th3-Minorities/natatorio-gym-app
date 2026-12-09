@@ -3,6 +3,7 @@
 use App\Http\Controllers\AcademicTermController;
 use App\Http\Controllers\ActiveSessionsController;
 use App\Http\Controllers\AthleteRegistrationController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\CheckOutController;
@@ -113,6 +114,12 @@ Route::prefix('staff')->group(function () {
         Route::post('/backups', [BackupController::class, 'store']);
         Route::post('/backups/{backup}/download', [BackupController::class, 'download'])->where('backup', Backups::NAME_PATTERN);
         Route::post('/backups/{backup}/restore', [BackupController::class, 'restore'])->where('backup', Backups::NAME_PATTERN);
+    });
+
+    // A-13 audit log (#69, REQ-NF-39): read and export only; no route edits or deletes an entry (E-108).
+    Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
+        Route::get('/audit-log', [AuditLogController::class, 'index']);
+        Route::get('/audit-log/export', [AuditLogController::class, 'export']);
     });
 
     // Athlete roster: Staff read the active athletes (E-59); Administrators add and edit them on A-05 (REQ-F-49).
