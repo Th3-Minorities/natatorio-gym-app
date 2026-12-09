@@ -27,7 +27,7 @@ function status(changes: object = {}) {
 }
 
 /** A restore of the 4 nov copy that ended on 10 nov, after the newest copy. */
-function restored(ok: boolean, at = '2026-11-10T15:00:00.000000Z', staff: { staff_deactivated?: string[]; staff_password_reset?: string[] } = {}) {
+function restored(ok: boolean, at = '2026-11-10T15:00:00.000000Z', staff: { staff_deactivated?: string[]; staff_password_reset?: string[]; staff_role_removed?: string[] } = {}) {
   return {
     name: nov4.name,
     ok,
@@ -365,6 +365,7 @@ describe('the restore', () => {
         last_restore: restored(true, undefined, {
           staff_deactivated: ['juan.perez@upr.edu', 'maria.lopez@upr.edu'],
           staff_password_reset: ['luis.torres@upr.edu'],
+          staff_role_removed: ['ana.rivera@upr.edu'],
         }),
       }),
     ])
@@ -378,6 +379,9 @@ describe('the restore', () => {
     const reset = within(card).getByRole('table', { name: t.passwordResetTitle })
     expect(within(card).getByText(t.passwordResetText)).toBeInTheDocument()
     expect(within(reset).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['luis.torres@upr.edu'])
+    const role = within(card).getByRole('table', { name: t.roleRemovedTitle })
+    expect(within(card).getByText(t.roleRemovedText)).toBeInTheDocument()
+    expect(within(role).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['ana.rivera@upr.edu'])
     cleanup()
 
     await openScreen([status({ last_restore: restored(true, undefined, { staff_password_reset: ['luis.torres@upr.edu'] }) })])
@@ -389,6 +393,7 @@ describe('the restore', () => {
     expect(await screen.findByText(t.restored('4 nov 2026'))).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: t.deactivatedTitle })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: t.passwordResetTitle })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: t.roleRemovedTitle })).not.toBeInTheDocument()
   })
 
   it('shows an email with markup as text, not as HTML', async () => {

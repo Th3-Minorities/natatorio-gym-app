@@ -376,7 +376,7 @@ class BackupsTest extends TestCase
         // The result is read from the backup folder, not the database, so it survives the emptying.
         $this->assertSame(
             ['name' => $name, 'ok' => true, 'at' => '2026-11-18T14:15:00.000000Z', 'audit_csv' => 'audit-after-2026-11-04-020000-restored-2026-11-18-101500.csv',
-                'staff_deactivated' => [], 'staff_password_reset' => []],
+                'staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => []],
             app(Backups::class)->state()['last_restore'],
         );
     }
@@ -487,6 +487,57 @@ class BackupsTest extends TestCase
             ->assertJsonPath('last_restore.ok', true)
             ->assertJsonPath('last_restore.staff_deactivated', [])
             ->assertJsonPath('last_restore.staff_password_reset', []);
+    }
+
+    public function test_a_restore_keeps_an_administrator_role_taken_away_after_the_copy(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $demoted = StaffAccount::factory()->admin()->create();
+        $promoted = StaffAccount::factory()->create();
+        $changes = app(StaffAccountChanges::class);
+        $this->travelTo('2026-11-10 09:00:00');
+        $changes->changeRole($this->admin, $demoted, 'staff');
+        $changes->changeRole($this->admin, $promoted, 'admin');
+        $this->travelTo('2026-11-18 10:15:00');
+        // The copy has the old roles and no audit entry after it.
+        $this->whenRestoring = function () use ($demoted, $promoted) {
+            DB::table('staff_accounts')->where('id', $demoted->id)->update(['role' => 'admin']);
+            DB::table('staff_accounts')->where('id', $promoted->id)->update(['role' => 'staff']);
+            DB::table('audit_log_entries')->delete();
+        };
+
+        $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
+
+        $this->assertSame('staff', $demoted->fresh()->role);
+        $this->assertSame('staff', $promoted->fresh()->role, 'A role given after the copy is not given again: an Administrator gives it again.');
+        $this->assertSame([
+            ['staff.role_change', $demoted->id, ['role' => 'admin'], ['role' => 'staff'], "Restored from {$name}"],
+        ], AuditLogEntry::query()->where('subject_table', 'staff_accounts')->orderBy('id')->get()
+            ->map(fn (AuditLogEntry $entry) => [$entry->action, $entry->subject_id, $entry->before_values, $entry->after_values, $entry->reason])->all());
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.staff_role_removed', [$demoted->email]);
+    }
+
+    public function test_a_restore_never_takes_the_role_from_the_last_active_administrator(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $changes = app(StaffAccountChanges::class);
+        $this->travelTo('2026-11-10 09:00:00');
+        $newAdmin = StaffAccount::factory()->create();
+        $changes->changeRole($this->admin, $newAdmin, 'admin');
+        $changes->changeRole($newAdmin, $this->admin, 'staff');
+        $this->travelTo('2026-11-18 10:15:00');
+        // In the copy the other account is still Staff, so the account demoted after it is the only Administrator.
+        $this->whenRestoring = function () use ($newAdmin) {
+            DB::table('staff_accounts')->where('id', $this->admin->id)->update(['role' => 'admin']);
+            DB::table('staff_accounts')->where('id', $newAdmin->id)->update(['role' => 'staff']);
+            DB::table('audit_log_entries')->delete();
+        };
+
+        $this->actingAs($newAdmin->fresh(), 'staff')->fromThePwa()
+            ->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
+
+        $this->assertSame('admin', $this->admin->fresh()->role, 'Somebody must still be able to manage the app.');
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.staff_role_removed', []);
     }
 
     public function test_an_account_deactivated_again_after_the_copy_gets_the_later_date_without_a_new_entry(): void
