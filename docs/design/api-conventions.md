@@ -231,7 +231,7 @@ Only an Administrator calls these routes (`auth:staff`, `staff.active`, `role:ad
 | 409 | `staff_account_status_changed` | The account's status changed while the screen showed it, for example someone else deactivated it. The PWA reloads the list |
 | 429 | `too_many_requests` | More than 10 invitations or resends in a minute by one Administrator, because each one sends an email |
 
-The audit log gets seven actions in this section: `staff.invite`, `staff.invite_resend`, `staff.invite_accept`, `staff.role_change`, `staff.deactivate`, `staff.reactivate` and `staff.password_reset`. A role change to the same role writes no entry. The `staff.invite` entry keeps the name and role but not the email, which is already on the account.
+The audit log gets eight actions in this section: `staff.invite`, `staff.invite_resend`, `staff.invite_accept`, `staff.role_change`, `staff.deactivate`, `staff.reactivate`, `staff.password_reset` and `staff.password_invalidate`. A restore of a backup writes system entries (no actor) for the accounts it changes: `staff.deactivate` for deactivations made after the copy and `staff.password_invalidate` for password resets made after the copy, both with the reason `Restored from <copy name>`. A role change to the same role writes no entry. The `staff.invite` entry keeps the name and role but not the email, which is already on the account.
 
 ### Invitation link
 
