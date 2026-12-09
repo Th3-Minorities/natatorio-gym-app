@@ -6,7 +6,9 @@ use App\Http\Controllers\AuditLogController;
 use App\Models\AuditLogEntry;
 use App\Models\RosterRecord;
 use App\Models\StaffAccount;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\CallsTheApiFromThePwa;
 use Tests\TestCase;
@@ -142,6 +144,49 @@ class AuditLogScreenTest extends TestCase
     {
         $this->fromThePwa()->getJson('/api/staff/audit-log')->assertUnauthorized();
         $this->fromThePwa()->getJson('/api/staff/audit-log/export')->assertUnauthorized();
+    }
+
+    public function test_a_signed_in_user_cannot_read_or_export_the_log(): void
+    {
+        $user = User::factory()->create(['current_session_id' => 'device']);
+
+        foreach (['/api/staff/audit-log', '/api/staff/audit-log/export'] as $path) {
+            $this->actingAs($user, 'web')->withSession(['user_session_id' => 'device'])->fromThePwa()->getJson($path)->assertUnauthorized();
+        }
+    }
+
+    public function test_the_roster_changes_option_returns_every_roster_action_and_only_those(): void
+    {
+        foreach (['roster.add', 'roster.update', 'roster.withdraw', 'rosterx.add', 'roster_add', 'term.update', 'staff.invite'] as $i => $action) {
+            $this->entry('2026-11-05 09:0'.$i.':00', ['action' => $action]);
+        }
+
+        $response = $this->list('?action=roster')->assertOk()->assertJsonPath('total', 3);
+
+        $this->assertSame(['roster.withdraw', 'roster.update', 'roster.add'], array_column($response->json('entries'), 'action'));
+        $rows = array_map(str_getcsv(...), explode("\n", trim(substr($this->export('?action=roster'), 3))));
+        $this->assertSame(['roster.withdraw', 'roster.update', 'roster.add'], array_column(array_slice($rows, 1), 7));
+    }
+
+    public function test_the_export_covers_the_entries_that_existed_when_it_started(): void
+    {
+        AuditLogEntry::factory()->count(505)->create(['occurred_at' => '2026-11-05 09:00:00', 'staff_account_id' => $this->admin->id]);
+        $written = null;
+        DB::listen(function ($query) use (&$written) {
+            // Right after the first page is read, a newer entry arrives: it moves every later offset by one.
+            if ($written === null && str_contains($query->sql, 'order by')) {
+                $written = 0;
+                $written = $this->entry('2026-11-07 09:00:00', ['action' => 'written.meanwhile'])->id;
+            }
+        });
+
+        $csv = $this->export();
+
+        $ids = array_column(array_slice(array_map(str_getcsv(...), explode("\n", trim(substr($csv, 3)))), 1), 0);
+        $this->assertCount(505, $ids);
+        $this->assertSame($ids, array_unique($ids), 'No id repeats.');
+        $this->assertNotContains((string) $written, $ids);
+        $this->assertStringNotContainsString('written.meanwhile', $csv);
     }
 
     public function test_no_route_edits_or_deletes_an_entry(): void

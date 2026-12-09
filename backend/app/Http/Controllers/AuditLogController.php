@@ -16,13 +16,16 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * A-13 "Registro de auditoría" (#69, REQ-NF-39, REQ-F-93), Administrators only. It reads and exports; no route edits
- * or deletes an entry (E-108). Filters: a date range in Puerto Rico days, one action and one staff account or the
- * system. Newest first.
+ * or deletes an entry (E-108). Filters: a date range in Puerto Rico days, one action (or all the roster ones) and one staff
+ * account or the system. Newest first.
  */
 class AuditLogController extends Controller
 {
     /** The rows the screen gets; the count and the export cover every entry the filters match. */
     public const SHOWN = 200;
+
+    /** The action filter value for every roster.* action. */
+    public const ROSTER_CHANGES = 'roster';
 
     private const CSV_COLUMNS = [
         'id', 'occurred_at', 'staff_account_id', 'staff_account_name', 'staff_account_email', 'ip_address', 'user_agent',
@@ -56,10 +59,15 @@ class AuditLogController extends Controller
         ]);
     }
 
-    /** Every entry the filters match, as a CSV file with the same columns as the restore's audit file plus the account. */
+    /**
+     * Every entry the filters match, as a CSV file with the same columns as the restore's audit file plus the account.
+     * It covers the entries that exist when the download starts: a page is read by offset on a newest-first order, so an
+     * entry written meanwhile would shift the next page and repeat rows.
+     */
     public function export(Request $request): StreamedResponse
     {
-        $query = $this->filtered($request)->with('staffAccount:id,name,email');
+        $maxId = (int) AuditLogEntry::query()->max('id');
+        $query = $this->filtered($request)->where('id', '<=', $maxId)->with('staffAccount:id,name,email');
 
         return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'wb');
@@ -99,7 +107,9 @@ class AuditLogController extends Controller
         return AuditLogEntry::query()
             ->when($input['from'] ?? null, fn ($query, $from) => $query->where('occurred_at', '>=', $day($from)))
             ->when($input['to'] ?? null, fn ($query, $to) => $query->where('occurred_at', '<', $day($to, 1)))
-            ->when($input['action'] ?? null, fn ($query, $action) => $query->where('action', $action))
+            ->when($input['action'] ?? null, fn ($query, $action) => $action === self::ROSTER_CHANGES
+                ? $query->where('action', 'like', 'roster.%')
+                : $query->where('action', $action))
             ->when($input['account'] ?? null, fn ($query, $account) => $account === 'system'
                 ? $query->whereNull('staff_account_id')
                 : $query->where('staff_account_id', (int) $account))
