@@ -77,7 +77,7 @@ describe('StaffStatistics', () => {
     expect(within(chart).getByText('2 días empatados')).toBeInTheDocument()
     expect(chart.querySelectorAll('.statistics-chart__bar--peak')).toHaveLength(2)
     expect(chart.querySelector('svg circle')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: es.statistics.month }))
+    fireEvent.change(screen.getByLabelText(es.statistics.periodLabel), { target: { value: 'month' } })
     expect(await screen.findByText(es.statistics.noCheckIns)).toBeInTheDocument()
     expect(chart.querySelectorAll('.statistics-chart__bar--peak')).toHaveLength(0)
   })
@@ -110,10 +110,10 @@ describe('StaffStatistics', () => {
     expect(await screen.findByText('122')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(es.statistics.referenceDate), { target: { value: '2026-01-15' } })
     await screen.findByText('122')
-    fireEvent.click(screen.getByRole('button', { name: es.statistics.month }))
+    fireEvent.change(screen.getByLabelText(es.statistics.periodLabel), { target: { value: 'month' } })
     expect(await screen.findByText('207')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenLastCalledWith('/api/staff/statistics?period=month&date=2026-01-15', expect.anything())
-    expect(screen.getByRole('button', { name: es.statistics.month, pressed: true })).toBeInTheDocument()
+    expect(screen.getByLabelText(es.statistics.periodLabel)).toHaveValue('month')
   })
 
   it('keeps the loaded charts mounted while a different period is loading', async () => {
@@ -126,7 +126,7 @@ describe('StaffStatistics', () => {
     const details = chart.querySelector('details')
     details?.setAttribute('open', '')
 
-    fireEvent.click(screen.getByRole('button', { name: es.statistics.month }))
+    fireEvent.change(screen.getByLabelText(es.statistics.periodLabel), { target: { value: 'month' } })
     expect(chart.closest('.statistics')).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByText('122')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: es.statistics.visitsByDay })).toBe(chart)
@@ -154,6 +154,37 @@ describe('StaffStatistics', () => {
     expect(within(chart).getByRole('status')).toHaveTextContent('0')
     fireEvent.keyDown(plot, { key: 'Escape' })
     expect(within(chart).getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('requests custom dates only when the range is applied', async () => {
+    const fetchMock = vi.fn(async () => reply())
+    vi.stubGlobal('fetch', fetchMock)
+    openStatistics()
+    await screen.findByText('122')
+    fireEvent.change(screen.getByLabelText(es.statistics.periodLabel), { target: { value: 'custom' } })
+    fireEvent.change(screen.getByLabelText(es.statistics.startDate), { target: { value: '2026-01-01' } })
+    fireEvent.change(screen.getByLabelText(es.statistics.endDate), { target: { value: '2026-02-01' } })
+    fireEvent.click(screen.getByRole('button', { name: es.statistics.applyRange }))
+    expect(fetchMock).toHaveBeenLastCalledWith(expect.stringMatching(/period=custom.*start_date=2026-01-01&end_date=2026-02-01/), expect.anything())
+    await screen.findByText('122')
+  })
+
+  it('asks for another date when it is between terms, without old figures or a retry', async () => {
+    const noTerm = () => new Response(JSON.stringify({ error: { code: 'statistics_no_term' } }), {
+      status: 422, headers: { 'Content-Type': 'application/json' },
+    })
+    const fetchMock = vi.fn(async (url: string) => url.includes('period=term') ? noTerm() : reply())
+    vi.stubGlobal('fetch', fetchMock)
+    openStatistics()
+    await screen.findByText('122')
+    fireEvent.change(screen.getByLabelText(es.statistics.periodLabel), { target: { value: 'term' } })
+    expect(await screen.findByText(es.errors.statistics_no_term)).toHaveAttribute('role', 'status')
+    expect(screen.queryByText('122')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: es.states.retry })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(es.statistics.periodLabel), { target: { value: 'week' } })
+    expect(await screen.findByText('122')).toBeInTheDocument()
+    expect(screen.queryByText(es.errors.statistics_no_term)).not.toBeInTheDocument()
   })
 
   it('shows an error rather than fake totals and retries', async () => {

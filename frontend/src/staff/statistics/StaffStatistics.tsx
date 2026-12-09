@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useId, useState } from 'react'
-import { apiRequest } from '../../api/client'
+import { ApiError, apiRequest } from '../../api/client'
 import { ErrorState, LoadingState } from '../../components'
 import { DashboardShell } from '../../dashboard/DashboardShell'
 import { useLocale, useMessages } from '../../i18n'
@@ -8,7 +8,8 @@ import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
 import './statistics.css'
 
-type Period = 'week' | 'month'
+const periods = ['day', 'week', 'month', 'term', 'year', 'custom'] as const
+type Period = typeof periods[number]
 
 function todayInPuertoRico() {
   const parts = new Intl.DateTimeFormat('en', {
@@ -66,7 +67,7 @@ function CountTable({ heading, rows, labelHeading, valueHeading, bars = false }:
   )
 }
 
-function PeriodChart({ title, description, kind, rows, axisLabels, valueHeading, unit }: {
+function PeriodChart({ title, description, kind, rows, axisLabels, valueHeading, unit, monthly = false }: {
   title: string
   description?: string
   kind: 'bars' | 'line'
@@ -74,6 +75,7 @@ function PeriodChart({ title, description, kind, rows, axisLabels, valueHeading,
   axisLabels: readonly string[]
   valueHeading: string
   unit: string
+  monthly?: boolean
 }) {
   const headingId = useId()
   const helpId = useId()
@@ -112,7 +114,7 @@ function PeriodChart({ title, description, kind, rows, axisLabels, valueHeading,
           <p className="statistics-chart__peak">
             <strong>{t.mostVisits}: {number.format(maximum)}</strong>
             <span aria-hidden="true">·</span>
-            <span>{peakDays.length === 1 ? peakDays[0].label : `${number.format(peakDays.length)} ${t.tiedDays}`}</span>
+            <span>{peakDays.length === 1 ? peakDays[0].label : `${number.format(peakDays.length)} ${(monthly ? t.tiedMonths : t.tiedDays)}`}</span>
           </p>
         )}
       </div>
@@ -194,13 +196,13 @@ function PeriodChart({ title, description, kind, rows, axisLabels, valueHeading,
               onPointerDown={(event) => { if (event.pointerType !== 'mouse') select(index) }} />
           ))}
         </svg>
-        <p className="statistics-chart__axis-label">{t.day}</p>
+        <p className="statistics-chart__axis-label">{monthly ? t.month : t.day}</p>
       </div>
       <details className="statistics-chart__details">
         <summary>{t.viewData}</summary>
         {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Scrollable data must be keyboard accessible. */}
         <div className="statistics-chart__data" role="region" aria-label={`${t.viewData}: ${title}`} tabIndex={0}>
-          <CountTable heading={title} labelHeading={t.day} valueHeading={valueHeading} rows={rows} />
+          <CountTable heading={title} labelHeading={monthly ? t.month : t.day} valueHeading={valueHeading} rows={rows} />
         </div>
       </details>
     </section>
@@ -216,22 +218,34 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
   const [today] = useState(todayInPuertoRico)
   const [period, setPeriod] = useState<Period>('week')
   const [date, setDate] = useState(today)
+  const [startDate, setStartDate] = useState(today)
+  const [endDate, setEndDate] = useState(today)
+  const [range, setRange] = useState({ start: today, end: today })
   const [attempt, setAttempt] = useState(0)
-  const [state, setState] = useState<{ status: 'loading' | 'ready' | 'error'; data?: PeriodStatistics }>({ status: 'loading' })
+  const [state, setState] = useState<{ status: 'loading' | 'ready' | 'error' | 'noTerm'; data?: PeriodStatistics }>({ status: 'loading' })
   useDocumentTitle(title)
 
   useEffect(() => {
     let current = true
     const params = new URLSearchParams({ period, date })
+    if (period === 'custom') {
+      params.set('start_date', range.start)
+      params.set('end_date', range.end)
+    }
     void apiRequest<PeriodStatistics>(`/staff/statistics?${params}`).then((data) => {
       if (current) setState({ status: 'ready', data })
     }).catch((error: unknown) => {
       if (!current) return
+      // A date between terms is not a failure: a retry would give the same answer, so ask for another date.
+      if (error instanceof ApiError && error.code === 'statistics_no_term') {
+        setState({ status: 'noTerm' })
+        return
+      }
       reportError(error)
       setState((previous) => ({ ...previous, status: 'error' }))
     })
     return () => { current = false }
-  }, [attempt, date, period])
+  }, [attempt, date, period, range])
 
   function updatePeriod(nextPeriod: Period, nextDate: string) {
     setState((previous) => ({ ...previous, status: 'loading' }))
@@ -243,24 +257,39 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
     <DashboardShell {...shellProps} title={title} description={messages.statistics.description}>
       {notice}
       <div className="statistics-card statistics-filters">
-        <div className="statistics-filters__period" role="group" aria-label={messages.statistics.periodLabel}>
-          <button type="button" aria-pressed={period === 'week'} onClick={() => {
-            if (period !== 'week') updatePeriod('week', date)
-          }}>{messages.statistics.week}</button>
-          <button type="button" aria-pressed={period === 'month'} onClick={() => {
-            if (period !== 'month') updatePeriod('month', date)
-          }}>{messages.statistics.month}</button>
-        </div>
         <label className="statistics-filters__date">
+          {messages.statistics.periodLabel}
+          <select value={period} onChange={(event) => updatePeriod(event.currentTarget.value as Period, date)}>
+            {periods.map((option) => (
+              <option key={option} value={option}>{messages.statistics[option]}</option>
+            ))}
+          </select>
+        </label>
+        {period !== 'custom' ? <label className="statistics-filters__date">
           {messages.statistics.referenceDate}
           <input type="date" min="2000-01-01" max={today} value={date} onChange={(event) => {
             const next = event.currentTarget.value
             if (next && next !== date && event.currentTarget.validity.valid) updatePeriod(period, next)
           }} />
-        </label>
+        </label> : <form className="statistics-filters__range" onSubmit={(event) => {
+          event.preventDefault()
+          setState((previous) => ({ ...previous, status: 'loading' }))
+          setRange({ start: startDate, end: endDate })
+        }}>
+          <label className="statistics-filters__date">{messages.statistics.startDate}
+            <input type="date" required min="2000-01-01" max={endDate || today} value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+          </label>
+          <label className="statistics-filters__date">{messages.statistics.endDate}
+            <input type="date" required min={startDate || '2000-01-01'} max={today} value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+          </label>
+          <button type="submit">{messages.statistics.applyRange}</button>
+        </form>}
       </div>
       {state.data && <StatisticsContent data={state.data} updating={state.status === 'loading'} />}
       {!state.data && state.status === 'loading' && <LoadingState />}
+      {state.status === 'noTerm' && (
+        <p className="statistics-card statistics-muted" role="status">{messages.errors.statistics_no_term}</p>
+      )}
       {state.status === 'error' && (
         <>
           {state.data && <p className="statistics-card statistics-muted">{messages.statistics.previousPeriod}</p>}
@@ -284,15 +313,29 @@ function StatisticsContent({ data, updating }: { data: PeriodStatistics; updatin
   const rangeFormat = new Intl.DateTimeFormat(locale, { ...dateOptions, day: 'numeric', month: 'short', year: 'numeric' })
   const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
   const shortDay = new Intl.DateTimeFormat(locale, { ...dateOptions, weekday: 'short' })
-  const fullDay = new Intl.DateTimeFormat(locale, { ...dateOptions, weekday: 'long', day: 'numeric', month: 'short' })
-  const axisLabels = data.days.map(({ date }, index) => {
-    if (data.period === 'week') return shortDay.format(localDate(date))
-    return index === 0 || (index + 1) % 5 === 0 || (index === data.days.length - 1 && data.days.length % 5 >= 3)
-      ? String(index + 1)
-      : ''
+  const fullDay = new Intl.DateTimeFormat(locale, { ...dateOptions, weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })
+  // Group long periods by calendar month so the plots stay readable.
+  const monthly = data.days.length > 31
+  const buckets = new Map<string, { label: string; visits: number; peak_occupancy: number }>()
+  const monthFormat = new Intl.DateTimeFormat(locale, { ...dateOptions, month: 'short', year: 'numeric' })
+  for (const day of data.days) {
+    const key = monthly ? day.date.slice(0, 7) : day.date
+    const bucket = buckets.get(key) ?? {
+      label: monthly ? monthFormat.format(localDate(day.date)) : fullDay.format(localDate(day.date)),
+      visits: 0, peak_occupancy: 0,
+    }
+    bucket.visits += day.visits
+    bucket.peak_occupancy = Math.max(bucket.peak_occupancy, day.peak_occupancy)
+    buckets.set(key, bucket)
+  }
+  const chartDays = [...buckets.values()]
+  const axisLabels = [...buckets.keys()].map((key, index) => {
+    if (monthly) return index % Math.max(1, Math.ceil(chartDays.length / 6)) === 0 ? key.slice(5) + '/' + key.slice(2, 4) : ''
+    if (data.period === 'week') return shortDay.format(localDate(key))
+    return index === 0 || (index + 1) % 5 === 0 ? key.slice(8) : ''
   })
   const rowsByDay = (metric: 'visits' | 'peak_occupancy') =>
-    data.days.map((day) => ({ label: fullDay.format(localDate(day.date)), value: day[metric] }))
+    chartDays.map((day) => ({ label: day.label, value: day[metric] }))
   const metrics = [
     { label: t.visits, value: data.visits, featured: true },
     { label: t.uniquePeople, value: data.unique_people },
@@ -311,7 +354,7 @@ function StatisticsContent({ data, updating }: { data: PeriodStatistics; updatin
     <div className="statistics" aria-busy={updating}>
       <div className="statistics-card statistics-period">
         <div className="statistics-period__range">
-          <span className="statistics-period__badge">{data.period === 'month' ? t.month : t.week}</span>
+          <span className="statistics-period__badge">{t[data.period]}</span>
           <strong>{rangeFormat.formatRange(localDate(data.start_date), localDate(data.end_date))}</strong>
         </div>
         <div className="statistics-period__notes">
@@ -338,9 +381,9 @@ function StatisticsContent({ data, updating }: { data: PeriodStatistics; updatin
       </dl>
 
       <div className="statistics-grid">
-        <PeriodChart title={t.visitsByDay} kind="bars" rows={rowsByDay('visits')}
+        <PeriodChart title={monthly ? t.visitsByMonth : t.visitsByDay} monthly={monthly} kind="bars" rows={rowsByDay('visits')}
           axisLabels={axisLabels} valueHeading={t.visits} unit={t.visits} />
-        <PeriodChart title={t.occupancyOverTime} description={t.dailyPeak} kind="line" rows={rowsByDay('peak_occupancy')}
+        <PeriodChart title={t.occupancyOverTime} description={monthly ? t.monthlyPeak : t.dailyPeak} monthly={monthly} kind="line" rows={rowsByDay('peak_occupancy')}
           axisLabels={axisLabels} valueHeading={t.maximumOccupancy} unit={t.peopleInside} />
         <section className="statistics-card" aria-labelledby={groupHeadingId}>
           <h2 id={groupHeadingId}>{t.visitsByGroup}</h2>

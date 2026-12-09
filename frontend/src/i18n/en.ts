@@ -715,6 +715,15 @@ export const en: Messages = {
 
   // A-16 "Backups", Figma 4799:662, 4799:667, 4799:675 and the states in section 170:3067 (#86).
   statistics: {
+    term: 'Term',
+    year: 'Year',
+    custom: 'Custom',
+    startDate: 'Start date',
+    endDate: 'End date',
+    applyRange: 'Apply',
+    visitsByMonth: 'Visits by month',
+    monthlyPeak: 'Most people inside at once, by month',
+    tiedMonths: 'months tied',
     previousPeriod: 'Could not update. These figures are from the previous period.',
     chartKeyboardHelp: 'Use the left and right arrow keys to explore values. Home goes to the first day and End to the last. Escape dismisses the value.',
     peopleInside: 'People inside',
@@ -878,6 +887,7 @@ export const en: Messages = {
     staff_last_administrator: 'At least one active Administrator must remain.',
     staff_account_status_changed: 'This account changed while you were viewing it. Refresh the list.',
     term_overlap: 'The dates overlap another term.',
+    statistics_no_term: 'This date is not in any term. Choose another date.',
     roster_student_number_taken: 'This number is already on the roster.',
     roster_status_changed: 'This athlete changed while you were viewing it. Refresh the list.',
     roster_reinstate_active_authorization: 'They already have an active authorization.',

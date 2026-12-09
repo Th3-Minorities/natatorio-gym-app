@@ -781,6 +781,15 @@ export const es = {
 
   // A-16 "Respaldos", Figma 4799:662, 4799:667, 4799:675 and the states in section 170:3067 (#86).
   statistics: {
+    term: 'Semestre',
+    year: 'Año',
+    custom: 'Personalizado',
+    startDate: 'Fecha inicial',
+    endDate: 'Fecha final',
+    applyRange: 'Aplicar',
+    visitsByMonth: 'Visitas por mes',
+    monthlyPeak: 'Máximo de personas a la vez, por mes',
+    tiedMonths: 'meses empatados',
     previousPeriod: 'No se pudo actualizar. Estas cifras corresponden al período anterior.',
     chartKeyboardHelp: 'Usa las flechas izquierda y derecha para explorar los valores. Inicio va al primer día y Fin al último. Escape cierra el valor.',
     peopleInside: 'Personas dentro',
@@ -951,6 +960,8 @@ export const es = {
     staff_account_status_changed: 'Esta cuenta cambió mientras la veías. Actualiza la lista.',
     // A-04 "Solapamiento" (101:1884).
     term_overlap: 'Las fechas coinciden con otro término.',
+    // C-05 Estadísticas (#29): the date falls between terms.
+    statistics_no_term: 'Esta fecha no está dentro de ningún semestre. Escoge otra fecha.',
     // A-05 "Número repetido" (101:1380).
     roster_student_number_taken: 'Este número ya está en el roster.',
     roster_status_changed: 'Este atleta cambió mientras lo veías. Actualiza la lista.',

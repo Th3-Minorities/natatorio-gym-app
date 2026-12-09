@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\CheckIn;
 
+use App\Models\AcademicTerm;
 use App\Models\FacilitySession;
 use App\Models\StaffAccount;
 use App\Models\User;
@@ -97,13 +98,45 @@ class StatisticsTest extends TestCase
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-05T12:00:00-04:00'));
         $this->actingAs(StaffAccount::factory()->create(), 'staff')->fromThePwa()
-            ->getJson('/api/staff/statistics?period=year&date=2026-12-06')
+            ->getJson('/api/staff/statistics?period=invalid&date=2026-12-06')
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'validation_failed')
             ->assertJsonStructure(['error' => ['details' => ['period', 'date']]]);
 
         $this->fromThePwa()->getJson('/api/staff/statistics?period=month&date=2026-11-31')
             ->assertUnprocessable();
+    }
+
+    public function test_extended_periods_use_real_boundaries_and_count_visits(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05T12:00:00-04:00'));
+        AcademicTerm::factory()->create(['starts_on' => '2026-08-10', 'ends_on' => '2026-12-18']);
+        $this->visit(CarbonImmutable::parse('2026-11-02T09:00:00-04:00'), 60);
+        $this->visit(CarbonImmutable::parse('2026-12-01T09:00:00-04:00'), 60);
+        $this->actingAs(StaffAccount::factory()->create(), 'staff');
+        foreach ([
+            ['day&date=2026-11-02', '2026-11-02', '2026-11-02', 1],
+            ['term&date=2026-11-02', '2026-08-10', '2026-12-18', 2],
+            ['year&date=2026-11-02', '2026-01-01', '2026-12-31', 2],
+            ['custom&start_date=2026-11-02&end_date=2026-11-30', '2026-11-02', '2026-11-30', 1],
+        ] as [$query, $start, $end, $visits]) {
+            $this->fromThePwa()->getJson('/api/staff/statistics?period='.$query)
+                ->assertOk()->assertJsonPath('start_date', $start)
+                ->assertJsonPath('end_date', $end)->assertJsonPath('visits', $visits);
+        }
+        $this->fromThePwa()->getJson('/api/staff/statistics?period=custom&start_date=2026-12-02&end_date=2026-11-01')
+            ->assertUnprocessable();
+        $this->fromThePwa()->getJson('/api/staff/statistics?period=custom')->assertUnprocessable();
+    }
+
+    public function test_a_date_between_terms_answers_with_its_own_code(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05T12:00:00-04:00'));
+        AcademicTerm::factory()->create(['starts_on' => '2026-08-10', 'ends_on' => '2026-12-18']);
+        $this->actingAs(StaffAccount::factory()->create(), 'staff')->fromThePwa()
+            ->getJson('/api/staff/statistics?period=term&date=2026-08-09')
+            ->assertUnprocessable()
+            ->assertExactJson(['error' => ['code' => 'statistics_no_term']]);
     }
 
     private function visit(CarbonImmutable $start, int $minutes, array $overrides = []): void
