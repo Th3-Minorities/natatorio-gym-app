@@ -3,9 +3,11 @@
 namespace Tests\Feature\Schedule;
 
 use App\Models\AuditLogEntry;
+use App\Models\FacilitySession;
 use App\Models\ScheduleSlot;
 use App\Models\StaffAccount;
 use App\Models\User;
+use App\Services\FacilitySessions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -210,6 +212,40 @@ class ScheduleTest extends TestCase
         ])->assertOk()->assertJsonPath('slot.weekday', null)->assertJsonPath('slot.start_time', null);
 
         $this->assertNull($slot->fresh()->weekday);
+    }
+
+    /** E-169: an edit that puts a closure's start in the past is published at the edit time, so it never ends a visit earlier. */
+    public function test_an_upcoming_closure_edited_to_start_in_the_past_ends_an_open_visit_at_the_edit_time(): void
+    {
+        $session = FacilitySession::factory()->startedMinutesAgo(90)->create();
+        $slot = ScheduleSlot::factory()->dated()->create([
+            'type' => 'closure', 'starts_at' => '2026-12-06 14:00:00', 'ends_at' => '2026-12-06 18:00:00',
+            'text_es' => 'Fumigación.', 'created_at' => '2026-12-05 10:00:00',
+        ]);
+
+        $this->asAdmin('PATCH', "/api/staff/schedule/{$slot->id}", [
+            'type' => 'closure', 'starts_at' => '2026-12-06T09:00:00-04:00', 'ends_at' => '2026-12-06T18:00:00-04:00', 'text_es' => 'Fumigación.',
+        ])->assertOk();
+        app(FacilitySessions::class)->closeDue(now());
+
+        $this->assertSame('closed', $session->fresh()->status);
+        $this->assertSame('2026-12-06 10:00:00', $session->fresh()->ended_at->format('Y-m-d H:i:s'));
+    }
+
+    public function test_a_weekly_slot_turned_into_an_already_started_closure_ends_an_open_visit_at_the_edit_time(): void
+    {
+        $session = FacilitySession::factory()->startedMinutesAgo(90)->create();
+        $slot = ScheduleSlot::factory()->create([
+            'type' => 'regular_hours', 'weekday' => 0, 'start_time' => '06:00', 'end_time' => '22:00', 'created_at' => '2026-12-05 10:00:00',
+        ]);
+
+        $this->asAdmin('PATCH', "/api/staff/schedule/{$slot->id}", [
+            'type' => 'closure', 'starts_at' => '2026-12-06T09:00:00-04:00', 'ends_at' => '2026-12-06T18:00:00-04:00', 'text_es' => 'Fumigación.',
+        ])->assertOk();
+        app(FacilitySessions::class)->closeDue(now());
+
+        $this->assertSame('closed', $session->fresh()->status);
+        $this->assertSame('2026-12-06 10:00:00', $session->fresh()->ended_at->format('Y-m-d H:i:s'));
     }
 
     public function test_an_administrator_deletes_a_slot_and_the_log_keeps_what_it_was(): void

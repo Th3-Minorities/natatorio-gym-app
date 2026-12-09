@@ -54,7 +54,13 @@ class ScheduleController extends Controller
 
         DB::transaction(function () use ($input, $slot, $log) {
             $before = $this->values($slot);
-            $slot->fill($input)->save();
+            $slot->fill($input);
+            // E-169: an edit that makes a closure, or moves one, to a start already past is published now, so it
+            // ends open visits at the edit time, never earlier (FacilitySessions uses the later of the two).
+            if ($slot->type === 'closure' && $slot->starts_at->lte(now()) && $slot->isDirty(['type', 'starts_at'])) {
+                $slot->created_at = now();
+            }
+            $slot->save();
             // Only what changed, as for terms.
             $after = $this->values($slot->refresh());
             $changed = array_keys(array_filter($after, fn ($value, $key) => $value !== $before[$key], ARRAY_FILTER_USE_BOTH));
