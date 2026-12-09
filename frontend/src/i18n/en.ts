@@ -129,7 +129,7 @@ export const en: Messages = {
     emergency: 'Emergency contact', emergencyDetail: 'Review and update your information',
     contactIntro: 'You can view and edit your contact at any time.', loadingContact: 'Loading your contact…',
     contactNameInvalid: 'Enter a valid name.', contactPhoneInvalid: 'Enter a valid phone number.',
-    contactStaff: 'Gym staff will see the updated contact.', saveChanges: 'Save changes',
+    contactStaff: 'Gym staff will see the updated contact.', contactSaved: 'Contact saved', contactSavedDetail: 'Gym staff can now see the updated contact.', saveChanges: 'Save changes',
     offlineContact: 'Connect to save. Your entered information stays on this screen.',
     installApp: 'Install app', installAppDetail: 'How to install on your phone',
     privacyRow: 'Privacy', privacyRowDetail: 'View the privacy notice', scrollForMore: 'Swipe to see more',

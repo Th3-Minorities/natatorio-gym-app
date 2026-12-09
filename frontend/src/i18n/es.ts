@@ -133,7 +133,7 @@ export const es = {
     emergency: 'Contacto de emergencia', emergencyDetail: 'Revisa y actualiza tus datos',
     contactIntro: 'Puedes consultar y editar tu contacto en cualquier momento.', loadingContact: 'Cargando tu contacto…',
     contactNameInvalid: 'Escribe un nombre válido.', contactPhoneInvalid: 'Escribe un teléfono válido.',
-    contactStaff: 'El personal del gimnasio verá el contacto actualizado.', saveChanges: 'Guardar cambios',
+    contactStaff: 'El personal del gimnasio verá el contacto actualizado.', contactSaved: 'Contacto guardado', contactSavedDetail: 'El personal del gimnasio ya puede ver el contacto actualizado.', saveChanges: 'Guardar cambios',
     offlineContact: 'Conéctate para guardar. Los datos ingresados se conservan en esta pantalla.',
     installApp: 'Instalar app', installAppDetail: 'Cómo instalar en tu teléfono',
     privacyRow: 'Privacidad', privacyRowDetail: 'Consulta el aviso de privacidad', scrollForMore: 'Desliza para ver más',

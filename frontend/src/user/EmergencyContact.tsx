@@ -2,14 +2,15 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../api/client'
 import { Button, TextField } from '../components'
 import { useMessages } from '../i18n'
-import { AccountHeading, UserPage } from './ui'
+import { AccountHeading, UserNotice, UserPage } from './ui'
 import { useConnection } from './useConnection'
 
 type Contact = { emergency_contact_name: string; emergency_contact_phone: string }
 
 /**
  * U-04 from My account: view and edit (Figma 4099:937), loading (4099:993), invalid fields (4099:1028) and
- * offline (4099:1092). The contact is not kept on the device; what the User typed stays while the screen is open.
+ * offline (4099:1092). After a save, the saved notice (4814:4498) stays until the next edit or save.
+ * The contact is not kept on the device; what the User typed stays while the screen is open.
  */
 export function EmergencyContact({ ended }: { ended: (error: unknown) => boolean }) {
   const { user: t, registration: r, errors } = useMessages()
@@ -19,6 +20,7 @@ export function EmergencyContact({ ended }: { ended: (error: unknown) => boolean
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [networkFailed, setNetworkFailed] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
+  const [saved, setSaved] = useState(false)
   const [invalid, setInvalid] = useState({ name: false, phone: false })
   const [busy, setBusy] = useState(false)
   const edited = useRef({ name: false, phone: false })
@@ -52,12 +54,14 @@ export function EmergencyContact({ ended }: { ended: (error: unknown) => boolean
     if (busy || !online) return
     setBusy(true)
     setSaveFailed(false)
+    setSaved(false)
     try {
       show(await apiRequest<Contact>('/user/emergency-contact', {
         method: 'PUT', body: { emergency_contact_name: name, emergency_contact_phone: phone },
       }))
       setInvalid({ name: false, phone: false })
       setNetworkFailed(false)
+      setSaved(true)
     } catch (error) {
       if (ended(error)) return
       const fields = error instanceof ApiError ? error.details ?? {} : {}
@@ -86,12 +90,13 @@ export function EmergencyContact({ ended }: { ended: (error: unknown) => boolean
     <form onSubmit={save} noValidate>
       <TextField ref={nameField} label={r.contactName} value={name} maxLength={255} autoComplete="off" required
         error={invalid.name ? t.contactNameInvalid : undefined}
-        onChange={(event) => { edited.current.name = true; setName(event.target.value); setInvalid({ ...invalid, name: false }) }} />
+        onChange={(event) => { edited.current.name = true; setSaved(false); setName(event.target.value); setInvalid({ ...invalid, name: false }) }} />
       <TextField ref={phoneField} label={r.phone} value={phone} maxLength={30} type="tel" autoComplete="off" required
         error={invalid.phone ? t.contactPhoneInvalid : undefined}
-        onChange={(event) => { edited.current.phone = true; setPhone(event.target.value); setInvalid({ ...invalid, phone: false }) }} />
+        onChange={(event) => { edited.current.phone = true; setSaved(false); setPhone(event.target.value); setInvalid({ ...invalid, phone: false }) }} />
       <p className="user-caption">{t.contactStaff}</p>
       <Button type="submit" className="user-action" disabled={busy || !online}>{t.saveChanges}</Button>
+      {saved && <UserNotice title={t.contactSaved} success>{t.contactSavedDetail}</UserNotice>}
       {offline && <p className="user-caption">{t.offlineContact}</p>}
       {saveFailed && <p className="user-caption" role="alert">{errors.server_error}</p>}
     </form>

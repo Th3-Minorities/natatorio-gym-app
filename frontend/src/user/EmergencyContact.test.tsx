@@ -126,3 +126,26 @@ it('shows a script as plain text in the field', async () => {
   expect(await screen.findByLabelText('Nombre completo')).toHaveValue('<img src=x onerror=alert(1)>')
   expect(document.querySelector('img[src="x"]')).toBeNull()
 })
+
+it('announces the saved notice under Save changes and hides it on the next edit', async () => {
+  open()
+  fireEvent.change(await screen.findByLabelText('Nombre completo'), { target: { value: 'Luis Pérez' } })
+  expect(screen.queryByText('Contacto guardado')).toBeNull()
+  answer = async (_path, init) => json(init?.method === 'PUT' ? JSON.parse(String(init.body)) : account)
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  const notice = await screen.findByRole('status')
+  expect(notice).toHaveTextContent('Contacto guardado')
+  expect(notice).toHaveTextContent('El personal del gimnasio ya puede ver el contacto actualizado.')
+  expect(screen.getByRole('button', { name: 'Guardar cambios' }).compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Teléfono'), { target: { value: '939 555 0100' } })
+  expect(screen.queryByText('Contacto guardado')).toBeNull()
+})
+
+it('shows no saved notice when the save fails', async () => {
+  open()
+  await screen.findByLabelText('Nombre completo')
+  answer = async () => json({ error: { code: 'server_error' } }, 500)
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  await screen.findByRole('alert')
+  expect(screen.queryByText('Contacto guardado')).toBeNull()
+})
