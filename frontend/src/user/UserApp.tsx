@@ -8,6 +8,7 @@ import { InstallHelp } from './InstallHelp'
 import { CheckIn } from './CheckIn'
 import { EmergencyContact } from './EmergencyContact'
 import { Gym } from './Gym'
+import { MyVisits } from './MyVisits'
 import { UserAccess } from './UserAccess'
 import { Registration } from './Registration'
 import { AccountHeading, OfflineBanner, UserLoading, UserNotice, UserPage } from './ui'
@@ -53,6 +54,7 @@ const USER_ROUTES: Record<string, Route> = {
   '/account/emergency-contact': { protected: true, render: (c) => <EmergencyContact ended={c.ended} /> },
   '/account/privacy': account,
   '/account/settings': account,
+  '/account/visits': { protected: true, render: (c) => <MyVisits profile={c.profile} ended={c.ended} /> },
   '/check-in': { protected: true, render: (c) => <CheckIn profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} /> },
   '/gym': { protected: true, render: (c) => <Gym ended={c.ended} /> },
   '/install': { render: () => <InstallHelp /> },
@@ -393,7 +395,7 @@ function AccountOverview({ profile, offline }: { profile: UserProfile; offline: 
     </div>
     {offline && <p className="user-caption">{t.stale(dates.time(profile.updated_at))}</p>}
     <div className="user-account-scroll" ref={list} onScroll={measure}>
-      <AccountRow icon={History} title={t.visits} detail={t.visitsDetail} />
+      <AccountRow icon={History} title={t.visits} detail={t.visitsDetail} href="/account/visits" />
       <AccountRow icon={Heart} title={t.emergency} detail={t.emergencyDetail} href="/account/emergency-contact" />
       <AccountRow icon={Download} title={t.installApp} detail={t.installAppDetail} href="/install" />
       <AccountRow icon={ShieldCheck} title={t.privacyRow} detail={t.privacyRowDetail} href="/account/privacy" />

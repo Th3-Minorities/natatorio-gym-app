@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import { ArrowLeft, Check, Dumbbell, Eye, EyeOff, RefreshCw, TriangleAlert, UserRound, WifiOff } from 'lucide-react'
+import { ArrowLeft, Check, Dumbbell, Eye, EyeOff, RefreshCw, TriangleAlert, UserRound, WifiOff, type LucideIcon } from 'lucide-react'
 import { Button, LoadingState, Notice, TextField } from '../components'
 import { useMessages } from '../i18n'
 import rackBar from './assets/rack-bar.svg'
@@ -22,8 +22,8 @@ export function AccountHeading({ title, back, backLabel }: { title: string; back
   </div>
 }
 
-export function UserNotice({ title, children, success = false, informational = false, danger = false }: { title: string; children: string; success?: boolean; informational?: boolean; danger?: boolean }) {
-  const Icon = success ? Check : TriangleAlert
+export function UserNotice({ title, children, success = false, informational = false, danger = false, icon }: { title: string; children: string; success?: boolean; informational?: boolean; danger?: boolean; icon?: LucideIcon }) {
+  const Icon = icon ?? (success ? Check : TriangleAlert)
   return <div className={`user-notice${danger ? ' user-notice--danger' : ''}`}>{success || informational ? <div className="notice" role="status">
     <p className="notice__title">{title}</p><p className="notice__text">{children}</p>
   </div> : <Notice title={title}>{children}</Notice>}<Icon aria-hidden="true" size={18} absoluteStrokeWidth /></div>
