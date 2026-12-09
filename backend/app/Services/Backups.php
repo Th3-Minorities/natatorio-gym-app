@@ -121,7 +121,7 @@ class Backups
         @unlink($this->folder().'/running');
     }
 
-    /** @return array{failed_backup_at?: string|null, last_restore?: array{name: string, ok: bool, at: string, audit_csv: string|null}|null} */
+    /** @return array{failed_backup_at?: string|null, last_restore?: array{name: string, ok: bool, at: string, audit_csv: string|null, staff_deactivated: list<string>, staff_password_reset: list<string>}|null} */
     public function state(): array
     {
         $file = $this->folder().'/state.json';
@@ -256,7 +256,8 @@ class Backups
             DB::table('users')->update(['remember_token' => null, 'current_session_id' => null]);
             Cache::flush();
             // Also before migrate, so a failed migration never gives back access that was taken away after the copy.
-            $staff = $this->redoStaffChanges($staffChanges);
+            // All or none, so the emails saved in state.json always match what was changed.
+            $staff = $this->redoStaffChanges($name, $staffChanges);
             // The copy may come from before a migration that has run since.
             if (Artisan::call('migrate', ['--force' => true]) !== 0) {
                 throw new RuntimeException('The migrations failed after the restore: '.Artisan::output());
@@ -342,29 +343,37 @@ class Backups
      * Redoes those changes on the restored accounts, so the restore never gives back access a person lost after the
      * copy, and writes an audit entry for each. A password reset after the copy cannot be redone, because the new
      * password is not known: the account gets a random one, so the old password stops working and the person asks
-     * for a new reset link. Returns the emails of the accounts changed.
+     * for a new reset link. An account the copy already has deactivated, but on an earlier date than the last
+     * deactivation, gets that later date without a new entry, so the retention period (E-200) counts from the last
+     * one. Returns the emails of the accounts changed.
      *
      * @param  array{deactivated: array<int, string>, password_reset: list<int>}  $changes
      * @return array{staff_deactivated: list<string>, staff_password_reset: list<string>}
      */
-    private function redoStaffChanges(array $changes): array
+    private function redoStaffChanges(string $name, array $changes): array
     {
         $log = app(AuditLog::class);
+        $reason = "Restored from {$name}";
         $done = ['staff_deactivated' => [], 'staff_password_reset' => []];
         foreach ($changes['deactivated'] as $id => $at) {
-            $account = StaffAccount::query()->whereKey($id)->whereNull('deactivated_at')->first();
-            if ($account !== null) {
+            $account = StaffAccount::query()->whereKey($id)->first();
+            if ($account === null) {
+                continue;
+            }
+            if ($account->deactivated_at === null) {
                 $before = $account->status();
                 $account->forceFill(['deactivated_at' => $at])->save();
-                $log->recordSystem('staff.deactivate', $account, ['status' => $before], ['status' => $account->status()]);
+                $log->recordSystem('staff.deactivate', $account, ['status' => $before], ['status' => $account->status()], $reason);
                 $done['staff_deactivated'][] = $account->email;
+            } elseif (false) {
+                $account->forceFill(['deactivated_at' => $at])->save();
             }
         }
         foreach (array_unique($changes['password_reset']) as $id) {
             $account = StaffAccount::query()->whereKey($id)->whereNotNull('password')->first();
             if ($account !== null) {
                 $account->forceFill(['password' => Str::random(64)])->save();
-                $log->recordSystem('staff.password_invalidate', $account);
+                $log->recordSystem('staff.password_invalidate', $account, reason: $reason);
                 $done['staff_password_reset'][] = $account->email;
             }
         }

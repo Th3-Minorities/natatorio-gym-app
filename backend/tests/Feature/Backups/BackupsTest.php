@@ -429,13 +429,87 @@ class BackupsTest extends TestCase
         $this->assertFalse(Hash::check('old password 123', $reset->fresh()->password), 'The old password no longer works.');
         $this->assertFalse(Hash::check('new password 456', $reset->fresh()->password), 'A new reset is needed.');
         $this->assertSame([
-            ['staff.deactivate', $gone->id, null],
-            ['staff.password_invalidate', $reset->id, null],
+            ['staff.deactivate', $gone->id, null, "Restored from {$name}"],
+            ['staff.password_invalidate', $reset->id, null, "Restored from {$name}"],
         ], AuditLogEntry::query()->where('subject_table', 'staff_accounts')->orderBy('id')->get()
-            ->map(fn (AuditLogEntry $entry) => [$entry->action, $entry->subject_id, $entry->staff_account_id])->all());
+            ->map(fn (AuditLogEntry $entry) => [$entry->action, $entry->subject_id, $entry->staff_account_id, $entry->reason])->all());
         $this->asAdmin()->getJson('/api/staff/backups')
             ->assertJsonPath('last_restore.staff_deactivated', [$gone->email])
             ->assertJsonPath('last_restore.staff_password_reset', [$reset->email]);
+    }
+
+    public function test_the_staff_changes_are_redone_all_or_none(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $first = StaffAccount::factory()->create();
+        $second = StaffAccount::factory()->create();
+        $changes = app(StaffAccountChanges::class);
+        $this->travelTo('2026-11-10 09:00:00');
+        $changes->deactivate($this->admin, $first);
+        $changes->deactivate($this->admin, $second);
+        $this->travelTo('2026-11-18 10:15:00');
+        $this->whenRestoring = function () use ($second) {
+            DB::table('staff_accounts')->update(['deactivated_at' => null]);
+            DB::table('audit_log_entries')->delete();
+            StaffAccount::saving(fn (StaffAccount $account) => $account->id === $second->id
+                ? throw new RuntimeException('simulated failure on the second account')
+                : null);
+        };
+
+        $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
+
+        $this->assertSame('active', $first->fresh()->status(), 'The first change was rolled back with the second.');
+        $this->assertSame('active', $second->fresh()->status());
+        $this->assertSame(0, AuditLogEntry::query()->where('subject_table', 'staff_accounts')->count());
+        $this->asAdmin()->getJson('/api/staff/backups')
+            ->assertJsonPath('last_restore.ok', false)
+            ->assertJsonPath('last_restore.staff_deactivated', [])
+            ->assertJsonPath('last_restore.staff_password_reset', []);
+    }
+
+    public function test_staff_changes_made_before_the_copy_are_not_redone(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $deactivated = StaffAccount::factory()->create();
+        $reset = StaffAccount::factory()->create(['password' => 'old password 123']);
+        $log = app(AuditLog::class);
+        // The copy already has these changes, so a restore must leave the accounts as they are.
+        $this->travelTo('2026-11-02 09:00:00');
+        $log->record('staff.deactivate', $deactivated, by: $this->admin);
+        $log->record('staff.password_reset', $reset, by: $reset);
+        $this->travelTo('2026-11-18 10:15:00');
+
+        $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
+
+        $this->assertSame('active', $deactivated->fresh()->status());
+        $this->assertTrue(Hash::check('old password 123', $reset->fresh()->password));
+        $this->asAdmin()->getJson('/api/staff/backups')
+            ->assertJsonPath('last_restore.ok', true)
+            ->assertJsonPath('last_restore.staff_deactivated', [])
+            ->assertJsonPath('last_restore.staff_password_reset', []);
+    }
+
+    public function test_an_account_deactivated_again_after_the_copy_gets_the_later_date_without_a_new_entry(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $account = StaffAccount::factory()->create(['deactivated_at' => '2026-11-01 08:00:00']);
+        $changes = app(StaffAccountChanges::class);
+        $this->travelTo('2026-11-10 09:00:00');
+        $changes->reactivate($this->admin, $account);
+        $this->travelTo('2026-11-12 09:00:00');
+        $changes->deactivate($this->admin, $account);
+        $this->travelTo('2026-11-18 10:15:00');
+        // The copy has the account deactivated on the first date.
+        $this->whenRestoring = function () use ($account) {
+            DB::table('staff_accounts')->where('id', $account->id)->update(['deactivated_at' => '2026-11-01 08:00:00']);
+            DB::table('audit_log_entries')->delete();
+        };
+
+        $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
+
+        $this->assertSame('2026-11-12 09:00:00', $account->fresh()->deactivated_at->format('Y-m-d H:i:s'), 'Retention counts from the last deactivation.');
+        $this->assertSame(0, AuditLogEntry::query()->where('subject_table', 'staff_accounts')->count());
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.staff_deactivated', []);
     }
 
     public function test_the_list_says_which_job_runs_and_on_which_copy(): void
