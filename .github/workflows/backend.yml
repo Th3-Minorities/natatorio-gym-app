@@ -34,6 +34,10 @@ jobs:
           docker compose exec -T app composer install --no-interaction --no-progress
           docker compose exec -T app sh -c 'cp .env.example .env && php artisan key:generate'
 
+      # Fails when a package has a known high or critical hole (#88).
+      - name: Audit the packages
+        run: docker compose exec -T app composer audit --locked --abandoned=report --ignore-severity=low --ignore-severity=medium
+
       - name: Lint
         run: docker compose exec -T app composer lint
 
