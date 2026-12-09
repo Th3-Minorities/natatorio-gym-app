@@ -113,6 +113,48 @@ class PhotoUpdateTest extends TestCase
         $this->assertNotSame(Authorization::query()->where('academic_term_id', $this->fall->id)->value('photo_path'), $new->photo_path);
     }
 
+    public function test_the_new_term_photo_deletes_the_earlier_terms_photos(): void
+    {
+        $this->athleteLastTerm();
+        $last = Authorization::query()->sole();
+        Storage::disk('local')->put($last->photo_path, 'x');
+        Storage::disk('local')->put('photos/waiting.jpg', 'x');
+        $last->forceFill(['new_photo_path' => 'photos/waiting.jpg'])->save();
+        $old = $last->photo_path;
+
+        $this->me()->assertJsonPath('photo_update_term', 'Enero - mayo 2027');
+        $this->upload()->assertOk();
+
+        // E-135: only the current photo is kept; the last term's authorization stays, with no photo.
+        $last->refresh();
+        $this->assertNull($last->photo_path);
+        $this->assertNull($last->new_photo_path);
+        Storage::disk('local')->assertMissing($old);
+        Storage::disk('local')->assertMissing('photos/waiting.jpg');
+        Storage::disk('local')->assertExists(Authorization::query()->where('academic_term_id', $this->spring->id)->value('photo_path'));
+        $this->assertSame(0, DB::table('pending_photo_deletions')->count());
+    }
+
+    public function test_two_claims_at_once_let_one_through_and_discard_the_other_photo(): void
+    {
+        $record = $this->athleteLastTerm();
+        $before = Storage::disk('local')->allFiles();
+        // Another claim of the same record lands between the check and the insert: the unique index refuses this one.
+        $raced = false;
+        Authorization::creating(function () use (&$raced, $record) {
+            if (! $raced) {
+                $raced = true;
+                Authorization::factory()->athlete($record)->create(['academic_term_id' => $this->spring->id]);
+            }
+        });
+
+        $this->upload()->assertStatus(409)->assertJsonPath('error.code', 'photo_update_not_needed');
+
+        $this->assertSame($before, Storage::disk('local')->allFiles());
+        $this->assertSame(0, DB::table('pending_photo_deletions')->count());
+        $this->assertSame(1, Authorization::query()->count());
+    }
+
     public function test_an_athlete_removed_from_the_roster_cannot_claim_the_new_term(): void
     {
         $record = $this->athleteLastTerm();
@@ -204,6 +246,15 @@ class PhotoUpdateTest extends TestCase
             ->assertUnprocessable();
 
         $this->assertNull(Authorization::query()->sole()->photo_path);
+    }
+
+    public function test_photo_updates_are_throttled_per_user(): void
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $this->asUser()->post('/api/user/photo-update', [], ['Accept' => 'application/json'])->assertUnprocessable();
+        }
+        $this->asUser()->post('/api/user/photo-update', [], ['Accept' => 'application/json'])
+            ->assertStatus(429)->assertJsonPath('error.code', 'too_many_requests');
     }
 
     public function test_sign_in_is_required(): void

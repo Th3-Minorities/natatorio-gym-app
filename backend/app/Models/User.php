@@ -55,6 +55,8 @@ class User extends Authenticatable
             // "Actualizar foto" (#24): what the next photo is for, and whether a new one waits for Staff (#178).
             'photo_update' => $this->photoUpdate($authorization),
             'new_photo_waiting' => $authorization?->new_photo_path !== null,
+            // The term of a new term photo, which has no authorization yet; U-02 shows it.
+            'photo_update_term' => $authorization === null ? ($this->newTermClaim()[1] ?? null)?->name : null,
             'updated_at' => now()->toISOString(),
         ];
     }

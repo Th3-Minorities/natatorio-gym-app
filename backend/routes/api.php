@@ -143,7 +143,7 @@ Route::prefix('user')->group(function () {
         Route::get('/me', [UserAccountController::class, 'me']);
         Route::get('/photo', [UserAccountController::class, 'photo']);
         // "Actualizar foto": the new-term athlete photo, a missing photo, or a new one after a pending mark (#24).
-        Route::post('/photo-update', [PhotoUpdateController::class, 'store']);
+        Route::post('/photo-update', [PhotoUpdateController::class, 'store'])->middleware('throttle:user.photo-update');
         Route::get('/occupancy', OccupancyController::class);
         Route::post('/sign-out', [UserSessionController::class, 'signOut']);
         Route::patch('/locale', [UserAccountController::class, 'locale']);

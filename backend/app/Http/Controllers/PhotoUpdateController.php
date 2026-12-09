@@ -18,6 +18,7 @@ use Throwable;
  * the roster record with the photo; an authorization with no photo gets it; after a pending mark (REQ-F-94) the photo
  * waits in new_photo_path until Staff approve it (#178), so the mark and the Check In refusal stay. Each photo is a new
  * file: an authorization never points at another one's photo, because retention deletes photos by authorization.
+ * A new term photo deletes the earlier terms' photos (E-135): only the current photo is kept.
  */
 class PhotoUpdateController extends Controller
 {
@@ -44,15 +45,20 @@ class PhotoUpdateController extends Controller
             }
             throw $error;
         }
-        if ($replaced !== null) {
-            $this->discard($replaced);
+        // Queued inside the transaction, deleted after the commit; a failed delete is retried by the scheduler.
+        if ($replaced !== []) {
+            app(UserPhotoCleanup::class)->deletePending($replaced);
         }
 
         return response()->json($user->profile());
     }
 
-    /** Saves the photo where the case needs it, under the same locks as the claims, and returns a replaced file. */
-    private function apply(User $user, string $path): ?string
+    /**
+     * Saves the photo where the case needs it, under the same locks as the claims, and queues the files it replaces.
+     *
+     * @return list<string> the replaced files, to delete after the commit
+     */
+    private function apply(User $user, string $path): array
     {
         User::query()->whereKey($user->id)->lockForUpdate()->first();
         $current = $user->currentAuthorization();
@@ -61,13 +67,13 @@ class PhotoUpdateController extends Controller
             if ($current->photo_path === null) {
                 $current->forceFill(['photo_path' => $path])->save();
 
-                return null;
+                return [];
             }
             if ($current->photo_pending_at !== null) {
                 $replaced = $current->new_photo_path;
                 $current->forceFill(['new_photo_path' => $path])->save();
 
-                return $replaced;
+                return $this->queue($replaced === null ? [] : [$replaced]);
             }
             throw new ApiException('photo_update_not_needed', 409);
         }
@@ -75,12 +81,34 @@ class PhotoUpdateController extends Controller
         // The roster record first, as every claim locks it (AthleteLinks).
         $claim = $user->newTermClaim(lock: true) ?? throw new ApiException('photo_update_not_needed', 409);
         [$record, $term] = $claim;
-        Authorization::query()->create([
+        $new = Authorization::query()->create([
             'user_id' => $user->id, 'academic_term_id' => $term->id, 'type' => 'athlete', 'status' => 'active',
             'roster_record_id' => $record->id, 'photo_path' => $path, 'created_account' => false,
         ]);
 
-        return null;
+        // E-135: the earlier terms' photos go now; their authorizations stay with no photo.
+        $earlier = Authorization::query()->where('user_id', $user->id)->whereKeyNot($new->id)
+            ->where(fn ($query) => $query->whereNotNull('photo_path')->orWhereNotNull('new_photo_path'))
+            ->lockForUpdate()->get(['id', 'photo_path', 'new_photo_path']);
+        if ($earlier->isEmpty()) {
+            return [];
+        }
+        Authorization::query()->whereKey($earlier->modelKeys())->update(['photo_path' => null, 'new_photo_path' => null]);
+
+        return $this->queue($earlier->pluck('photo_path')->merge($earlier->pluck('new_photo_path'))->filter()->unique()->values()->all());
+    }
+
+    /**
+     * @param  list<string>  $paths
+     * @return list<string>
+     */
+    private function queue(array $paths): array
+    {
+        if ($paths !== []) {
+            DB::table('pending_photo_deletions')->insert(array_map(fn ($path) => ['path' => $path], $paths));
+        }
+
+        return $paths;
     }
 
     /** Files leave only through the queue, so a failed delete is retried by the scheduler. */
