@@ -7,7 +7,7 @@
 
 | Total | Answered | Partly answered | Open |
 |---|---|---|---|
-| 15 | 2 | 6 | 7 |
+| 15 | 2 | 8 | 5 |
 
 <nav aria-label="On this page" markdown="1">
 
@@ -27,9 +27,9 @@
 | Affects | REQ-NF-26 Core actions require a network connection |
 | Feature | 2.3 Operating Environment, 2.5 Assumptions and Dependencies |
 | Why we ask | Users do Check In from their phones, often on mobile data. The SRS assumes the system is reachable from the internet. If the answer is B, users off the campus network cannot sign in or do Check In, and the hosting plan must change. |
-| Answer | Open. Not answered in the CTI meeting. CTI said the domain is a separate request and that some owners ask for a server with no domain, for internal use. Whether a VM can be reached from the internet was not stated. CTI asked whether Users should connect from outside campus and left that to the gym (gym.md, G-31). The team's own access from off campus needs a VPN (M-16). Source: [CTI meeting](https://github.com/Th3-Minorities/natatorio-gym-app/discussions/59). |
-| Answered by | |
-| Date | |
+| Answer | Partly answered: B for now. Today the VM is reachable only from the campus network and the UPRM VPN. From an off-campus network, with a test web server running, ports 22, 80 and 443 time out (checked on the VM, 2026-12-08). The team asked CTI to open 80 and 443 from the internet (M-18). In the CTI meeting, CTI said the domain is a separate request and that some owners ask for a server with no domain, for internal use. CTI asked whether Users should connect from outside campus and left that to the gym (gym.md, G-31). The team's own access from off campus needs a VPN (M-16). Source: [CTI meeting](https://github.com/Th3-Minorities/natatorio-gym-app/discussions/59). |
+| Answered by | Team, checked on the VM |
+| Date | 2026-12-08 |
 
 ### M-02: Containers on the VM
 
@@ -51,9 +51,9 @@
 | Affects | REQ-NF-12 All traffic goes over HTTPS |
 | Feature | 2.4 Design and Implementation Constraints (single origin), 5.3 Communications Interfaces |
 | Why we ask | Phone location only works over HTTPS. The plan uses one name so login cookies work without cross-site rules. If two names are required, the login design changes. |
-| Answer | Partly answered. The domain is a separate request from the VM. The project owner files a domain ticket on the CTI request page with the name he wants, and CTI assigns the IP. Not discussed: who provides the HTTPS certificate, and whether the app and the API can share one name. Source: [CTI meeting](https://github.com/Th3-Minorities/natatorio-gym-app/discussions/59). |
-| Answered by | CTI contact, CTI meeting |
-| Date | 2026-10-22 |
+| Answer | Partly answered. The domain is a separate request from the VM. The project owner files a domain ticket on the CTI request page with the name he wants, and CTI assigns the IP. CTI created the domain gimnasiopesas.uprm.edu, pointing to the VM, on 2026-11-24 (comment on the CTI ticket). Certificate: Let's Encrypt works once port 80 is reachable from the internet (M-18), and a UPRM certificate would also work. Until then the server uses a self-signed certificate (checked on the VM, 2026-12-08). Not discussed: whether the app and the API can share one name. Source: [CTI meeting](https://github.com/Th3-Minorities/natatorio-gym-app/discussions/59). |
+| Answered by | CTI contact, CTI meeting; CTI ticket; team, checked on the VM |
+| Date | 2026-10-22; 2026-11-24; 2026-12-08 |
 
 ### M-18: Ports and firewall
 
@@ -63,9 +63,9 @@
 | Affects | REQ-NF-12 All traffic goes over HTTPS |
 | Feature | 2.3 Operating Environment, 5.3 Communications Interfaces |
 | Why we ask | Ports were not discussed in the CTI meeting. In a side talk about another network, CTI said firewall rules should list single hosts; the team infers that the VM may need its own rule. If 443 is closed, nobody reaches the app. |
-| Answer | |
-| Answered by | |
-| Date | |
+| Answer | Partly answered. The VM's firewall (firewalld) allows ssh, http and https. The campus firewall blocks 80 and 443 from the internet (checked on the VM, 2026-12-08). The team asked CTI to open 80 and 443 from the internet (M-01). Not known yet: whether that needs a formal request. |
+| Answered by | Team, checked on the VM |
+| Date | 2026-12-08 |
 
 ## VM evaluation and timing
 
@@ -77,7 +77,7 @@
 | Affects | REQ-NF-31 Uptime target and manual procedure |
 | Feature | 2.5 Assumptions and Dependencies, 6.3 Security, 6.4 Other Quality Attributes |
 | Why we ask | Production in December depends on this approval. Any security or monitoring condition CTI sets becomes a requirement in 6.3 or 6.4. CTI described a template clone, typically the same day to about a day depending on urgency, and no approval step. Until CTI confirms there is none, the main risk is the owner filing the ticket in time. |
-| Answer | Partly answered. Form: the project owner (the gym director) files a VM ticket on the CTI web page, menu Solicitudes. The team cannot file it. Technical data: the team recommends the size. CTI's usual size for web apps is 2 processors, 4 GB of memory and 40 to 60 GB of disk. Who manages: the owner is the accountable person; CTI does not maintain the server or the application. Time: typically the same day to about a day, depending on urgency. CTI clones a template and gives the first account to the owner. Not stated: the operating system of the template. Not discussed: an evaluation or approval step, and any security, network or monitoring conditions. CTI's usual requests to student projects (an audit log, an installer script, a disaster recovery plan) were not stated as conditions for the VM. Source: [CTI meeting](https://github.com/Th3-Minorities/natatorio-gym-app/discussions/59). |
+| Answer | Partly answered. Form: the project owner (the gym director) files a VM ticket on the CTI web page, menu Solicitudes. The team cannot file it. Technical data: the team recommends the size. CTI's usual size for web apps is 2 processors, 4 GB of memory and 40 to 60 GB of disk. Who manages: the owner is the accountable person; CTI does not maintain the server or the application. Time: typically the same day to about a day, depending on urgency. CTI clones a template and gives the first account to the owner. The template is Rocky Linux 10.3. The VM came with 4 processors, 7.7 GB of memory and one 50 GB disk, and CTI monitoring agents (NRPE, SNMP) run on it (checked on the VM, 2026-12-08). Not discussed: an evaluation or approval step, and any security, network or monitoring conditions. CTI's usual requests to student projects (an audit log, an installer script, a disaster recovery plan) were not stated as conditions for the VM. Source: [CTI meeting](https://github.com/Th3-Minorities/natatorio-gym-app/discussions/59). |
 | Answered by | CTI contact, CTI meeting |
 | Date | 2026-10-22 |
 
@@ -117,7 +117,7 @@
 | Affects | REQ-F-06 Password reset by email link; REQ-F-15 Athlete account created after email link; REQ-F-75 Owner recovers a claimed number with the password reset; REQ-F-77 In-person athlete registration; REQ-NF-35 Emails in the user's language |
 | Feature | 5.3 Communications Interfaces, 3.1 Accounts and Sign In, 3.2 Paid Member Registration, 3.3 Athlete Registration |
 | Why we ask | Outgoing mail is now needed for two things: athlete registration (the account is created only after the athlete opens a link sent by email) and password reset. The paid member email is no longer verified, so REQ-F-12 was removed. With C, there is no password reset, and front desk staff must register each athlete in person after checking identification, only for athletes already in the roster (REQ-F-77). The team has not chosen an external mail provider; with B, student names and emails go through a third party, which needs approval (M-11). Please answer soon. |
-| Answer | Partly answered: A, through the CTI mail gateway. The team runs a mail service on the VM (CTI suggests Postfix) and builds the emails. To send in the university's name, CTI must authorize the VM by adding it to the allowed senders of its mail gateway, and the mail service relays to that gateway. The authorization has not happened yet. Sender: commonly a no-reply address at the server's domain name, which needs no mailbox if nothing is received (CTI's common practice); a cut-off remark suggested the owner may ask for another address. Not discussed: SPF and DKIM, the gateway address, and when the authorization happens. Source: [CTI meeting](https://github.com/Th3-Minorities/natatorio-gym-app/discussions/59). |
+| Answer | Partly answered: A, through the CTI mail gateway. The team runs a mail service on the VM (CTI suggests Postfix) and builds the emails. To send in the university's name, CTI must authorize the VM by adding it to the allowed senders of its mail gateway, and the mail service relays to that gateway. Postfix on the VM already relays to mail.uprm.edu, but a test on 2026-12-08 got "554 5.7.1 Recipient address rejected: Relay access denied": the VM is not authorized yet (checked on the VM, 2026-12-08). Sender: commonly a no-reply address at the server's domain name, which needs no mailbox if nothing is received (CTI's common practice); a cut-off remark suggested the owner may ask for another address. Not discussed: SPF and DKIM, and when the authorization happens. Source: [CTI meeting](https://github.com/Th3-Minorities/natatorio-gym-app/discussions/59). |
 | Answered by | CTI contact, CTI meeting |
 | Date | 2026-10-22 |
 
@@ -131,7 +131,7 @@
 | Affects | REQ-NF-20 Private storage for photos and documents |
 | Feature | 4.3 Data Acquisition, Integrity, Retention, and Disposal, 6.3 Security |
 | Why we ask | The current design keeps all data on the VM, with no external service. If the disk is not encrypted, the team must decide whether to encrypt files itself. |
-| Answer | Partly answered. The database, photos and any documents may stay on the VM disk; the team decides. CTI recommended that the team estimate storage growth and plan a cleanup, and said the team must limit upload size and format. Not discussed: disk encryption, and whether CTI offers other storage. Source: [CTI meeting](https://github.com/Th3-Minorities/natatorio-gym-app/discussions/59). |
+| Answer | Partly answered. The database, photos and any documents may stay on the VM disk; the team decides. CTI recommended that the team estimate storage growth and plan a cleanup, and said the team must limit upload size and format. The disk is not encrypted (checked on the VM, 2026-12-08). Not discussed: whether CTI offers other storage. Source: [CTI meeting](https://github.com/Th3-Minorities/natatorio-gym-app/discussions/59). |
 | Answered by | CTI contact, CTI meeting |
 | Date | 2026-10-22 |
 
@@ -155,7 +155,7 @@
 | Affects | REQ-NF-23 No routine developer access to safety data |
 | Feature | 6.3 Security, 2.5 Assumptions and Dependencies |
 | Why we ask | A server administrator can read all data, including emergency contacts. REQ-NF-23 says developers have no routine access to that data. If students run the server, that requirement must change or someone else must run it. |
-| Answer | Partly answered for the process. CTI usually creates an account with sudo and gives it to the owner, who passes it to the team or creates another account for them. The owner answers for every account he authorizes. The team's access from off campus needs a VPN, which the owner requests with a VPN ticket or an email that lists the team's emails. Not discussed: whether team members holding sudo on a server with safety data is acceptable (REQ-NF-23), and removing their access at delivery. Source: [CTI meeting](https://github.com/Th3-Minorities/natatorio-gym-app/discussions/59). |
+| Answer | Partly answered for the process. CTI usually creates an account with sudo and gives it to the owner, who passes it to the team or creates another account for them. On this VM the first account has sudo through the wheel group (checked on the VM, 2026-12-08). The owner answers for every account he authorizes. The team's access from off campus needs a VPN, which the owner requests with a VPN ticket or an email that lists the team's emails. Not discussed: whether team members holding sudo on a server with safety data is acceptable (REQ-NF-23), and removing their access at delivery. Source: [CTI meeting](https://github.com/Th3-Minorities/natatorio-gym-app/discussions/59). |
 | Answered by | CTI contact, CTI meeting |
 | Date | 2026-10-22 |
 
