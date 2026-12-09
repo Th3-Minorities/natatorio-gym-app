@@ -152,7 +152,8 @@ Install `cloudflared`, then run this in a second terminal while the stack is up:
 cloudflared tunnel --url http://localhost:8080
 ```
 
-Open the HTTPS URL printed by `cloudflared` on the phone. Anyone with that URL can reach the app while the tunnel runs, so use it with fake development data only. The Mailpit inbox is blocked through the tunnel. It is not part of Docker Compose. Production needs separate HTTPS and network configuration before the proxy is exposed.
+Open the HTTPS URL printed by `cloudflared` on the phone. Anyone with that URL can reach the app while the tunnel runs, so use it with fake development data only. The Mailpit inbox is blocked through the tunnel. It is not part of Docker Compose. For production, see Production (CTI VM) below.
+
 ## Production (CTI VM)
 
 The production server runs Rocky Linux 10. `deploy/install.sh` sets it up from a plain machine and starts the app. Every part skips what is already done, so you can run it again.
@@ -178,9 +179,15 @@ Before you start you need:
    bash install.sh app gimnasiopesas.uprm.edu
    ```
 
-   It clones the repository to `~/app` and writes the secrets to `~/app/.env` and `~/app/backend/.env`. Only their owner can read them, and the script never prints them. It also writes `~/deploy/prod.yml`, the production settings kept outside the code folder. Then it builds the images, runs the migrations, starts the app on `127.0.0.1:8080` and starts the HTTPS front (Caddy) from `~/edge`. Backups go to `~/backups`, outside the code folder, so a reinstall or an update never deletes them.
+   It clones the repository to `~/app` and writes the secrets to `~/app/.env` and `~/app/backend/.env`. The script never prints them. Both files are readable only by their owner, and `~/app/backend/.env` belongs to the container's web user, so editing it needs `sudo`. It also writes `~/deploy/prod.yml`, the production settings kept outside the code folder. Then it builds the images, runs the migrations, starts the app on `127.0.0.1:8080` and starts the HTTPS front (Caddy) from `~/edge`. Backups go to `~/backups`, outside the code folder, so a reinstall or an update never deletes them.
 
 3. Create the first Administrator with the command the script prints at the end. It shows the password once.
+
+4. Fill in the store values: with `sudo`, edit `~/app/backend/.env` and set `WOOCOMMERCE_URL`, `WOOCOMMERCE_CONSUMER_KEY` and `WOOCOMMERCE_CONSUMER_SECRET`. Then apply them:
+
+   ```bash
+   cd ~/app && docker compose -f docker-compose.yml -f ~/deploy/prod.yml up -d
+   ```
 
 To check it worked: the script ends with `App is up`, and `https://gimnasiopesas.uprm.edu` opens the app. Until CTI opens ports 80 and 443 to the internet, Caddy uses its own certificate and browsers warn about it. After that, delete the `tls internal` line in `~/edge/Caddyfile` and run `docker compose restart` in `~/edge`; Caddy then gets a certificate from Let's Encrypt.
 
@@ -198,6 +205,6 @@ Mail: until CTI authorizes the server on `mail.uprm.edu`, emails such as invitat
 bash ~/app/deploy/install.sh update
 ```
 
-It makes a backup, puts the app in maintenance, moves the code to the newest `main`, rebuilds the images, runs the migrations and brings the app back. If a step fails, the app stays in maintenance: fix the cause and run the update again.
+It makes a backup, puts the app in maintenance, moves the code to the newest `main`, rebuilds the images, runs the migrations and brings the app back. If a step fails, the app stays in maintenance: fix the cause and run the update again. That second run keeps the backup made before the failed one instead of making a new one, because only the two newest backups are kept.
 
 To go back to an older version, name its commit: `REF=<commit> bash ~/app/deploy/install.sh update`. This does not undo database changes. For that, restore the backup the update made, from the Backups screen.
