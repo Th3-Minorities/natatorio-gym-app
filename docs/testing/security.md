@@ -8,7 +8,7 @@ The saved tool reports are in [evidence/security](evidence/security/).
 
 | Target | What ran | Why there |
 |---|---|---|
-| The production server | OWASP ZAP baseline scan (passive), testssl.sh, response headers with curl | It is live, so only checks that read answers and change nothing. The tools ran on the server itself, because the app's address only answers inside the UPRM network |
+| The production server | OWASP ZAP baseline scan (passive), testssl.sh, response headers with curl | It is live, so only checks that read answers and change nothing. The tools ran on the server itself |
 | A local copy of the app, seeded like CI (`php artisan db:seed --force`) | OWASP ZAP full scan (active, with the browser spider), an authenticated ZAP scan of the API, sqlmap, and the access checks below | Active attacks write data and send thousands of requests, so they never run against production |
 | The packages | `composer audit` and `npm audit --omit=dev` | Known holes in the libraries the app ships |
 
@@ -42,7 +42,7 @@ Sorted by severity. "Real issue" says whether it matters for this app.
 
 Not found by any tool: SQL injection, script injection (XSS), path traversal, server errors with details, debug pages, old TLS versions (only TLS 1.2 and 1.3, all ciphers with forward secrecy), and the known TLS attacks testssl.sh checks (Heartbleed, ROBOT, POODLE and others).
 
-Production answers were taken before these fixes were deployed. The fixes take effect on the next deploy.
+Production answers were taken before these fixes were deployed. The fixes went to production on 2026-12-09 (PR #229), and `curl -I` after the deploy shows the five headers and no nginx version.
 
 ## Attacks on the local copy
 
@@ -107,7 +107,7 @@ Each item, how to repeat the check, and the result. List: https://owasp.org/Top1
 | Item | How to repeat it | Result |
 |---|---|---|
 | A01 Broken Access Control | The access checks above; `RouteProtectionTest`, `StaffRolesTest`, `StaffGuardTest` | Pass: every role gets only its own addresses; no User address takes another person's id |
-| A02 Security Misconfiguration | ZAP baseline and testssl.sh against the server; `curl -I` on `/`, `/sw.js` and `/api/health` | Fixed in this branch: headers, nginx version, CORS (findings 1, 4 to 9). HSTS waits for the real certificate (finding 10). Errors show only a code, never a trace (`ApiErrorFormatTest`; production answers `{"error":{"code":"not_found"}}`) |
+| A02 Security Misconfiguration | ZAP baseline and testssl.sh against the server; `curl -I` on `/`, `/sw.js` and `/api/health` | Fixed in PR #229: headers, nginx version, CORS (findings 1, 4 to 9). HSTS waits for the real certificate (finding 10). Errors show only a code, never a trace (`ApiErrorFormatTest`; production answers `{"error":{"code":"not_found"}}`) |
 | A03 Software Supply Chain Failures | `composer audit`, `npm audit --omit=dev` | Fixed: Laravel updated (findings 2 and 3). CI now fails on a high or critical advisory. Packages are pinned by `composer.lock` and `package-lock.json`, and the Docker images by version |
 | A04 Cryptographic Failures | testssl.sh against the server | Pass: TLS 1.2 and 1.3 only, forward secrecy on every cipher. Plain HTTP gets a 308 redirect to HTTPS. Passwords are stored with Laravel's bcrypt hash. Not yet: the trusted certificate, which waits on CTI |
 | A05 Injection | sqlmap and ZAP above; `StaffAccountInputsTest`, `UserInputsTest`, `StaffAccountInjectionTest` | Pass: no SQL or script injection found |
@@ -146,6 +146,6 @@ To sign in from a script: `GET /api/sanctum/csrf-cookie` with a `Referer` from t
 
 - Pin the Docker images and GitHub actions by digest (`@sha256:...`), not only by version tag, so a moved tag cannot change what we run.
 - HSTS in Caddy once the real certificate is in place (finding 10).
-- Production should set `SESSION_SECURE_COOKIE=true`, so the session cookie is never sent over plain HTTP. With the variable empty, Laravel marks the cookie Secure only when it trusts the proxy's `X-Forwarded-Proto` header, which depends on `TRUSTED_PROXIES`. We could not read the production setting from the account used for the scans.
+- Production sets `SESSION_SECURE_COOKIE=true` (checked on 2026-12-09), so the session cookie is never sent over plain HTTP.
 - An alert to the Administrators when one address fails many sign-ins (A09).
 - The checks of ASVS 5.0 level 1 and 2 that #210 asks for are not in this document.
