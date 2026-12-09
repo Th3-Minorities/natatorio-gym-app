@@ -9,6 +9,7 @@ import { CheckIn } from './CheckIn'
 import { EmergencyContact } from './EmergencyContact'
 import { Gym } from './Gym'
 import { MyVisits } from './MyVisits'
+import { PhotoUpdate } from './PhotoUpdate'
 import { UserAccess } from './UserAccess'
 import { Registration } from './Registration'
 import { AccountHeading, OfflineBanner, UserLoading, UserNotice, UserPage } from './ui'
@@ -22,6 +23,12 @@ import './user.css'
 export type UserProfile = {
   name: string | null; email: string; locale: Locale;
   account_type: AccountType | null; authorization: { type: AccountType; term: string } | null;
+  /** What a new photo is for now (#24): the new term, a missing photo, or after a pending mark. */
+  photo_update?: 'term' | 'required' | 'pending' | null
+  /** A new photo after a pending mark waits for Staff (#178). */
+  new_photo_waiting?: boolean
+  /** The term of a new term photo, which has no authorization yet (U-02). */
+  photo_update_term?: string | null
   updated_at: string
 }
 
@@ -53,6 +60,7 @@ const USER_ROUTES: Record<string, Route> = {
   '/account/delete': account,
   '/account/emergency-contact': { protected: true, render: (c) => <EmergencyContact ended={c.ended} /> },
   '/account/privacy': account,
+  '/account/photo': { protected: true, render: (c) => <PhotoUpdate profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} /> },
   '/account/settings': account,
   '/account/visits': { protected: true, render: (c) => <MyVisits profile={c.profile} ended={c.ended} /> },
   '/check-in': { protected: true, render: (c) => <CheckIn profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} /> },

@@ -34,7 +34,7 @@ class UserAccountDeletion
             if ($inactiveSince === null && $user->activeAuthorizations()->exists()) {
                 throw new ApiException('user_authorization_active', 409);
             }
-            $photos = $authorizations->pluck('photo_path')->filter()->unique()->values()->all();
+            $photos = $authorizations->pluck('photo_path')->merge($authorizations->pluck('new_photo_path'))->filter()->unique()->values()->all();
             if ($photos !== []) {
                 DB::table('pending_photo_deletions')->insert(array_map(fn ($path) => ['path' => $path], $photos));
             }

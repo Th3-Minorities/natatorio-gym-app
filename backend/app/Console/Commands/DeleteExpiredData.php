@@ -45,8 +45,8 @@ class DeleteExpiredData extends Command
             ManualVisitCount::query()->where('created_at', '<=', $cutoff)->delete();
 
             // Visits point to authorizations with SET NULL, so they go first.
-            $expiredAuthorizations = Authorization::query()->where('created_at', '<=', $cutoff)->lockForUpdate()->get(['id', 'photo_path']);
-            $photos = $expiredAuthorizations->pluck('photo_path')->filter()->unique()->values()->all();
+            $expiredAuthorizations = Authorization::query()->where('created_at', '<=', $cutoff)->lockForUpdate()->get(['id', 'photo_path', 'new_photo_path']);
+            $photos = $expiredAuthorizations->pluck('photo_path')->merge($expiredAuthorizations->pluck('new_photo_path'))->filter()->unique()->values()->all();
             if ($photos !== []) {
                 DB::table('pending_photo_deletions')->insert(array_map(fn ($path) => ['path' => $path], $photos));
             }

@@ -76,7 +76,9 @@ export function CheckIn({ profile, reloadProfile, ended }: { profile: UserProfil
   const [profileLoaded, setProfileLoaded] = useState(false)
   const profileLoadedRef = useRef(false)
   const [requestProblem, setProblem] = useState<Problem | null>(null)
-  const problem: Problem | null = loaded && profileLoaded && profile && !profile.authorization ? 'authorization' : requestProblem
+  // An athlete still on the roster in a new term only needs the term photo (diagram 8, #24).
+  const problem: Problem | null = loaded && profileLoaded && profile && !profile.authorization
+    ? (profile.photo_update === 'term' ? 'termPhoto' : 'authorization') : requestProblem
   const [busy, setBusy] = useState(false)
   const [help, setHelp] = useState<HTMLButtonElement | null>(null)
   const [phase, setPhase] = useState<'locating' | 'registering' | null>(null)
@@ -274,7 +276,7 @@ export function CheckIn({ profile, reloadProfile, ended }: { profile: UserProfil
         <h2>{message.title}</h2>
         <p>{message.text}</p>
       </div>
-      <Action href={problem === 'authorization' && !athlete ? '/account' : undefined}
+      <Action href={problem === 'authorization' && !athlete ? '/account' : problem === 'termPhoto' || problem === 'pendingPhoto' ? '/account/photo' : undefined}
         onClick={RETRYABLE.includes(problem!) ? retry : undefined} disabled={busy}>{message.action}</Action>
       {problem === 'denied' && <>
         <Action secondary onClick={(event) => setHelp(event.currentTarget)}>{t.problems.denied.help}</Action>
@@ -329,7 +331,7 @@ function Note({ icon: Svg, children }: { icon: LucideIcon; children: string }) {
 
 /**
  * Destinations without a screen yet stay as text, not links (approved by the owner):
- * "Ver horarios" becomes a link with #28 (schedules); "Actualizar foto" with the U-02 photo screen;
+ * "Ver horarios" becomes a link with #28 (schedules); "Actualizar foto" opens the photo screen (#24);
  * "Ver cómo activar ubicación" with the location help screen; "Ver información de contacto" with the gym contact screen.
  */
 function Action({ href, onClick, disabled, secondary, children }: { href?: string; onClick?: MouseEventHandler<HTMLButtonElement>; disabled?: boolean; secondary?: boolean; children: string }) {
