@@ -13,3 +13,14 @@
 .schedule-item__type, .schedule-item__text { color: var(--muted-foreground); font-size: 0.875rem; }
 .schedule-item__actions { display: flex; gap: var(--spacing-12); }
 .schedule-select { width: 100%; }
+/* C-02 on the phone (Figma 4816:22391): the state as a small chip and each day in a bordered card. */
+.gym .schedule { gap: var(--spacing-12); }
+.gym .schedule-state { padding: 2px var(--spacing-8); font-size: var(--spacing-12); line-height: var(--spacing-16); }
+.gym .schedule-state--open { border-color: var(--border); color: var(--foreground); }
+.gym .schedule-title { margin: var(--spacing-4) 0 var(--spacing-8); color: var(--hero); font-size: var(--user-title-size); line-height: normal; font-weight: var(--user-weight-semibold); }
+.gym .schedule-item { padding: var(--spacing-12) var(--spacing-16); border-radius: var(--spacing-20); background: var(--surface); }
+.gym .schedule-item__main { gap: 2px; }
+.gym .schedule-item__main > span { color: var(--foreground); font-size: var(--user-label-size); line-height: normal; }
+.gym .schedule-item__main > .schedule-item__day { color: var(--hero); font-weight: var(--user-weight-semibold); }
+.gym .schedule-item__main > .schedule-item__type { color: var(--muted-foreground); font-size: var(--spacing-12); }
+.gym .schedule-item__main > .schedule-item__text { color: var(--muted-foreground); }

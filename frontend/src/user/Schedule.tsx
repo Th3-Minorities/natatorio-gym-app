@@ -20,7 +20,7 @@ export function Schedule({ ended }: { ended: (error: unknown) => boolean }) {
   return <UserPage header={false} current="gym" offline={offline} className="gym">
     <h1 tabIndex={-1}>{t.title}</h1>
     {data ? <>
-      <p className="gym-caption" role="status">{offline || problem ? t.stale(dates.time(data.updated_at)) : t.updated(dates.time(data.updated_at, true))}</p>
+      <p role="status">{offline || problem ? t.stale(dates.time(data.updated_at)) : t.updated(dates.time(data.updated_at, true))}</p>
       {empty ? <section className="state"><h2 className="state__title">{t.emptyTitle}</h2><p className="state__detail">{t.emptyText}</p></section>
         : <ScheduleView schedule={data} />}
     </> : offline || problem ? <section className="state" role="status">
