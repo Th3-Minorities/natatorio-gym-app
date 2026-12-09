@@ -10,6 +10,7 @@ use App\Models\ImportedMembership;
 use App\Models\StaffAccount;
 use App\Models\User;
 use App\Models\WaiverAcceptance;
+use App\Services\FacilitySessions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -297,6 +298,21 @@ class UserAccessTest extends TestCase
         $this->assertSame(0, AuditLogEntry::query()->count());
     }
 
+    public function test_a_grant_that_loses_the_race_to_another_active_authorization_is_refused(): void
+    {
+        // A claim for the same term lands after the exists() check, before the insert.
+        Authorization::creating(function (Authorization $row) {
+            if ($row->type === 'manual') {
+                Authorization::withoutEvents(fn () => $this->authorization());
+            }
+        });
+
+        $this->grant()->assertConflict()->assertJsonPath('error.code', 'authorization_active');
+
+        $this->assertSame(0, Authorization::query()->count());
+        $this->assertSame(0, AuditLogEntry::query()->count());
+    }
+
     public function test_a_revoked_authorization_does_not_block_a_grant(): void
     {
         $this->authorization(status: 'revoked');
@@ -400,7 +416,7 @@ class UserAccessTest extends TestCase
         $released = $this->paid();
         Storage::disk('local')->put($released->photo_path, 'jpeg');
         Storage::disk('local')->put($other->photo_path, 'jpeg');
-        $session = FacilitySession::factory()->create(['user_id' => $this->user->id, 'authorization_id' => $released->id]);
+        $session = FacilitySession::factory()->startedMinutesAgo(10)->create(['user_id' => $this->user->id, 'authorization_id' => $released->id]);
 
         $this->asAdmin('DELETE', "/api/staff/authorizations/{$released->id}")->assertNoContent();
 
@@ -411,6 +427,7 @@ class UserAccessTest extends TestCase
         Storage::disk('local')->assertExists($other->photo_path);
         // The visit already open keeps counting, with no authorization.
         $this->assertSame('active', $session->fresh()->status);
+        $this->assertSame(1, app(FacilitySessions::class)->occupancy(now()));
         $this->assertNull($session->fresh()->authorization_id);
         // The number is free again.
         $this->asAdmin('GET', '/api/staff/claims?number=AX7K2P')->assertNotFound();

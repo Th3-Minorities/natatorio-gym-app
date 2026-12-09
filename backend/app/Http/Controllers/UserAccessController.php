@@ -12,6 +12,7 @@ use App\Services\CheckIns;
 use App\Services\StaffPeople;
 use App\Services\UserAccountDeletion;
 use App\Services\UserPhotoCleanup;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -79,7 +80,20 @@ class UserAccessController extends Controller
             'reason' => ['required', 'string', 'min:10', 'max:1000'],
         ]);
 
-        $person = DB::transaction(function () use ($user, $input, $log) {
+        try {
+            $person = $this->grantLocked($user, $input, $log);
+        } catch (QueryException $error) {
+            // A claim or reinstate for the same term won the race: the one-active-per-term index refused this row (E-68).
+            throw $error->getCode() === '23505' ? new ApiException('authorization_active', 409) : $error;
+        }
+
+        return response()->json(['account' => $this->account($person)], 201);
+    }
+
+    /** @param  array{academic_term_id: int, member_group: string, reason: string}  $input */
+    private function grantLocked(int $user, array $input, AuditLog $log): User
+    {
+        return DB::transaction(function () use ($user, $input, $log) {
             // The account lock serializes two grants for the same person.
             $person = User::query()->whereNull('deleted_at')->whereKey($user)->lockForUpdate()->first()
                 ?? throw new ApiException('not_found', 404);
@@ -100,8 +114,6 @@ class UserAccessController extends Controller
 
             return $person;
         });
-
-        return response()->json(['account' => $this->account($person)], 201);
     }
 
     /** A-09 (108:1782): who claimed an Authorization Number. Any length, letters allowed (E-128). */
