@@ -6,6 +6,7 @@ import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
+import { SavedCard } from '../SavedCard'
 import { STAFF_ACCOUNTS_PATH } from '../staffPath'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
@@ -50,6 +51,8 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
   const [text, setText] = useState(fromAddress)
   const [view, setView] = useState<View>({ kind: 'start' })
   const [releasing, setReleasing] = useState(false)
+  // "Número liberado." above the empty field after a release, until a new number is typed (team, 2026-12-09).
+  const [released, setReleased] = useState(false)
   const [problem, setProblem] = useState<ApiError | null>(null)
   const numberId = useId()
   const hintId = `${numberId}-hint`
@@ -100,6 +103,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
   /** Starts over: an empty box, and the cursor in it. Also after a release, which has no screen of its own. */
   function startOver() {
     setText('')
+    setReleased(false)
     setProblem(null)
     setView({ kind: 'start' })
     input.current?.focus()
@@ -112,6 +116,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
     try {
       await apiRequest(`/staff/authorizations/${claim.id}`, { method: 'DELETE' })
       startOver()
+      setReleased(true)
     } catch (error) {
       session.reportError(error)
       // Someone released it meanwhile: the number is free now.
@@ -142,6 +147,9 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
       </a>
       <p className="release-intro">{t.intro}</p>
       <TermStatus text={texts.userAccounts.termText} noTermText={texts.userAccounts.noTermText} />
+      <div className="team-live" role="status">
+        {released && <SavedCard text={t.released} />}
+      </div>
       <form className="release-search" noValidate onSubmit={search}>
         <div className="field">
           <label className="field__label" htmlFor={numberId}>
@@ -157,7 +165,10 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
             maxLength={20}
             value={text}
             aria-describedby={hintId}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              setText(event.target.value)
+              setReleased(false)
+            }}
           />
         </div>
         <Button type="submit" aria-disabled={searching || undefined}>

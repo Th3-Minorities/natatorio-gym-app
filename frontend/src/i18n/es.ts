@@ -927,6 +927,7 @@ export const es = {
     unclaimedLead: 'Este número no está reclamado.',
     unclaimedText: 'No hay una autorización que liberar. Verifica el número o busca otro.',
     findAnother: 'Buscar otro número',
+    released: 'Número liberado.',
   },
 
   // S-05 "Roster de atletas" read only, for Staff and Administrators: Figma 121:3383 and the states 4265:2957, 122:3214,

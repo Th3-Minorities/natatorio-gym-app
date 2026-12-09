@@ -851,6 +851,7 @@ export const en: Messages = {
     unclaimedLead: 'This number is not claimed.',
     unclaimedText: 'There is no authorization to release. Check the number or find another.',
     findAnother: 'Find another number',
+    released: 'Number released.',
   },
 
   staffRoster: {

@@ -281,6 +281,10 @@ describe('releasing a number (A-09)', () => {
     await waitFor(() => expect(screen.getByLabelText(r.number)).toHaveValue(''))
     expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([['DELETE', undefined]])
     expect(screen.queryByRole('heading', { name: r.claimedTitle })).toBeNull()
+    expect(screen.getByText(r.released).closest('[role="status"]')).not.toBeNull()
+
+    fireEvent.change(screen.getByLabelText(r.number), { target: { value: 'B' } })
+    expect(screen.queryByText(r.released)).toBeNull()
   })
 
   it('shows a revoked or expired claim with no release', async () => {
