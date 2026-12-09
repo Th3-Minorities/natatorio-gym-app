@@ -11,6 +11,8 @@ Para las secretarias del Departamento de Actividades Atléticas que administran 
 - Si pasas 20 minutos sin usar el dashboard, la sesión se cierra sola. Inicia sesión otra vez.
 - El primer Administrador lo crea quien instala el servidor. Después, cada Administrador puede invitar a otros.
 
+**Aviso:** por ahora el correo no sale del servidor, porque falta que la oficina de sistemas de la universidad lo autorice. Hasta entonces, en producción no funcionan el registro de atletas por enlace de correo, las invitaciones al personal ni **¿Olvidaste tu contraseña?**. Mientras tanto, el personal registra a los atletas en persona y los cambios de contraseña esperan. Este aviso se quita cuando el correo funcione.
+
 ## Al empezar cada término
 
 Haz esto antes del primer día de clases:
@@ -111,7 +113,7 @@ Haz clic en **Cambiar rol**, elige el rol nuevo y haz clic en **Guardar**. No pu
 1. Haz clic en **Desactivar** en su fila.
 2. Confirma con **Desactivar cuenta**.
 
-La persona ya no puede entrar y sus sesiones abiertas se cierran enseguida. La cuenta se queda en la lista como **Desactivado**. Para devolverle el acceso, haz clic en **Reactivar**.
+La persona ya no puede entrar y su inicio de sesión en el dashboard termina enseguida. La cuenta se queda en la lista como **Desactivado**. Para devolverle el acceso, haz clic en **Reactivar**.
 
 No puedes desactivar tu propia cuenta. Siempre debe quedar al menos un Administrador activo.
 
@@ -119,7 +121,7 @@ No puedes desactivar tu propia cuenta. Siempre debe quedar al menos un Administr
 
 Un respaldo es una copia de todos los datos y fotos de la app. Para manejarlos, haz clic en **Respaldos** en el menú.
 
-La app hace un respaldo sola cada 2 semanas, de madrugada, y guarda en el servidor las 2 copias más recientes. La pantalla dice cuándo fue el último respaldo.
+La app hace un respaldo sola cada 2 semanas, a las 2:00 a. m., y guarda en el servidor las 2 copias más recientes. La pantalla dice cuándo fue el último respaldo.
 
 Si se pierde el servidor, también se pierden esas copias. Por eso, **cada viernes descarga una copia** y guárdala fuera del servidor.
 
@@ -129,11 +131,12 @@ Haz clic en **Respaldar ahora** y espera a que termine.
 
 ### Descargar la copia del viernes
 
-1. En la fila de la copia más reciente, haz clic en **Descargar**.
-2. Escribe una contraseña dos veces. Esa contraseña cifra el archivo: sin ella nadie puede abrirlo, ni siquiera el equipo que hizo la app.
-3. Haz clic en **Descargar copia**.
-4. Guarda el archivo en un lugar seguro fuera del servidor.
-5. Guarda solo las 2 descargas más recientes. Al guardar una nueva, borra la más vieja.
+1. Haz clic en **Respaldar ahora** y espera a que termine, para que la copia descargada sea de hoy.
+2. En la fila de la copia más reciente, haz clic en **Descargar**.
+3. Escribe una contraseña dos veces. Esa contraseña cifra el archivo: sin ella nadie puede abrirlo, ni siquiera el equipo que hizo la app.
+4. Haz clic en **Descargar copia**.
+5. Guarda el archivo en un lugar seguro fuera del servidor.
+6. Guarda solo las 2 descargas más recientes. Al guardar una nueva, borra la más vieja.
 
 Guarda la contraseña en un lugar seguro y separado del archivo. Se necesita para restaurar esa copia en otro servidor.
 
@@ -162,7 +165,7 @@ Estas partes llegan en una próxima versión, y este manual se actualizará con 
 - **Sincronización de la tienda:** traer las membresías pagadas de la tienda en línea.
 - **Cuentas:** dar acceso a mano y revocar un acceso con un motivo, también cuando el Departamento devuelve el dinero de una membresía.
 - Liberar un número de autorización que ya se usó en una cuenta.
-- **Horarios**, **Avisos** e **Información:** los horarios, los cierres, los avisos y la información del gimnasio.
+- **Horarios**, **Avisos** e **Información:** los horarios, los cierres, los avisos y la información del gimnasio. Hasta que exista la pantalla de horarios, la persona responsable del servidor carga el horario del gimnasio en el servidor. Sin horario, la app muestra el gimnasio como cerrado.
 - **Entradas manuales:** pasar a la app las hojas de papel de cuando la app no funcionó.
 - **Registro de auditoría** y **Estadísticas**.
 
@@ -177,19 +180,25 @@ Mientras tanto, guarda las hojas de papel que te entregue el personal.
 3. Cierra la pestaña, ábrela otra vez e inicia sesión.
 4. Prueba desde otra computadora o desde un teléfono.
 
-Si la app no abre en ningún lado, el servidor tiene un problema. Eso no lo puedes arreglar tú: escribe a la oficina de sistemas con el mensaje de abajo.
+Si la app no abre en ningún lado, el servidor tiene un problema. Eso no lo puedes arreglar tú. Hasta que el proyecto se entregue, avisa al equipo de estudiantes. Después de la entrega, avisa a la persona que el Departamento nombre, que tiene acceso de administrador al servidor.
+
+Contacto del equipo: ____
+
+Persona responsable del servidor: ____ Teléfono/correo: ____
+
+La oficina de sistemas de la universidad (CTI) solo atiende la red, el dominio, los puertos web y el correo. Si el problema es de uno de esos, escríbele con el mensaje de abajo.
 
 ### Lo que puedes hacer tú
 
 - Pide al personal que use la hoja de papel (ver el [manual del personal](staff.es.md#si-la-app-no-funciona)) y guarda las hojas.
 - Si el dashboard abre, descarga una copia en **Respaldos** antes de que alguien toque el servidor.
-- Ten a mano la última copia del viernes y su contraseña. La oficina de sistemas la necesita si hay que montar un servidor nuevo.
+- Ten a mano la última copia del viernes y su contraseña. La persona responsable del servidor la necesita si hay que montar un servidor nuevo.
 - Si una persona del equipo no puede entrar, revisa su cuenta en **Cuentas del staff**: puede estar desactivada o con la invitación pendiente.
-- Si ningún Administrador puede entrar, pide a la oficina de sistemas que cree un Administrador nuevo.
+- Si ningún Administrador puede entrar, pide a la persona responsable del servidor que cree un Administrador nuevo.
 
-### Mensaje para la oficina de sistemas
+### Mensaje para la oficina de sistemas (CTI)
 
-Copia este mensaje, complétalo y envíalo:
+Para problemas de red, dominio, puertos web o correo, copia este mensaje, complétalo y envíalo:
 
 > Asunto: Falla en la app del Gimnasio de Pesas (gimnasiopesas.uprm.edu)
 >

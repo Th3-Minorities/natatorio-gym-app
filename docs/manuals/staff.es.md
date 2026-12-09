@@ -87,7 +87,7 @@ Para un atleta también puedes abrir **Roster de atletas**, buscar por nombre o 
 | La pantalla dice | Qué significa |
 |---|---|
 | Sin autorización vigente | La cuenta no tiene acceso activo. Envía a la persona a Administración |
-| Falta la foto del término | La persona debe subir la foto del término desde su teléfono. El personal no toma fotos |
+| Falta la foto del término | La app todavía no deja a la persona subir la foto del término. Envía a la persona a Administración. El personal no toma fotos |
 | Foto pendiente de actualizar | La foto está marcada como pendiente |
 | Gimnasio cerrado | No se puede registrar la entrada mientras el gimnasio está cerrado |
 | Horario exclusivo para atletas | Un socio debe esperar al horario general |
@@ -129,6 +129,6 @@ Mientras la app no funcione, registra cada entrada a mano, como antes de la app:
    - la hora de salida.
 3. Guarda las hojas y entrégalas a un Administrador cuando la app vuelva.
 
-El Administrador pasa esas entradas a la app después. Si una persona no tiene cuenta en la app, anótala igual: cuenta como una visita sin nombre en ese horario.
+La app todavía no tiene entradas manuales. El Administrador guarda las hojas de papel y las pasa a la app cuando exista **Entradas manuales**.
 
 La app puede estar caída hasta una semana sin causar un problema serio. Si pasa más tiempo, el Administrador sigue la sección "Si algo falla" del [manual del Administrador](admin.es.md).

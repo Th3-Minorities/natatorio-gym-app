@@ -1,6 +1,6 @@
 # Manual del desarrollador
 
-Para quien cambie el código de la app después de que el equipo se vaya. Explica cómo está organizado el código, dónde vive cada ajuste, cómo correr las pruebas y cómo hacer y publicar un cambio. Instalar y operar el servidor está en el manual de operaciones, que no es público.
+Para quien cambie el código de la app después de que el equipo se vaya. Explica cómo está organizado el código, dónde vive cada ajuste, cómo correr las pruebas y cómo hacer y publicar un cambio. Instalar y operar el servidor se explica en el README, sección [Production (CTI VM)](../../README.md#production-cti-vm).
 
 [English version](developer.en.md)
 
@@ -19,26 +19,7 @@ La app tiene dos partes que corren en contenedores de Docker:
 
 Un proxy nginx sirve la PWA y envía `/api` al backend, así el navegador ve una sola dirección.
 
-| Carpeta | Qué tiene |
-|---|---|
-| `backend/routes/api.php` | Todas las rutas de la API, agrupadas por rol |
-| `backend/app/Http/Controllers/` | Reciben cada pedido y devuelven la respuesta |
-| `backend/app/Services/` | Las reglas: Check In, sesiones, respaldos, registro, cuentas del staff, auditoría |
-| `backend/app/Http/Middleware/` | Los controles de cada ruta, como el rol y el tiempo sin actividad del staff |
-| `backend/app/Models/` y `backend/database/migrations/` | Los datos y las tablas |
-| `backend/config/` | Los ajustes del backend (tabla de abajo) |
-| `backend/routes/console.php` | Las tareas programadas: cierre de sesiones a las 2 horas, respaldos, borrado de datos vencidos |
-| `backend/tests/` | Pruebas del backend |
-| `frontend/src/user/` | Las pantallas del teléfono |
-| `frontend/src/staff/` | Las pantallas del dashboard, una carpeta por pantalla |
-| `frontend/src/components/` y `frontend/src/dashboard/` | Piezas compartidas y el menú del dashboard |
-| `frontend/src/i18n/` | Todos los textos, en `es.ts` y `en.ts` |
-| `frontend/e2e/`, `frontend/e2e-paths/` | Pruebas en el navegador |
-| `docker/`, `docker-compose.yml` | Los contenedores: proxy, PHP, base de datos |
-| `deploy/install.sh` | Instala y actualiza el servidor de producción |
-| `.github/workflows/` | Las pruebas que GitHub corre en cada pull request |
-
-La [guía de la documentación](../README.md#for-developers-where-the-code-is) tiene la misma lista con más detalle.
+La [guía de la documentación](../README.md#for-developers-where-the-code-is) lista cada carpeta y lo que tiene: rutas, controladores, servicios, middleware, modelos, tareas programadas, pantallas, textos, pruebas y contenedores.
 
 ## Correr la app en tu computadora
 
@@ -50,7 +31,7 @@ Para tener datos de prueba, carga los datos falsos:
 docker compose exec app php artisan migrate:fresh --seed
 ```
 
-Esto borra tu base de datos local. Después puedes entrar con estas cuentas falsas, todas con la contraseña `password`:
+Esto borra tu base de datos local. Córrelo solo en tu computadora, nunca en el servidor. Después puedes entrar con estas cuentas falsas, todas con la contraseña `password`:
 
 | Cuenta | Dónde entra |
 |---|---|
@@ -88,14 +69,7 @@ GitHub corre las mismas pruebas en cada pull request (`backend.yml` y `frontend.
 
 ## Hacer un cambio
 
-1. Empieza con un issue de GitHub que diga qué cambiar y cómo saber que está listo.
-2. Crea una rama desde `main` con el número del issue, por ejemplo `131-fix-occupancy`.
-3. Escribe el código y sus pruebas. Si añades un texto, ponlo en `es.ts` y en `en.ts` con la misma clave. Si añades una ruta o una migración, sigue las [convenciones de la API](../design/api-conventions.md).
-4. Corre las pruebas de lo que tocaste y el control de estilo.
-5. Abre un pull request que diga `Closes #` y el número del issue.
-6. Otra persona lo revisa. Cuando lo aprueba y los checks pasan, se une a `main`.
-
-La [guía de la documentación](../README.md#how-a-feature-gets-built) tiene estos pasos con el resto del proceso del proyecto.
+Sigue "How a feature gets built" en la [guía de la documentación](../README.md#how-a-feature-gets-built): issue, rama, código y pruebas, pull request, revisión. Pon cada texto nuevo en `es.ts` y en `en.ts` con la misma clave. Si añades una ruta o una migración, sigue las [convenciones de la API](../design/api-conventions.md).
 
 ## Publicar un cambio
 

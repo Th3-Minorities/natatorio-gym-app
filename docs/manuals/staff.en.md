@@ -87,7 +87,7 @@ For an athlete you can also open **Athlete roster**, search by name or student n
 | The screen says | What it means |
 |---|---|
 | No current authorization | The account has no active access. Send the person to the Administration |
-| The term photo is missing | The person must upload the term photo from their phone. The staff do not take photos |
+| The term photo is missing | The app does not yet let the person upload the term photo. Send the person to the Administration. The staff do not take photos |
 | Photo pending an update | The photo is marked as pending |
 | Gym closed | No entry can be recorded while the gym is closed |
 | Athletes-only hours | A member must wait for general hours |
@@ -129,6 +129,6 @@ While the app does not work, record each entry by hand, as before the app:
    - the exit time.
 3. Keep the sheets and give them to an Administrator when the app is back.
 
-The Administrator enters those entries in the app later. If a person has no account in the app, write them down anyway: they count as a visit with no name for that time block.
+The app does not have manual entries yet. The Administrator keeps the paper sheets and enters them in the app when **Manual entries** exists.
 
 The app can be down for up to one week without causing a serious problem. If it takes longer, the Administrator follows the "If something fails" section of the [Administrator manual](admin.en.md).

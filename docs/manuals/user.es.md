@@ -25,7 +25,7 @@ Al terminar el registro, la app te muestra estos pasos. También están en **Mi 
 1. Toca **Comenzar**.
 2. Lee el aviso de privacidad y toca **Continuar con el registro**.
 3. Escribe el número de autorización de tu recibo y toca **Continuar**. Si no tienes membresía, toca **Comprar membresía**.
-4. La app te saluda por tu nombre. Crea una contraseña de al menos 10 caracteres y escríbela otra vez.
+4. La app te saluda por tu nombre. Crea una contraseña de al menos 10 caracteres, que no sea una contraseña filtrada, y escríbela otra vez.
 5. Toca **Tomar foto** o **Subir foto**. La foto puede ser JPEG, PNG o HEIC, de hasta 10 MB. El personal la compara contigo en la entrada. No podrás cambiarla mientras tu autorización esté vigente, a menos que el gimnasio te pida una nueva.
 6. Lee el relevo de responsabilidad y marca **He leído y acepto el relevo de responsabilidad**.
 7. Escribe el nombre completo y el teléfono de tu contacto de emergencia.
@@ -64,7 +64,7 @@ Si te equivocas muchas veces, la app te dice a qué hora puedes intentarlo otra 
 1. En la pantalla de inicio de sesión, toca **¿Olvidaste tu contraseña?**
 2. Escribe el correo de tu cuenta y toca **Enviar enlace**.
 3. Abre el correo y toca el enlace. Vence en 60 minutos.
-4. Escribe la nueva contraseña dos veces (al menos 10 caracteres) y toca **Guardar contraseña**.
+4. Escribe la nueva contraseña dos veces (al menos 10 caracteres, y que no sea una contraseña filtrada) y toca **Guardar contraseña**.
 
 Si el enlace venció o ya se usó, toca **Solicitar otro enlace**.
 
@@ -89,6 +89,7 @@ Si el teléfono pierde la conexión, la tarjeta dice **No válida ahora**. Coné
 - El personal registra tu salida cuando te vas.
 - Si nadie la registra, la visita se cierra sola 2 horas después del Check-in.
 - Si el gimnasio cierra, la visita termina en ese momento.
+- Si termina tu término, la visita también termina en ese momento.
 
 Al terminar, la app dice **Tu visita ha terminado**. Toca **Continuar** para volver a empezar. Puedes volver el mismo día y hacer Check-in otra vez.
 

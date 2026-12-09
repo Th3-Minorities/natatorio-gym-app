@@ -25,7 +25,7 @@ When you finish registering, the app shows these steps. They are also in **My ac
 1. Tap **Get started**.
 2. Read the privacy notice and tap **Continue registration**.
 3. Type the authorization number from your receipt and tap **Continue**. If you have no membership, tap **Buy membership**.
-4. The app greets you by name. Create a password of at least 10 characters and type it again.
+4. The app greets you by name. Create a password of at least 10 characters that is not a leaked password, and type it again.
 5. Tap **Take photo** or **Upload photo**. The photo can be JPEG, PNG or HEIC, up to 10 MB. The staff compare it with you at the desk. You cannot change it while your authorization is active, unless the gym asks for a new one.
 6. Read the release of liability and check **I have read and accept the release of liability.**
 7. Type the full name and phone number of your emergency contact.
@@ -64,7 +64,7 @@ If you get it wrong many times, the app tells you at what time you can try again
 1. On the sign-in screen, tap **Forgot your password?**
 2. Type your account email and tap **Send link**.
 3. Open the email and tap the link. It expires in 60 minutes.
-4. Type the new password twice (at least 10 characters) and tap **Save password**.
+4. Type the new password twice (at least 10 characters, and not a leaked password) and tap **Save password**.
 
 If the link expired or was already used, tap **Request another link**.
 
@@ -89,6 +89,7 @@ If the phone loses its connection, the card says **Not valid now**. Connect so i
 - The staff register your exit when you leave.
 - If nobody registers it, the visit closes on its own 2 hours after Check-in.
 - If the gym closes, the visit ends at that moment.
+- If your term ends, the visit also ends at that moment.
 
 When it ends, the app says **Your visit has ended**. Tap **Continue** to start over. You can come back the same day and do Check-in again.
 

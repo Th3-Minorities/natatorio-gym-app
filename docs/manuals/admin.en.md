@@ -11,6 +11,8 @@ For the secretaries of the Department of Athletic Activities who run the Weight 
 - If you go 20 minutes without using the dashboard, the session closes on its own. Sign in again.
 - The person who installs the server creates the first Administrator. After that, any Administrator can invite others.
 
+**Notice:** for now email does not leave the server, because the university IT office has not yet authorized it. Until then, in production the athlete registration by email link, the staff invitations and **Forgot your password?** do not work. Meanwhile, the staff register athletes in person and password resets wait. This notice is removed once email works.
+
 ## At the start of each term
 
 Do this before the first day of classes:
@@ -111,7 +113,7 @@ Click **Change role**, choose the new role and click **Save**. You cannot change
 1. Click **Deactivate** on their row.
 2. Confirm with **Deactivate account**.
 
-The person can no longer sign in and their open sessions end at once. The account stays on the list as **Deactivated**. To give the access back, click **Reactivate**.
+The person can no longer sign in and their dashboard sign-in ends at once. The account stays on the list as **Deactivated**. To give the access back, click **Reactivate**.
 
 You cannot deactivate your own account. At least one active Administrator must always remain.
 
@@ -119,7 +121,7 @@ You cannot deactivate your own account. At least one active Administrator must a
 
 A backup is a copy of all the app's data and photos. To manage them, click **Backups** in the menu.
 
-The app makes a backup on its own every 2 weeks, at night, and keeps the 2 most recent copies on the server. The screen says when the last backup was made.
+The app makes a backup on its own every 2 weeks, at 2:00 AM, and keeps the 2 most recent copies on the server. The screen says when the last backup was made.
 
 If the server is lost, those copies are lost too. So **every Friday, download a copy** and keep it outside the server.
 
@@ -129,11 +131,12 @@ Click **Back up now** and wait for it to finish.
 
 ### Download the Friday copy
 
-1. On the row of the most recent copy, click **Download**.
-2. Type a password twice. That password encrypts the file: without it nobody can open it, not even the team that built the app.
-3. Click **Download copy**.
-4. Keep the file somewhere safe outside the server.
-5. Keep only the 2 most recent downloads. When you save a new one, delete the oldest.
+1. Click **Back up now** and wait for it to finish, so the downloaded copy is from today.
+2. On the row of the most recent copy, click **Download**.
+3. Type a password twice. That password encrypts the file: without it nobody can open it, not even the team that built the app.
+4. Click **Download copy**.
+5. Keep the file somewhere safe outside the server.
+6. Keep only the 2 most recent downloads. When you save a new one, delete the oldest.
 
 Keep the password somewhere safe and apart from the file. It is needed to restore that copy on another server.
 
@@ -162,7 +165,7 @@ These parts come in a later version, and this manual will be updated with their 
 - **Store sync:** bring in the paid memberships from the online store.
 - **Accounts:** grant access by hand and revoke access with a reason, also when the Department refunds a membership.
 - Release an authorization number that was already used on an account.
-- **Schedules**, **Notices** and **Information:** the gym's hours, closures, notices and information.
+- **Schedules**, **Notices** and **Information:** the gym's hours, closures, notices and information. Until the schedule screen exists, the person responsible for the server loads the gym's hours on the server. Without hours, the app shows the gym as closed.
 - **Manual entries:** enter the paper log sheets from a time the app was down.
 - **Audit log** and **Statistics**.
 
@@ -177,19 +180,25 @@ Until then, keep the paper log sheets the staff give you.
 3. Close the tab, open it again and sign in.
 4. Try from another computer or from a phone.
 
-If the app does not open anywhere, the server has a problem. You cannot fix that yourself: write to the university IT office with the message below.
+If the app does not open anywhere, the server has a problem. You cannot fix that yourself. Until the project is delivered, tell the student team. After delivery, tell the person the Department names, who has administrator access to the server.
+
+Team contact: ____
+
+Person responsible for the server: ____ Phone/email: ____
+
+The university IT office (CTI) only handles the network, the domain, the web ports and email. If the problem is one of those, write to them with the message below.
 
 ### What you can do yourself
 
 - Ask the staff to use the paper log (see the [staff manual](staff.en.md#if-the-app-does-not-work)) and keep the sheets.
 - If the dashboard opens, download a copy from **Backups** before anyone touches the server.
-- Keep the last Friday copy and its password at hand. The IT office needs them if a new server must be set up.
+- Keep the last Friday copy and its password at hand. The person responsible for the server needs them if a new server must be set up.
 - If a team member cannot sign in, check their account in **Staff accounts**: it may be deactivated or still waiting on the invitation.
-- If no Administrator can sign in, ask the IT office to create a new Administrator.
+- If no Administrator can sign in, ask the person responsible for the server to create a new Administrator.
 
-### Message for the IT office
+### Message for the IT office (CTI)
 
-Copy this message, fill it in and send it:
+For network, domain, web port or email problems, copy this message, fill it in and send it:
 
 > Subject: Weight Gym app is down (gimnasiopesas.uprm.edu)
 >

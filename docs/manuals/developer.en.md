@@ -1,6 +1,6 @@
 # Developer manual
 
-For whoever changes the app's code after the team leaves. It explains how the code is organized, where each setting lives, how to run the tests and how to make and release a change. Installing and running the server is in the Operations manual, which is not public.
+For whoever changes the app's code after the team leaves. It explains how the code is organized, where each setting lives, how to run the tests and how to make and release a change. Installing and running the server is explained in the README, section [Production (CTI VM)](../../README.md#production-cti-vm).
 
 [Versión en español](developer.es.md)
 
@@ -19,26 +19,7 @@ The app has two parts that run in Docker containers:
 
 An nginx proxy serves the PWA and sends `/api` to the backend, so the browser sees one address.
 
-| Folder | What it holds |
-|---|---|
-| `backend/routes/api.php` | Every API route, grouped by role |
-| `backend/app/Http/Controllers/` | Take each request and return the answer |
-| `backend/app/Services/` | The rules: Check In, sessions, backups, registration, staff accounts, audit log |
-| `backend/app/Http/Middleware/` | The checks on each route, such as the role and the staff idle time |
-| `backend/app/Models/` and `backend/database/migrations/` | The data and the tables |
-| `backend/config/` | The backend settings (table below) |
-| `backend/routes/console.php` | The scheduled jobs: closing sessions after 2 hours, backups, deleting expired data |
-| `backend/tests/` | Backend tests |
-| `frontend/src/user/` | The phone screens |
-| `frontend/src/staff/` | The dashboard screens, one folder per screen |
-| `frontend/src/components/` and `frontend/src/dashboard/` | Shared pieces and the dashboard menu |
-| `frontend/src/i18n/` | Every text, in `es.ts` and `en.ts` |
-| `frontend/e2e/`, `frontend/e2e-paths/` | Browser tests |
-| `docker/`, `docker-compose.yml` | The containers: proxy, PHP, database |
-| `deploy/install.sh` | Installs and updates the production server |
-| `.github/workflows/` | The checks GitHub runs on every pull request |
-
-The [documentation guide](../README.md#for-developers-where-the-code-is) has the same list in more detail.
+The [documentation guide](../README.md#for-developers-where-the-code-is) lists every folder and what it holds: routes, controllers, services, middleware, models, scheduled jobs, screens, texts, tests and containers.
 
 ## Run the app on your computer
 
@@ -50,7 +31,7 @@ For test data, load the fake data:
 docker compose exec app php artisan migrate:fresh --seed
 ```
 
-This deletes your local database. Then you can sign in with these fake accounts, all with the password `password`:
+This deletes your local database. Run it only on your computer, never on the server. Then you can sign in with these fake accounts, all with the password `password`:
 
 | Account | Where it signs in |
 |---|---|
@@ -88,14 +69,7 @@ GitHub runs the same tests on every pull request (`backend.yml` and `frontend.ym
 
 ## Make a change
 
-1. Start from a GitHub issue that says what to change and how to know it is done.
-2. Make a branch from `main` named with the issue number, for example `131-fix-occupancy`.
-3. Write the code and its tests. If you add a text, put it in `es.ts` and in `en.ts` with the same key. If you add a route or a migration, follow the [API conventions](../design/api-conventions.md).
-4. Run the tests for what you touched and the style check.
-5. Open a pull request that says `Closes #` and the issue number.
-6. Someone else reviews it. When it is approved and the checks pass, it is merged into `main`.
-
-The [documentation guide](../README.md#how-a-feature-gets-built) has these steps with the rest of the project's process.
+Follow "How a feature gets built" in the [documentation guide](../README.md#how-a-feature-gets-built): issue, branch, code and tests, pull request, review. Put every new text in `es.ts` and in `en.ts` with the same key. If you add a route or a migration, follow the [API conventions](../design/api-conventions.md).
 
 ## Release a change
 
