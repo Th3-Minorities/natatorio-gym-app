@@ -52,6 +52,10 @@ All documents are in the `docs` folder.
 | The saved test results and screenshots | [Test evidence](testing/evidence/summary.md) |
 | The manual accessibility checks of each screen | [Accessibility checklist](accessibility-checklist.md) |
 | The security scans, attacks and package audits, and what they found | [Security testing](testing/security.md) |
+| How to use the app, for members and athletes | User manual: [Español](manuals/user.es.md), [English](manuals/user.en.md) |
+| How the front desk uses the dashboard, and the paper log | Staff manual: [Español](manuals/staff.es.md), [English](manuals/staff.en.md) |
+| How the Department's secretaries run the system | Gym Administrator manual: [Español](manuals/admin.es.md), [English](manuals/admin.en.md) |
+| How the code is organized and how to change it | Developer manual: [Español](manuals/developer.es.md), [English](manuals/developer.en.md) |
 
 ### How each part of the app works
 
