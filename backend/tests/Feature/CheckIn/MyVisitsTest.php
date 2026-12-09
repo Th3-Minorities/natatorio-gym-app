@@ -3,6 +3,7 @@
 namespace Tests\Feature\CheckIn;
 
 use App\Models\FacilitySession;
+use App\Models\ScheduleSlot;
 use App\Models\StaffAccount;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,6 +46,31 @@ class MyVisitsTest extends TestCase
 
         $this->getJson('/api/user/visits')->assertOk()->assertExactJson([
             ['started_at' => $expired->started_at->toISOString(), 'ended_at' => $expired->ends_at->toISOString()],
+        ]);
+    }
+
+    public function test_a_stored_expired_visit_ends_two_hours_after_the_check_in(): void
+    {
+        $user = $this->signedInUser();
+        $expired = FacilitySession::factory()->for($user)->startedMinutesAgo(60 * 30)->state(['status' => 'expired'])->create();
+
+        $this->assertNull($expired->fresh()->ended_at);
+        $this->getJson('/api/user/visits')->assertOk()->assertExactJson([
+            ['started_at' => $expired->started_at->toISOString(), 'ended_at' => $expired->started_at->copy()->addHours(2)->toISOString()],
+        ]);
+    }
+
+    public function test_a_closure_that_starts_during_a_visit_ends_it_at_the_closure_start(): void
+    {
+        $user = $this->signedInUser();
+        $visit = FacilitySession::factory()->for($user)->startedMinutesAgo(90)->create();
+        $closureStart = $visit->started_at->copy()->addMinutes(30);
+        ScheduleSlot::factory()->dated()->create([
+            'starts_at' => $closureStart, 'ends_at' => $closureStart->copy()->addHours(3), 'created_at' => $closureStart,
+        ]);
+
+        $this->getJson('/api/user/visits')->assertOk()->assertExactJson([
+            ['started_at' => $visit->started_at->toISOString(), 'ended_at' => $closureStart->toISOString()],
         ]);
     }
 

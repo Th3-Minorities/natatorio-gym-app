@@ -50,6 +50,16 @@ it('uses the member colors and offers Check In when there are no visits', async 
   expect(screen.getByRole('main').closest('.user-app')).toHaveClass('user-visits--member')
 })
 
+it('keeps the empty state when the connection drops after loading no visits', async () => {
+  answer = async (path) => json(path.endsWith('/me') ? account('athlete') : [])
+  open()
+  expect(await screen.findByText('Todavía no tienes visitas')).toBeInTheDocument()
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+  act(() => { window.dispatchEvent(new Event('offline')) })
+  expect(screen.getByText('Todavía no tienes visitas')).toBeInTheDocument()
+  expect(screen.queryByText('Tus visitas, de la más reciente a la más antigua.')).not.toBeInTheDocument()
+})
+
 it('shows the error and loads again on Reintentar', async () => {
   answer = async (path) => path.endsWith('/me') ? json(account('athlete')) : json({ error: { code: 'server_error' } }, 500)
   open()
