@@ -192,7 +192,7 @@ La oficina de sistemas de la universidad (CTI) solo atiende la red, el dominio, 
 
 - Pide al personal que use la hoja de papel (ver el [manual del personal](staff.es.md#si-la-app-no-funciona)) y guarda las hojas.
 - Si el dashboard abre, descarga una copia en **Respaldos** antes de que alguien toque el servidor.
-- Ten a mano la última copia del viernes y su contraseña. La persona responsable del servidor la necesita si hay que montar un servidor nuevo.
+- Ten a mano la última copia del viernes y su contraseña. La persona responsable del servidor las necesita si hay que montar un servidor nuevo.
 - Si una persona del equipo no puede entrar, revisa su cuenta en **Cuentas del staff**: puede estar desactivada o con la invitación pendiente.
 - Si ningún Administrador puede entrar, pide a la persona responsable del servidor que cree un Administrador nuevo.
 
