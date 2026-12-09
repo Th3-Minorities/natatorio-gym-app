@@ -9,14 +9,16 @@ use App\Models\FacilitySession;
 use App\Models\User;
 use App\Models\WaiverAcceptance;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class UserAccountDeletion
 {
-    public function delete(User $user, ?CarbonInterface $inactiveSince = null): void
+    /** $whileLocked runs inside the same transaction once the account is anonymized, for an Administrator's audit entry. */
+    public function delete(User $user, ?CarbonInterface $inactiveSince = null, ?Closure $whileLocked = null): void
     {
-        $photos = DB::transaction(function () use ($user, $inactiveSince) {
+        $photos = DB::transaction(function () use ($user, $inactiveSince, $whileLocked) {
             $user = User::query()->lockForUpdate()->findOrFail($user->id);
             if ($user->deleted_at !== null) {
                 return [];
@@ -45,6 +47,9 @@ class UserAccountDeletion
                 'email' => null, 'password' => null, 'locale' => null, 'current_session_id' => null,
                 'remember_token' => null, 'last_signed_in_at' => null, 'deleted_at' => now(),
             ])->save();
+            if ($whileLocked !== null) {
+                $whileLocked();
+            }
 
             return $photos;
         });
