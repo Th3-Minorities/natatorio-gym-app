@@ -172,7 +172,7 @@ test.describe('User screen states at 390x844', () => {
               // Figma 4490:3099: a wrong password marks both inputs.
               await expect(input).toHaveCSS('border-color', 'rgb(141, 33, 42)')
               await expect(input).toHaveAttribute('aria-invalid', 'true')
-            } else if (state !== 'invalid') await expect(input).toHaveCSS('border-color', 'rgb(217, 220, 203)')
+            } else if (state !== 'invalid') await expect(input).toHaveCSS('border-color', 'rgb(138, 142, 124)')
           }
           await expect(toggles).toHaveCount(path === 'recover-password' ? 0 : path === 'reset-password' ? 2 : 1)
           for (const toggle of await toggles.all()) await expect(toggle).toBeVisible()

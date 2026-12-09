@@ -669,7 +669,8 @@ describe('User destinations', () => {
   it('keeps account destinations without screens as non-links', async () => {
     open('/account')
     await screen.findByRole('heading', { name: 'Mi cuenta' })
-    expect(screen.queryByRole('link', { name: 'Soy atleta' })).toBeNull()
+    // "Soy atleta" stays hidden until its flow exists (#223).
+    expect(screen.queryByText('Soy atleta')).toBeNull()
     expect(screen.getByRole('link', { name: 'Gimnasio' })).toHaveAttribute('href', '/gym')
     expect(screen.getByRole('link', { name: 'Check-in' })).toHaveAttribute('href', '/check-in')
     expect(screen.getByRole('link', { name: 'Mi cuenta' })).toHaveAttribute('href', '/account')

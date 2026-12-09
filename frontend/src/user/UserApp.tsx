@@ -410,7 +410,6 @@ function AccountOverview({ profile, offline }: { profile: UserProfile; offline: 
       <AccountRow icon={Download} title={t.installApp} detail={t.installAppDetail} href="/install" />
       <AccountRow icon={ShieldCheck} title={t.privacyRow} detail={t.privacyRowDetail} href="/account/privacy" />
       <AccountRow icon={Settings} title={t.settings} detail={t.settingsDetail} href="/account/settings" />
-      {!authorization && <span className="button button--secondary user-action">{t.iAmAthlete}</span>}
     </div>
     {more && <p className="user-scroll-hint" aria-hidden="true">{t.scrollForMore}<ChevronDown size={16} absoluteStrokeWidth /></p>}
   </div>
