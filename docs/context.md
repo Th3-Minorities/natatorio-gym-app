@@ -75,7 +75,7 @@ Statuses: **Decided** (the team agreed on it), **Proposed** (needs confirmation)
 | Domain | The app gets its own UPRM subdomain and does not replace the department's site. The name is still to pick. The project owner files a domain ticket with the name; CTI assigns the IP (E-124) | Decided |
 | Development | On each member's PC with Docker Desktop. Phone tests through a tunnel | Decided |
 | Production | CTI VM. The project owner (the gym director) files the VM ticket, the domain ticket and the team's VPN request with CTI; the team cannot file them. The team gives him the size and the name | Decided |
-| Server | Rocky Linux 10 with Docker CE. One install command, run once with sudo by the team or a technician, sets the firewall and SELinux, starts the app, creates the first Administrator and schedules the backups. The same command restores a backup on a new server. Administrators never use Docker or the server (E-123) | Decided |
+| Server | Rocky Linux 10 with Docker CE. One install script, run by the team or a technician: one part with sudo installs Docker and git and opens the web ports in the firewall, the other starts the app behind HTTPS, keeps the backups in a folder outside the code and creates the first Administrator. It sets no SELinux labels, because the CTI VM runs with SELinux disabled. The same script updates the app after making a backup. A backup is restored from the Backups screen, not by the script. Administrators never use Docker or the server (E-123) | Decided |
 | Mail in production | Needed for athlete registration and password reset. The team assumes the app has mail, so the email-link flows are built (E-61). In production a mail service on the VM (CTI suggests Postfix) relays through the CTI mail gateway once CTI authorizes the VM (cti.md, M-07). If CTI does not authorize it, an external provider, which needs approval because account emails leave the CTI VM (M-11). No provider is chosen. In development: fake mail server | Pending (CTI) |
 | Where data is stored | Section 7 | Pending |
 | API contract | Documented with OpenAPI, and API tests that do not depend on the framework | Proposed |
@@ -221,7 +221,7 @@ Options by data type. **Not decided.** The current design stores everything on t
 
 ## 8. Not verified
 
-- That the install command works on Rocky Linux 10 with Docker CE, the firewall and SELinux (E-123): not tested yet.
+- The install command (E-123) ran on the CTI VM (Rocky Linux 10.3, Docker CE, SELinux disabled) on 2026-12-08, in a throwaway project: two installs, an update, and an update with a bad ref that stops without leaving the app in maintenance mode. Not tested: SELinux enforcing, because that VM has it disabled.
 - The nginx configuration for SSE.
 - Cookie behavior inside the installed PWA on iPhone.
 - Whether the Authorization Number is compared with or without regard to letter case. The number is unique across all orders and can include letters (E-128).

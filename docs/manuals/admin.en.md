@@ -154,6 +154,10 @@ When it finishes:
 - The audit log entries made after the copy are saved in a separate file on the server.
 - The screen may show two lists: **Accounts deactivated again** and **Accounts that must request a new password**. Tell those people. The ones on the second list get in with **Forgot your password?**
 
+## Schedules
+
+The Administrator loads the gym's hours in **Schedules**, in the menu: the weekly hours, closures and special hours. Without hours, the app shows the gym as closed.
+
 ## Audit log
 
 The app already records who made each of these changes and when: role changes, deactivated accounts, terms, roster, backups and restores. Nobody can edit or delete those entries. The screen to see them is not in the app yet.
@@ -165,7 +169,7 @@ These parts come in a later version, and this manual will be updated with their 
 - **Store sync:** bring in the paid memberships from the online store.
 - **Accounts:** grant access by hand and revoke access with a reason, also when the Department refunds a membership.
 - Release an authorization number that was already used on an account.
-- **Schedules**, **Notices** and **Information:** the gym's hours, closures, notices and information. Until the schedule screen exists, the person responsible for the server loads the gym's hours on the server. Without hours, the app shows the gym as closed.
+- **Notices** and **Information:** the gym's notices and information.
 - **Audit log** and **Statistics**.
 
 Until then, keep the paper log sheets the staff give you.
