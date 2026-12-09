@@ -8,7 +8,7 @@ import { AccountHeading, UserLoading, UserPage } from './ui'
 import './gym.css'
 
 // C-03 Notices and C-04 Facility information on the phone (#200), from Gimnasio. Every signed-in User reads them,
-// also without a current authorization (REQ-F-55). No Figma frame yet: they reuse the Gimnasio and account parts.
+// also without a current authorization (REQ-F-55). Phone frames: C-03 4816:21468 and 4816:21513, C-04 4816:21940.
 
 type Ended = (error: unknown) => boolean
 
@@ -44,7 +44,7 @@ export function GymNotices({ ended }: { ended: Ended }) {
   return <ContentPage<{ notices: Notice[] }> title={t.noticesTitle} lead={t.noticesLead} loadingText={t.noticesLoading}
     path="/user/notices" ended={ended}>
     {({ notices }) => notices.length === 0
-      ? <section className="gym-content__card"><h2>{t.noticesEmptyTitle}</h2><p>{t.noticesEmptyText}</p></section>
+      ? <section className="gym-content__card gym-content__card--empty"><h2>{t.noticesEmptyTitle}</h2><p>{t.noticesEmptyText}</p></section>
       : <ul className="gym-content__list">
         {notices.map((notice) => <li key={notice.id} className="gym-content__card">
           <Megaphone aria-hidden="true" />
@@ -66,19 +66,14 @@ export function GymInformation({ ended }: { ended: Ended }) {
   return <ContentPage<FacilityInformation> title={t.informationTitle} lead={t.informationLead} loadingText={t.informationLoading}
     path="/user/facility-information" ended={ended}>
     {({ topics, contact_number }) => <>
-      {topics.map((topic) => <section key={topic.topic} className="gym-content__card" aria-labelledby={`topic-${topic.topic}`}>
-        <div>
-          <h2 id={`topic-${topic.topic}`}>{t.topics[topic.topic]}</h2>
-          <p className="gym-content__text">{textFor(locale, topic) ?? t.topicEmpty}</p>
-        </div>
+      {topics.map((topic) => <section key={topic.topic} className="gym-content__card gym-content__card--topic" aria-labelledby={`topic-${topic.topic}`}>
+        <h2 id={`topic-${topic.topic}`}>{t.topics[topic.topic]}</h2>
+        <p className={textFor(locale, topic) ? 'gym-content__text' : undefined}>{textFor(locale, topic) ?? t.topicEmpty}</p>
       </section>)}
-      <section className="gym-content__card" aria-labelledby="topic-contact">
-        <Phone aria-hidden="true" />
-        <div>
-          <h2 id="topic-contact">{t.contactTitle}</h2>
-          <p>{t.contactText}</p>
-          <a className="gym-content__call" href={`tel:${contact_number.replace(/[^\d+]/g, '')}`}>{t.call(contact_number)}</a>
-        </div>
+      <section className="gym-content__card gym-content__card--contact" aria-labelledby="topic-contact">
+        <h2 id="topic-contact"><Phone aria-hidden="true" />{t.contactTitle}</h2>
+        <p className="gym-content__text">{t.contactText}</p>
+        <a className="button button--secondary gym-content__call" href={`tel:${contact_number.replace(/[^\d+]/g, '')}`}>{t.call(contact_number)}</a>
       </section>
     </>}
   </ContentPage>
