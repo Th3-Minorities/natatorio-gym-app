@@ -50,7 +50,7 @@ class UserAccessController extends Controller
             $row = Authorization::query()->whereKey($authorization)->lockForUpdate()->first()
                 ?? throw new ApiException('not_found', 404);
             if ($row->status !== 'active' || $row->academicTerm->ends_on->lt(today())) {
-                throw new ApiException('authorization_status_changed', 409);
+                throw new ApiException('conflict', 409);
             }
             $row->forceFill(['status' => 'revoked', 'reason' => $input['reason']])->save();
             $log->record('authorization.revoke', $row, ['status' => 'active'], ['status' => 'revoked'], $input['reason']);

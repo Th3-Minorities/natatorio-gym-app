@@ -161,8 +161,8 @@ class UserAccessTest extends TestCase
         $revoked = $this->authorization(status: 'revoked');
         $ended = $this->authorization($this->past);
 
-        $this->revoke($revoked)->assertConflict()->assertJsonPath('error.code', 'authorization_status_changed');
-        $this->revoke($ended)->assertConflict()->assertJsonPath('error.code', 'authorization_status_changed');
+        $this->revoke($revoked)->assertConflict()->assertJsonPath('error.code', 'conflict');
+        $this->revoke($ended)->assertConflict()->assertJsonPath('error.code', 'conflict');
         $this->asAdmin('POST', '/api/staff/authorizations/999999/revoke', ['reason' => self::REASON])->assertNotFound();
         $this->assertSame(0, AuditLogEntry::query()->count());
     }

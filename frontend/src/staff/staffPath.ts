@@ -31,6 +31,9 @@ export const STAFF_TERMS_PATH = '/staff/terminos'
 /** A-05, the Administrator's athlete roster (#21). */
 export const STAFF_ROSTER_PATH = '/staff/atletas'
 
+/** A-08, the Administrator's User accounts screen (#27). */
+export const STAFF_ACCOUNTS_PATH = '/staff/cuentas'
+
 /** A-16, the Administrator's backups screen (#86). */
 export const STAFF_BACKUPS_PATH = '/staff/respaldos'
 

@@ -698,6 +698,48 @@ export const en: Messages = {
     downloaded: 'The roster was downloaded.',
   },
 
+  userAccounts: {
+    title: 'Accounts',
+    description: 'Find a person and manage their authorizations by term.',
+    termText: 'Active term',
+    noTermText: 'New authorizations cannot be created. Check the dates in Terms.',
+    search: 'Find an account by name or email',
+    loadingText: 'Finding accounts…',
+    noMatch: (text: string) => `We found no accounts for “${text}”.`,
+    noMatchText: 'Check the name or search by email.',
+    photoPending: 'Photo pending',
+    photoPendingText: 'The photo does not match. Check In is blocked until the person uploads another photo from their phone.',
+    authorizationsTitle: 'Authorizations by term',
+    columns: { term: 'Term', origin: 'Source', status: 'Status', validUntil: 'Valid until', action: 'Action' },
+    origin: { student: 'Student membership', employee: 'Employee member', athlete: 'Athlete', manual: 'Manual access' },
+    status: { active: 'Active', expired: 'Expired', revoked: 'Revoked' },
+    noActions: 'No actions',
+    revoke: 'Revoke',
+    deleteAccount: 'Delete account',
+    deleteBlockedText:
+      'This account has an active authorization. Revoke it or wait for it to expire. Then you can delete it if the person asks and you check their ID in person.',
+    revokeTitle: 'Revoke authorization',
+    reason: 'Required reason',
+    revokeHint:
+      'At least 10 characters. The reason is saved in the audit log. Refunds are made in the payment portal, outside the store.',
+    revokeEffect:
+      'The Gym ID will stop being valid and they cannot make new Check Ins. An open visit counts until it ends. The authorization and its history are kept; the number is not freed.',
+    revokeConfirm: 'Confirm revocation',
+    shortTitle: 'Reason too short',
+    shortText: (count: number) => `Write a reason of at least 10 characters. This reason has ${count}.`,
+    cancel: 'Cancel',
+    deleteTitle: 'Confirm deletion',
+    noActive: 'No active authorizations.',
+    confirmLead: 'Confirm before deleting:',
+    confirmRequested: '1. The person asked to delete their account.',
+    confirmIdentity: '2. You checked their ID in person at the gym.',
+    confirmCheck: 'Confirmation: request and ID checked.',
+    blockedTitle: 'Account deletion blocked',
+    blockedLead: 'This account cannot be deleted.',
+    blockedText:
+      'The account has an active authorization. Revoke it or wait for it to expire. Confirm the person’s request and check their ID at the gym.',
+  },
+
   staffRoster: {
     title: 'Athlete roster',
     description: "Check the roster and compare the person's photo before the assisted Check in.",
