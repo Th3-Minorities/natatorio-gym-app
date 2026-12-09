@@ -4,6 +4,7 @@ namespace Tests\Feature\CheckIn;
 
 use App\Models\AcademicTerm;
 use App\Models\FacilitySession;
+use App\Models\ScheduleSlot;
 use App\Models\StaffAccount;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -50,6 +51,8 @@ class StatisticsTest extends TestCase
             ->assertJsonPath('days.1', ['date' => '2026-12-08', 'visits' => 0, 'peak_occupancy' => 0])
             ->assertJsonPath('member_visits', ['student' => 2, 'employee' => 0, 'athlete' => 1, 'unclassified' => 0])
             ->assertJsonPath('sports', [['sport' => 'Voleibol', 'visits' => 1]])
+            // With no weekly hours set, the hours with visits are the whole window.
+            ->assertJsonPath('hours', [['hour' => 10, 'visits' => 2], ['hour' => 11, 'visits' => 1]])
             ->assertJsonMissingPath('user_id')
             ->assertJsonMissingPath('days.0.user_id');
     }
@@ -63,7 +66,36 @@ class StatisticsTest extends TestCase
             ->assertJsonPath('unique_people', 0)
             ->assertJsonPath('average_occupancy', 0)
             ->assertJsonPath('maximum_occupancy', 0)
-            ->assertJsonCount(7, 'days');
+            ->assertJsonCount(7, 'days')
+            ->assertJsonCount(24, 'hours')
+            ->assertJsonPath('hours.23', ['hour' => 23, 'visits' => 0]);
+    }
+
+    public function test_visits_count_in_the_hour_of_their_check_in_within_the_opening_hours(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-07T23:59:00-04:00'));
+        ScheduleSlot::factory()->create(['weekday' => 1, 'start_time' => '06:00', 'end_time' => '22:00']);
+        ScheduleSlot::factory()->dated()->create([
+            'starts_at' => '2026-12-07T00:00:00-04:00', 'ends_at' => '2026-12-07T05:00:00-04:00',
+        ]);
+        $staff = StaffAccount::factory()->create();
+        $time = static fn (string $local) => CarbonImmutable::parse($local, 'America/Puerto_Rico');
+        $this->visit($time('2026-12-06 23:30'), 60);
+        $this->visit($time('2026-12-07 06:59'), 30);
+        $this->visit($time('2026-12-07 07:00'), 30);
+        $this->visit($time('2026-12-07 07:59'), 30);
+        $this->visit($time('2026-12-07 07:10'), 30, ['status' => 'void']);
+        $this->visit($time('2026-12-07 07:20'), 30, ['entered_by_staff_account_id' => $staff->id]);
+        $this->visit($time('2026-12-07 23:10'), 20);
+
+        // Opening hours run 6:00 to 22:00; the 23:10 visit widens the window, the closure does not.
+        $this->actingAs($staff, 'staff')->fromThePwa()->getJson('/api/staff/statistics?period=day&date=2026-12-07')
+            ->assertOk()
+            ->assertJsonCount(18, 'hours')
+            ->assertJsonPath('hours.0', ['hour' => 6, 'visits' => 1])
+            ->assertJsonPath('hours.1', ['hour' => 7, 'visits' => 2])
+            ->assertJsonPath('hours.15', ['hour' => 21, 'visits' => 0])
+            ->assertJsonPath('hours.17', ['hour' => 23, 'visits' => 1]);
     }
 
     public function test_a_past_month_counts_only_its_visits_and_deduplicates_across_weeks(): void

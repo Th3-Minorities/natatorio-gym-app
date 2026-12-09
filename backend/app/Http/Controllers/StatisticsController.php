@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\ApiException;
 use App\Models\AcademicTerm;
 use App\Models\FacilitySession;
+use App\Models\ScheduleSlot;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
@@ -73,6 +74,7 @@ class StatisticsController extends Controller
         $people = [];
         $groups = ['student' => 0, 'employee' => 0, 'athlete' => 0, 'unclassified' => 0];
         $sports = [];
+        $hours = array_fill(0, 24, 0);
 
         // Include visits already in progress when the period starts for occupancy, but not as new entries.
         // Pass explicit offsets to PostgreSQL, rather than relying on its session timezone.
@@ -94,6 +96,8 @@ class StatisticsController extends Controller
             if ($entered >= $startTime) {
                 $day = intdiv($entered - $startTime, 86400);
                 $days[$day]['visits']++;
+                // A visit counts in the hour of its Check In; the period starts at a local midnight.
+                $hours[intdiv(($entered - $startTime) % 86400, 3600)]++;
                 if ($session->user_id !== null) {
                     $people[$session->user_id] = true;
                 }
@@ -133,6 +137,7 @@ class StatisticsController extends Controller
         }
         arsort($sports, SORT_NUMERIC);
         $elapsed = $throughTime - $startTime;
+        [$firstHour, $lastHour] = $this->hourWindow($hours);
 
         return response()->json([
             'period' => $period,
@@ -143,6 +148,10 @@ class StatisticsController extends Controller
             'average_occupancy' => $elapsed > 0 ? round($personSeconds / $elapsed, 2) : 0,
             'maximum_occupancy' => max(array_column($days, 'peak_occupancy')),
             'days' => $days,
+            'hours' => array_map(
+                static fn (int $hour): array => ['hour' => $hour, 'visits' => $hours[$hour]],
+                range($firstHour, $lastHour),
+            ),
             'member_visits' => $groups,
             'sports' => array_values(array_map(
                 static fn ($sport, int $visits): array => ['sport' => (string) $sport, 'visits' => $visits],
@@ -150,6 +159,31 @@ class StatisticsController extends Controller
                 array_values($sports),
             )),
         ]);
+    }
+
+    /**
+     * The first and last hour to show: the weekly opening hours, widened to any hour with a visit. A closed
+     * hour would look like a quiet one, and no visit may be left out.
+     *
+     * @param  array<int, int>  $hours  visits per local hour, 0 to 23
+     * @return array{int, int}
+     */
+    private function hourWindow(array $hours): array
+    {
+        $marks = array_keys(array_filter($hours));
+        $weekly = ScheduleSlot::query()->toBase()
+            ->whereIn('type', ['regular_hours', 'athletes_only'])
+            ->whereNotNull('weekday')
+            ->selectRaw('MIN(start_time) AS opens, MAX(end_time) AS closes')
+            ->first();
+        if ($weekly?->opens !== null) {
+            [$closingHour, $closingMinute] = array_map('intval', explode(':', $weekly->closes));
+            $marks[] = (int) explode(':', $weekly->opens)[0];
+            // Closing at 22:00 makes 21:00 to 22:00 the last open hour; midnight closes the day.
+            $marks[] = $closingHour === 0 ? 23 : min(23, $closingMinute === 0 ? $closingHour - 1 : $closingHour);
+        }
+
+        return $marks === [] ? [0, 23] : [min($marks), max($marks)];
     }
 
     /** @param array<int, int> $changes */

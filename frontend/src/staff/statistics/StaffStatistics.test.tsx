@@ -7,6 +7,8 @@ import { StaffSessionContext } from '../useStaffSession'
 import { StaffStatistics } from './StaffStatistics'
 
 const dailyCounts = [16, 25, 18, 32, 20, 11, 0]
+// 6 a. m. to 9 p. m., 122 visits in all; the most, 17, at 8 a. m.
+const hourlyCounts = [2, 9, 17, 6, 3, 1, 0, 4, 12, 15, 16, 14, 11, 9, 2, 1]
 const weekly = {
   period: 'week',
   start_date: '2026-12-07',
@@ -20,6 +22,7 @@ const weekly = {
     visits,
     peak_occupancy: [12, 20, 17, 28, 18, 10, 0][i],
   })),
+  hours: hourlyCounts.map((visits, i) => ({ hour: 6 + i, visits })),
   member_visits: { student: 72, employee: 20, athlete: 30, unclassified: 0 },
   sports: [{ sport: 'Voleibol', visits: 30 }],
 }
@@ -57,8 +60,34 @@ describe('StaffStatistics', () => {
     expect(screen.getByText(t.visits, { selector: 'dt' }).nextElementSibling).toHaveTextContent('122')
     expect(screen.getByText(t.uniquePeople).nextElementSibling).toHaveTextContent('75')
     expect(screen.getByText(t.maximumOccupancy, { selector: 'dt' }).nextElementSibling).toHaveTextContent('28')
+    expect(screen.getByText(t.peakHour).nextElementSibling).toHaveTextContent(`8 a. m.${t.visits}: 17`)
+    expect(screen.getByText(t.busiestDay).nextElementSibling).toHaveTextContent(`jue, 10 dic${t.visits}: 32`)
     expect(within(screen.getByRole('table', { name: t.visitsByGroup })).getByText(t.studentMembers)).toBeInTheDocument()
     expect(within(screen.getByRole('table', { name: t.visitsBySport })).getByText('Voleibol')).toBeInTheDocument()
+  })
+
+  it('shows visits by hour with the peak hour and with tied hours', async () => {
+    const tied = weekly.hours.map(({ hour }) => ({ hour, visits: hour === 7 || hour === 17 ? 9 : 1 }))
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(weekly)))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ...weekly, period: 'month', hours: tied })))
+    vi.stubGlobal('fetch', fetchMock)
+    openStatistics()
+    const t = es.statistics
+    const chart = await screen.findByRole('region', { name: t.visitsByHour })
+    expect(within(chart).getByText(t.hourBasis)).toBeInTheDocument()
+    expect(within(chart).getByText('Más visitas: 17')).toBeInTheDocument()
+    expect(within(chart).getByText('8 a. m.', { selector: '.statistics-chart__peak span' })).toBeInTheDocument()
+    expect(within(chart).getByText(t.hour, { selector: 'p' })).toBeInTheDocument()
+    expect(chart.querySelectorAll('.statistics-chart__bar')).toHaveLength(16)
+    expect(chart.querySelectorAll('.statistics-chart__bar--peak')).toHaveLength(1)
+    const plot = within(chart).getByRole('slider', { name: t.visitsByHour })
+    fireEvent.keyDown(plot, { key: 'End' })
+    expect(within(chart).getByRole('status')).toHaveTextContent('9 p. m.')
+
+    fireEvent.change(screen.getByLabelText(t.periodLabel), { target: { value: 'month' } })
+    expect(await within(chart).findByText('2 horas empatadas')).toBeInTheDocument()
+    expect(chart.querySelectorAll('.statistics-chart__bar--peak')).toHaveLength(2)
   })
 
   it('highlights the busiest positive days and does not highlight an empty period', async () => {
@@ -86,13 +115,17 @@ describe('StaffStatistics', () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply()))
     openStatistics('en')
     const t = en.statistics
-    const visits = await screen.findByRole('region', { name: t.visitsByDay })
-    const occupancy = screen.getByRole('region', { name: t.occupancyOverTime })
-    for (const chart of [visits, occupancy]) {
+    const open = (chart: HTMLElement) =>
       within(chart).getByText(t.viewData, { selector: 'summary' }).parentElement?.setAttribute('open', '')
-    }
+    const visits = await screen.findByRole('region', { name: t.visitsByDay })
+    open(visits)
     expect(within(visits).getByRole('table', { name: t.visitsByDay })).toHaveTextContent('32')
+    const occupancy = screen.getByRole('region', { name: t.occupancyOverTime })
+    open(occupancy)
     expect(within(occupancy).getByRole('table', { name: t.occupancyOverTime })).toHaveTextContent('28')
+    const hours = screen.getByRole('region', { name: t.visitsByHour })
+    open(hours)
+    expect(within(hours).getByRole('table', { name: t.visitsByHour })).toHaveTextContent('8 AM17')
   })
 
   it('requests the chosen date and switches from week to month', async () => {
@@ -121,20 +154,21 @@ describe('StaffStatistics', () => {
     const month = new Promise<Response>((resolve) => { resolveMonth = resolve })
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url.includes('period=month') ? month : reply()))
     openStatistics()
-    expect(await screen.findByText('122')).toBeInTheDocument()
-    const chart = screen.getByRole('region', { name: es.statistics.visitsByDay })
+    const chart = await screen.findByRole('region', { name: es.statistics.visitsByDay })
+    expect(within(chart).getByText('Más visitas: 32')).toBeInTheDocument()
     const details = chart.querySelector('details')
     details?.setAttribute('open', '')
 
     fireEvent.change(screen.getByLabelText(es.statistics.periodLabel), { target: { value: 'month' } })
     expect(chart.closest('.statistics')).toHaveAttribute('aria-busy', 'true')
-    expect(screen.getByText('122')).toBeInTheDocument()
+    expect(within(chart).getByText('Más visitas: 32')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: es.statistics.visitsByDay })).toBe(chart)
 
-    resolveMonth(new Response(JSON.stringify({ ...weekly, period: 'month', visits: 207 }), {
+    const doubled = weekly.days.map((day) => ({ ...day, visits: day.visits * 2 }))
+    resolveMonth(new Response(JSON.stringify({ ...weekly, period: 'month', visits: 244, days: doubled }), {
       headers: { 'Content-Type': 'application/json' },
     }))
-    expect(await screen.findByText('207')).toBeInTheDocument()
+    expect(await within(chart).findByText('Más visitas: 64')).toBeInTheDocument()
     expect(details).toHaveAttribute('open')
     expect(chart.closest('.statistics')).toHaveAttribute('aria-busy', 'false')
   })
