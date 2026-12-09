@@ -1,39 +1,168 @@
-import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '../../i18n'
 import { en } from '../../i18n/en'
 import { es } from '../../i18n/es'
+import { StaffSessionContext } from '../useStaffSession'
 import { StaffStatistics } from './StaffStatistics'
 
+const dailyCounts = [16, 25, 18, 32, 20, 11, 0]
+const weekly = {
+  period: 'week',
+  start_date: '2026-12-07',
+  end_date: '2026-12-13',
+  visits: 122,
+  unique_people: 75,
+  average_occupancy: 12,
+  maximum_occupancy: 28,
+  days: dailyCounts.map((visits, i) => ({
+    date: `2026-12-${String(7 + i).padStart(2, '0')}`,
+    visits,
+    peak_occupancy: [12, 20, 17, 28, 18, 10, 0][i],
+  })),
+  member_visits: { student: 72, employee: 20, athlete: 30, unclassified: 0 },
+  sports: [{ sport: 'Voleibol', visits: 30 }],
+}
+
+function reply() {
+  return new Response(JSON.stringify(weekly), { headers: { 'Content-Type': 'application/json' } })
+}
+
+function openStatistics(locale: 'es' | 'en' = 'es') {
+  render(
+    <I18nProvider locale={locale}>
+      <StaffSessionContext.Provider value={{
+        state: { status: 'checking' },
+        signIn: vi.fn(),
+        signOut: vi.fn(),
+        retry: vi.fn(),
+        reportError: vi.fn(),
+      }}>
+        <StaffStatistics shell={{ account: { name: 'Demo', role: 'staff' }, onSignOut: vi.fn(), notice: null }} />
+      </StaffSessionContext.Provider>
+    </I18nProvider>,
+  )
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
 describe('StaffStatistics', () => {
-  it('marks the sample week and displays consistent totals and breakdowns', () => {
-    render(<StaffStatistics shell={{ account: { name: 'Demo', role: 'staff' }, onSignOut: vi.fn(), notice: null }} />)
+  it('uses the weekly API response for the metrics and breakdowns', async () => {
+    const fetchMock = vi.fn(async () => reply())
+    vi.stubGlobal('fetch', fetchMock)
+    openStatistics()
     const t = es.statistics
-    expect(screen.getByText(t.demo)).toBeInTheDocument()
-    expect(screen.getByText(t.includesManual)).toBeInTheDocument()
-    expect(screen.getByText(t.visits, { selector: 'dt' }).nextElementSibling).toHaveTextContent('120')
+    expect(await screen.findByText(t.checkInsOnly)).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/staff\/statistics\?period=week&date=/), expect.objectContaining({ method: 'GET' }))
+    expect(screen.getByText(t.visits, { selector: 'dt' }).nextElementSibling).toHaveTextContent('122')
     expect(screen.getByText(t.uniquePeople).nextElementSibling).toHaveTextContent('75')
     expect(screen.getByText(t.maximumOccupancy, { selector: 'dt' }).nextElementSibling).toHaveTextContent('28')
-    expect(within(screen.getByRole('table', { name: t.visitsByGroup })).getByText(t.noAccount)).toBeInTheDocument()
-    expect(within(screen.getByRole('table', { name: t.visitsBySport })).getByText(t.volleyball)).toBeInTheDocument()
+    expect(within(screen.getByRole('table', { name: t.visitsByGroup })).getByText(t.studentMembers)).toBeInTheDocument()
+    expect(within(screen.getByRole('table', { name: t.visitsBySport })).getByText('Voleibol')).toBeInTheDocument()
   })
 
-  it('offers an HTML table of exact values for each chart and uses the account language', () => {
-    render(
-      <I18nProvider locale="en">
-        <StaffStatistics shell={{ account: { name: 'Demo', role: 'admin' }, onSignOut: vi.fn(), notice: null }} />
-      </I18nProvider>,
-    )
+  it('highlights the busiest positive days and does not highlight an empty period', async () => {
+    const visits = weekly.days.map((day, index) => ({ ...day, visits: index < 2 ? 12 : 0 }))
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ...weekly, visits: 24, days: visits })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        ...weekly,
+        visits: 0,
+        days: visits.map((day) => ({ ...day, visits: 0 })),
+      })))
+    vi.stubGlobal('fetch', fetchMock)
+    openStatistics()
+    const chart = await screen.findByRole('region', { name: es.statistics.visitsByDay })
+    expect(within(chart).getByText('Más visitas: 12')).toBeInTheDocument()
+    expect(within(chart).getByText('2 días empatados')).toBeInTheDocument()
+    expect(chart.querySelectorAll('.statistics-chart__bar--peak')).toHaveLength(2)
+    expect(chart.querySelector('svg circle')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: es.statistics.month }))
+    expect(await screen.findByText(es.statistics.noCheckIns)).toBeInTheDocument()
+    expect(chart.querySelectorAll('.statistics-chart__bar--peak')).toHaveLength(0)
+  })
+
+  it('exposes exact chart values in the account language', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply()))
+    openStatistics('en')
     const t = en.statistics
-    expect(screen.getByRole('heading', { name: en.dashboard.generalItems.statistics })).toBeInTheDocument()
-    const visits = screen.getByRole('region', { name: t.visitsByDay })
+    const visits = await screen.findByRole('region', { name: t.visitsByDay })
     const occupancy = screen.getByRole('region', { name: t.occupancyOverTime })
     for (const chart of [visits, occupancy]) {
-      const summary = within(chart).getByText(t.viewData, { selector: 'summary' })
-      expect(summary.parentElement?.tagName).toBe('DETAILS')
-      summary.parentElement?.setAttribute('open', '')
+      within(chart).getByText(t.viewData, { selector: 'summary' }).parentElement?.setAttribute('open', '')
     }
-    expect(within(visits).getByRole('table', { name: t.visitsByDay })).toHaveTextContent('30')
+    expect(within(visits).getByRole('table', { name: t.visitsByDay })).toHaveTextContent('32')
     expect(within(occupancy).getByRole('table', { name: t.occupancyOverTime })).toHaveTextContent('28')
+  })
+
+  it('requests the chosen date and switches from week to month', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const request = new URL(url, 'http://localhost')
+      if (request.searchParams.get('period') === 'month') {
+        return new Response(JSON.stringify({ ...weekly, period: 'month', visits: 207 }), {
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return reply()
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    openStatistics()
+    expect(await screen.findByText('122')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(es.statistics.referenceDate), { target: { value: '2026-01-15' } })
+    await screen.findByText('122')
+    fireEvent.click(screen.getByRole('button', { name: es.statistics.month }))
+    expect(await screen.findByText('207')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/staff/statistics?period=month&date=2026-01-15', expect.anything())
+    expect(screen.getByRole('button', { name: es.statistics.month, pressed: true })).toBeInTheDocument()
+  })
+
+  it('keeps the loaded charts mounted while a different period is loading', async () => {
+    let resolveMonth: (response: Response) => void = () => {}
+    const month = new Promise<Response>((resolve) => { resolveMonth = resolve })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.includes('period=month') ? month : reply()))
+    openStatistics()
+    expect(await screen.findByText('122')).toBeInTheDocument()
+    const chart = screen.getByRole('region', { name: es.statistics.visitsByDay })
+    const details = chart.querySelector('details')
+    details?.setAttribute('open', '')
+
+    fireEvent.click(screen.getByRole('button', { name: es.statistics.month }))
+    expect(chart.closest('.statistics')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByText('122')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: es.statistics.visitsByDay })).toBe(chart)
+
+    resolveMonth(new Response(JSON.stringify({ ...weekly, period: 'month', visits: 207 }), {
+      headers: { 'Content-Type': 'application/json' },
+    }))
+    expect(await screen.findByText('207')).toBeInTheDocument()
+    expect(details).toHaveAttribute('open')
+    expect(chart.closest('.statistics')).toHaveAttribute('aria-busy', 'false')
+  })
+
+  it('labels chart axes and shows exact values with keyboard navigation', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply()))
+    openStatistics()
+    const chart = await screen.findByRole('region', { name: es.statistics.occupancyOverTime })
+    expect(within(chart).getByText(es.statistics.peopleInside)).toBeInTheDocument()
+    expect(within(chart).getByText(es.statistics.day, { selector: 'p' })).toBeInTheDocument()
+    const plot = within(chart).getByRole('slider', { name: es.statistics.occupancyOverTime })
+    fireEvent.keyDown(plot, { key: 'ArrowRight' })
+    expect(within(chart).getByRole('status')).toHaveTextContent('12')
+    expect(chart.querySelectorAll('svg circle.statistics-chart__dot')).toHaveLength(7)
+    expect(chart.querySelector('svg polyline.statistics-chart__trend')).not.toBeNull()
+    fireEvent.keyDown(plot, { key: 'End' })
+    expect(within(chart).getByRole('status')).toHaveTextContent('0')
+    fireEvent.keyDown(plot, { key: 'Escape' })
+    expect(within(chart).getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('shows an error rather than fake totals and retries', async () => {
+    const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError('offline')).mockImplementation(async () => reply())
+    vi.stubGlobal('fetch', fetchMock)
+    openStatistics()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText('122')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: es.states.retry }))
+    expect(await screen.findByText('122')).toBeInTheDocument()
   })
 })
