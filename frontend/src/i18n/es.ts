@@ -874,6 +874,59 @@ export const es = {
     blockedLead: 'No se puede eliminar esta cuenta.',
     blockedText:
       'La cuenta tiene una autorización activa. Revócala o espera a que venza. Confirma la solicitud de la persona y verifica su identificación en el gimnasio.',
+    // Dar acceso manual, Figma 107:1761. The two groups are E-148's words; no frame draws them yet.
+    grant: 'Dar acceso manual',
+    grantTerm: 'Término sin finalizar',
+    memberGroup: { student: 'Estudiante', employee: 'Empleado' },
+    grantHint:
+      'Mínimo 10 caracteres. El motivo se guardará en el registro de auditoría. El acceso será válido hasta el final del término.',
+    // Término finalizado, 107:1833.
+    endedTitle: 'Término finalizado',
+    endedLead: 'No se puede dar acceso manual.',
+    endedText: (term: string, date: string) => `${term} terminó el ${date}. Elige un término que no haya finalizado.`,
+    changeTerm: 'Cambiar término',
+    // Autorización activa existente, 107:1845.
+    activeTitle: 'Autorización activa existente',
+    activeLead: (term: string) => `Esta cuenta ya tiene acceso activo en ${term}.`,
+    activeText: 'Solo puede tener una autorización activa por término. No se creó otra autorización.',
+    // Foto del término requerida, 107:1903, in the account's block after a grant.
+    grantedTitle: 'Foto del término requerida',
+    grantedLead: (name: string) => `Acceso manual creado para ${name}.`,
+    photoRequired: 'Foto requerida',
+    grantedText: 'La persona debe subir la foto de este término desde su teléfono antes de hacer Check In.',
+    release: 'Liberar número',
+  },
+
+  // A-09 "Liberar número de autorización", Figma 108:1782 and the states 108:1946, 108:1966, 132:3769, 132:3789 (#27).
+  releaseNumber: {
+    title: 'Liberar número de autorización',
+    description: 'Busca un número reclamado y confirma qué se eliminará.',
+    back: '← Volver a Cuentas',
+    intro:
+      'Usa esta opción si alguien reclamó un número desde la cuenta equivocada. Al liberarlo, queda disponible para que lo reclame la persona correcta.',
+    number: 'Número de autorización · 6 caracteres',
+    find: 'Buscar número',
+    finding: 'Buscando…',
+    hint: 'Puede contener letras y números.',
+    example: 'Ejemplo: AX7K2P',
+    loadingTitle: 'Buscando número',
+    loadingText: 'Buscando la cuenta que reclamó este número…',
+    claimedTitle: 'Número reclamado',
+    claimedText: 'Revisa la cuenta antes de liberar este número.',
+    account: (name: string) => `Cuenta: ${name}`,
+    email: (email: string) => `Correo: ${email}`,
+    claimedAt: (date: string) => `Reclamado: ${date} (Puerto Rico)`,
+    keepsTitle: 'La cuenta nunca se elimina',
+    keepsText:
+      'Se eliminarán solo esta autorización y su foto del término. La cuenta, sus otras autorizaciones y su historial se conservan, incluso si esta era su única autorización.',
+    freeText: (number: string) =>
+      `${number} quedará disponible para reclamarse de nuevo. Si la persona se queda sin autorización, podrá iniciar sesión y reclamar el número correcto.`,
+    cancel: 'Cancelar',
+    confirm: 'Liberar autorización',
+    unclaimedTitle: 'Número sin reclamar',
+    unclaimedLead: 'Este número no está reclamado.',
+    unclaimedText: 'No hay una autorización que liberar. Verifica el número o busca otro.',
+    findAnother: 'Buscar otro número',
   },
 
   // S-05 "Roster de atletas" read only, for Staff and Administrators: Figma 121:3383 and the states 4265:2957, 122:3214,

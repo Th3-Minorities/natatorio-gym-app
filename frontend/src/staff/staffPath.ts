@@ -43,6 +43,14 @@ export const STAFF_AUDIT_PATH = '/staff/auditoria'
 /** C-02 Schedules for both roles, with the A-10 editor for Administrators (#199). */
 export const STAFF_SCHEDULE_PATH = '/staff/horarios'
 
+/** A-09, release a claimed Authorization Number (#27). Not a menu item: it opens from A-08. */
+export const STAFF_RELEASE_PATH = '/staff/cuentas/liberar'
+
+/** A-09 with the number already typed in: "Liberar número" on A-08 opens it, and the search runs once. */
+export function releasePath(number: string): string {
+  return `${STAFF_RELEASE_PATH}?${new URLSearchParams({ numero: number })}`
+}
+
 /** S-05, the read-only athlete roster for Staff and Administrators (#26). */
 export const STAFF_ROSTER_VIEW_PATH = '/staff/roster'
 

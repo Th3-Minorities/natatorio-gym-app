@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\WaiverAcceptance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\CallsTheApiFromThePwa;
 use Tests\TestCase;
@@ -20,6 +21,8 @@ use Tests\TestCase;
 class UserAccessTest extends TestCase
 {
     use CallsTheApiFromThePwa, RefreshDatabase;
+
+    private const GRANT_REASON = 'Acceso aprobado por el departamento.';
 
     private const REASON = 'Membresía reembolsada en UPR Payment Gateway.';
 
@@ -253,5 +256,202 @@ class UserAccessTest extends TestCase
 
         $this->assertSame('active', $authorization->fresh()->status);
         $this->assertNull($this->user->fresh()->deleted_at);
+    }
+
+    // Grant by hand
+
+    private function grant(array $data = [], ?User $user = null): TestResponse
+    {
+        return $this->asAdmin('POST', '/api/staff/users/'.($user ?? $this->user)->id.'/authorizations', [
+            'academic_term_id' => $this->term->id, 'member_group' => 'employee', 'reason' => self::GRANT_REASON, ...$data,
+        ]);
+    }
+
+    public function test_a_manual_grant_is_created_for_the_term_with_its_group_and_logged(): void
+    {
+        $future = AcademicTerm::query()->create(['name' => 'Enero - mayo 2027', 'starts_on' => '2027-01-11', 'ends_on' => '2027-05-21']);
+
+        $this->grant(['academic_term_id' => $future->id])->assertCreated()
+            ->assertJsonPath('account.authorizations.0.term', 'Enero - mayo 2027')
+            ->assertJsonPath('account.authorizations.0.origin', 'manual')
+            ->assertJsonPath('account.authorizations.0.status', 'active')
+            ->assertJsonPath('account.authorizations.0.number', null);
+
+        $row = Authorization::query()->sole();
+        $this->assertSame(['manual', 'active', 'employee', self::GRANT_REASON, null], [$row->type, $row->status, $row->member_group, $row->reason, $row->photo_path]);
+        $this->assertSame($future->id, $row->academic_term_id);
+        $entry = AuditLogEntry::query()->where('action', 'authorization.grant')->sole();
+        $this->assertSame($this->admin->id, $entry->staff_account_id);
+        $this->assertSame($row->id, $entry->subject_id);
+        $this->assertSame(self::GRANT_REASON, $entry->reason);
+        $this->assertEquals(['user_id' => $this->user->id, 'term' => 'Enero - mayo 2027', 'member_group' => 'employee', 'status' => 'active'], $entry->after_values);
+    }
+
+    public function test_a_grant_is_refused_for_an_ended_term_or_a_second_active_authorization(): void
+    {
+        $this->grant(['academic_term_id' => $this->past->id])->assertConflict()->assertJsonPath('error.code', 'term_ended');
+        $this->authorization();
+        $this->grant()->assertConflict()->assertJsonPath('error.code', 'authorization_active');
+
+        $this->assertSame(1, Authorization::query()->count());
+        $this->assertSame(0, AuditLogEntry::query()->count());
+    }
+
+    public function test_a_revoked_authorization_does_not_block_a_grant(): void
+    {
+        $this->authorization(status: 'revoked');
+
+        $this->grant()->assertCreated();
+
+        $this->assertSame(1, Authorization::query()->where('status', 'active')->where('type', 'manual')->count());
+    }
+
+    public function test_a_grant_needs_a_reason_a_group_and_a_real_term_and_account(): void
+    {
+        foreach ([
+            ['reason' => 'corto'], ['reason' => '         a'], ['reason' => str_repeat('a', 1001)], ['reason' => ['a list']],
+            ['member_group' => 'athlete'], ['member_group' => null], ['member_group' => 'student OR 1=1'],
+            ['academic_term_id' => 'abc'], ['academic_term_id' => null], ['academic_term_id' => 0],
+        ] as $data) {
+            $this->grant($data)->assertStatus(422)->assertJsonPath('error.code', 'validation_failed');
+        }
+        $this->grant(['academic_term_id' => 999999])->assertNotFound();
+        $this->asAdmin('POST', '/api/staff/users/999999/authorizations', [
+            'academic_term_id' => $this->term->id, 'member_group' => 'student', 'reason' => self::GRANT_REASON,
+        ])->assertNotFound();
+
+        $this->assertSame(0, Authorization::query()->count());
+        $this->assertSame(0, AuditLogEntry::query()->count());
+    }
+
+    public function test_a_deleted_account_gets_no_grant(): void
+    {
+        $this->user->forceFill(['email' => null, 'deleted_at' => now()])->save();
+
+        $this->grant()->assertNotFound();
+        $this->assertSame(0, Authorization::query()->count());
+    }
+
+    public function test_a_script_or_sql_grant_reason_is_saved_as_plain_text(): void
+    {
+        $reason = "<script>alert(1)</script>'; DROP TABLE authorizations; --";
+
+        $this->grant(['reason' => $reason])->assertCreated();
+
+        $this->assertTrue(Schema::hasTable('authorizations'));
+        $this->assertSame($reason, Authorization::query()->sole()->reason);
+        $this->assertSame($reason, AuditLogEntry::query()->where('action', 'authorization.grant')->sole()->reason);
+    }
+
+    // Release a number (A-09)
+
+    private function paid(string $number = 'AX7K2P', ?AcademicTerm $term = null, string $status = 'active'): Authorization
+    {
+        return Authorization::factory()->paid(ImportedMembership::factory()->create(['authorization_number' => $number]))->create([
+            'user_id' => $this->user->id, 'academic_term_id' => ($term ?? $this->term)->id, 'status' => $status,
+        ]);
+    }
+
+    public function test_a_claimed_number_shows_its_account_masked_email_and_claim_time(): void
+    {
+        $authorization = $this->paid();
+        $authorization->forceFill(['created_at' => '2026-11-04 10:42:00'])->save();
+
+        $this->asAdmin('GET', '/api/staff/claims?number=ax7k2p')->assertOk()
+            ->assertJsonPath('claim.id', $authorization->id)
+            ->assertJsonPath('claim.number', 'AX7K2P')
+            ->assertJsonPath('claim.term', 'Agosto - diciembre 2026')
+            ->assertJsonPath('claim.name', 'Mariela Torres Rivera')
+            ->assertJsonPath('claim.masked_email', 'm***s@example.edu')
+            ->assertJsonPath('claim.claimed_at', $authorization->fresh()->created_at->toIso8601String());
+        $this->asAdmin('GET', '/api/staff/users?search=Mariela')->assertOk()
+            ->assertJsonPath('accounts.0.authorizations.0.number', 'AX7K2P');
+    }
+
+    public function test_an_unclaimed_unknown_or_non_paid_number_has_nothing_to_release(): void
+    {
+        ImportedMembership::factory()->create(['authorization_number' => 'Q8N4R2']);
+        $manual = Authorization::factory()->manual()->create(['user_id' => $this->user->id, 'academic_term_id' => $this->term->id]);
+
+        foreach (['Q8N4R2', 'ZZZZZZ'] as $number) {
+            $this->asAdmin('GET', "/api/staff/claims?number={$number}")->assertNotFound()->assertJsonPath('error.code', 'number_not_claimed');
+        }
+        $this->asAdmin('DELETE', "/api/staff/authorizations/{$manual->id}")->assertNotFound();
+        $this->asAdmin('DELETE', '/api/staff/authorizations/999999')->assertNotFound();
+        $this->assertNotNull($manual->fresh());
+        $this->assertSame(0, AuditLogEntry::query()->count());
+    }
+
+    public function test_the_number_must_be_short_letters_and_digits(): void
+    {
+        foreach (['', str_repeat('A', 21), 'AX7-2P', "' OR '1'='1", '<script>alert(1)</script>', 'AX%'] as $number) {
+            $this->asAdmin('GET', '/api/staff/claims?'.http_build_query(['number' => $number]))
+                ->assertStatus(422)->assertJsonPath('error.code', 'validation_failed')->assertDontSee('<script>', escape: false);
+        }
+        $this->asAdmin('GET', '/api/staff/claims?number[]=AX7K2P')->assertStatus(422);
+        $this->assertTrue(Schema::hasTable('imported_memberships'));
+    }
+
+    public function test_releasing_deletes_only_that_authorization_and_its_photo_and_keeps_the_account(): void
+    {
+        Storage::fake('local');
+        $other = $this->paid('B1C2D3', $this->past);
+        $released = $this->paid();
+        Storage::disk('local')->put($released->photo_path, 'jpeg');
+        Storage::disk('local')->put($other->photo_path, 'jpeg');
+        $session = FacilitySession::factory()->create(['user_id' => $this->user->id, 'authorization_id' => $released->id]);
+
+        $this->asAdmin('DELETE', "/api/staff/authorizations/{$released->id}")->assertNoContent();
+
+        $this->assertNull($released->fresh());
+        $this->assertNotNull($other->fresh());
+        $this->assertNull($this->user->fresh()->deleted_at);
+        Storage::disk('local')->assertMissing($released->photo_path);
+        Storage::disk('local')->assertExists($other->photo_path);
+        // The visit already open keeps counting, with no authorization.
+        $this->assertSame('active', $session->fresh()->status);
+        $this->assertNull($session->fresh()->authorization_id);
+        // The number is free again.
+        $this->asAdmin('GET', '/api/staff/claims?number=AX7K2P')->assertNotFound();
+        $this->assertNotNull(ImportedMembership::query()->where('authorization_number', 'AX7K2P')->first());
+        $entry = AuditLogEntry::query()->where('action', 'authorization.release')->sole();
+        $this->assertSame($this->admin->id, $entry->staff_account_id);
+        $this->assertSame($released->id, $entry->subject_id);
+        $this->assertEquals(['number' => 'AX7K2P', 'user_id' => $this->user->id, 'term' => 'Agosto - diciembre 2026', 'status' => 'active'], $entry->before_values);
+    }
+
+    public function test_releasing_the_only_authorization_keeps_the_account(): void
+    {
+        $released = $this->paid();
+        $released->forceFill(['created_account' => true])->save();
+
+        $this->asAdmin('DELETE', "/api/staff/authorizations/{$released->id}")->assertNoContent();
+
+        $this->assertSame(0, Authorization::query()->count());
+        $this->assertSame('mariela.torres@example.edu', $this->user->fresh()->email);
+        $this->assertNull($this->user->fresh()->deleted_at);
+    }
+
+    public function test_staff_and_users_cannot_grant_look_up_or_release(): void
+    {
+        $authorization = $this->paid();
+        $staff = StaffAccount::factory()->create();
+        $routes = [
+            ['POST', "/api/staff/users/{$this->user->id}/authorizations", ['academic_term_id' => $this->term->id, 'member_group' => 'student', 'reason' => self::GRANT_REASON]],
+            ['GET', '/api/staff/claims?number=AX7K2P', []],
+            ['DELETE', "/api/staff/authorizations/{$authorization->id}", []],
+        ];
+
+        foreach ($routes as [$method, $uri, $data]) {
+            $this->actingAs($staff, 'staff')->fromThePwa()->json($method, $uri, $data)
+                ->assertForbidden()->assertJsonPath('error.code', 'forbidden');
+        }
+        $this->app['auth']->forgetGuards();
+        foreach ($routes as [$method, $uri, $data]) {
+            $this->actingAs($this->user, 'web')->fromThePwa()->json($method, $uri, $data)->assertUnauthorized();
+        }
+
+        $this->assertSame(1, Authorization::query()->count());
+        $this->assertSame(0, AuditLogEntry::query()->count());
     }
 }

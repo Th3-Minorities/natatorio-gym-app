@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\ApiException;
+use App\Models\AcademicTerm;
 use App\Models\Authorization;
 use App\Models\User;
 use App\Models\WaiverAcceptance;
@@ -10,14 +11,17 @@ use App\Services\AuditLog;
 use App\Services\CheckIns;
 use App\Services\StaffPeople;
 use App\Services\UserAccountDeletion;
+use App\Services\UserPhotoCleanup;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * A-08 "Cuentas" (Figma 107:1560, #27): an Administrator finds a User account, sees its authorizations by term,
- * revokes one by hand with a reason (REQ-F-87, E-86, E-120) and deletes the account when the person asks (G-23).
+ * grants or revokes one by hand with a reason (REQ-F-87, E-86, E-120), releases a claimed Authorization Number (A-09,
+ * REQ-F-74) and deletes the account when the person asks (G-23).
  */
 class UserAccessController extends Controller
 {
@@ -63,6 +67,98 @@ class UserAccessController extends Controller
         return response()->json(['account' => $this->account($user)]);
     }
 
+    /**
+     * "Dar acceso manual" (107:1761): until the end of a term that has not ended (REQ-F-87), with a reason (E-86) and
+     * student or employee for statistics (E-148). One active authorization per account and term (E-68, E-94).
+     */
+    public function grant(Request $request, int $user, AuditLog $log): JsonResponse
+    {
+        $input = $request->validate([
+            'academic_term_id' => ['required', 'integer', 'min:1'],
+            'member_group' => ['required', 'string', 'in:student,employee'],
+            'reason' => ['required', 'string', 'min:10', 'max:1000'],
+        ]);
+
+        $person = DB::transaction(function () use ($user, $input, $log) {
+            // The account lock serializes two grants for the same person.
+            $person = User::query()->whereNull('deleted_at')->whereKey($user)->lockForUpdate()->first()
+                ?? throw new ApiException('not_found', 404);
+            $term = AcademicTerm::query()->find($input['academic_term_id']) ?? throw new ApiException('not_found', 404);
+            if ($term->ends_on->lt(today())) {
+                throw new ApiException('term_ended', 409);
+            }
+            if (Authorization::query()->where('user_id', $person->id)->where('academic_term_id', $term->id)->where('status', 'active')->exists()) {
+                throw new ApiException('authorization_active', 409);
+            }
+            $row = Authorization::query()->create([
+                'user_id' => $person->id, 'academic_term_id' => $term->id, 'type' => 'manual', 'status' => 'active',
+                'member_group' => $input['member_group'], 'reason' => $input['reason'],
+            ]);
+            $log->record('authorization.grant', $row, null, [
+                'user_id' => $person->id, 'term' => $term->name, 'member_group' => $input['member_group'], 'status' => 'active',
+            ], $input['reason']);
+
+            return $person;
+        });
+
+        return response()->json(['account' => $this->account($person)], 201);
+    }
+
+    /** A-09 (108:1782): who claimed an Authorization Number. Any length, letters allowed (E-128). */
+    public function claim(Request $request): JsonResponse
+    {
+        $input = $request->validate(['number' => ['required', 'string', 'max:20', 'alpha_num:ascii']]);
+
+        $row = $this->claimed($input['number']) ?? throw new ApiException('number_not_claimed', 404);
+        $email = $row->user->email;
+
+        return response()->json(['claim' => [
+            'id' => $row->id,
+            'number' => $row->importedMembership->authorization_number,
+            'term' => $row->academicTerm->name,
+            'name' => WaiverAcceptance::query()->where('user_id', $row->user_id)->value('full_name'),
+            'masked_email' => StaffPeople::mask($email),
+            'claimed_at' => $row->created_at->toIso8601String(),
+        ]]);
+    }
+
+    /**
+     * "Liberar autorización" (108:1776): deletes only that authorization and its term photo; the account and its history
+     * stay, also when it was the only one (REQ-F-74, E-87, E-106). An open visit keeps counting with no authorization.
+     */
+    public function release(int $authorization, AuditLog $log, UserPhotoCleanup $cleanup): Response
+    {
+        $photo = DB::transaction(function () use ($authorization, $log) {
+            $row = Authorization::query()->whereKey($authorization)->where('type', 'paid')->lockForUpdate()->first()
+                ?? throw new ApiException('number_not_claimed', 404);
+            $before = [
+                'number' => $row->importedMembership->authorization_number, 'user_id' => $row->user_id,
+                'term' => $row->academicTerm->name, 'status' => $row->status,
+            ];
+            $row->delete();
+            $log->record('authorization.release', $row, $before);
+            if ($row->photo_path !== null) {
+                DB::table('pending_photo_deletions')->insert(['path' => $row->photo_path]);
+            }
+
+            return $row->photo_path;
+        });
+
+        // The file goes once the row is gone; the scheduler retries a failure.
+        if ($photo !== null) {
+            $cleanup->deletePending([$photo]);
+        }
+
+        return response()->noContent();
+    }
+
+    private function claimed(string $number): ?Authorization
+    {
+        return Authorization::query()->where('type', 'paid')
+            ->whereHas('importedMembership', fn ($query) => $query->whereRaw('upper(authorization_number) = ?', [Str::upper($number)]))
+            ->with(['user', 'academicTerm', 'importedMembership'])->first();
+    }
+
     /** "Eliminar cuenta" (107:1863): the same deletion as the person's own (U-05), refused while access is active. */
     public function destroy(int $user, UserAccountDeletion $deletion, AuditLog $log): Response
     {
@@ -94,6 +190,8 @@ class UserAccessController extends Controller
                 // Vencida: active in a term that has ended (107:1560).
                 'status' => $authorization->status === 'revoked' ? 'revoked' : ($ended ? 'expired' : 'active'),
                 'revocable' => $authorization->status === 'active' && ! $ended && $authorization->type !== 'athlete',
+                // "Liberar número" (107:1560) opens A-09 with this number.
+                'number' => $authorization->importedMembership?->authorization_number,
             ];
         });
 

@@ -105,9 +105,13 @@ Route::prefix('staff')->group(function () {
         Route::post('/accounts/{account}/reactivate', [StaffAccountController::class, 'reactivate'])->whereNumber('account');
     });
 
-    // A-08 User accounts (#27): find an account, revoke an authorization by hand, delete the account when asked.
+    // A-08 User accounts (#27): find an account, grant or revoke an authorization by hand, delete the account when
+    // asked; A-09: release a claimed Authorization Number.
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
         Route::get('/users', [UserAccessController::class, 'index']);
+        Route::post('/users/{user}/authorizations', [UserAccessController::class, 'grant'])->where('user', '[0-9]{1,18}');
+        Route::get('/claims', [UserAccessController::class, 'claim']);
+        Route::delete('/authorizations/{authorization}', [UserAccessController::class, 'release'])->where('authorization', '[0-9]{1,18}');
         Route::post('/authorizations/{authorization}/revoke', [UserAccessController::class, 'revoke'])->where('authorization', '[0-9]{1,18}');
         Route::delete('/users/{user}', [UserAccessController::class, 'destroy'])->where('user', '[0-9]{1,18}');
     });

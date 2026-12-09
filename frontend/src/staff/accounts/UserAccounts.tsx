@@ -8,14 +8,15 @@ import { useConnection } from '../../user/useConnection'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
 import type { ShellProps } from '../team/StaffTeam'
-import { TermStatus } from '../team/TermStatus'
-import { DeleteDialog, RevokeDialog } from './AccessDialogs'
+import { TermChip, TermStatus } from '../team/TermStatus'
+import { releasePath } from '../staffPath'
+import { DeleteDialog, GrantDialog, RevokeDialog } from './AccessDialogs'
 import '../team/staffTeam.css'
 import '../roster/roster.css'
 import './accounts.css'
 
 // A-08 "Cuentas" (Figma 107:1560 and the states in section 170:459, #27). Only Administrators reach it; the API
-// checks the role too. Manual grant and "Liberar número" (A-09) are not part of this screen yet.
+// checks the role too. "Liberar número" opens A-09 (ReleaseNumber) with the row's number.
 
 export type AccountAuthorization = {
   id: number
@@ -24,6 +25,8 @@ export type AccountAuthorization = {
   origin: 'student' | 'employee' | 'athlete' | 'manual'
   status: 'active' | 'expired' | 'revoked'
   revocable: boolean
+  /** The Authorization Number of a paid row, null for manual and athlete rows. */
+  number: string | null
 }
 
 export type Account = {
@@ -37,7 +40,15 @@ export type Account = {
 /** The answer to one search; key is the search and the attempt it answers. */
 type Load = { key: string } & ({ status: 'error' } | { status: 'offline' } | { status: 'ready'; accounts: Account[]; search: string })
 
-type Dialog = { kind: 'revoke'; account: Account; authorization: AccountAuthorization } | { kind: 'delete'; account: Account }
+type Dialog =
+  | { kind: 'grant'; account: Account }
+  | { kind: 'revoke'; account: Account; authorization: AccountAuthorization }
+  | { kind: 'delete'; account: Account }
+
+/** A claimed number can be released from its row while it gives access, as 107:1560 draws it. */
+function releasable(row: AccountAuthorization): row is AccountAuthorization & { number: string } {
+  return !!row.number && row.status === 'active'
+}
 
 /** Waits this long after the last key before it searches, as A-05 does. */
 const SEARCH_DELAY = 300
@@ -55,6 +66,8 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
   const [search, setSearch] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  // The account that just got manual access shows "Foto del término requerida" (107:1903) until the next search.
+  const [granted, setGranted] = useState<{ id: number; key: string } | null>(null)
   const searchId = useId()
 
   const report = useEffectEvent((error: unknown) => session.reportError(error))
@@ -92,7 +105,12 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
     setAttempt((n) => n + 1)
   }
 
-  function revoked(account: Account) {
+  function afterGrant(account: Account) {
+    changed(account)
+    setGranted({ id: account.id, key })
+  }
+
+  function changed(account: Account) {
     setDialog(null)
     setAnswer((current) =>
       current?.status === 'ready'
@@ -114,15 +132,26 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
     if (error instanceof ApiError && error.status === 409) reload()
   }
 
+  // "Dar acceso manual" sits in the page heading (107:1560), so it acts on the one account the search found.
+  const only = load?.status === 'ready' && load.accounts.length === 1 ? load.accounts[0] : null
+  const grantButton = (
+    <Button aria-disabled={!only || !online || undefined} onClick={() => only && online && setDialog({ kind: 'grant', account: only })}>
+      {t.grant}
+    </Button>
+  )
+
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description}>
+    <DashboardShell {...shellProps} title={t.title} description={t.description} action={grantButton}>
       {notice}
+      {dialog?.kind === 'grant' && (
+        <GrantDialog account={dialog.account} onClose={() => setDialog(null)} onDone={afterGrant} onError={dialogError} />
+      )}
       {dialog?.kind === 'revoke' && (
         <RevokeDialog
           account={dialog.account}
           authorization={dialog.authorization}
           onClose={() => setDialog(null)}
-          onDone={revoked}
+          onDone={changed}
           onError={dialogError}
         />
       )}
@@ -185,6 +214,17 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
             </div>
           )}
         </div>
+        {granted?.id === account.id && granted.key === key && (
+          <div className="accounts-card accounts-granted" role="status" aria-labelledby={`${titleId}-granted`}>
+            <TermChip />
+            <h3 className="modal__title" id={`${titleId}-granted`}>
+              {t.grantedTitle}
+            </h3>
+            <p className="accounts-modal-who">{t.grantedLead(label)}</p>
+            <span className="team-chip team-chip--invited-outline">{t.photoRequired}</span>
+            <p className="accounts-photo__text">{t.grantedText}</p>
+          </div>
+        )}
         <h3 className="accounts-subtitle" id={`${titleId}-authorizations`}>{t.authorizationsTitle}</h3>
         {account.authorizations.length > 0 && (
           // Scrolls sideways on a narrow window; tabIndex lets the keyboard scroll it too (WCAG 2.1.1).
@@ -211,16 +251,34 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
                     {/* Noon in Puerto Rico, so the date never moves a day. */}
                     <td>{dates.date(`${row.ends_on}T12:00:00-04:00`)}</td>
                     <td>
-                      {row.revocable ? (
-                        <Button
-                          variant="secondary"
-                          className="accounts-revoke"
-                          aria-label={`${t.revoke}, ${row.term}`}
-                          aria-disabled={!online || undefined}
-                          onClick={() => online && setDialog({ kind: 'revoke', account, authorization: row })}
-                        >
-                          {t.revoke}
-                        </Button>
+                      {row.revocable || releasable(row) ? (
+                        <div className="accounts-actions">
+                          {row.revocable && (
+                            <Button
+                              variant="secondary"
+                              className="accounts-revoke"
+                              aria-label={`${t.revoke}, ${row.term}`}
+                              aria-disabled={!online || undefined}
+                              onClick={() => online && setDialog({ kind: 'revoke', account, authorization: row })}
+                            >
+                              {t.revoke}
+                            </Button>
+                          )}
+                          {releasable(row) && (
+                            <a
+                              className="button button--link"
+                              href={releasePath(row.number)}
+                              aria-label={`${t.release}, ${row.term}`}
+                              onClick={(event) => {
+                                if (!shell.navigation) return
+                                event.preventDefault()
+                                shell.navigation.onNavigate(releasePath(row.number))
+                              }}
+                            >
+                              {t.release}
+                            </a>
+                          )}
+                        </div>
                       ) : (
                         t.noActions
                       )}

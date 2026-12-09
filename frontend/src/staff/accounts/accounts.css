@@ -97,3 +97,86 @@
   font-weight: var(--weight-medium);
   line-height: 21px;
 }
+
+/* Student or employee on a manual grant (E-148): plain radios, no frame draws them yet. */
+.accounts-group {
+  display: flex;
+  gap: var(--spacing-24);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.accounts-group__option {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+/* "Liberar número" next to "Revocar" (107:1560): a text link in green. */
+.accounts-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+}
+
+/* "Foto del término requerida" (107:1903) in the account's block after a manual grant. */
+.accounts-granted {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-12);
+}
+
+.accounts-granted > * {
+  margin: 0;
+}
+
+/* A-09 "Liberar número de autorización", Figma 108:1782. */
+.release-back {
+  align-self: flex-start;
+}
+
+.release-intro,
+.release-hint,
+.release-muted {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.release-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-24);
+}
+
+.release-search .field {
+  width: 480px;
+  max-width: 100%;
+}
+
+.release-search > .button {
+  min-width: 180px;
+}
+
+.release-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-16);
+}
+
+.release-details {
+  margin: 0;
+  font-size: 15px;
+  line-height: 21px;
+}
+
+.release-actions > .button:last-child {
+  min-width: 224px;
+}

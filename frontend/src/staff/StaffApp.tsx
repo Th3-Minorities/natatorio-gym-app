@@ -16,6 +16,7 @@ import {
   STAFF_FORGOT_PATH,
   STAFF_INVITE_PATH,
   STAFF_PATH,
+  STAFF_RELEASE_PATH,
   STAFF_RESET_PATH,
   STAFF_ROSTER_PATH,
   STAFF_ROSTER_VIEW_PATH,
@@ -25,6 +26,7 @@ import {
   useStaffPath,
   type Navigate,
 } from './staffPath'
+import { ReleaseNumber } from './accounts/ReleaseNumber'
 import { UserAccounts } from './accounts/UserAccounts'
 import { AuditLog } from './audit/AuditLog'
 import { Backups } from './backups/Backups'
@@ -94,6 +96,10 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   if (admin && path === STAFF_BACKUPS_PATH) return <Backups shell={shell} />
   if (admin && path === STAFF_ACCOUNTS_PATH) return <UserAccounts shell={shell} />
   if (admin && path === STAFF_AUDIT_PATH) return <AuditLog shell={shell} />
+  // A-09 is not a menu item: "Cuentas" stays marked, as 108:1782 draws it.
+  if (admin && path === STAFF_RELEASE_PATH) {
+    return <ReleaseNumber shell={{ ...shell, navigation: { ...navigation, currentPath: STAFF_ACCOUNTS_PATH } }} />
+  }
   // S-01, the first screen after sign-in for both roles (#26).
   if (path === STAFF_PATH) return <ActiveSessions shell={shell} />
   // S-03 and S-02, for both roles (#26).
