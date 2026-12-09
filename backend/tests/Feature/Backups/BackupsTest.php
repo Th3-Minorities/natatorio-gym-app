@@ -7,6 +7,7 @@ use App\Models\StaffAccount;
 use App\Models\User;
 use App\Services\AuditLog;
 use App\Services\Backups;
+use App\Services\StaffAccountChanges;
 use Illuminate\Database\Events\NoPendingMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Process\PendingProcess;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -373,7 +375,8 @@ class BackupsTest extends TestCase
         $this->assertNull(Cache::get('in-memory'));
         // The result is read from the backup folder, not the database, so it survives the emptying.
         $this->assertSame(
-            ['name' => $name, 'ok' => true, 'at' => '2026-11-18T14:15:00.000000Z', 'audit_csv' => 'audit-after-2026-11-04-020000-restored-2026-11-18-101500.csv'],
+            ['name' => $name, 'ok' => true, 'at' => '2026-11-18T14:15:00.000000Z', 'audit_csv' => 'audit-after-2026-11-04-020000-restored-2026-11-18-101500.csv',
+                'staff_deactivated' => [], 'staff_password_reset' => []],
             app(Backups::class)->state()['last_restore'],
         );
     }
@@ -393,6 +396,46 @@ class BackupsTest extends TestCase
         $this->assertFalse(app()->isDownForMaintenance(), 'The app comes back up.');
         $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.name', $name)
             ->assertJsonPath('last_restore.ok', false);
+    }
+
+    public function test_a_restore_keeps_the_staff_deactivations_and_password_resets_made_after_the_copy(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $gone = StaffAccount::factory()->create();
+        $back = StaffAccount::factory()->create();
+        $reset = StaffAccount::factory()->create(['password' => 'old password 123']);
+        $oldHash = $reset->password;
+        $changes = app(StaffAccountChanges::class);
+        $this->travelTo('2026-11-10 09:00:00');
+        $changes->deactivate($this->admin, $gone);
+        $changes->deactivate($this->admin, $back);
+        $changes->reactivate($this->admin, $back);
+        $reset->forceFill(['password' => 'new password 456'])->save();
+        app(AuditLog::class)->record('staff.password_reset', $reset, by: $reset);
+        $this->travelTo('2026-11-18 10:15:00');
+        // pg_restore brings back the copy: every account active with its old password, and no audit entry after the copy.
+        $this->whenRestoring = function () use ($oldHash, $reset) {
+            DB::table('staff_accounts')->update(['deactivated_at' => null]);
+            DB::table('staff_accounts')->where('id', $reset->id)->update(['password' => $oldHash]);
+            DB::table('audit_log_entries')->delete();
+        };
+
+        $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
+
+        $this->assertSame('deactivated', $gone->fresh()->status());
+        $this->assertSame('2026-11-10 09:00:00', $gone->fresh()->deactivated_at->format('Y-m-d H:i:s'), 'The date of the real deactivation.');
+        $this->assertSame('active', $back->fresh()->status(), 'Reactivated after the copy: nothing to redo.');
+        $this->assertSame('active', $reset->fresh()->status());
+        $this->assertFalse(Hash::check('old password 123', $reset->fresh()->password), 'The old password no longer works.');
+        $this->assertFalse(Hash::check('new password 456', $reset->fresh()->password), 'A new reset is needed.');
+        $this->assertSame([
+            ['staff.deactivate', $gone->id, null],
+            ['staff.password_invalidate', $reset->id, null],
+        ], AuditLogEntry::query()->where('subject_table', 'staff_accounts')->orderBy('id')->get()
+            ->map(fn (AuditLogEntry $entry) => [$entry->action, $entry->subject_id, $entry->staff_account_id])->all());
+        $this->asAdmin()->getJson('/api/staff/backups')
+            ->assertJsonPath('last_restore.staff_deactivated', [$gone->email])
+            ->assertJsonPath('last_restore.staff_password_reset', [$reset->email]);
     }
 
     public function test_the_list_says_which_job_runs_and_on_which_copy(): void

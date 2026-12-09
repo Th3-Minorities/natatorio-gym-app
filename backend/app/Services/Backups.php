@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\ApiException;
+use App\Models\StaffAccount;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -132,10 +134,15 @@ class Backups
         file_put_contents($this->folder().'/state.json', json_encode([...$this->state(), ...$changes]));
     }
 
-    /** $auditCsv: the file with the audit entries made after the copy, so it can be found (see exportAuditAfter). */
-    private function recordRestore(string $name, bool $ok, ?string $auditCsv): void
+    /**
+     * $auditCsv: the file with the audit entries made after the copy, so it can be found (see exportAuditAfter).
+     * $staff: the emails of the accounts deactivated again and of those that need a new password (redoStaffChanges).
+     *
+     * @param  array{staff_deactivated: list<string>, staff_password_reset: list<string>}  $staff
+     */
+    private function recordRestore(string $name, bool $ok, ?string $auditCsv, array $staff): void
     {
-        $this->saveState(['last_restore' => ['name' => $name, 'ok' => $ok, 'at' => Carbon::now()->toISOString(), 'audit_csv' => $auditCsv]]);
+        $this->saveState(['last_restore' => ['name' => $name, 'ok' => $ok, 'at' => Carbon::now()->toISOString(), 'audit_csv' => $auditCsv, ...$staff]]);
     }
 
     /** The next automatic backup: 14 days after the day of the last one, at 2:00, and never in the past. */
@@ -215,7 +222,8 @@ class Backups
      * to a CSV in the backup folder (exportAuditAfter), because the restore brings the audit log back to the copy's
      * state like every other table. pg_restore runs in one transaction, so a failed restore leaves the database as it
      * was. Nobody stays signed in: the restored sessions, member remember tokens and cache are emptied right after pg_restore, so after a break-in the attacker's
-     * session does not come back with the copy. The result, with the CSV's name, is saved in state.json.
+     * session does not come back with the copy. Staff deactivations and password resets made after the copy are
+     * redone (redoStaffChanges). The result, with the CSV's name and those accounts, is saved in state.json.
      */
     public function restore(string $name): void
     {
@@ -229,10 +237,12 @@ class Backups
         File::ensureDirectoryExists($incoming);
 
         $auditCsv = null;
+        $staff = ['staff_deactivated' => [], 'staff_password_reset' => []];
         $wasDown = app()->isDownForMaintenance();
         Artisan::call('down');
         try {
             $auditCsv = $this->exportAuditAfter($name, $stamp);
+            $staffChanges = $this->staffChangesAfter($name);
             $this->run(['tar', '--extract', "--file={$path}", "--directory={$work}", 'database.dump']);
             $this->run(['tar', '--extract', "--file={$path}", "--directory={$incoming}", 'photos']);
             File::ensureDirectoryExists("{$incoming}/photos");
@@ -245,15 +255,17 @@ class Backups
             DB::table('cache_locks')->delete();
             DB::table('users')->update(['remember_token' => null, 'current_session_id' => null]);
             Cache::flush();
+            // Also before migrate, so a failed migration never gives back access that was taken away after the copy.
+            $staff = $this->redoStaffChanges($staffChanges);
             // The copy may come from before a migration that has run since.
             if (Artisan::call('migrate', ['--force' => true]) !== 0) {
                 throw new RuntimeException('The migrations failed after the restore: '.Artisan::output());
             }
 
             $this->swapPhotos($root, $incoming, $stamp);
-            $this->recordRestore($name, true, $auditCsv);
+            $this->recordRestore($name, true, $auditCsv, $staff);
         } catch (Throwable $e) {
-            $this->recordRestore($name, false, $auditCsv);
+            $this->recordRestore($name, false, $auditCsv, $staff);
             throw $e;
         } finally {
             File::deleteDirectory($work);
@@ -275,7 +287,7 @@ class Backups
         preg_match('/^backup-(\d{4}-\d{2}-\d{2}-\d{6})\.tar$/', $name, $match);
         $file = "audit-after-{$match[1]}-restored-{$restoredAt}.csv";
         $partial = $this->folder()."/{$file}.partial";
-        $copyTime = Carbon::createFromFormat('Y-m-d-His', $match[1]);
+        $copyTime = $this->copyTime($name);
 
         $out = fopen($partial, 'wb');
         try {
@@ -292,6 +304,72 @@ class Backups
         rename($partial, $this->folder()."/{$file}");
 
         return $file;
+    }
+
+    private function copyTime(string $name): Carbon
+    {
+        preg_match('/^backup-(\d{4}-\d{2}-\d{2}-\d{6})\.tar$/', $name, $match);
+
+        return Carbon::createFromFormat('Y-m-d-His', $match[1]);
+    }
+
+    /**
+     * The staff accounts deactivated (and not reactivated since) and those whose password was reset after the copy,
+     * read from the audit log before the restore replaces it (#218).
+     *
+     * @return array{deactivated: array<int, string>, password_reset: list<int>} deactivated: account id => when
+     */
+    private function staffChangesAfter(string $name): array
+    {
+        $changes = ['deactivated' => [], 'password_reset' => []];
+        $entries = DB::table('audit_log_entries')->where('subject_table', 'staff_accounts')
+            ->whereIn('action', ['staff.deactivate', 'staff.reactivate', 'staff.password_reset'])
+            ->where('occurred_at', '>', $this->copyTime($name)->toIso8601String())->orderBy('id')->get();
+        foreach ($entries as $entry) {
+            if ($entry->action === 'staff.deactivate') {
+                $changes['deactivated'][$entry->subject_id] = $entry->occurred_at;
+            } elseif ($entry->action === 'staff.reactivate') {
+                unset($changes['deactivated'][$entry->subject_id]);
+            } else {
+                $changes['password_reset'][] = $entry->subject_id;
+            }
+        }
+
+        return $changes;
+    }
+
+    /**
+     * Redoes those changes on the restored accounts, so the restore never gives back access a person lost after the
+     * copy, and writes an audit entry for each. A password reset after the copy cannot be redone, because the new
+     * password is not known: the account gets a random one, so the old password stops working and the person asks
+     * for a new reset link. Returns the emails of the accounts changed.
+     *
+     * @param  array{deactivated: array<int, string>, password_reset: list<int>}  $changes
+     * @return array{staff_deactivated: list<string>, staff_password_reset: list<string>}
+     */
+    private function redoStaffChanges(array $changes): array
+    {
+        $log = app(AuditLog::class);
+        $done = ['staff_deactivated' => [], 'staff_password_reset' => []];
+        foreach ($changes['deactivated'] as $id => $at) {
+            $account = StaffAccount::query()->whereKey($id)->whereNull('deactivated_at')->first();
+            if ($account !== null) {
+                $before = $account->status();
+                $account->forceFill(['deactivated_at' => $at])->save();
+                $log->recordSystem('staff.deactivate', $account, ['status' => $before], ['status' => $account->status()]);
+                $done['staff_deactivated'][] = $account->email;
+            }
+        }
+        foreach (array_unique($changes['password_reset']) as $id) {
+            $account = StaffAccount::query()->whereKey($id)->whereNotNull('password')->first();
+            if ($account !== null) {
+                $account->forceFill(['password' => Str::random(64)])->save();
+                $log->recordSystem('staff.password_invalidate', $account);
+                $done['staff_password_reset'][] = $account->email;
+            }
+        }
+
+        return $done;
     }
 
     /**
