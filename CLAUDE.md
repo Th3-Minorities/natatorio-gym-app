@@ -4,7 +4,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Requirements and design phase. No code yet. The stack is chosen: React, TypeScript and Vite PWA; Laravel (PHP 8.3 or higher); PostgreSQL; everything in `docker-compose`, on a CTI VM in production. Requirements are in `docs/requirements/`, decisions in `docs/context.md` and `docs/decisions/`, design in `docs/design/`. When the project skeleton exists, add the build, lint and test commands (including single-test) here.
+Built and in production on the CTI VM. Stack: React, TypeScript and Vite PWA (`frontend/`); Laravel 13 on PHP 8.3 (`backend/`); PostgreSQL; everything in `docker-compose`. Requirements are in `docs/requirements/`, decisions in `docs/context.md` and `docs/decisions/`, design in `docs/design/`.
+
+Commands (README has the full setup):
+
+- Start everything: `docker compose --profile development up -d --build --wait`
+- Backend tests: `docker compose exec app php artisan test`; one class: `... php artisan test --filter=ClassName`; lint: `docker compose exec app composer lint`
+- Frontend (in `frontend/`): `npm run lint`, `npm run build`, `npm test`; one file: `npx vitest run src/path/File.test.tsx`
+- Production install and update: `deploy/install.sh` (README, "Production (CTI VM)")
 
 ## Mandatory skills
 
@@ -40,7 +47,6 @@ Before starting any task, check if a skill would do it better. Delegate simpler 
 ## Honesty
 
 - If you don't know, say "I don't know". Never guess.
-- Give each claim a confidence score from 1 to 10 and the reason for that number. Base it on what you checked. Never invent it.
 - Back every fact with evidence: the file and line in this project.
 - For internet facts, give the page. Open the link and confirm it works before sharing. Never share a broken link.
 
@@ -51,7 +57,7 @@ Whenever possible, all work follows this path:
 - Every piece of work is tied to a GitHub issue. If none exists, ask to create one first.
 - Each issue belongs to the matching milestone (`Midterm report` or `Final report`) and to the `Capstone` project.
 - Each issue gets its own development branch. Do not work on `main` directly.
-- Changes go in through a pull request that links the issue. At least one team member besides the author must review it before merge.
+- Changes go in through a pull request that links the issue. Another team member reviews it. When a PR has to merge first (green CI, merged by an admin), it goes on a post-merge review issue ("Review the PRs merged on <date> without approval") assigned to a teammate.
 - Document everything: the issue says what and why, the PR says what changed, and docs go in `docs/`.
 - Before adding a decision ID (E-xx) or raising the SRS version, check `main` and the open PRs and take the next free number.
 - When a decision changes something an open issue asks for, update that issue in the same PR. If the code differs from the Figma wireframe, say so in the PR.
