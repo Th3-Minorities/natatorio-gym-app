@@ -11,6 +11,7 @@ use App\Services\RegistrationPhoto;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -109,7 +110,7 @@ class RenewalTest extends TestCase
         $this->membership();
 
         $this->signedIn()->postJson('/api/user/renewal/lookup', ['authorization_number' => 'ab12c3'])->assertOk()
-            ->assertExactJson(['masked_email' => 'd***l@upr.edu', 'same_email' => true]);
+            ->assertExactJson(['masked_email' => 'd***l@upr.edu', 'same_email' => true, 'term' => $this->term->name]);
     }
 
     public function test_a_number_paid_with_another_email_is_accepted(): void
@@ -189,6 +190,37 @@ class RenewalTest extends TestCase
             ->assertCreated();
 
         $this->assertNotSame($old->photo_path, $this->user->currentAuthorization()->photo_path);
+    }
+
+    public function test_renewing_deletes_the_photo_of_the_earlier_term(): void
+    {
+        $old = $this->expired();
+        Storage::disk('local')->put('photos/old.jpg', 'old JPEG');
+        $old->forceFill(['photo_path' => 'photos/old.jpg'])->save();
+        $this->membership();
+
+        $this->signedIn()->post('/api/user/renewal/complete', ['authorization_number' => 'AB12C3', 'photo' => $this->photo()], ['Accept' => 'application/json'])
+            ->assertCreated();
+
+        Storage::disk('local')->assertMissing('photos/old.jpg');
+        $this->assertNull($old->fresh()->photo_path);
+        $this->assertSame(0, DB::table('pending_photo_deletions')->count());
+        Storage::disk('local')->assertExists($this->user->currentAuthorization()->photo_path);
+    }
+
+    public function test_a_refused_renewal_keeps_the_photo_of_the_earlier_term(): void
+    {
+        $old = $this->expired();
+        Storage::disk('local')->put('photos/old.jpg', 'old JPEG');
+        $old->forceFill(['photo_path' => 'photos/old.jpg'])->save();
+        $this->membership();
+        Authorization::factory()->paid()->create(['user_id' => $this->user->id, 'academic_term_id' => $this->term->id]);
+
+        $this->signedIn()->post('/api/user/renewal/complete', ['authorization_number' => 'AB12C3', 'photo' => $this->photo()], ['Accept' => 'application/json'])
+            ->assertStatus(409);
+
+        Storage::disk('local')->assertExists('photos/old.jpg');
+        $this->assertSame('photos/old.jpg', $old->fresh()->photo_path);
     }
 
     public function test_the_final_step_checks_the_number_and_the_photo_again(): void

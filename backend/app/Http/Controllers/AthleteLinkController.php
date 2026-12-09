@@ -22,11 +22,14 @@ use Throwable;
  */
 class AthleteLinkController extends Controller
 {
-    public function validateLink(Request $request, AthleteLinks $links): JsonResponse
+    public function validateLink(Request $request, AthleteLinks $links, RegistrationLookup $lookup): JsonResponse
     {
         $input = $request->validate(['token' => ['required', 'string', 'max:255']]);
+        $link = $links->usable($input['token'], purpose: 'athlete_link');
+        $account = User::query()->whereNull('deleted_at')->find($link->user_id) ?? throw new ApiException('athlete_link_invalid', 422);
 
-        return response()->json(['name' => $links->usable($input['token'], purpose: 'athlete_link')->rosterRecord->name])
+        // The page names the account that receives the access (N-05, 4816:15052).
+        return response()->json(['name' => $link->rosterRecord->name, 'account_email' => $lookup->mask($account->email)])
             ->header('Cache-Control', 'no-store');
     }
 
@@ -54,13 +57,13 @@ class AthleteLinkController extends Controller
                 if ($term === null) {
                     return 'no_term';
                 }
-                Authorization::query()->create([
+                $created = Authorization::query()->create([
                     'user_id' => $account->id, 'academic_term_id' => $term->id, 'type' => 'athlete', 'status' => 'active',
                     'roster_record_id' => $link->roster_record_id, 'photo_path' => $photo, 'created_account' => false,
                 ]);
                 $link->forceFill(['used_at' => now()])->save();
 
-                return $account;
+                return [$account, RegistrationPhoto::releaseOlder($account->id, $created->id)];
             });
         } catch (Throwable $error) {
             RegistrationPhoto::discard($photo);
@@ -71,11 +74,13 @@ class AthleteLinkController extends Controller
             }
             throw $error;
         }
-        if (! $saved instanceof User) {
+        if (! is_array($saved)) {
             RegistrationPhoto::discard($photo);
             // No current term: there is no term to authorize the athlete for.
             throw $saved === 'active' ? new ApiException('authorization_active', 409) : new ApiException('conflict', 409);
         }
+        [$saved, $released] = $saved;
+        RegistrationPhoto::deleteReleased($released);
 
         // Continue when this device is signed in to that account, Sign in otherwise (screen map, N-05).
         $current = $request->user('web');

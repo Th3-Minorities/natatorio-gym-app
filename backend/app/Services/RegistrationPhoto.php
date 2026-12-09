@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\ApiException;
+use App\Models\Authorization;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -19,6 +20,39 @@ class RegistrationPhoto
     {
         DB::table('pending_photo_deletions')->insert(['path' => $path]);
         app(UserPhotoCleanup::class)->deletePending([$path]);
+    }
+
+    /**
+     * E-135: the photo of a new term replaces the account's older photos. Call it inside the claim's transaction, then
+     * pass the paths to deleteReleased() once it commits, so a rollback never loses a photo.
+     *
+     * @return list<string>
+     */
+    public static function releaseOlder(int $userId, int $keepAuthorizationId): array
+    {
+        $older = Authorization::query()->where('user_id', $userId)->whereKeyNot($keepAuthorizationId)
+            ->whereNotNull('photo_path')->lockForUpdate()->get(['id', 'photo_path']);
+        $paths = $older->pluck('photo_path')->unique()->values()->all();
+        if ($paths !== []) {
+            Authorization::query()->whereIn('id', $older->pluck('id'))->update(['photo_path' => null]);
+            DB::table('pending_photo_deletions')->insert(array_map(fn ($path) => ['path' => $path], $paths));
+        }
+
+        return $paths;
+    }
+
+    /** @param  list<string>  $paths */
+    public static function deleteReleased(array $paths): void
+    {
+        if ($paths === []) {
+            return;
+        }
+        try {
+            app(UserPhotoCleanup::class)->deletePending($paths);
+        } catch (Throwable $error) {
+            // The paths stay queued for the next scheduler run.
+            report($error);
+        }
     }
 
     public function save(UploadedFile $file): string

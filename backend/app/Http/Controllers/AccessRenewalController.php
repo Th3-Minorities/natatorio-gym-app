@@ -44,6 +44,8 @@ class AccessRenewalController extends Controller
         return response()->json([
             'masked_email' => $lookup->mask($membership->email),
             'same_email' => Str::lower($membership->email) === Str::lower((string) $user->email),
+            // "Término" on the "Autorización encontrada" card (U-08, 4643:4618).
+            'term' => $membership->academicTerm->name,
         ])->header('Cache-Control', 'no-store');
     }
 
@@ -70,21 +72,22 @@ class AccessRenewalController extends Controller
                 if (! $lookup->available($membership)) {
                     return 'unavailable';
                 }
-                Authorization::query()->create([
+                $created = Authorization::query()->create([
                     'user_id' => $account->id, 'academic_term_id' => $membership->academic_term_id, 'type' => 'paid', 'status' => 'active',
                     'imported_membership_id' => $membership->id, 'photo_path' => $photo, 'created_account' => false,
                 ]);
 
-                return 'saved';
+                return RegistrationPhoto::releaseOlder($account->id, $created->id);
             });
         } catch (Throwable $error) {
             RegistrationPhoto::discard($photo);
             throw $this->claimRace($error, $lookup, $request) ?? $error;
         }
-        if ($saved !== 'saved') {
+        if (! is_array($saved)) {
             RegistrationPhoto::discard($photo);
             throw $saved === 'active' ? $this->active() : $lookup->failed($request);
         }
+        RegistrationPhoto::deleteReleased($saved);
 
         return response()->json($user->fresh()->profile(), 201);
     }

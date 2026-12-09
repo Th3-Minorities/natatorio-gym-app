@@ -145,12 +145,27 @@ class AthleteLinkTest extends TestCase
 
     // The link page
 
-    public function test_the_link_page_names_the_athlete(): void
+    public function test_the_link_page_names_the_athlete_and_the_masked_account_that_receives_the_access(): void
     {
         $token = $this->requestLink();
 
         $this->fromThePwa()->postJson('/api/user/athlete-link/validate', ['token' => $token])->assertOk()
-            ->assertExactJson(['name' => 'Daniel Rivera']);
+            ->assertExactJson(['name' => 'Daniel Rivera', 'account_email' => 'd***l@gmail.com']);
+    }
+
+    public function test_linking_deletes_the_photo_of_an_earlier_term(): void
+    {
+        $past = AcademicTerm::factory()->create(['starts_on' => today()->subMonths(6), 'ends_on' => today()->subMonths(2)]);
+        Storage::disk('local')->put('photos/old.jpg', 'old JPEG');
+        $old = Authorization::factory()->paid()->create(['user_id' => $this->user->id, 'academic_term_id' => $past->id, 'photo_path' => 'photos/old.jpg']);
+        $token = $this->requestLink();
+
+        $this->signedIn()->post('/api/user/athlete-link/complete', ['token' => $token, 'photo' => $this->photo()], ['Accept' => 'application/json'])
+            ->assertCreated();
+
+        Storage::disk('local')->assertMissing('photos/old.jpg');
+        $this->assertNull($old->fresh()->photo_path);
+        Storage::disk('local')->assertExists($this->user->currentAuthorization()->photo_path);
     }
 
     public function test_the_photo_links_the_record_to_the_account_that_asked(): void
