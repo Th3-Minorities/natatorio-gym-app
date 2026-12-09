@@ -77,6 +77,8 @@ function RouteScreen({ route, context }: { route: Route; context: RouteContext }
 const isUserPath = (path: string) => Object.hasOwn(USER_ROUTES, path)
 
 export function UserEntry({ children }: { children: ReactNode }) {
+  // The bare address is where new people start; the installed app opens /account (manifest start_url).
+  if (window.location.pathname === '/') window.history.replaceState({}, '', '/welcome')
   return isUserPath(window.location.pathname) ? <UserApp /> : children
 }
 
