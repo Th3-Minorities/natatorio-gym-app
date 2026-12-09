@@ -166,7 +166,7 @@ export const en: Messages = {
     updated: (time: string) => `Updated at ${time}`, stale: (time?: string) => time ? `Data not updated · Last data at ${time}` : 'Data not updated',
     loading: 'Updating occupancy…', failed: 'We could not update', offline: 'No connection',
     schedules: 'Schedules', notices: 'Notices', guide: 'Machine guide', bench: 'Weight bench', pulldown: 'Lat pulldown',
-    learnBench: 'Learn to use it →', learnPulldown: 'Learn to use it →',
+    learnBench: 'Learn to use it →', learnPulldown: 'Learn to use it →', bestHours: 'See the best times to go →',
   },
   checkIn: {
     activeLead: 'Your entry is registered', restoreCard: 'Restore your connection to validate your card.',

@@ -25,6 +25,8 @@ export function Gym({ ended }: { ended: (error: unknown) => boolean }) {
         <p className="gym-occupancy__problem" role="status">{offline ? t.offline : t.failed}</p>
         <p className="gym-caption">{t.stale(data ? dates.time(data.updated_at) : undefined)}</p>
       </> : <><div className="gym-occupancy__skeleton" aria-hidden="true" /><p role="status">{t.loading}</p></>}
+      {/* Becomes a link to the whole card once the User statistics screen exists. */}
+      <p className="gym-occupancy__more">{t.bestHours}</p>
     </section>
     {/* These destinations are supplied by the schedules, notices and machine-guide issues. */}
     <div className="gym-shortcuts"><div><Calendar aria-hidden="true" /><span>{t.schedules}</span></div><div><Megaphone aria-hidden="true" /><span>{t.notices}</span></div></div>

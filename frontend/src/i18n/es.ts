@@ -175,7 +175,7 @@ export const es = {
     updated: (time: string) => `Actualizado a las ${time}`, stale: (time?: string) => time ? `Dato no actualizado · Último dato a las ${time}` : 'Dato no actualizado',
     loading: 'Actualizando ocupación…', failed: 'No pudimos actualizar', offline: 'Sin conexión',
     schedules: 'Horarios', notices: 'Avisos', guide: 'Guía de máquinas', bench: 'Banco de pesas', pulldown: 'Jalón al pecho',
-    learnBench: 'Aprende a usarlo →', learnPulldown: 'Aprende a usarla →',
+    learnBench: 'Aprende a usarlo →', learnPulldown: 'Aprende a usarla →', bestHours: 'Ver mejores horas para ir →',
   },
   checkIn: {
     activeLead: 'Tu entrada está registrada', restoreCard: 'Restablece la conexión para validar tu tarjeta.',
