@@ -6,6 +6,7 @@ import { useDateFormat } from '../format/dateTime'
 import { I18nProvider, useLocale, useMessages, type Locale } from '../i18n'
 import { InstallHelp } from './InstallHelp'
 import { CheckIn } from './CheckIn'
+import { EmergencyContact } from './EmergencyContact'
 import { Gym } from './Gym'
 import { UserAccess } from './UserAccess'
 import { Registration } from './Registration'
@@ -49,6 +50,7 @@ const register: Route = { render: (c) => <Registration path={c.path} navigate={c
 const USER_ROUTES: Record<string, Route> = {
   '/account': account,
   '/account/delete': account,
+  '/account/emergency-contact': { protected: true, render: (c) => <EmergencyContact ended={c.ended} /> },
   '/account/privacy': account,
   '/account/settings': account,
   '/check-in': { protected: true, render: (c) => <CheckIn profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} /> },
@@ -392,7 +394,7 @@ function AccountOverview({ profile, offline }: { profile: UserProfile; offline: 
     {offline && <p className="user-caption">{t.stale(dates.time(profile.updated_at))}</p>}
     <div className="user-account-scroll" ref={list} onScroll={measure}>
       <AccountRow icon={History} title={t.visits} detail={t.visitsDetail} />
-      <AccountRow icon={Heart} title={t.emergency} detail={t.emergencyDetail} />
+      <AccountRow icon={Heart} title={t.emergency} detail={t.emergencyDetail} href="/account/emergency-contact" />
       <AccountRow icon={Download} title={t.installApp} detail={t.installAppDetail} href="/install" />
       <AccountRow icon={ShieldCheck} title={t.privacyRow} detail={t.privacyRowDetail} href="/account/privacy" />
       <AccountRow icon={Settings} title={t.settings} detail={t.settingsDetail} href="/account/settings" />
