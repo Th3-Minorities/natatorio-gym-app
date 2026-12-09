@@ -38,11 +38,16 @@ class EmergencyContactTest extends TestCase
         $user = $this->signedInUser();
         $other = WaiverAcceptance::factory()->create();
         $before = $other->fresh()->getAttributes();
+        $own = WaiverAcceptance::where('user_id', $user->id)->firstOrFail();
         $new = ['emergency_contact_name' => 'Luis Pérez', 'emergency_contact_phone' => '+1 (939) 555-0199'];
 
-        $this->putJson('/api/user/emergency-contact', [...$new, 'user_id' => $other->user_id])->assertOk()->assertExactJson($new);
+        $this->putJson('/api/user/emergency-contact', [
+            ...$new, 'user_id' => $other->user_id, 'full_name' => 'Someone Else', 'waiver_version' => '1999-01',
+        ])->assertOk()->assertExactJson($new);
 
         $this->assertDatabaseHas('waiver_acceptances', ['user_id' => $user->id, ...$new]);
+        $this->assertSame($own->full_name, $own->fresh()->full_name);
+        $this->assertSame($own->waiver_version, $own->fresh()->waiver_version);
         $this->assertSame($before, $other->fresh()->getAttributes());
     }
 
