@@ -3,6 +3,7 @@
 namespace Tests\Feature\Backups;
 
 use App\Models\AuditLogEntry;
+use App\Models\EmailLink;
 use App\Models\StaffAccount;
 use App\Models\User;
 use App\Services\AuditLog;
@@ -515,6 +516,38 @@ class BackupsTest extends TestCase
         ], AuditLogEntry::query()->where('subject_table', 'staff_accounts')->orderBy('id')->get()
             ->map(fn (AuditLogEntry $entry) => [$entry->action, $entry->subject_id, $entry->before_values, $entry->after_values, $entry->reason])->all());
         $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.staff_role_removed', [$demoted->email]);
+    }
+
+    public function test_a_restore_closes_an_invitation_accepted_after_the_copy(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $invited = StaffAccount::factory()->create(['password' => null]);
+        $link = EmailLink::query()->create([
+            'purpose' => 'staff_invite', 'token_hash' => hash('sha256', 'old-invitation'),
+            'staff_account_id' => $invited->id, 'expires_at' => '2026-11-30 00:00:00',
+        ]);
+        $this->travelTo('2026-11-05 09:00:00');
+        $this->postJson('/api/staff/invitation/accept', [
+            'token' => 'old-invitation', 'password' => 'a new password 789', 'password_confirmation' => 'a new password 789',
+        ])->assertNoContent();
+        $this->travelTo('2026-11-06 10:00:00');
+        // The copy has the account still invited and the link not used.
+        $this->whenRestoring = function () use ($invited, $link) {
+            DB::table('staff_accounts')->where('id', $invited->id)->update(['password' => null]);
+            DB::table('email_links')->where('id', $link->id)->update(['used_at' => null]);
+            DB::table('audit_log_entries')->delete();
+        };
+
+        $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
+
+        $this->postJson('/api/staff/invitation/validate', ['token' => 'old-invitation'])->assertUnprocessable()
+            ->assertJsonPath('error.code', 'staff_invite_link_invalid');
+        $this->assertSame('active', $invited->fresh()->status(), 'The person asks for a new password, like after a reset.');
+        $this->assertFalse(Hash::check('a new password 789', $invited->fresh()->password));
+        $this->assertSame([['staff.password_invalidate', $invited->id, "Restored from {$name}"]],
+            AuditLogEntry::query()->where('subject_table', 'staff_accounts')->get()
+                ->map(fn (AuditLogEntry $entry) => [$entry->action, $entry->subject_id, $entry->reason])->all());
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.staff_password_reset', [$invited->email]);
     }
 
     public function test_a_restore_never_takes_the_role_from_the_last_active_administrator(): void

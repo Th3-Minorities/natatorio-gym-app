@@ -878,7 +878,7 @@ export const en: Messages = {
     deactivatedTitle: 'Accounts deactivated again',
     deactivatedText: 'They were deactivated after the backup, so they stay deactivated.',
     passwordResetTitle: 'Accounts that must request a new password',
-    passwordResetText: 'They changed their password after the backup. They must request a new one to sign in.',
+    passwordResetText: 'They changed or set their password after the backup. They must request a new one to sign in.',
     roleRemovedTitle: 'Accounts that stay as Staff',
     roleRemovedText: 'They lost the Administrator role after the backup, so they stay as Staff. An Administrator role given after the backup does not come back: give it again if needed.',
     emailColumn: 'Email',

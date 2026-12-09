@@ -952,7 +952,7 @@ export const es = {
     deactivatedTitle: 'Cuentas desactivadas otra vez',
     deactivatedText: 'Se desactivaron después de la copia, así que siguen desactivadas.',
     passwordResetTitle: 'Cuentas que deben pedir una contraseña nueva',
-    passwordResetText: 'Cambiaron su contraseña después de la copia. Deben pedir una nueva para entrar.',
+    passwordResetText: 'Cambiaron o crearon su contraseña después de la copia. Deben pedir una nueva para entrar.',
     roleRemovedTitle: 'Cuentas que siguen como Personal',
     roleRemovedText: 'Perdieron el rol de Administrador después de la copia, así que siguen como Personal. Un rol de Administrador dado después de la copia no vuelve: dalo otra vez si hace falta.',
     emailColumn: 'Correo electrónico',

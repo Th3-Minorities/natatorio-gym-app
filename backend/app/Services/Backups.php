@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\ApiException;
+use App\Models\EmailLink;
 use App\Models\StaffAccount;
 use App\Support\SafeCsv;
 use Illuminate\Support\Carbon;
@@ -314,22 +315,25 @@ class Backups
     }
 
     /**
-     * The staff accounts deactivated (and not reactivated since), those whose password was reset and the last role each
-     * account was given after the copy, read from the audit log before the restore replaces it (#218, #230).
+     * The staff accounts deactivated (and not reactivated since), those whose password was reset or whose invitation was
+     * accepted, and the last role each account was given after the copy, read from the audit log before the restore
+     * replaces it (#218, #231).
      *
-     * @return array{deactivated: array<int, string>, password_reset: list<int>, role: array<int, string>} deactivated: account id => when; role: account id => role
+     * @return array{deactivated: array<int, string>, password_reset: list<int>, invite_accepted: list<int>, role: array<int, string>} deactivated: account id => when; role: account id => role
      */
     private function staffChangesAfter(string $name): array
     {
-        $changes = ['deactivated' => [], 'password_reset' => [], 'role' => []];
+        $changes = ['deactivated' => [], 'password_reset' => [], 'invite_accepted' => [], 'role' => []];
         $entries = DB::table('audit_log_entries')->where('subject_table', 'staff_accounts')
-            ->whereIn('action', ['staff.deactivate', 'staff.reactivate', 'staff.password_reset', 'staff.role_change'])
+            ->whereIn('action', ['staff.deactivate', 'staff.reactivate', 'staff.password_reset', 'staff.role_change', 'staff.invite_accept'])
             ->where('occurred_at', '>', $this->copyTime($name)->toIso8601String())->orderBy('id')->get();
         foreach ($entries as $entry) {
             if ($entry->action === 'staff.deactivate') {
                 $changes['deactivated'][$entry->subject_id] = $entry->occurred_at;
             } elseif ($entry->action === 'staff.reactivate') {
                 unset($changes['deactivated'][$entry->subject_id]);
+            } elseif ($entry->action === 'staff.invite_accept') {
+                $changes['invite_accepted'][] = $entry->subject_id;
             } elseif ($entry->action === 'staff.role_change') {
                 $changes['role'][$entry->subject_id] = json_decode((string) $entry->after_values, true)['role'] ?? null;
             } else {
@@ -348,9 +352,10 @@ class Backups
      * deactivation, gets that later date without a new entry, so the retention period (E-200) counts from the last
      * one. An Administrator demoted after the copy is demoted again, unless no other active Administrator would be
      * left. A role given after the copy is not given again: an Administrator gives it again if it is still right.
-     * Returns the emails of the accounts changed.
+     * An invitation accepted after the copy is closed: its old link stops working and the account gets a random
+     * password, so the person asks for a new one, as after a reset. Returns the emails of the accounts changed.
      *
-     * @param  array{deactivated: array<int, string>, password_reset: list<int>, role: array<int, string>}  $changes
+     * @param  array{deactivated: array<int, string>, password_reset: list<int>, invite_accepted: list<int>, role: array<int, string>}  $changes
      * @return array{staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>}
      */
     private function redoStaffChanges(string $name, array $changes): array
@@ -381,7 +386,16 @@ class Backups
                 $done['staff_role_removed'][] = $account->email;
             }
         }
-        foreach (array_unique($changes['password_reset']) as $id) {
+        foreach (array_unique($changes['invite_accepted']) as $id) {
+            $account = StaffAccount::query()->whereKey($id)->whereNull('password')->first();
+            if ($account !== null) {
+                EmailLink::query()->where('purpose', 'staff_invite')->where('staff_account_id', $id)->whereNull('used_at')->delete();
+                $account->forceFill(['password' => Str::random(64)])->save();
+                $log->recordSystem('staff.password_invalidate', $account, reason: $reason);
+                $done['staff_password_reset'][] = $account->email;
+            }
+        }
+        foreach (array_diff(array_unique($changes['password_reset']), $changes['invite_accepted']) as $id) {
             $account = StaffAccount::query()->whereKey($id)->whereNotNull('password')->first();
             if ($account !== null) {
                 $account->forceFill(['password' => Str::random(64)])->save();
