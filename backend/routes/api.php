@@ -17,6 +17,7 @@ use App\Http\Controllers\StaffInvitationController;
 use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffPeopleController;
 use App\Http\Controllers\StaffSessionController;
+use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\UserAccountController;
 use App\Http\Controllers\UserPasswordController;
 use App\Http\Controllers\UserSessionController;
@@ -65,6 +66,7 @@ Route::prefix('staff')->group(function () {
         Route::get('/me', [StaffSessionController::class, 'me']);
         // S-01 shows the same occupancy as C-01 on the User side (REQ-F-41, #26).
         Route::get('/occupancy', OccupancyController::class);
+        Route::get('/statistics', StatisticsController::class);
         Route::post('/sessions/{session}/check-out', CheckOutController::class)->whereNumber('session');
         // S-01's list of who is inside and each one's photo (#26, REQ-F-44, REQ-F-45).
         Route::get('/sessions', [ActiveSessionsController::class, 'index']);
