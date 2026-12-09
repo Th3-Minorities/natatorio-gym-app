@@ -166,7 +166,6 @@ These parts come in a later version, and this manual will be updated with their 
 - **Accounts:** grant access by hand and revoke access with a reason, also when the Department refunds a membership.
 - Release an authorization number that was already used on an account.
 - **Schedules**, **Notices** and **Information:** the gym's hours, closures, notices and information. Until the schedule screen exists, the person responsible for the server loads the gym's hours on the server. Without hours, the app shows the gym as closed.
-- **Manual entries:** enter the paper log sheets from a time the app was down.
 - **Audit log** and **Statistics**.
 
 Until then, keep the paper log sheets the staff give you.

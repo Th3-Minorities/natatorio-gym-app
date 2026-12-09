@@ -129,6 +129,6 @@ While the app does not work, record each entry by hand, as before the app:
    - the exit time.
 3. Keep the sheets and give them to an Administrator when the app is back.
 
-The app does not have manual entries yet. The Administrator keeps the paper sheets and enters them in the app when **Manual entries** exists.
+Give the sheets to an Administrator, who keeps them.
 
 The app can be down for up to one week without causing a serious problem. If it takes longer, the Administrator follows the "If something fails" section of the [Administrator manual](admin.en.md).

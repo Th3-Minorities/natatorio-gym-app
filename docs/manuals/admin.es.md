@@ -166,7 +166,6 @@ Estas partes llegan en una próxima versión, y este manual se actualizará con 
 - **Cuentas:** dar acceso a mano y revocar un acceso con un motivo, también cuando el Departamento devuelve el dinero de una membresía.
 - Liberar un número de autorización que ya se usó en una cuenta.
 - **Horarios**, **Avisos** e **Información:** los horarios, los cierres, los avisos y la información del gimnasio. Hasta que exista la pantalla de horarios, la persona responsable del servidor carga el horario del gimnasio en el servidor. Sin horario, la app muestra el gimnasio como cerrado.
-- **Entradas manuales:** pasar a la app las hojas de papel de cuando la app no funcionó.
 - **Registro de auditoría** y **Estadísticas**.
 
 Mientras tanto, guarda las hojas de papel que te entregue el personal.

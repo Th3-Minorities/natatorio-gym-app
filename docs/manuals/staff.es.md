@@ -129,6 +129,6 @@ Mientras la app no funcione, registra cada entrada a mano, como antes de la app:
    - la hora de salida.
 3. Guarda las hojas y entrégalas a un Administrador cuando la app vuelva.
 
-La app todavía no tiene entradas manuales. El Administrador guarda las hojas de papel y las pasa a la app cuando exista **Entradas manuales**.
+Entrega las hojas a un Administrador, que las guarda.
 
 La app puede estar caída hasta una semana sin causar un problema serio. Si pasa más tiempo, el Administrador sigue la sección "Si algo falla" del [manual del Administrador](admin.es.md).
