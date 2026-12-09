@@ -15,6 +15,7 @@ use App\Http\Controllers\PhotoUpdateController;
 use App\Http\Controllers\PrivacyNoticeController;
 use App\Http\Controllers\RosterController;
 use App\Http\Controllers\RosterDownloadController;
+use App\Http\Controllers\RosterPasteController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffInvitationController;
@@ -141,6 +142,9 @@ Route::prefix('staff')->group(function () {
         // The whole roster as Word or PDF (REQ-F-100); Staff cannot download it (E-140).
         Route::get('/roster/download', RosterDownloadController::class);
         Route::post('/roster', [RosterController::class, 'store']);
+        // One sport's rows pasted from the department's list: the review saves nothing (E-196, #207).
+        Route::post('/roster/paste/review', [RosterPasteController::class, 'review']);
+        Route::post('/roster/paste', [RosterPasteController::class, 'store']);
         Route::patch('/roster/{athlete}', [RosterController::class, 'update'])->whereNumber('athlete');
         Route::post('/roster/{athlete}/withdraw', [RosterController::class, 'withdraw'])->whereNumber('athlete');
         Route::post('/roster/{athlete}/reinstate', [RosterController::class, 'reinstate'])->whereNumber('athlete');

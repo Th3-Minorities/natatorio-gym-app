@@ -1050,6 +1050,9 @@ export const en: Messages = {
     term_overlap: 'The dates overlap another term.',
     roster_student_number_taken: 'This number is already on the roster.',
     roster_status_changed: 'This athlete changed while you were viewing it. Refresh the list.',
+    roster_paste_too_many_rows: 'Paste at most 500 rows at a time.',
+    roster_paste_nothing_new: 'No row is a new athlete. Nothing was saved.',
+    roster_paste_changed: 'The roster changed while you were reviewing the list. Review the rows again.',
     roster_reinstate_active_authorization: 'They already have an active authorization.',
   },
 

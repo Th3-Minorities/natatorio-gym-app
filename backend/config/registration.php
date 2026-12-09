@@ -11,6 +11,8 @@ return [
     'athlete_link_hours' => 24,
     'athlete_link_resend_seconds' => 300,
     'athlete_links_per_day' => 5,
+    // The domain of an institutional email; the roster paste refuses other emails (E-196).
+    'institutional_email_domain' => env('INSTITUTIONAL_EMAIL_DOMAIN', 'upr.edu'),
     // DRAFT waiver approved by the team. The Department of Athletic Activities has not sent its official
     // text yet; replace the version and both texts when it arrives. Each text is the title, a blank line,
     // then one paragraph per blank-line-separated block.
