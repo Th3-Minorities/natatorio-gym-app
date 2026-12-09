@@ -271,3 +271,32 @@
 .user-rack__supports { left: 4.6875px; top: 9.9375px; }
 .user-rack__bar { left: 0.9375px; top: 11.0625px; }
 .user-rack__plates { left: 2.25px; top: 8.25px; }
+
+/* U-09 My visits: green for athletes (Figma 4099:1272), terracotta for members (4303:1978). */
+.user-visits { --visits-ink: var(--hero); --visits-soft: var(--user-sage-soft); --visits-action: var(--primary); }
+.user-visits--member { --visits-ink: var(--check-in-member-deep); --visits-soft: var(--check-in-member-soft); --visits-action: var(--check-in-member); }
+.user-visits .user-content { position: relative; }
+.user-visits .user-content > * { position: relative; }
+.user-content > .user-visits__waves { position: absolute; top: 0; left: 0; width: 100%; height: 660px; pointer-events: none; }
+.user-visits .user-account-heading .user-back, .user-visits .user-account-heading h1 { color: var(--visits-ink); }
+.user-visits .user-account-heading h1 { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); font-weight: var(--user-weight-bold); }
+.user-visits .user-notice .notice { background: var(--visits-soft); }
+.user-visits .user-notice > svg { color: var(--visits-ink); }
+.user-visits .button--primary { background: var(--visits-action); border-color: var(--visits-action); }
+.user-visits__list { display: flex; flex-direction: column; gap: var(--spacing-16); margin: 0; padding: 0; list-style: none; }
+.user-visit { display: flex; flex-direction: column; gap: var(--spacing-8); padding: var(--spacing-12); border: 1px solid var(--border); border-radius: var(--spacing-20); background: var(--visits-soft); color: var(--visits-ink); }
+.user-visit__top { display: flex; align-items: center; gap: var(--spacing-8); min-height: 26px; }
+.user-content .user-visit h2 { flex: 1; font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--user-weight-semibold); }
+.user-visit__duration { display: inline-flex; align-items: center; gap: var(--user-space-6); width: 130px; height: 26px; padding: 0 var(--spacing-8); border-radius: 13px; background: var(--surface); font-size: var(--spacing-12); line-height: var(--user-caption-line); font-weight: var(--user-weight-semibold); }
+.user-visit__duration svg { flex: none; }
+.user-visit dl { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-12); margin: 0; }
+.user-visit dl > div { display: flex; flex-direction: column; gap: 1px; }
+.user-visit dt { font-size: 11px; line-height: 15px; color: var(--muted-foreground); }
+.user-visit dd { margin: 0; font-size: var(--user-label-size); line-height: var(--spacing-20); }
+/* Loading (Figma 4099:1315): cards of the same height with blank bars for the date, duration, entry and exit. */
+.user-visit--loading { flex-direction: row; flex-wrap: wrap; align-content: flex-start; column-gap: 0; height: 94px; }
+.user-visit--loading span { display: block; border-radius: 6px; background: var(--surface); }
+.user-visit--loading span:nth-child(1) { width: 162px; height: 18px; margin-block: var(--spacing-4); }
+.user-visit--loading span:nth-child(2) { width: 120px; height: 26px; margin-left: auto; }
+.user-visit--loading span:nth-child(3), .user-visit--loading span:nth-child(4) { width: 104px; height: 32px; }
+.user-visit--loading span:nth-child(4) { margin-left: 40px; }

@@ -34,6 +34,12 @@ class CheckInController extends Controller
         ]);
     }
 
+    /** U-09: the signed-in User's own past visits (REQ-F-92). */
+    public function visits(Request $request): JsonResponse
+    {
+        return response()->json($this->sessions->history($request->user('web')));
+    }
+
     public function store(Request $request): JsonResponse
     {
         $user = $request->user('web');

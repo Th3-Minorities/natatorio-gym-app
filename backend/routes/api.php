@@ -139,6 +139,7 @@ Route::prefix('user')->group(function () {
         Route::delete('/account', [UserAccountController::class, 'delete']);
         Route::get('/emergency-contact', [EmergencyContactController::class, 'show']);
         Route::put('/emergency-contact', [EmergencyContactController::class, 'update']);
+        Route::get('/visits', [CheckInController::class, 'visits']);
         Route::get('/check-in', [CheckInController::class, 'show']);
         Route::post('/check-in', [CheckInController::class, 'store'])
             ->name('user.check-in')->middleware('throttle:user.check-in');
