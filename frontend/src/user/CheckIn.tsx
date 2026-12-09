@@ -411,6 +411,7 @@ function Confirmed({ profile, athlete, startedAt, heading, detail, period, now, 
   const user = useMessages().user
   const dates = useDateFormat()
   const visitDay = dates.day(startedAt)
+  const today = useMessages().dates.today
   return <>
     {!offline && <><img className="check-in-waves check-in-waves--top" src={lastSession ? athlete ? endedAthleteTop : endedMemberTop : wavesTop} alt="" />
     <img className="check-in-waves check-in-waves--bottom" src={lastSession ? athlete ? endedAthleteBottom : endedMemberBottom : wavesBottom} alt="" /></>}
@@ -427,7 +428,7 @@ function Confirmed({ profile, athlete, startedAt, heading, detail, period, now, 
       {detail && <p className="check-in-id__small">{detail}</p>}
       <hr />
       {/* One date line, only for a visit from another day, as the team chose (Figma 4152:1872 draws times only). */}
-      {lastSession && visitDay !== useMessages().dates.today && <p className="check-in-id__small">{visitDay}</p>}
+      {lastSession && visitDay !== today && <p className="check-in-id__small">{visitDay}</p>}
       {lastSession ? <div className="check-in-id__times"><div><p className="check-in-id__small">{t.entry}</p><p className="check-in-id__time">{dates.time(startedAt)}</p></div>
         <div><p className="check-in-id__small">{t.exit}</p><p className="check-in-id__time">{dates.time(lastSession.ended_at)}</p></div></div> : <>
         <p className="check-in-id__small">{t.entryRegistered}</p><p className="check-in-id__time">{dates.time(startedAt)}</p></>}
