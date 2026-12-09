@@ -139,6 +139,28 @@ class StatisticsTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function test_injection_text_in_every_filter_is_a_validation_error(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05T12:00:00-04:00'));
+        $this->visit(CarbonImmutable::parse('2026-12-01T09:00:00-04:00'), 60);
+        $this->actingAs(StaffAccount::factory()->create(), 'staff');
+        $clean = ['period' => 'custom', 'start_date' => '2026-12-01', 'end_date' => '2026-12-02'];
+        $payloads = ["2026-12-01'; DROP TABLE facility_sessions; --", '<script>alert(1)</script>'];
+        foreach (['period' => 'in', 'date' => 'date_format', 'start_date' => 'date_format', 'end_date' => 'date_format'] as $field => $rule) {
+            foreach ($payloads as $payload) {
+                $response = $this->fromThePwa()->getJson('/api/staff/statistics?'.http_build_query([...$clean, $field => $payload]));
+
+                $response->assertUnprocessable()->assertJsonPath('error.code', 'validation_failed')
+                    ->assertJsonPath("error.details.$field.0", $rule);
+                $this->assertStringNotContainsString('script', $response->getContent());
+            }
+        }
+        // The table is still there and a clean request still counts the visit.
+        $this->assertDatabaseCount('facility_sessions', 1);
+        $this->fromThePwa()->getJson('/api/staff/statistics?'.http_build_query($clean))
+            ->assertOk()->assertJsonPath('visits', 1);
+    }
+
     public function test_extended_periods_use_real_boundaries_and_count_visits(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-05T12:00:00-04:00'));
