@@ -51,9 +51,9 @@ describe('design tokens', () => {
     })
   })
 
-  it('uses the User palette for fields without changing shared input borders', () => {
+  it('uses the User palette for fields with the same 3:1 border as the dashboard', () => {
     expect(token('user-field-background')).toBe('#fffdf8')
-    expect(token('user-border-input')).toBe('#d9dccb')
+    expect(token('user-border-input')).toBe('#8a8e7c')
     expect(token('border-input')).toBe('#8a8e7c')
   })
 

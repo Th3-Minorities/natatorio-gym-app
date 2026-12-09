@@ -103,3 +103,20 @@ test.describe('Check In Figma frames at 390x844', () => {
     })
   }
 })
+
+test('the Check In bench fits its panel at 320 CSS pixels', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.clock.setFixedTime(NOW)
+  await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
+    const endpoint = new URL(route.request().url()).pathname
+    if (endpoint.endsWith('/csrf-cookie')) return route.fulfill({ status: 204, headers: { 'set-cookie': 'XSRF-TOKEN=test; Path=/' } })
+    if (endpoint.endsWith('/me')) return route.fulfill({ json: people.member })
+    return route.fulfill({ json: { session: null, athletes_period: null, account_type: 'member', member_group: 'student', sport: null } })
+  })
+  await page.goto('http://127.0.0.1:5173/check-in')
+  await expect(page.getByText('¿Listo para entrenar?')).toBeVisible()
+  const panel = await page.locator('.check-in-panel').boundingBox()
+  const bench = await page.locator('.check-in-panel__art img').boundingBox()
+  expect(bench!.x + bench!.width).toBeLessThanOrEqual(panel!.x + panel!.width)
+  expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(320)
+})
