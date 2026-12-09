@@ -179,9 +179,9 @@ Before you start you need:
    bash install.sh app gimnasiopesas.uprm.edu
    ```
 
-   It clones the repository to `~/app` and writes the secrets to `~/app/.env` and `~/app/backend/.env`. The script never prints them. Both files are readable only by their owner, and `~/app/backend/.env` belongs to the container's web user, so editing it needs `sudo`. It also writes `~/deploy/prod.yml`, the production settings kept outside the code folder. Then it builds the images, runs the migrations, starts the app on `127.0.0.1:8080` and starts the HTTPS front (Caddy) from `~/edge`. Backups go to `~/backups`, outside the code folder, so a reinstall or an update never deletes them.
+   It clones the repository to `~/app` and writes the secrets to `~/app/.env` and `~/app/backend/.env`. The script never prints them. Both files are readable only by their owner, and `~/app/backend/.env` belongs to the container's web user, so editing it needs `sudo`. It also writes `~/deploy/prod.yml`, the production settings kept outside the code folder. Then it builds the images, runs the migrations, starts the app on `127.0.0.1:8080` and starts the HTTPS front (Caddy) from `~/edge`. Backups go to `~/backups`, outside the code folder, so a reinstall or an update never deletes them. The VM runs with SELinux disabled, so the script sets no SELinux labels.
 
-3. Create the first Administrator with the command the script prints at the end. It shows the password once.
+3. Create the first Administrator with the command the script prints at the end. It shows the password once. To do it in step 2 instead, set `ADMIN_NAME` and `ADMIN_EMAIL` before the command (`ADMIN_NAME="Full name" ADMIN_EMAIL=name@upr.edu bash install.sh app ...`): the script creates the Administrator and prints the password once on your terminal. If an active Administrator already exists, it says so and goes on.
 
 4. Fill in the store values: with `sudo`, edit `~/app/backend/.env` and set `WOOCOMMERCE_URL`, `WOOCOMMERCE_CONSUMER_KEY` and `WOOCOMMERCE_CONSUMER_SECRET`. Then apply them:
 

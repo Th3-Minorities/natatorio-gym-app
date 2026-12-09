@@ -15,6 +15,7 @@
 #   NO_EDGE      Set to any value to skip the HTTPS front.
 #   REF          What update moves to, default origin/main. Use a commit to go back.
 #   MAIL_MAILER  Mailer written to a new .env, default log (smtp once CTI authorizes the VM).
+#   ADMIN_NAME, ADMIN_EMAIL  Set both and app creates the first Administrator at the end. The password is shown once, on the terminal.
 set -Eeuo pipefail
 trap 'echo "install.sh: FAILED at line $LINENO" >&2' ERR
 
@@ -188,11 +189,24 @@ EOF
         echo "HTTPS front is up: https://$domain"
     fi
 
-    cat <<EOF
+    if [ -n "${ADMIN_NAME:-}" ] && [ -n "${ADMIN_EMAIL:-}" ]; then
+        local out
+        # The password goes to the terminal only, never to a file. A second run finds the Administrator and goes on.
+        if out=$(dc exec -T app php artisan staff:create-admin --name "$ADMIN_NAME" --email "$ADMIN_EMAIL" </dev/null 2>&1); then
+            printf '%s\n' "$out"
+        elif grep -qF 'An active Administrator already exists.' <<<"$out"; then
+            printf '%s\n' "$out"
+        else
+            printf '%s\n' "$out" >&2
+            die "could not create the first Administrator"
+        fi
+    else
+        cat <<EOF
 
 Last step, once: create the first Administrator. The password is shown one time only.
   cd $dir && docker compose -f docker-compose.yml -f $DEPLOY_DIR/prod.yml exec app php artisan staff:create-admin --name "Full name" --email "name@upr.edu"
 EOF
+    fi
 }
 
 update() {
