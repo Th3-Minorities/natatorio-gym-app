@@ -1,0 +1,114 @@
+=== GET /api/staff/people search
+
+[03:23:30] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+
+[03:23:30] [WARNING] GET parameter 'search' does not seem to be injectable
+=== GET /api/staff/sessions search
+
+[03:23:41] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+
+[03:23:41] [WARNING] GET parameter 'search' does not seem to be injectable
+=== GET /api/staff/roster search,status
+
+[03:23:58] [WARNING] GET parameter 'status' does not seem to be injectable
+
+[03:24:16] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+
+[03:24:16] [WARNING] GET parameter 'search' does not seem to be injectable
+
+[03:24:16] [WARNING] HTTP error codes detected during run:
+=== POST /api/staff/check-in user_id
+
+[03:24:16] [WARNING] the web server responded with an HTTP error code (400) which could interfere with the results of the tests
+
+[03:24:17] [WARNING] (custom) POST parameter 'JSON user_id' does not seem to be injectable
+
+[03:24:18] [CRITICAL] not authorized, try to provide right HTTP authentication type and valid credentials (401). If this is intended, try to rerun by providing a valid value for option '--ignore-code'
+
+[03:24:18] [WARNING] Cookie parameter 'natatorio-gym-session' does not seem to be injectable
+
+[03:24:18] [WARNING] HTTP error codes detected during run:
+=== POST /api/staff/sign-in email,password
+
+[03:24:19] [WARNING] the web server responded with an HTTP error code (400) which could interfere with the results of the tests
+
+[03:24:20] [WARNING] (custom) POST parameter 'JSON email' does not seem to be injectable
+
+[03:24:21] [WARNING] (custom) POST parameter 'JSON password' does not seem to be injectable
+
+[03:24:22] [WARNING] Cookie parameter 'natatorio-gym-session' does not seem to be injectable
+
+[03:24:25] [WARNING] parameter 'Referer' does not seem to be injectable
+
+[03:24:26] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+
+[03:24:26] [WARNING] HTTP error codes detected during run:
+
+[03:24:26] [WARNING] parameter 'User-Agent' does not seem to be injectable
+=== POST /api/user/sign-in email,password
+
+[03:24:26] [WARNING] the web server responded with an HTTP error code (400) which could interfere with the results of the tests
+
+[03:24:28] [WARNING] (custom) POST parameter 'JSON email' does not seem to be injectable
+
+[03:24:28] [WARNING] (custom) POST parameter 'JSON password' does not seem to be injectable
+
+[03:24:29] [WARNING] Cookie parameter 'natatorio-gym-session' does not seem to be injectable
+
+[03:24:36] [WARNING] parameter 'Referer' does not seem to be injectable
+
+[03:24:37] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+
+[03:24:37] [WARNING] HTTP error codes detected during run:
+
+[03:24:37] [WARNING] parameter 'User-Agent' does not seem to be injectable
+=== POST /api/staff/password/validate email,token
+
+[03:24:37] [WARNING] the web server responded with an HTTP error code (400) which could interfere with the results of the tests
+
+[03:24:39] [WARNING] (custom) POST parameter 'JSON email' does not seem to be injectable
+
+[03:24:39] [WARNING] Cookie parameter 'natatorio-gym-session' does not seem to be injectable
+
+[03:24:41] [WARNING] parameter 'Referer' does not seem to be injectable
+
+[03:24:42] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+
+[03:24:42] [WARNING] HTTP error codes detected during run:
+
+[03:24:42] [WARNING] parameter 'User-Agent' does not seem to be injectable
+=== POST /api/user/registration/athlete/validate token
+
+[03:24:43] [WARNING] the web server responded with an HTTP error code (400) which could interfere with the results of the tests
+
+[03:24:44] [WARNING] Cookie parameter 'natatorio-gym-session' does not seem to be injectable
+
+[03:24:47] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+
+[03:24:47] [WARNING] HTTP error codes detected during run:
+
+[03:24:47] [WARNING] parameter 'Referer' does not seem to be injectable
+
+[03:24:47] [WARNING] parameter 'User-Agent' does not seem to be injectable
+=== POST /api/staff/password/validate token
+
+[04:03:28] [WARNING] the web server responded with an HTTP error code (422) which could interfere with the results of the tests
+
+[04:13:11] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+
+[04:13:11] [WARNING] (custom) POST parameter 'JSON token' does not seem to be injectable
+
+[04:13:11] [WARNING] HTTP error codes detected during run:
+
+422 (Unprocessable Entity) - 268 times
+=== POST /api/user/registration/athlete/validate token
+
+[04:13:14] [WARNING] the web server responded with an HTTP error code (422) which could interfere with the results of the tests
+
+[04:23:01] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+
+[04:23:01] [WARNING] (custom) POST parameter 'JSON token' does not seem to be injectable
+
+[04:23:01] [WARNING] HTTP error codes detected during run:
+
+422 (Unprocessable Entity) - 270 times

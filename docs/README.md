@@ -51,6 +51,7 @@ All documents are in the `docs` folder.
 | Each test case for objectives 1 to 3 and its result | [Test plan](testing/test-plan.md) |
 | The saved test results and screenshots | [Test evidence](testing/evidence/summary.md) |
 | The manual accessibility checks of each screen | [Accessibility checklist](accessibility-checklist.md) |
+| The security scans, attacks and package audits, and what they found | [Security testing](testing/security.md) |
 
 ### How each part of the app works
 

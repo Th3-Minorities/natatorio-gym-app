@@ -1,0 +1,51 @@
+no session GET /api/staff/me | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/staff/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/staff/sessions | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/staff/sessions/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/staff/people?search=a | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/staff/people/1/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/staff/roster | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/staff/accounts | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/staff/terms | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/staff/backups | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/staff/roster/download?format=pdf | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/user/me | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/user/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/user/check-in | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/user/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/me | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/sessions | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/sessions/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/people?search=a | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/people/1/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/roster | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/accounts | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/terms | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/backups | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/roster/download?format=pdf | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff session GET /api/user/me | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff session GET /api/user/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff session GET /api/user/check-in | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff session GET /api/user/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/accounts | 403 | 403 {"error":{"code":"forbidden"}}
+Staff role GET /api/staff/terms | 403 | 403 {"error":{"code":"forbidden"}}
+Staff role GET /api/staff/backups | 403 | 403 {"error":{"code":"forbidden"}}
+Staff role GET /api/staff/roster/download?format=pdf | 403 | 403 {"error":{"code":"forbidden"}}
+Staff role PATCH /api/staff/accounts/1/role | 403 | 403 {"error":{"code":"forbidden"}}
+Staff role POST /api/staff/backups/x/restore | 403 | 403 {"error":{"code":"forbidden"}}
+Admin GET /api/staff/accounts | 200 | 200 {"accounts":[{"id":1,"name":"Administradora de prueba","email":"admin@example.co
+Admin GET /api/staff/terms | 200 | 200 {"terms":[{"id":2,"name":"Pr\u00f3ximo t\u00e9rmino","starts_on":"2027-01-09","e
+Admin GET /api/staff/backups | 200 | 200 {"running":false,"running_kind":null,"running_name":null,"backups":[],"kept":2,"
+Admin GET /api/staff/roster/download?format=pdf | 200 | 200 %PDF-1.71 0 obj<< /Type /Catalog/Outlines 2 0 R/Pages 3 0 R >>endobj2 0 ob
+Admin POST without CSRF token /api/staff/sign-out | 419 | 419 {"error":{"code":"session_expired"}}
+Admin cookie sent from another site GET /api/staff/me | 401 | 401 {"error":{"code":"unauthenticated"}}
+Session id at sign-in | changed | changed
+Pre-sign-in session cookie after sign-in GET /api/staff/me | 401 | 401 {"error":{"code":"unauthenticated"}}
+Admin sign-out | 204 | 204 
+Signed-out staff cookie reused GET /api/staff/me | 401 | 401 {"error":{"code":"unauthenticated"}}
+User cookie after the same account signs in on a second device GET /api/user/me | 401 | 401 {"error":{"code":"user_session_replaced"}}
+User sign-out | 204 | 204 
+Signed-out user cookie reused GET /api/user/me | 401 | 401 {"error":{"code":"user_session_replaced"}}
+cookie XSRF-TOKEN httponly=no secure=FALSE
+cookie natatorio-gym-session httponly=yes secure=FALSE
