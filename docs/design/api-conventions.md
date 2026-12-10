@@ -324,12 +324,14 @@ One list, entered by hand (E-116). An athlete is `{"id", "name", "sport", "stude
 |---|---|---|---|
 | `POST /api/staff/roster/search` | Staff and Administrators | `status` (`active`, `withdrawn` or `all`, `active` by default), `search`, both optional and in the JSON body | `200` with `athletes` by name, `active_count` and `total_count` (every athlete, whatever the filter; for Staff only the active ones). Staff always get the active athletes, whatever `status` says. `search` matches part of the name, in any case, or part of the student number |
 | `POST /api/staff/roster` | Administrators | `name`, `sport`, `student_number`, `institutional_email` | `201` with the new `athlete` |
+| `POST /api/staff/roster/paste/review` | Administrators | `sport`, `rows` (the pasted text) | `200` with `rows` and `counts`. It saves nothing. See Roster paste |
+| `POST /api/staff/roster/paste` | Administrators | `sport`, `rows` and the `counts` the review returned | `201` with `saved` (the new athletes), `rows` and `counts`. See Roster paste |
 | `PATCH /api/staff/roster/{id}` | Administrators | the same four fields | `200` with the `athlete`. A new `institutional_email` cancels the athlete's unused registration and "Soy atleta" links, which went to the old address |
 | `POST /api/staff/roster/{id}/withdraw` | Administrators | | `200` with the `athlete`. It revokes the athlete's active authorizations in terms that have not ended, with the reason `removed from roster`. An open visit stays open until it closes |
 | `POST /api/staff/roster/{id}/reinstate` | Administrators | `reason`, 10 to 1000 characters | `200` with the `athlete`. Only the authorizations the withdrawal revoked become active again |
 | `GET /api/staff/roster/download` | Administrators | `format`: `docx` or `pdf` | `200` with the file. See below |
 
-The four fields: `name` up to 255 characters, `sport` up to 50, `student_number` exactly 9 digits (E-160) and `institutional_email` a valid email up to 255 characters, saved in lower case. Any domain is accepted (the team's answer on #21).
+The four fields: `name` up to 255 characters, `sport` up to 50, `student_number` exactly 9 digits (E-160) and `institutional_email` a valid email up to 255 characters, saved in lower case. The email must end in `@` plus the `INSTITUTIONAL_EMAIL_DOMAIN` setting (`upr.edu` by default), and no two athletes share an email, withdrawn ones included (decided by the team, 2026-12-10). A break gives `institutional_email: ["ends_with"]` or `institutional_email: ["unique"]`.
 
 | Status | Code | When |
 |---|---|---|
@@ -339,6 +341,44 @@ The four fields: `name` up to 255 characters, `sport` up to 50, `student_number`
 | 409 | `roster_reinstate_active_authorization` | The person already has another active authorization in the same term. `details.term` is `{"name"}` |
 
 The audit log gets `roster.add`, `roster.update`, `roster.withdraw` and `roster.reinstate`. The reinstate entry keeps the reason. The withdraw and reinstate entries list the authorizations they revoke or restore as `{id: status}`, before and after.
+
+### Roster paste
+
+An Administrator pastes one sport's list (E-196). Each line with text is a row. A line with a tab is split by tabs (a table copied from Word), any other line by commas. Cells can come in any order:
+
+- A cell with `@` is the email, saved in lower case.
+- A cell of exactly 9 digits after removing spaces and dashes is the student number.
+- A cell of digits of any other length is never part of the name. It is dropped, and when the row has no 9-digit cell the row gets `student_number_digits`.
+- The other cells make the name, joined by spaces.
+
+Each row is `{"line", "name", "student_number", "institutional_email", "result", "errors"}`. `result` is one of:
+
+- `new`: the row passes the field rules and is not on the roster. Only these rows are saved.
+- `on_roster`: an athlete has the number, or has the email under another number. The row adds `athlete`: `{"name", "sport", "status"}`.
+- `repeated`: an earlier row has the same number or email. The row adds `same_as`, that row's line.
+- `error`: `errors` lists the codes below, at most one per field.
+
+`counts` is `{"new", "on_roster", "repeated", "error"}`.
+
+| Row code | When |
+|---|---|
+| `columns` | Two student numbers or two emails in one row. The row gets no other code |
+| `name_missing` | No name cell |
+| `name_invalid` | The name is longer than 255 characters |
+| `student_number_missing` | No cell of digits |
+| `student_number_digits` | A cell of digits that is not 9 long, and no 9-digit cell |
+| `email_missing` | No cell with `@` |
+| `email_not_institutional` | The email does not end in `@` plus the institutional domain |
+| `email_invalid` | The email is not valid, or is longer than 255 characters |
+
+The save reads `rows` again inside a lock on the roster table and counts them again. If the counts differ from the `counts` sent, it saves nothing. Otherwise it saves only the `new` rows, with the request's `sport`, and writes one `roster.add` audit entry per saved athlete. Rows on the roster are never changed.
+
+| Status | Code | When |
+|---|---|---|
+| 422 | `validation_failed` | `sport` breaks its rule, `rows` is missing or longer than 100,000 characters, or the save's `counts` lacks one of the four keys |
+| 422 | `roster_paste_too_many_rows` | More than 500 rows. `details.max` is `500` |
+| 422 | `roster_paste_nothing_new` | The save has no `new` row |
+| 409 | `roster_paste_changed` | The counts at save time differ from the `counts` sent, or another save took one of the student numbers at the same moment |
 
 ### Roster download
 

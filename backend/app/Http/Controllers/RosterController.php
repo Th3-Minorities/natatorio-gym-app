@@ -8,6 +8,7 @@ use App\Models\EmailLink;
 use App\Models\RosterRecord;
 use App\Services\AuditLog;
 use App\Services\FacilitySessions;
+use App\Support\RosterFields;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -15,7 +16,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The athlete roster: one list, entered by hand (REQ-F-49, REQ-F-51, E-116). Administrators add and edit on
@@ -95,7 +98,7 @@ class RosterController extends Controller
 
     public function update(Request $request, RosterRecord $athlete, AuditLog $log): JsonResponse
     {
-        $input = $this->validated($request);
+        $input = $this->validated($request, $athlete);
 
         $athlete = $this->saving($input, function () use ($input, $athlete, $log) {
             $before = $this->values($athlete);
@@ -210,19 +213,33 @@ class RosterController extends Controller
         }
     }
 
-    /** @return array{name: string, sport: string, student_number: string, institutional_email: string} */
-    private function validated(Request $request): array
+    /**
+     * The rules are the paste's too (RosterFields). An email another record has, in any case, is refused here and by
+     * the paste review, so one email never belongs to two athletes.
+     *
+     * @return array{name: string, sport: string, student_number: string, institutional_email: string}
+     */
+    private function validated(Request $request, ?RosterRecord $athlete = null): array
     {
-        $input = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'sport' => ['required', 'string', 'max:50'],
-            // E-160: exactly 9 digits, whatever the first ones are.
-            'student_number' => ['required', 'string', 'digits:9'],
-            'institutional_email' => ['required', 'string', 'email', 'max:255'],
-        ]);
-        $input['institutional_email'] = mb_strtolower($input['institutional_email']);
+        $email = $request->input('institutional_email');
+        if (is_string($email)) {
+            $request->merge(['institutional_email' => mb_strtolower($email)]);
+        }
+        $validator = Validator::make($request->all(), RosterFields::rules());
+        $validator->after(function ($validator) use ($athlete) {
+            // The unique index ignores case, so this check does too.
+            if (! $validator->errors()->has('institutional_email') && $this->emailTaken((string) $validator->getData()['institutional_email'], $athlete)) {
+                $validator->addFailure('institutional_email', 'unique');
+            }
+        });
 
-        return $input;
+        return $validator->validate();
+    }
+
+    private function emailTaken(string $email, ?RosterRecord $athlete): bool
+    {
+        return RosterRecord::query()->whereRaw('lower(institutional_email) = ?', [mb_strtolower($email)])
+            ->when($athlete, fn (Builder $query) => $query->whereKeyNot($athlete->id))->exists();
     }
 
     /** Name in any case, or part of the student number. % and _ are searched as plain text. */
@@ -234,7 +251,8 @@ class RosterController extends Controller
 
     /**
      * Refuses a student number another athlete has, withdrawn athletes included (one roster, D16), naming
-     * that athlete (A-05 "Número repetido"). Two saves at the same moment: the unique index stops the second.
+     * that athlete (A-05 "Número repetido"). Two saves at the same moment: the unique indexes on the number and
+     * on the lower-case email stop the second, and it gets the same answer as a save made a moment later.
      */
     private function saving(array $input, callable $save, ?RosterRecord $athlete = null): RosterRecord
     {
@@ -248,7 +266,16 @@ class RosterController extends Controller
         try {
             return DB::transaction($save);
         } catch (UniqueConstraintViolationException) {
-            throw ($other = $taken()) ? $this->numberTaken($other) : new ApiException('roster_student_number_taken', 422);
+            if ($other = $taken()) {
+                throw $this->numberTaken($other);
+            }
+            if ($this->emailTaken($input['institutional_email'], $athlete)) {
+                $failed = Validator::make([], []);
+                $failed->addFailure('institutional_email', 'unique');
+                throw new ValidationException($failed);
+            }
+
+            throw new ApiException('roster_student_number_taken', 422);
         }
     }
 
