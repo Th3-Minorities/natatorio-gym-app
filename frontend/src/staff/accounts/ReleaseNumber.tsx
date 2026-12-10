@@ -7,7 +7,7 @@ import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
 import { SavedCard } from '../SavedCard'
-import { STAFF_ACCOUNTS_PATH } from '../staffPath'
+import { releaseNumberFromHistory, STAFF_ACCOUNTS_PATH } from '../staffPath'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
 import type { ShellProps } from '../team/StaffTeam'
@@ -46,9 +46,10 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
   const dates = useDateFormat()
   useDocumentTitle(t.title)
   const online = useConnection()
-  // "Liberar número" on A-08 arrives with the number in the address: it fills the box and the search runs once.
-  const [fromAddress] = useState(() => new URLSearchParams(window.location.search).get('numero')?.trim().slice(0, 20) ?? '')
-  const [text, setText] = useState(fromAddress)
+  // "Liberar número" on A-08 arrives with the number in the history entry, never in the address: it fills the box and
+  // the search runs once.
+  const [fromAccounts] = useState(releaseNumberFromHistory)
+  const [text, setText] = useState(fromAccounts)
   const [view, setView] = useState<View>({ kind: 'start' })
   const [releasing, setReleasing] = useState(false)
   // "Número liberado." above the empty field after a release, until a new number is typed (team, 2026-12-09).
@@ -75,7 +76,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
     }
     setView({ kind: 'searching' })
     try {
-      const { claim } = await apiRequest<{ claim: Claim }>(`/staff/claims?${new URLSearchParams({ number })}`)
+      const { claim } = await apiRequest<{ claim: Claim }>('/staff/claims/lookup', { method: 'POST', body: { number } })
       setView({ kind: 'claimed', claim })
     } catch (error) {
       session.reportError(error)
@@ -92,13 +93,15 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
     void run(text.trim())
   }
 
-  const searchFromAddress = useEffectEvent(() => void run(fromAddress))
+  const searchFromAccounts = useEffectEvent(() => void run(fromAccounts))
   const prefilled = useRef(false)
   useEffect(() => {
-    if (prefilled.current || !fromAddress) return
+    if (prefilled.current || !fromAccounts) return
     prefilled.current = true
-    searchFromAddress()
-  }, [fromAddress])
+    // Used once: Back or a reload does not search a number again.
+    window.history.replaceState(null, '', window.location.href)
+    searchFromAccounts()
+  }, [fromAccounts])
 
   /** Starts over: an empty box, and the cursor in it. Also after a release, which has no screen of its own. */
   function startOver() {

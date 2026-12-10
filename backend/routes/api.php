@@ -110,7 +110,7 @@ Route::prefix('staff')->group(function () {
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
         Route::get('/users', [UserAccessController::class, 'index']);
         Route::post('/users/{user}/authorizations', [UserAccessController::class, 'grant'])->where('user', '[0-9]{1,18}');
-        Route::get('/claims', [UserAccessController::class, 'claim']);
+        Route::post('/claims/lookup', [UserAccessController::class, 'claim']);
         Route::delete('/authorizations/{authorization}', [UserAccessController::class, 'release'])->where('authorization', '[0-9]{1,18}');
         Route::post('/authorizations/{authorization}/revoke', [UserAccessController::class, 'revoke'])->where('authorization', '[0-9]{1,18}');
         Route::delete('/users/{user}', [UserAccessController::class, 'destroy'])->where('user', '[0-9]{1,18}');

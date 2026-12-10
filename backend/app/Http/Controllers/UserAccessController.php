@@ -116,7 +116,10 @@ class UserAccessController extends Controller
         });
     }
 
-    /** A-09 (108:1782): who claimed an Authorization Number. Any length, letters allowed (E-128). */
+    /**
+     * A-09 (108:1782): who claimed an Authorization Number. Any length, letters allowed (E-128). A POST with the number
+     * in the body, so it never reaches the access logs or the browser history.
+     */
     public function claim(Request $request): JsonResponse
     {
         $input = $request->validate(['number' => ['required', 'string', 'max:20', 'alpha_num:ascii']]);

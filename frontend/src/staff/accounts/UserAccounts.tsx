@@ -9,7 +9,7 @@ import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
 import type { ShellProps } from '../team/StaffTeam'
 import { TermChip, TermStatus } from '../team/TermStatus'
-import { releasePath } from '../staffPath'
+import { releaseState, STAFF_RELEASE_PATH } from '../staffPath'
 import { DeleteDialog, GrantDialog, RevokeDialog } from './AccessDialogs'
 import '../team/staffTeam.css'
 import '../roster/roster.css'
@@ -268,12 +268,12 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
                           {releasable(row) && (
                             <a
                               className="button button--link"
-                              href={releasePath(row.number)}
+                              href={STAFF_RELEASE_PATH}
                               aria-label={`${t.release}, ${row.term}`}
                               onClick={(event) => {
                                 if (!shell.navigation) return
                                 event.preventDefault()
-                                shell.navigation.onNavigate(releasePath(row.number))
+                                shell.navigation.onNavigate(STAFF_RELEASE_PATH, { state: releaseState(row.number) })
                               }}
                             >
                               {t.release}

@@ -46,9 +46,19 @@ export const STAFF_SCHEDULE_PATH = '/staff/horarios'
 /** A-09, release a claimed Authorization Number (#27). Not a menu item: it opens from A-08. */
 export const STAFF_RELEASE_PATH = '/staff/cuentas/liberar'
 
-/** A-09 with the number already typed in: "Liberar número" on A-08 opens it, and the search runs once. */
-export function releasePath(number: string): string {
-  return `${STAFF_RELEASE_PATH}?${new URLSearchParams({ numero: number })}`
+/**
+ * The number "Liberar número" on A-08 hands to A-09, kept in the history entry and not in the address: an address
+ * reaches the access logs and the browser history. A-09 reads it once and searches.
+ */
+export function releaseState(number: string): { releaseNumber: string } {
+  return { releaseNumber: number }
+}
+
+/** The number A-09 was opened with, or an empty string. */
+export function releaseNumberFromHistory(): string {
+  const state: unknown = window.history.state
+  const number = typeof state === 'object' && state !== null && 'releaseNumber' in state ? state.releaseNumber : null
+  return typeof number === 'string' ? number.trim().slice(0, 20) : ''
 }
 
 /** S-05, the read-only athlete roster for Staff and Administrators (#26). */
@@ -69,7 +79,7 @@ export function isStaffPath(pathname: string): boolean {
 }
 
 /** Changes the page. replace swaps the current history entry, so Back does not reopen an email link. */
-export type Navigate = (path: string, options?: { replace?: boolean }) => void
+export type Navigate = (path: string, options?: { replace?: boolean; state?: unknown }) => void
 
 /** The address bar's path, and a way to change it without reloading. The browser's back button works too. */
 export function useStaffPath(): [string, Navigate] {
@@ -83,8 +93,8 @@ export function useStaffPath(): [string, Navigate] {
 
   const navigate = useCallback<Navigate>((next, options) => {
     const current = window.location.pathname + window.location.search
-    if (options?.replace) window.history.replaceState(null, '', next)
-    else if (next !== current) window.history.pushState(null, '', next)
+    if (options?.replace) window.history.replaceState(options.state ?? null, '', next)
+    else if (next !== current) window.history.pushState(options?.state ?? null, '', next)
     setPath(new URL(next, window.location.origin).pathname)
   }, [])
 

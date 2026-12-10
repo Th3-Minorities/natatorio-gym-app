@@ -374,7 +374,7 @@ class UserAccessTest extends TestCase
         $authorization = $this->paid();
         $authorization->forceFill(['created_at' => '2026-11-04 10:42:00'])->save();
 
-        $this->asAdmin('GET', '/api/staff/claims?number=ax7k2p')->assertOk()
+        $this->asAdmin('POST', '/api/staff/claims/lookup', ['number' => 'ax7k2p'])->assertOk()
             ->assertJsonPath('claim.id', $authorization->id)
             ->assertJsonPath('claim.number', 'AX7K2P')
             ->assertJsonPath('claim.term', 'Agosto - diciembre 2026')
@@ -386,13 +386,20 @@ class UserAccessTest extends TestCase
             ->assertJsonPath('accounts.0.authorizations.0.number', 'AX7K2P');
     }
 
+    public function test_the_number_in_the_address_is_not_a_lookup(): void
+    {
+        $this->paid();
+
+        $this->asAdmin('GET', '/api/staff/claims?number=AX7K2P')->assertNotFound();
+    }
+
     public function test_an_unclaimed_unknown_or_non_paid_number_has_nothing_to_release(): void
     {
         ImportedMembership::factory()->create(['authorization_number' => 'Q8N4R2']);
         $manual = Authorization::factory()->manual()->create(['user_id' => $this->user->id, 'academic_term_id' => $this->term->id]);
 
         foreach (['Q8N4R2', 'ZZZZZZ'] as $number) {
-            $this->asAdmin('GET', "/api/staff/claims?number={$number}")->assertNotFound()->assertJsonPath('error.code', 'number_not_claimed');
+            $this->asAdmin('POST', '/api/staff/claims/lookup', ['number' => $number])->assertNotFound()->assertJsonPath('error.code', 'number_not_claimed');
         }
         $this->asAdmin('DELETE', "/api/staff/authorizations/{$manual->id}")->assertNotFound();
         $this->asAdmin('DELETE', '/api/staff/authorizations/999999')->assertNotFound();
@@ -403,10 +410,11 @@ class UserAccessTest extends TestCase
     public function test_the_number_must_be_short_letters_and_digits(): void
     {
         foreach (['', str_repeat('A', 21), 'AX7-2P', "' OR '1'='1", '<script>alert(1)</script>', 'AX%'] as $number) {
-            $this->asAdmin('GET', '/api/staff/claims?'.http_build_query(['number' => $number]))
+            $this->asAdmin('POST', '/api/staff/claims/lookup', ['number' => $number])
                 ->assertStatus(422)->assertJsonPath('error.code', 'validation_failed')->assertDontSee('<script>', escape: false);
         }
-        $this->asAdmin('GET', '/api/staff/claims?number[]=AX7K2P')->assertStatus(422);
+        $this->asAdmin('POST', '/api/staff/claims/lookup', ['number' => ['AX7K2P']])->assertStatus(422);
+        $this->asAdmin('POST', '/api/staff/claims/lookup')->assertStatus(422);
         $this->assertTrue(Schema::hasTable('imported_memberships'));
     }
 
@@ -431,7 +439,7 @@ class UserAccessTest extends TestCase
         $this->assertSame(1, app(FacilitySessions::class)->occupancy(now()));
         $this->assertNull($session->fresh()->authorization_id);
         // The number is free again.
-        $this->asAdmin('GET', '/api/staff/claims?number=AX7K2P')->assertNotFound();
+        $this->asAdmin('POST', '/api/staff/claims/lookup', ['number' => 'AX7K2P'])->assertNotFound();
         $this->assertNotNull(ImportedMembership::query()->where('authorization_number', 'AX7K2P')->first());
         $entry = AuditLogEntry::query()->where('action', 'authorization.release')->sole();
         $this->assertSame($this->admin->id, $entry->staff_account_id);
@@ -461,7 +469,7 @@ class UserAccessTest extends TestCase
         $expired = $this->paid('B1C2D3', $this->past);
 
         foreach (['AX7K2P' => $revoked, 'B1C2D3' => $expired] as $number => $row) {
-            $this->asAdmin('GET', "/api/staff/claims?number={$number}")->assertOk()->assertJsonPath('claim.releasable', false);
+            $this->asAdmin('POST', '/api/staff/claims/lookup', ['number' => $number])->assertOk()->assertJsonPath('claim.releasable', false);
             $this->asAdmin('DELETE', "/api/staff/authorizations/{$row->id}")
                 ->assertConflict()->assertJsonPath('error.code', 'authorization_not_active');
             $this->assertNotNull($row->fresh());
@@ -487,7 +495,7 @@ class UserAccessTest extends TestCase
         $staff = StaffAccount::factory()->create();
         $routes = [
             ['POST', "/api/staff/users/{$this->user->id}/authorizations", ['academic_term_id' => $this->term->id, 'member_group' => 'student', 'reason' => self::GRANT_REASON]],
-            ['GET', '/api/staff/claims?number=AX7K2P', []],
+            ['POST', '/api/staff/claims/lookup', ['number' => 'AX7K2P']],
             ['DELETE', "/api/staff/authorizations/{$authorization->id}", []],
         ];
 

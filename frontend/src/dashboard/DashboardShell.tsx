@@ -34,7 +34,7 @@ type Item = Icon & { label: string; href?: string }
 /** Moves between dashboard screens without reloading. Items with an href are links; the rest are plain text. */
 export type DashboardNavigation = {
   currentPath: string
-  onNavigate: (path: string) => void
+  onNavigate: (path: string, options?: { state?: unknown }) => void
   /** S-01, the dashboard home (#26). */
   activeSessions: string
   /** S-03, find a person and the assisted Check In (#26). */

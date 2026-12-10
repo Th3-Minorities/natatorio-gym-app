@@ -18,6 +18,7 @@ Rules every backend route follows, so errors and routes look the same across fea
 - Requests and responses are JSON. The PWA sends `Accept: application/json`.
 - Dates and times in JSON are ISO 8601 in UTC, ending in `Z`, which is Laravel's default (`2026-10-27T01:00:00.000000Z`). The PWA converts them to Puerto Rico time before showing them, in the format of REQ-NF-38 (`5 nov 2026, 8:30 a. m.` in Spanish, `Nov 5, 2026, 8:30 AM` in English).
 - `/api` responses are never cached by the service worker (REQ-NF-26).
+- The Administrator's lookup of a claimed Authorization Number (A-09) is `POST /api/staff/claims/lookup` with `number` in the JSON body, like `POST /api/user/registration/lookup`, and not a `GET` with the number in the address: nginx logs full URLs and the browser keeps them in its history. Administrators only (`auth:staff`, `staff.active`, `role:admin`). A-08 hands the number to A-09 in the browser history entry, not in `/staff/cuentas/liberar`.
 
 ### Health check
 

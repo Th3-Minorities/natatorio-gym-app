@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
-import { releasePath, STAFF_ACCOUNTS_PATH, STAFF_RELEASE_PATH } from '../staffPath'
+import { releaseState, STAFF_ACCOUNTS_PATH, STAFF_RELEASE_PATH } from '../staffPath'
 import { apiError, callsTo, fakeApi, json, lorena } from '../team/fakeTeamApi'
 
 // A-08 "Cuentas" (Figma 107:1560, 107:1761, 107:1791, 107:1813, 107:1833, 107:1845, 107:1863, 107:1851, 107:1897,
@@ -258,18 +258,24 @@ describe('releasing a number (A-09)', () => {
     claimed_at: '2026-11-04T14:42:00Z',
     releasable: true,
   }
-  const claims = (number: string) => `/api/staff/claims?${new URLSearchParams({ number })}`
+  const lookup = 'POST /api/staff/claims/lookup'
 
   it('opens from Liberar número on the row with the number found, and releases it', async () => {
     const fetchMock = await find('Mariela', {
       [search('Mariela')]: () => json({ accounts: [{ ...mariela, authorizations: [{ ...current, number: 'AX7K2P' }, ended] }] }),
-      [claims('AX7K2P')]: () => json({ claim }),
+      [lookup]: () => json({ claim }),
       'DELETE /api/staff/authorizations/11': () => json(null, 204),
     })
-    fireEvent.click(await screen.findByRole('link', { name: `${t.release}, ${current.term}` }))
+    const link = await screen.findByRole('link', { name: `${t.release}, ${current.term}` })
+    expect(link).toHaveAttribute('href', STAFF_RELEASE_PATH)
+    fireEvent.click(link)
 
     expect(await screen.findByRole('heading', { level: 1, name: r.title })).toBeInTheDocument()
     expect(window.location.pathname).toBe(STAFF_RELEASE_PATH)
+    // The number is in neither the address nor the lookup's address: it travels in the body.
+    expect(window.location.search).toBe('')
+    expect(callsTo(fetchMock, '/api/staff/claims/lookup')).toEqual([['POST', { number: 'AX7K2P' }]])
+    expect(fetchMock.mock.calls.some(([path]) => String(path).includes('AX7K2P'))).toBe(false)
     expect(await screen.findByRole('heading', { name: r.claimedTitle })).toBeInTheDocument()
     expect(screen.getByLabelText(r.number)).toHaveValue('AX7K2P')
     expect(screen.getByText(r.account(claim.name))).toBeInTheDocument()
@@ -288,8 +294,8 @@ describe('releasing a number (A-09)', () => {
   })
 
   it('shows a revoked or expired claim with no release', async () => {
-    window.history.pushState(null, '', releasePath('AX7K2P'))
-    fakeApi({ '/api/staff/me': () => json(lorena), [claims('AX7K2P')]: () => json({ claim: { ...claim, releasable: false } }) })
+    window.history.pushState(releaseState('AX7K2P'), '', STAFF_RELEASE_PATH)
+    fakeApi({ '/api/staff/me': () => json(lorena), [lookup]: () => json({ claim: { ...claim, releasable: false } }) })
     render(<StaffApp />)
 
     expect(await screen.findByRole('heading', { name: r.claimedTitle })).toBeInTheDocument()
@@ -299,12 +305,14 @@ describe('releasing a number (A-09)', () => {
 
   it('says when a number is not claimed, and Buscar otro número starts over', async () => {
     window.history.pushState(null, '', STAFF_RELEASE_PATH)
-    fakeApi({ '/api/staff/me': () => json(lorena), [claims('Q8N4R2')]: () => apiError('number_not_claimed', 404) })
+    const fetchMock = fakeApi({ '/api/staff/me': () => json(lorena), [lookup]: () => apiError('number_not_claimed', 404) })
     render(<StaffApp />)
     fireEvent.change(await screen.findByLabelText(r.number), { target: { value: 'Q8N4R2' } })
     fireEvent.click(screen.getByRole('button', { name: r.find }))
 
     expect(await screen.findByRole('heading', { name: r.unclaimedTitle })).toBeInTheDocument()
+    expect(callsTo(fetchMock, '/api/staff/claims/lookup')).toEqual([['POST', { number: 'Q8N4R2' }]])
+    expect(window.location.search).toBe('')
     expect(screen.getByText(r.unclaimedLead)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: r.findAnother }))
     expect(screen.getByLabelText(r.number)).toHaveValue('')
@@ -313,8 +321,8 @@ describe('releasing a number (A-09)', () => {
 
   it('shows a name with markup as plain text', async () => {
     const name = '<img src=x onerror=alert(1)>'
-    window.history.pushState(null, '', releasePath('AX7K2P'))
-    fakeApi({ '/api/staff/me': () => json(lorena), [claims('AX7K2P')]: () => json({ claim: { ...claim, name } }) })
+    window.history.pushState(releaseState('AX7K2P'), '', STAFF_RELEASE_PATH)
+    fakeApi({ '/api/staff/me': () => json(lorena), [lookup]: () => json({ claim: { ...claim, name } }) })
     render(<StaffApp />)
 
     expect(await screen.findByText(r.account(name))).toBeInTheDocument()
