@@ -10,7 +10,10 @@ use App\Http\Controllers\BackupController;
 use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\CheckOutController;
 use App\Http\Controllers\EmergencyContactController;
+use App\Http\Controllers\FacilityInformationController;
+use App\Http\Controllers\GymSettingsController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\OccupancyController;
 use App\Http\Controllers\PaidRegistrationController;
 use App\Http\Controllers\PhotoUpdateController;
@@ -92,13 +95,24 @@ Route::prefix('staff')->group(function () {
         Route::post('/check-in', [StaffPeopleController::class, 'checkIn']);
         // C-02 in the dashboard menu (REQ-F-55, #199).
         Route::get('/schedule', [ScheduleController::class, 'show']);
+        // C-03 and C-04 from the dashboard menu (REQ-F-55, #200).
+        Route::get('/notices', [NoticeController::class, 'current']);
+        Route::get('/facility-information', [FacilityInformationController::class, 'show']);
     });
 
     // A-10 Schedules editor (REQ-F-55, #199): only Administrators change the schedule.
+    // A-11 notices editor and A-12 facility information, contact number and store link (REQ-F-55, E-66, #200).
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
         Route::post('/schedule', [ScheduleController::class, 'store']);
         Route::patch('/schedule/{slot}', [ScheduleController::class, 'update'])->whereNumber('slot');
         Route::delete('/schedule/{slot}', [ScheduleController::class, 'destroy'])->whereNumber('slot');
+        Route::get('/notices/manage', [NoticeController::class, 'index']);
+        Route::post('/notices', [NoticeController::class, 'store']);
+        Route::patch('/notices/{notice}', [NoticeController::class, 'update'])->whereNumber('notice');
+        Route::delete('/notices/{notice}', [NoticeController::class, 'destroy'])->whereNumber('notice');
+        Route::put('/facility-information/{topic}', [FacilityInformationController::class, 'update'])->where('topic', '[a-z]{1,30}');
+        Route::get('/gym-settings', [GymSettingsController::class, 'show']);
+        Route::put('/gym-settings', [GymSettingsController::class, 'update']);
     });
 
     // Staff accounts screen (A-15, REQ-F-88).
@@ -189,6 +203,9 @@ Route::prefix('user')->group(function () {
         Route::get('/occupancy', OccupancyController::class);
         // C-02 from Gimnasio; no gym authorization needed (REQ-F-55, #199).
         Route::get('/schedule', [ScheduleController::class, 'show']);
+        // C-03 and C-04 from Gimnasio; no gym authorization needed (REQ-F-55, #200).
+        Route::get('/notices', [NoticeController::class, 'current']);
+        Route::get('/facility-information', [FacilityInformationController::class, 'show']);
         Route::post('/sign-out', [UserSessionController::class, 'signOut']);
         Route::patch('/locale', [UserAccountController::class, 'locale']);
         Route::delete('/account', [UserAccountController::class, 'delete']);

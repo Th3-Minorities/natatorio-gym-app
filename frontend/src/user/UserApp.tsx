@@ -12,6 +12,7 @@ import { EmergencyContact } from './EmergencyContact'
 import { Gym } from './Gym'
 import { MyVisits } from './MyVisits'
 import { PhotoUpdate } from './PhotoUpdate'
+import { GymInformation, GymNotices } from './GymContent'
 import { Schedule } from './Schedule'
 import { UserAccess } from './UserAccess'
 import { Registration } from './Registration'
@@ -71,6 +72,8 @@ const USER_ROUTES: Record<string, Route> = {
   '/athlete-link': { render: (c) => <AthleteLink navigate={c.navigate} /> },
   '/check-in': { protected: true, render: (c) => <CheckIn profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} /> },
   '/gym': { protected: true, render: (c) => <Gym ended={c.ended} /> },
+  '/gym/information': { protected: true, render: (c) => <GymInformation ended={c.ended} /> },
+  '/gym/notices': { protected: true, render: (c) => <GymNotices ended={c.ended} /> },
   '/install': { render: () => <InstallHelp /> },
   '/privacy': register,
   '/recover-password': access('recover'),
