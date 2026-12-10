@@ -1,5 +1,28 @@
-Host CPU: 12th Gen Intel(R) Core(TM) i7-1260P, 12 cores, 16 logical processors
-Host RAM: 15.7 GB
-Host OS: Microsoft Windows 11 Home 10.0.26200
-Docker Desktop: 16 CPUs, 7.613 GiB memory (docker info, Server Version 28.3.3; no .wslconfig limits)
-php-fpm pm: dynamic, pm.max_children = 5 (app container, /usr/local/etc/php-fpm.d/www.conf; no override in zz-docker.conf)
+Host: Dell worker, Intel Core i5-8400 at 2.80 GHz, 6 cores, WSL 2 Ubuntu 24.04
+Docker Engine 29.10.1: 6 CPUs, 19.5 GiB (docker info; no .wslconfig limits)
+The CTI VM, for comparison: 4 vCPU, 7.7 GB RAM
+Shared machine: other worker stacks ran during these runs (load average 6 to 8 before and after), so p95 moves by about 0.5 s from run to run
+Date: 2026-12-10, branch php-fpm-static-pool
+
+Stack: docker-compose.yml plus the development override (packages in a volume). Server settings in backend/.env:
+APP_ENV=production, APP_DEBUG=false, LOG_LEVEL=warning. Before each run: migrate:fresh --seed and LoadTestSeeder, both run with
+APP_ENV=local because the load seeder refuses production. k6 grafana/k6 (latest) on the compose network, BASE_URL=http://proxy.
+php-fpm pm: static, pm.max_children = 8, pm.max_requests = 500 (docker/php/pool.conf); app mem_limit 1536m.
+
+Burst p95 of Check In by pool, after one discarded warm-up burst per setting, 5 runs each (seconds, sorted by run):
+  dynamic, max_children 4 (the old setting): 1.81  2.83  2.58  1.86  2.99   median 2.58   (results/burst-dynamic-4.txt is the median run)
+  static 6:                                  4.50  2.26  1.86  1.88  1.67   median 1.88
+  static 8 (chosen):                         2.16  1.49  2.81  1.74  1.83   median 1.83
+Chosen setting, the three runs kept in results/ (burst.txt, burst-2.txt, burst-3.txt): 1.39  1.89  1.58
+Single runs before the warm-up rule: static 12 gave 2.07 and 0.98; static 8 gave 1.29 and 0.93; static 6 gave 1.68 and 3.06.
+More workers than 8 did not help: the work is limited by the CPU.
+Earlier run on the laptop, with the dynamic pool: burst p95 8.61 s (see the git history of results/burst.txt).
+
+Memory of the app container, sampled every 0.2 s from /proc inside the container during every run above and the peak and
+stress runs (8 workers running; similar figures in all runs):
+  worker RSS at most 47.6 to 50.6 MB (it includes the shared PHP code), worker PSS (own share) 9.2 to 16.9 MB
+  sum of the 8 workers' RSS 362 to 367 MB (counts shared pages 8 times), sum of their PSS 58 to 66 MB
+  master process RSS 31.3 MB
+  cgroup memory.current of the container at most 59.8 to 65.8 MB (what mem_limit counts)
+  no growth over the 5-minute peak and stress runs
+mem_limit math: 8 workers x memory_limit 128M = 1024M worst case, plus 512M for the master, shared code and Imagick = 1536m.
