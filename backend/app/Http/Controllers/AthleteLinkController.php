@@ -29,7 +29,7 @@ class AthleteLinkController extends Controller
         $account = User::query()->whereNull('deleted_at')->find($link->user_id) ?? throw new ApiException('athlete_link_invalid', 422);
 
         // The page names the account that receives the access (N-05, 4816:15052).
-        return response()->json(['name' => $link->rosterRecord->name, 'account_email' => $lookup->mask($account->email)])
+        return response()->json(['account_email' => $lookup->mask($account->email)])
             ->header('Cache-Control', 'no-store');
     }
 
