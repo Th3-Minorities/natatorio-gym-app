@@ -1196,7 +1196,7 @@ export const en: Messages = {
     user_authorization_active: 'The account can be deleted when you no longer have an active authorization.',
     authorization_not_active: 'This conflicts with the current data. Refresh and try again.',
     term_ended: 'Manual access cannot be given.',
-    authorization_active: 'It can have only one active authorization per term. No other authorization was created.',
+    grant_authorization_active: 'It can have only one active authorization per term. No other authorization was created.',
     number_not_claimed: 'This number is not claimed.',
     // A-16 backups (#86).
     backup_running: 'A backup or a restore is already running. Wait for it to finish.',

@@ -41,7 +41,7 @@ export function GrantDialog({ account, onClose, onDone, onError }: DialogProps &
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState<ApiError | null>(null)
   // The server refused: the term ended meanwhile (107:1833) or the account already has access in it (107:1845).
-  const [refused, setRefused] = useState<{ code: 'term_ended' | 'authorization_active'; term: Term } | null>(null)
+  const [refused, setRefused] = useState<{ code: 'term_ended' | 'grant_authorization_active'; term: Term } | null>(null)
   const busy = useRef(false)
   const reasonRef = useRef<HTMLInputElement>(null)
   const refusedRef = useRef<HTMLHeadingElement>(null)
@@ -90,7 +90,7 @@ export function GrantDialog({ account, onClose, onDone, onError }: DialogProps &
       onDone(result.account)
     } catch (error) {
       onError(error)
-      if (error instanceof ApiError && (error.code === 'term_ended' || error.code === 'authorization_active')) {
+      if (error instanceof ApiError && (error.code === 'term_ended' || error.code === 'grant_authorization_active')) {
         setRefused({ code: error.code, term: chosen })
         requestAnimationFrame(() => refusedRef.current?.focus())
       } else {
