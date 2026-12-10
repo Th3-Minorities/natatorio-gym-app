@@ -208,6 +208,24 @@ class RenewalTest extends TestCase
         Storage::disk('local')->assertExists($this->user->currentAuthorization()->photo_path);
     }
 
+    public function test_renewing_deletes_both_photos_of_the_earlier_term(): void
+    {
+        $old = $this->expired();
+        Storage::disk('local')->put('photos/old.jpg', 'old JPEG');
+        Storage::disk('local')->put('photos/waiting.jpg', 'waiting JPEG');
+        $old->forceFill(['photo_path' => 'photos/old.jpg', 'new_photo_path' => 'photos/waiting.jpg', 'photo_pending_at' => now()])->save();
+        $this->membership();
+
+        $this->signedIn()->post('/api/user/renewal/complete', ['authorization_number' => 'AB12C3', 'photo' => $this->photo()], ['Accept' => 'application/json'])
+            ->assertCreated();
+
+        Storage::disk('local')->assertMissing('photos/old.jpg');
+        Storage::disk('local')->assertMissing('photos/waiting.jpg');
+        $this->assertNull($old->fresh()->photo_path);
+        $this->assertNull($old->fresh()->new_photo_path);
+        $this->assertSame(0, DB::table('pending_photo_deletions')->count());
+    }
+
     public function test_a_refused_renewal_keeps_the_photo_of_the_earlier_term(): void
     {
         $old = $this->expired();

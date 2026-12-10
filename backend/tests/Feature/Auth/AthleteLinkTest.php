@@ -12,6 +12,7 @@ use App\Services\RegistrationPhoto;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -145,12 +146,12 @@ class AthleteLinkTest extends TestCase
 
     // The link page
 
-    public function test_the_link_page_names_the_athlete_and_the_masked_account_that_receives_the_access(): void
+    public function test_the_link_page_returns_only_the_masked_account_that_receives_the_access(): void
     {
         $token = $this->requestLink();
 
         $this->fromThePwa()->postJson('/api/user/athlete-link/validate', ['token' => $token])->assertOk()
-            ->assertExactJson(['name' => 'Daniel Rivera', 'account_email' => 'd***l@gmail.com']);
+            ->assertExactJson(['account_email' => 'd***l@gmail.com']);
     }
 
     public function test_linking_deletes_the_photo_of_an_earlier_term(): void
@@ -166,6 +167,27 @@ class AthleteLinkTest extends TestCase
         Storage::disk('local')->assertMissing('photos/old.jpg');
         $this->assertNull($old->fresh()->photo_path);
         Storage::disk('local')->assertExists($this->user->currentAuthorization()->photo_path);
+    }
+
+    public function test_linking_deletes_both_photos_of_an_earlier_term(): void
+    {
+        $past = AcademicTerm::factory()->create(['starts_on' => today()->subMonths(6), 'ends_on' => today()->subMonths(2)]);
+        Storage::disk('local')->put('photos/old.jpg', 'old JPEG');
+        Storage::disk('local')->put('photos/waiting.jpg', 'waiting JPEG');
+        $old = Authorization::factory()->paid()->create([
+            'user_id' => $this->user->id, 'academic_term_id' => $past->id,
+            'photo_path' => 'photos/old.jpg', 'new_photo_path' => 'photos/waiting.jpg', 'photo_pending_at' => now(),
+        ]);
+        $token = $this->requestLink();
+
+        $this->signedIn()->post('/api/user/athlete-link/complete', ['token' => $token, 'photo' => $this->photo()], ['Accept' => 'application/json'])
+            ->assertCreated();
+
+        Storage::disk('local')->assertMissing('photos/old.jpg');
+        Storage::disk('local')->assertMissing('photos/waiting.jpg');
+        $this->assertNull($old->fresh()->photo_path);
+        $this->assertNull($old->fresh()->new_photo_path);
+        $this->assertSame(0, DB::table('pending_photo_deletions')->count());
     }
 
     public function test_the_photo_links_the_record_to_the_account_that_asked(): void
