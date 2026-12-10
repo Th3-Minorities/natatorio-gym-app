@@ -331,7 +331,7 @@ One list, entered by hand (E-116). An athlete is `{"id", "name", "sport", "stude
 | `POST /api/staff/roster/{id}/reinstate` | Administrators | `reason`, 10 to 1000 characters | `200` with the `athlete`. Only the authorizations the withdrawal revoked become active again |
 | `GET /api/staff/roster/download` | Administrators | `format`: `docx` or `pdf` | `200` with the file. See below |
 
-The four fields: `name` up to 255 characters, `sport` up to 50, `student_number` exactly 9 digits (E-160) and `institutional_email` a valid email up to 255 characters, saved in lower case. The email must end in `@` plus the `INSTITUTIONAL_EMAIL_DOMAIN` setting (`upr.edu` by default), and no two athletes share an email, withdrawn ones included (decided by the team, 2026-12-10). A break gives `institutional_email: ["ends_with"]` or `institutional_email: ["unique"]`.
+The four fields: `name` up to 255 characters, `sport` up to 50, `student_number` exactly 9 digits (E-160) and `institutional_email` a valid email up to 255 characters, saved in lower case. The email must end in `@` plus the `INSTITUTIONAL_EMAIL_DOMAIN` setting (`upr.edu` by default), and no two athletes share an email, withdrawn ones included (E-212). A break gives `institutional_email: ["ends_with"]` or `institutional_email: ["unique"]`.
 
 | Status | Code | When |
 |---|---|---|
