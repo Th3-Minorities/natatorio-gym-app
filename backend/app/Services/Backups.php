@@ -350,9 +350,10 @@ class Backups
      * password is not known: the account gets a random one, so the old password stops working and the person asks
      * for a new reset link. An account the copy already has deactivated, but on an earlier date than the last
      * deactivation, gets that later date without a new entry, so the retention period (E-200) counts from the last
-     * one. The last role an account was given after the copy is given again: an account promoted after the copy is
-     * promoted again, and one demoted is demoted again unless no other active Administrator would be left, so the
-     * restore never leaves the app without an active Administrator. An invitation accepted after the copy is closed: its old link stops working and the account gets a random
+     * one. An Administrator is not deactivated again when no other active Administrator would be left. The last role an
+     * account was given after the copy is given again: an account promoted after the copy is promoted again, and one
+     * demoted is demoted again unless no other active Administrator would be left, so the restore never leaves the app
+     * without an active Administrator. An invitation accepted after the copy is closed: its old link stops working and the account gets a random
      * password, so the person asks for a new one, as after a reset. Returns the emails of the accounts changed.
      *
      * @param  array{deactivated: array<int, string>, password_reset: list<int>, invite_accepted: list<int>, role: array<int, string>}  $changes
@@ -363,21 +364,9 @@ class Backups
         $log = app(AuditLog::class);
         $reason = "Restored from {$name}";
         $done = ['staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => [], 'staff_role_given' => []];
-        foreach ($changes['deactivated'] as $id => $at) {
-            $account = StaffAccount::query()->whereKey($id)->first();
-            if ($account === null) {
-                continue;
-            }
-            if ($account->deactivated_at === null) {
-                $before = $account->status();
-                $account->forceFill(['deactivated_at' => $at])->save();
-                $log->recordSystem('staff.deactivate', $account, ['status' => $before], ['status' => $account->status()], $reason);
-                $done['staff_deactivated'][] = $account->email;
-            } elseif ($account->deactivated_at->lt(Carbon::parse($at))) {
-                $account->forceFill(['deactivated_at' => $at])->save();
-            }
-        }
-        // Promotions first, so a demotion below sees the Administrators given after the copy.
+        // The order is promotions, deactivations, demotions. Promotions go first so the two guards below see the
+        // Administrators given after the copy; deactivations go before demotions so a demotion sees who is deactivated
+        // again. Each step checks the roles as they are by then, so none can take the last active Administrator.
         foreach ($changes['role'] as $id => $role) {
             $account = StaffAccount::query()->whereKey($id)->where('role', 'staff')->first();
             if ($role === 'admin' && $account !== null) {
@@ -386,10 +375,26 @@ class Backups
                 $done['staff_role_given'][] = $account->email;
             }
         }
+        foreach ($changes['deactivated'] as $id => $at) {
+            $account = StaffAccount::query()->whereKey($id)->first();
+            if ($account === null) {
+                continue;
+            }
+            if ($account->deactivated_at === null) {
+                if ($account->role === 'admin' && ! $this->otherActiveAdministrator($id)) {
+                    continue;
+                }
+                $before = $account->status();
+                $account->forceFill(['deactivated_at' => $at])->save();
+                $log->recordSystem('staff.deactivate', $account, ['status' => $before], ['status' => $account->status()], $reason);
+                $done['staff_deactivated'][] = $account->email;
+            } elseif ($account->deactivated_at->lt(Carbon::parse($at))) {
+                $account->forceFill(['deactivated_at' => $at])->save();
+            }
+        }
         foreach ($changes['role'] as $id => $role) {
             $account = StaffAccount::query()->whereKey($id)->where('role', 'admin')->first();
-            $others = StaffAccount::query()->where('role', 'admin')->whereNull('deactivated_at')->whereNotNull('password')->whereKeyNot($id)->exists();
-            if ($role === 'staff' && $account !== null && $others) {
+            if ($role === 'staff' && $account !== null && $this->otherActiveAdministrator($id)) {
                 $account->forceFill(['role' => 'staff'])->save();
                 $log->recordSystem('staff.role_change', $account, ['role' => 'admin'], ['role' => 'staff'], $reason);
                 $done['staff_role_removed'][] = $account->email;
@@ -414,6 +419,12 @@ class Backups
         }
 
         return $done;
+    }
+
+    /** Whether an Administrator other than this account is active and has a password. */
+    private function otherActiveAdministrator(int $id): bool
+    {
+        return StaffAccount::query()->where('role', 'admin')->whereNull('deactivated_at')->whereNotNull('password')->whereKeyNot($id)->exists();
     }
 
     /**

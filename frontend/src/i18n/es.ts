@@ -954,7 +954,7 @@ export const es = {
     passwordResetTitle: 'Cuentas que deben pedir una contraseña nueva',
     passwordResetText: 'Cambiaron o crearon su contraseña después de la copia. Deben pedir una nueva para entrar.',
     roleRemovedTitle: 'Cuentas que siguen como Staff',
-    roleRemovedText: 'Perdieron el rol de Administrador después de la copia, así que siguen como Staff. Un rol de Administrador dado después de la copia no vuelve: dalo otra vez si hace falta.',
+    roleRemovedText: 'Perdieron el rol de Administrador después de la copia, así que siguen como Staff.',
     emailColumn: 'Correo electrónico',
     backToBackups: 'Volver a respaldos',
     offlineTitle: 'Sin conexión',

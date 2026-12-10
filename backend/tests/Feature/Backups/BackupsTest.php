@@ -609,6 +609,30 @@ class BackupsTest extends TestCase
             ->assertJsonPath('last_restore.staff_role_given', [$other->email]);
     }
 
+    public function test_a_restore_does_not_deactivate_the_only_administrator_when_the_one_who_deactivated_it_is_not_in_the_copy(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $newAdmin = StaffAccount::factory()->admin()->create();
+        $changes = app(StaffAccountChanges::class);
+        $this->travelTo('2026-11-10 09:00:00');
+        // After the copy, B is invited as Administrator, accepts, and deactivates A. The copy has only A.
+        $changes->deactivate($newAdmin, $this->admin);
+        $this->travelTo('2026-11-18 10:15:00');
+        $this->whenRestoring = function () use ($newAdmin) {
+            DB::table('staff_accounts')->where('id', $this->admin->id)->update(['deactivated_at' => null]);
+            DB::table('audit_log_entries')->delete();
+            DB::table('staff_accounts')->where('id', $newAdmin->id)->delete();
+        };
+
+        $this->actingAs($newAdmin->fresh(), 'staff')->fromThePwa()
+            ->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
+
+        $this->assertSame('active', $this->admin->fresh()->status());
+        $this->assertGreaterThanOrEqual(1, StaffAccount::query()->where('role', 'admin')->whereNull('deactivated_at')->whereNotNull('password')->count(),
+            'Somebody must still be able to manage the app.');
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.staff_deactivated', []);
+    }
+
     public function test_a_restore_never_takes_the_role_from_the_last_active_administrator(): void
     {
         $name = $this->copy('2026-11-04-020000');
