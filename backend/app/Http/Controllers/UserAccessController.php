@@ -137,13 +137,13 @@ class UserAccessController extends Controller
     }
 
     /**
-     * "Liberar autorización" (108:1776): deletes only that authorization and its term photo; the account and its history
-     * stay, also when it was the only one (REQ-F-74, E-87, E-106). An open visit keeps counting with no authorization.
+     * "Liberar autorización" (108:1776): deletes only that authorization and its photos (the term photo and one waiting
+     * for approval); the account and its history stay, also when it was the only one (REQ-F-74, E-87, E-106). An open visit keeps counting with no authorization.
      * Only an active authorization is released; a revoked or expired one keeps its number.
      */
     public function release(int $authorization, AuditLog $log, UserPhotoCleanup $cleanup): Response
     {
-        $photo = DB::transaction(function () use ($authorization, $log) {
+        $photos = DB::transaction(function () use ($authorization, $log) {
             $row = Authorization::query()->whereKey($authorization)->where('type', 'paid')->lockForUpdate()->first()
                 ?? throw new ApiException('number_not_claimed', 404);
             // A revoked number stays claimed, so a refunded order cannot be claimed again (team decision 2026-12-09).
@@ -156,16 +156,17 @@ class UserAccessController extends Controller
             ];
             $row->delete();
             $log->record('authorization.release', $row, $before);
-            if ($row->photo_path !== null) {
-                DB::table('pending_photo_deletions')->insert(['path' => $row->photo_path]);
+            $photos = Authorization::photoPaths([$row]);
+            if ($photos !== []) {
+                DB::table('pending_photo_deletions')->insert(array_map(fn ($path) => ['path' => $path], $photos));
             }
 
-            return $row->photo_path;
+            return $photos;
         });
 
-        // The file goes once the row is gone; the scheduler retries a failure.
-        if ($photo !== null) {
-            $cleanup->deletePending([$photo]);
+        // The files go once the row is gone; the scheduler retries a failure.
+        if ($photos !== []) {
+            $cleanup->deletePending($photos);
         }
 
         return response()->noContent();

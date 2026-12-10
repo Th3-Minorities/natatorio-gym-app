@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\WaiverAcceptance;
 use App\Services\FacilitySessions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -436,6 +437,22 @@ class UserAccessTest extends TestCase
         $this->assertSame($this->admin->id, $entry->staff_account_id);
         $this->assertSame($released->id, $entry->subject_id);
         $this->assertEquals(['number' => 'AX7K2P', 'user_id' => $this->user->id, 'term' => 'Agosto - diciembre 2026', 'status' => 'active'], $entry->before_values);
+    }
+
+    public function test_releasing_also_deletes_the_new_photo_waiting_for_approval(): void
+    {
+        Storage::fake('local');
+        $released = $this->paid();
+        $released->forceFill(['photo_pending_at' => now(), 'new_photo_path' => 'photos/waiting.jpg'])->save();
+        Storage::disk('local')->put($released->photo_path, 'jpeg');
+        Storage::disk('local')->put('photos/waiting.jpg', 'jpeg');
+
+        $this->asAdmin('DELETE', "/api/staff/authorizations/{$released->id}")->assertNoContent();
+
+        $this->assertNull($released->fresh());
+        Storage::disk('local')->assertMissing($released->photo_path);
+        Storage::disk('local')->assertMissing('photos/waiting.jpg');
+        $this->assertSame(0, DB::table('pending_photo_deletions')->count());
     }
 
     public function test_a_revoked_or_expired_authorization_keeps_its_number(): void

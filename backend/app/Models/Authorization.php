@@ -24,6 +24,19 @@ class Authorization extends Model
         return ['photo_pending_at' => 'datetime', 'created_account' => 'boolean'];
     }
 
+    /**
+     * Every photo file the rows point to, the term photo and the one waiting for approval, each once. Whoever deletes
+     * an authorization queues exactly these paths, so no file is left with nothing pointing to it.
+     *
+     * @param  iterable<Authorization>  $rows
+     * @return list<string>
+     */
+    public static function photoPaths(iterable $rows): array
+    {
+        return collect($rows)->flatMap(fn (Authorization $row) => [$row->photo_path, $row->new_photo_path])
+            ->filter()->unique()->values()->all();
+    }
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
