@@ -71,6 +71,18 @@ GitHub runs the same tests on every pull request (`backend.yml` and `frontend.ym
 
 Follow "How a feature gets built" in the [documentation guide](../README.md#how-a-feature-gets-built): issue, branch, code and tests, pull request, review. Put every new text in `es.ts` and in `en.ts` with the same key. If you add a route or a migration, follow the [API conventions](../design/api-conventions.md).
 
+## Rebuild the printed manuals
+
+The PDFs in `docs/manuals/print/` come from these manuals and from the one-page sheets (the `*.html` files in that folder). After you change a manual or a sheet, build them again on Windows, with Microsoft Edge installed:
+
+```powershell
+cd frontend; npm ci; cd ..
+py -m pip install markdown qrcode pymupdf
+py docs/manuals/print/build.py
+```
+
+The script prints the page count of each PDF and stops with an error if a sheet no longer fits on one page. Add a folder at the end (for example `py docs/manuals/print/build.py preview`) to also get a PNG of every page. Commit the PDFs with the change.
+
 ## Release a change
 
 The server runs what is on `main`. After the change is merged, on the server:

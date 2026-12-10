@@ -71,6 +71,18 @@ GitHub corre las mismas pruebas en cada pull request (`backend.yml` y `frontend.
 
 Sigue "How a feature gets built" en la [guía de la documentación](../README.md#how-a-feature-gets-built): issue, rama, código y pruebas, pull request, revisión. Pon cada texto nuevo en `es.ts` y en `en.ts` con la misma clave. Si añades una ruta o una migración, sigue las [convenciones de la API](../design/api-conventions.md).
 
+## Rehacer los manuales impresos
+
+Los PDF de `docs/manuals/print/` salen de estos manuales y de las hojas de una página (los archivos `*.html` de esa carpeta). Si cambias un manual o una hoja, vuelve a generarlos en Windows, con Microsoft Edge instalado:
+
+```powershell
+cd frontend; npm ci; cd ..
+py -m pip install markdown qrcode pymupdf
+py docs/manuals/print/build.py
+```
+
+El script dice cuántas páginas tiene cada PDF y se detiene con un error si una hoja ya no cabe en una página. Si añades una carpeta al final (por ejemplo `py docs/manuals/print/build.py preview`), también guarda un PNG de cada página. Haz commit de los PDF junto con el cambio.
+
 ## Publicar un cambio
 
 El servidor corre lo que está en `main`. Después de unir el cambio, en el servidor:
