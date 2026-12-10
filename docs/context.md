@@ -73,7 +73,7 @@ Statuses: **Decided** (the team agreed on it), **Proposed** (needs confirmation)
 | Containers | `docker-compose`: proxy (nginx), PHP, PostgreSQL, scheduled tasks, and in development a fake mail server | Decided |
 | Single origin | The PWA at `/` and the API at `/api` under the same domain name. The gym dashboard is a path under the same name (E-124) | Proposed |
 | Domain | The app gets its own UPRM subdomain and does not replace the department's site. The name is still to pick. The project owner files a domain ticket with the name; CTI assigns the IP (E-124) | Decided |
-| Development | On each member's PC with Docker Desktop. Phone tests through a tunnel | Decided |
+| Development | On each member's PC with Docker Engine: inside Ubuntu on WSL 2 on Windows, or directly on Linux. It is the same engine that runs in CI and on the server. Docker Desktop also works, but only for whoever can use it for free: its license may require a paid plan for a university department. Phone tests through a tunnel | Decided (2026-12-10) |
 | Production | CTI VM. The project owner (the gym director) files the VM ticket, the domain ticket and the team's VPN request with CTI; the team cannot file them. The team gives him the size and the name | Decided |
 | Server | Rocky Linux 10 with Docker CE. One install command, run once with sudo by the team or a technician, sets the firewall and SELinux, starts the app, creates the first Administrator and schedules the backups. The same command restores a backup on a new server. Administrators never use Docker or the server (E-123) | Decided |
 | Mail in production | Needed for athlete registration and password reset. The team assumes the app has mail, so the email-link flows are built (E-61). In production a mail service on the VM (CTI suggests Postfix) relays through the CTI mail gateway once CTI authorizes the VM (cti.md, M-07). If CTI does not authorize it, an external provider, which needs approval because account emails leave the CTI VM (M-11). No provider is chosen. In development: fake mail server | Pending (CTI) |
@@ -130,6 +130,7 @@ Migrating between Laravel and Node (reasoned estimate, not measured): the fronte
 | Test | Result |
 |---|---|
 | Docker Desktop with Linux containers | Works |
+| Docker Engine 29 in Ubuntu 24.04 on WSL 2 (another Windows PC, 2026-12-10) | Works |
 | HTTPS without a domain with Cloudflare Quick Tunnel | Works |
 | Location on a Samsung (Chrome) through the tunnel | Works. 19 m accuracy at home |
 | WebSocket through the tunnel | Works |

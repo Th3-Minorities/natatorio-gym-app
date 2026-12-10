@@ -126,11 +126,11 @@ Notes:
 
 **Type:** Deployment diagram. **Use it to:** set up the stack on each member's PC and test location on a real phone.
 
-Each member runs the full stack with Docker Desktop. The desktop browser uses `localhost`. Phones reach the PC through an HTTPS tunnel, because the Geolocation API needs HTTPS (REQ-NF-12).
+Each member runs the full stack with Docker Engine, inside Ubuntu on WSL 2 on Windows or directly on Linux. Docker Desktop also works for whoever can use it for free. The desktop browser uses `localhost`. Phones reach the PC through an HTTPS tunnel, because the Geolocation API needs HTTPS (REQ-NF-12).
 
 ```mermaid
 flowchart LR
-  subgraph PC["Member PC with Docker Desktop"]
+  subgraph PC["Member PC with Docker Engine<br/>WSL 2 or Linux"]
     BR["Desktop browser<br/>localhost"]
     subgraph DEV["docker-compose, development settings"]
       PX1["proxy"]

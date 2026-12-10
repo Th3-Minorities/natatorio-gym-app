@@ -6,11 +6,36 @@ To find a document or read an ID like `REQ-F-12`, `E-31` or `S-01`, start with [
 
 ## Local containers
 
-Install Docker Desktop and start it. From the repository root, run:
+You need Docker Engine with Docker Compose. We use Docker Engine for development because the same engine runs in CI and on the server. Docker Desktop also works, but its license may require a paid plan for a university department. The [Docker Subscription Service Agreement](https://www.docker.com/legal/docker-subscription-service-agreement) (updated August 26, 2026) says U.S. public education entities "are not entitled to use no-Fee Services", and that people from the same department or research group who use personal accounts for a shared project need "an appropriate paid institutional Service". See also [Docker Desktop license agreement](https://docs.docker.com/subscription/desktop-license/). Use Docker Desktop only if you know your use of it is free.
 
-```powershell
-docker compose --profile development up -d --build --wait
-```
+Pick one setup:
+
+- **Windows:** Docker Engine inside Ubuntu on WSL 2. Follow all the steps below.
+- **Linux:** Docker Engine installed directly. Follow the steps below from step 2.
+- **Docker Desktop** (Windows or macOS, only if your use is free): install it, start it and clone the repository to a folder outside OneDrive. Then go to "First run, step by step".
+
+### Docker Engine on Windows (WSL) or Linux
+
+1. Windows only: open PowerShell as administrator and run `wsl --install -d Ubuntu-24.04`. Restart if it asks, then open Ubuntu from the Start menu and create your Linux user. From now on, run every command in this README in the Ubuntu terminal. The commands are the same; where the README shows `curl.exe`, type `curl`.
+2. Install Docker Engine with the apt repository steps in [Install Docker Engine on Ubuntu](https://docs.docker.com/engine/install/ubuntu/). On another Linux, pick your distribution in the [install guide](https://docs.docker.com/engine/install/).
+3. Let your user run Docker without `sudo`:
+
+   ```bash
+   sudo usermod -aG docker $USER
+   ```
+
+   Then on Windows run `wsl --shutdown` in PowerShell and open Ubuntu again; on Linux, sign out and back in. Check it with `docker run --rm hello-world`.
+4. Clone the repository into your Linux home folder and open the `backend` folder to the container's web user (see "Docker Engine on Linux or WSL" under Backend). On Windows, do not clone under `/mnt/c`: Windows folders are slow from Linux and break file permissions.
+
+   ```bash
+   git clone https://github.com/Th3-Minorities/natatorio-gym-app.git ~/natatorio-gym-app
+   cd ~/natatorio-gym-app
+   chmod -R a+rwX backend
+   ```
+
+5. Start the stack with "First run, step by step" under Backend.
+
+On Windows, open the addresses below in your Windows browser as usual: WSL passes `localhost` through to Ubuntu.
 
 The proxy is at <http://localhost:8080>. Its published port is bound to this computer's localhost only, not to the local network or public internet. The Mailpit inbox is at <http://localhost:8080/mailpit/>. It only answers on `localhost` or `127.0.0.1`, so the phone tunnel cannot reach it. The proxy image builds the PWA from `frontend/`, so the page at `/` is the PWA. After you change the frontend, run the same command again to rebuild it, or use the dev server below.
 
@@ -48,7 +73,7 @@ Commands in the `app` container run as the `www-data` user, the same user that a
   docker compose exec -u root app chown -R www-data:www-data .
   ```
 
-- **Docker installed directly on Linux** (not Docker Desktop): the repository folder belongs to your user, so `www-data` cannot write to it. Run this once, from the repository root, before step 1:
+- **Docker Engine on Linux or WSL** (not Docker Desktop): the repository folder belongs to your user, so `www-data` cannot write to it. Run this once, from the repository root, before step 1 (the clone steps in "Local containers" already do it):
 
   ```bash
   chmod -R a+rwX backend
@@ -56,13 +81,13 @@ Commands in the `app` container run as the `www-data` user, the same user that a
 
   This opens the folder to every user, which is fine on a development computer and in CI. The CTI production server needs more care: there, give the folder to the right owner instead of opening it to everyone. The install script does that (see Production below).
 
-  Local development directly on Linux is not tested yet: this setup was tested with Docker Desktop on Windows and in CI on Linux. Two things to expect. Files you add later (new files from your editor or `git pull`) are not writable by `www-data` until you run the `chmod` again. And files the containers create, such as `vendor/` or files from `php artisan make:...`, belong to `www-data`, so you may need `sudo` to edit or delete them on your computer.
+  Tested on 2026-12-10 with Docker Engine 29 in Ubuntu 24.04 on WSL 2, and in CI on Linux. Two things to expect. Files you add later (new files from your editor or `git pull`) are not writable by `www-data` until you run the `chmod` again. And files the containers create, such as `vendor/` or files from `php artisan make:...`, belong to `www-data`, so you may need `sudo` to edit or delete them on your computer.
 
 ### First run, step by step
 
 Step 1 sets up a fresh clone and starts the stack each day.
 
-1. Start Docker Desktop. Then, from the repository root, start the containers:
+1. With Docker Desktop, start it first. With Docker Engine, open the Ubuntu or Linux terminal; the engine is already running. Then, from the repository root, start the containers:
 
    ```powershell
    docker compose --profile development up -d --build --wait
@@ -70,7 +95,7 @@ Step 1 sets up a fresh clone and starts the stack each day.
 
    With the default `APP_ENV=local`, the app installs the PHP packages when they are missing or `composer.lock` changed, creates `backend/.env` and its key if needed, and runs pending migrations as `www-data` before PHP-FPM starts. Restarts keep the key and data. The first install can take several minutes. Set `APP_ENV=production` in the stack environment to skip this setup in production.
 
-2. Open <http://localhost:8080> for the PWA. Check the API at <http://localhost:8080/api/health> or run this command. You should see `{"status":"ok"}`:
+2. Open <http://localhost:8080> for the PWA. Check the API at <http://localhost:8080/api/health> or run this command (on Linux or WSL, `curl` instead of `curl.exe`). You should see `{"status":"ok"}`:
 
    ```powershell
    curl.exe http://localhost:8080/api/health
@@ -92,7 +117,7 @@ docker compose exec db sh /docker-entrypoint-initdb.d/02-test-database.sh
 
 ### PHP packages in a Docker volume
 
-Docker Desktop reads files from a Windows folder slowly, and likely from a macOS folder too. To make up for it, `docker-compose.override.yml` keeps the PHP packages (`backend/vendor/`) in a Docker volume instead of your folder. Docker Compose loads that file on its own, so you do not need to do anything. On Windows this cut the first start from about 6 minutes to under a minute and the backend tests from about 110 s to about 35 s.
+Docker Desktop reads files from a Windows folder slowly, and likely from a macOS folder too. Docker Engine in WSL is also slow with a clone under `/mnt/c`, which is why the clone goes in your Linux home folder. To make up for slow folders, `docker-compose.override.yml` keeps the PHP packages (`backend/vendor/`) in a Docker volume instead of your folder. Docker Compose loads that file on its own with any Docker setup, so you do not need to do anything. With Docker Desktop on Windows this cut the first start from about 6 minutes to under a minute and the backend tests from about 110 s to about 35 s.
 
 The cost: VS Code no longer sees the packages, so PHP autocomplete for Laravel classes stops working. To get it back, copy the packages to your folder. Run it again after someone changes `composer.lock`:
 
