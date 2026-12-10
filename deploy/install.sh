@@ -354,7 +354,7 @@ config_update() {
         echo "Changed $prod: backup folder shared with the SELinux label (:z)."
     fi
     if grep ':/var/www/backups' "$prod" | grep -qvE '[:,]z([,[:space:]#]|$)'; then
-        echo "Left $prod as it is: add :z to the backup folder line (README)." >&2
+        die "the backup folder line in $prod needs :z (README). Add it, then run the update again."
     fi
 
     # Only the .env the old script wrote (it has its "log until CTI authorizes" line): a log set by hand, or by this script on a test machine, stays.
@@ -400,12 +400,14 @@ edge_update() {
     fi
     if [ -n "$changed" ]; then
         (cd "$EDGE_DIR" && docker compose up -d --force-recreate)
-        local running=
-        for _ in $(seq 1 10); do
-            sleep 2
-            [ -z "$(cd "$EDGE_DIR" && docker compose ps --status running -q caddy)" ] || { running=1; break; }
-        done
-        [ -n "$running" ] || die "the HTTPS front did not start: see \"docker compose logs caddy\" in $EDGE_DIR (old copies of the files are there as .bak-$STAMP)"
+        # A Caddy that cannot read its files exits and "restart: always" starts it again, so one "running" is not enough:
+        # 10 seconds later it must still be its first start.
+        sleep 10
+        local caddy
+        caddy=$(cd "$EDGE_DIR" && docker compose ps -q caddy)
+        if [ -z "$caddy" ] || [ "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$caddy")" != "true 0" ]; then
+            die "the HTTPS front did not start: see \"docker compose logs caddy\" in $EDGE_DIR (old copies of the files are there as .bak-$STAMP)"
+        fi
         echo "HTTPS front restarted."
     fi
 }
@@ -461,7 +463,8 @@ update_rest() {
     dc run --rm --no-deps app php artisan up </dev/null
     dc up -d --wait
     dc exec -T app sh -c 'touch /var/www/backups/.w && rm /var/www/backups/.w' </dev/null \
-        || die "the app cannot write to /var/www/backups: check the backup folder line in $DEPLOY_DIR/prod.yml (it needs :z, README)"
+        || { dc exec -T app php artisan down </dev/null || true
+             die "the app cannot write to /var/www/backups: check the backup folder line in $DEPLOY_DIR/prod.yml (it needs :z, README), then run the update again"; }
     # A new proxy container reads the nginx file of the new code; a running one keeps the file it started with.
     dc up -d --wait --no-deps --force-recreate proxy
     health
