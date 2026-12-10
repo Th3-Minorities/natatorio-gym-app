@@ -278,7 +278,7 @@ class AthleteRegistrationTest extends TestCase
         $this->link($record, 'used', ['used_at' => now()]);
         $this->link($record, 'replaced');
         $this->link($record, 'newest');
-        $removed = $this->record(['student_number' => '802000003', 'removed_at' => now()]);
+        $removed = $this->record(['student_number' => '802000003', 'institutional_email' => 'marta.ruiz.removed@upr.edu', 'removed_at' => now()]);
         $this->link($removed, 'removed');
         $validate = fn (string $token) => $this->postJson('/api/user/registration/athlete/validate', ['token' => $token]);
         $validate('unknown')->assertUnprocessable()->assertExactJson(['error' => ['code' => 'athlete_link_invalid']]);

@@ -1329,6 +1329,9 @@ export const es = {
     // A-05 "Número repetido" (101:1380).
     roster_student_number_taken: 'Este número ya está en el roster.',
     roster_status_changed: 'Este atleta cambió mientras lo veías. Actualiza la lista.',
+    roster_paste_too_many_rows: 'Pega como máximo 500 filas a la vez.',
+    roster_paste_nothing_new: 'Ninguna fila es un atleta nuevo. No se guardó nada.',
+    roster_paste_changed: 'El roster cambió mientras revisabas la lista. Revisa las filas otra vez.',
     // A-05 "Restitución rechazada" (101:1383).
     roster_reinstate_active_authorization: 'Ya tiene una autorización activa.',
   },

@@ -10,6 +10,7 @@ use App\Models\RosterRecord;
 use App\Models\StaffAccount;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CallsTheApiFromThePwa;
@@ -31,6 +32,7 @@ class RosterRecordsTest extends TestCase
     {
         parent::setUp();
         $this->admin = StaffAccount::factory()->admin()->create();
+        config(['registration.institutional_email_domain' => 'upr.edu']);
     }
 
     private function as(StaffAccount $account, string $method, string $uri, array $data = []): TestResponse
@@ -155,6 +157,79 @@ class RosterRecordsTest extends TestCase
             ->assertJsonPath('error.details.institutional_email', ['email']);
 
         $this->assertSame(0, RosterRecord::query()->count());
+    }
+
+    /** The email of a roster athlete is institutional, on the form as in the paste (E-196). */
+    public function test_the_email_must_be_institutional(): void
+    {
+        foreach (['alina.mercado@gmail.com', 'alina.mercado@upr.edu.example', 'alina.mercado@xupr.edu'] as $email) {
+            $this->asAdmin('POST', '/api/staff/roster', [...self::ATHLETE, 'institutional_email' => $email])
+                ->assertUnprocessable()->assertJsonPath('error.code', 'validation_failed')
+                ->assertJsonPath('error.details.institutional_email', ['ends_with']);
+        }
+        $athlete = $this->athlete(self::ATHLETE);
+        $this->asAdmin('PATCH', "/api/staff/roster/{$athlete->id}", [...self::ATHLETE, 'institutional_email' => 'alina.mercado@gmail.com'])
+            ->assertUnprocessable()->assertJsonPath('error.details.institutional_email', ['ends_with']);
+        $this->assertSame(1, RosterRecord::query()->count());
+
+        config(['registration.institutional_email_domain' => 'uprm.example']);
+        $this->asAdmin('POST', '/api/staff/roster', [...self::ATHLETE, 'student_number' => '802612347', 'institutional_email' => 'Alina.Mercado@UPRM.example'])
+            ->assertCreated()->assertJsonPath('athlete.institutional_email', 'alina.mercado@uprm.example');
+    }
+
+    /** One email never belongs to two athletes; a withdrawn athlete keeps theirs. */
+    public function test_an_email_another_athlete_has_is_refused(): void
+    {
+        $this->athlete([...self::ATHLETE, 'removed_at' => now()]);
+
+        $this->asAdmin('POST', '/api/staff/roster', [...self::ATHLETE, 'student_number' => '802612347', 'institutional_email' => 'Alina.Mercado@upr.edu'])
+            ->assertUnprocessable()->assertJsonPath('error.details.institutional_email', ['unique']);
+        $this->assertSame(1, RosterRecord::query()->count());
+
+        $other = $this->athlete(['student_number' => '802523481', 'institutional_email' => 'jairo.pagan@upr.edu']);
+        $this->asAdmin('PATCH', "/api/staff/roster/{$other->id}", [...self::ATHLETE, 'student_number' => '802523481'])
+            ->assertUnprocessable()->assertJsonPath('error.details.institutional_email', ['unique']);
+        $this->asAdmin('PATCH', "/api/staff/roster/{$other->id}", [...self::ATHLETE, 'student_number' => '802523481', 'institutional_email' => 'jairo.pagan@upr.edu', 'sport' => 'Natación'])
+            ->assertOk();
+    }
+
+    /**
+     * Another save wins between this one's checks and its insert: the unique index refuses the second, and the answer
+     * is the one a repeated email always gets, not a server error.
+     */
+    public function test_an_email_taken_by_a_save_at_the_same_moment_gives_the_unique_answer(): void
+    {
+        $this->takeTheEmailAfterTheChecks('Alina.Mercado@UPR.edu');
+
+        $this->asAdmin('POST', '/api/staff/roster', self::ATHLETE)
+            ->assertUnprocessable()->assertJsonPath('error.details.institutional_email', ['unique']);
+        $this->assertSame(['Alina.Mercado@UPR.edu'], RosterRecord::query()->pluck('institutional_email')->all());
+    }
+
+    public function test_an_edit_to_an_email_taken_by_a_save_at_the_same_moment_gives_the_unique_answer(): void
+    {
+        $athlete = $this->athlete(['student_number' => '802523481', 'institutional_email' => 'jairo.pagan@upr.edu']);
+        $this->takeTheEmailAfterTheChecks('alina.mercado@upr.edu');
+
+        $this->asAdmin('PATCH', "/api/staff/roster/{$athlete->id}", [...self::ATHLETE, 'student_number' => '802523481'])
+            ->assertUnprocessable()->assertJsonPath('error.details.institutional_email', ['unique']);
+        $this->assertSame('jairo.pagan@upr.edu', $athlete->fresh()->institutional_email);
+        $this->assertSame(2, RosterRecord::query()->count());
+    }
+
+    /** Inserts a record with this email right after the student number check, the last query before the save. */
+    private function takeTheEmailAfterTheChecks(string $email): void
+    {
+        $done = false;
+        DB::listen(function ($query) use (&$done, $email) {
+            if (! $done && str_contains($query->sql, '"student_number" =')) {
+                $done = true;
+                DB::table('roster_records')->insert([
+                    'student_number' => '802999999', 'name' => 'Teodoro Vélez Rey', 'sport' => 'Voleibol',
+                    'institutional_email' => $email, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+        });
     }
 
     /** E-160: a UPRM student number has exactly 9 digits, and not every one starts with 802. */
