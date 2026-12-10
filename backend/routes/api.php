@@ -22,6 +22,7 @@ use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffPeopleController;
 use App\Http\Controllers\StaffSessionController;
 use App\Http\Controllers\StatisticsController;
+use App\Http\Controllers\StatisticsDownloadController;
 use App\Http\Controllers\UserAccessController;
 use App\Http\Controllers\UserAccountController;
 use App\Http\Controllers\UserPasswordController;
@@ -88,6 +89,11 @@ Route::prefix('staff')->group(function () {
         Route::post('/check-in', [StaffPeopleController::class, 'checkIn']);
         // C-02 in the dashboard menu (REQ-F-55, #199).
         Route::get('/schedule', [ScheduleController::class, 'show']);
+    });
+
+    // C-05: only Administrators download the statistics, as PDF or Excel (REQ-F-101, E-141).
+    Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
+        Route::get('/statistics/download', StatisticsDownloadController::class);
     });
 
     // A-10 Schedules editor (REQ-F-55, #199): only Administrators change the schedule.

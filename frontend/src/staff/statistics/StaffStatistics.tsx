@@ -1,12 +1,25 @@
 import { useEffect, useEffectEvent, useId, useState } from 'react'
-import { ApiError, apiRequest } from '../../api/client'
-import { ErrorState, LoadingState } from '../../components'
+import { ApiError, apiDownload, apiRequest } from '../../api/client'
+import { Button, ErrorState, LoadingState } from '../../components'
 import { DashboardShell } from '../../dashboard/DashboardShell'
 import { useLocale, useMessages } from '../../i18n'
+import { useConnection } from '../../user/useConnection'
+import { ProblemNotice } from '../ProblemNotice'
+import { save } from '../saveFile'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
 import './statistics.css'
+
+/** The query for the period on screen: any date inside it picks the same period, and a custom range names its days. */
+function periodQuery(data: PeriodStatistics) {
+  const params = new URLSearchParams({ period: data.period, date: data.start_date })
+  if (data.period === 'custom') {
+    params.set('start_date', data.start_date)
+    params.set('end_date', data.end_date)
+  }
+  return params
+}
 
 const periods = ['day', 'week', 'month', 'term', 'year', 'custom'] as const
 type Period = typeof periods[number]
@@ -236,8 +249,28 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
   const [endDate, setEndDate] = useState(today)
   const [range, setRange] = useState({ start: today, end: today })
   const [attempt, setAttempt] = useState(0)
+  const downloadId = useId()
   const [state, setState] = useState<{ status: 'loading' | 'ready' | 'error' | 'noTerm'; data?: PeriodStatistics }>({ status: 'loading' })
+  const online = useConnection()
+  const [download, setDownload] = useState<{ status: 'idle' | 'preparing' | 'done' } | { status: 'error'; problem: ApiError }>({ status: 'idle' })
+  const shown = state.status === 'ready' ? state.data : undefined
   useDocumentTitle(title)
+
+  // REQ-F-101: the file has the period on screen, so it waits until that period has loaded.
+  async function downloadFile(format: 'pdf' | 'xlsx') {
+    if (!shown || !online || download.status === 'preparing') return
+    setDownload({ status: 'preparing' })
+    const params = periodQuery(shown)
+    params.set('format', format)
+    try {
+      const { blob, filename } = await apiDownload(`/staff/statistics/download?${params}`)
+      save(blob, filename)
+      setDownload({ status: 'done' })
+    } catch (error) {
+      session.reportError(error)
+      setDownload({ status: 'error', problem: error instanceof ApiError ? error : new ApiError('server_error', 500) })
+    }
+  }
 
   useEffect(() => {
     let current = true
@@ -263,6 +296,7 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
 
   function updatePeriod(nextPeriod: Period, nextDate: string) {
     setState((previous) => ({ ...previous, status: 'loading' }))
+    setDownload({ status: 'idle' })
     setPeriod(nextPeriod)
     setDate(nextDate)
   }
@@ -288,6 +322,7 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
         </label> : <form className="statistics-filters__range" onSubmit={(event) => {
           event.preventDefault()
           setState((previous) => ({ ...previous, status: 'loading' }))
+          setDownload({ status: 'idle' })
           setRange({ start: startDate, end: endDate })
         }}>
           <label className="statistics-filters__date">{messages.statistics.startDate}
@@ -298,7 +333,26 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
           </label>
           <button type="submit">{messages.statistics.applyRange}</button>
         </form>}
+        {shellProps.account.role === 'admin' && (
+          <div className="statistics-download" role="group" aria-labelledby={downloadId}>
+            <p className="statistics-download__label" id={downloadId}>{messages.statistics.download}</p>
+            <div className="statistics-download__buttons">
+              {(['pdf', 'xlsx'] as const).map((format) => (
+                <Button key={format} variant="secondary" aria-disabled={!shown || !online || download.status === 'preparing' || undefined}
+                  onClick={() => void downloadFile(format)}>
+                  {format === 'pdf' ? messages.statistics.downloadPdf : messages.statistics.downloadExcel}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
+      {/* Always on the page, so the result is announced (WCAG 4.1.3). */}
+      <div role="status" className="statistics-download__status">
+        {download.status === 'preparing' && <p className="statistics-card statistics-muted">{messages.statistics.preparing}</p>}
+        {download.status === 'done' && <p className="statistics-card statistics-muted">{messages.statistics.downloaded}</p>}
+      </div>
+      {download.status === 'error' && <ProblemNotice problem={download.problem} tone="error" />}
       {state.data && <StatisticsContent data={state.data} updating={state.status === 'loading'} />}
       {!state.data && state.status === 'loading' && <LoadingState />}
       {state.status === 'noTerm' && (

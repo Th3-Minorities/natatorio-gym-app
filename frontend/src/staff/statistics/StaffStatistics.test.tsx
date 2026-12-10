@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '../../i18n'
 import { en } from '../../i18n/en'
@@ -34,7 +34,7 @@ function reply() {
   return new Response(JSON.stringify(weekly), { headers: { 'Content-Type': 'application/json' } })
 }
 
-function openStatistics(locale: 'es' | 'en' = 'es') {
+function openStatistics(locale: 'es' | 'en' = 'es', role: 'staff' | 'admin' = 'staff') {
   render(
     <I18nProvider locale={locale}>
       <StaffSessionContext.Provider value={{
@@ -44,13 +44,31 @@ function openStatistics(locale: 'es' | 'en' = 'es') {
         retry: vi.fn(),
         reportError: vi.fn(),
       }}>
-        <StaffStatistics shell={{ account: { name: 'Demo', role: 'staff' }, onSignOut: vi.fn(), notice: null }} />
+        <StaffStatistics shell={{ account: { name: 'Demo', role }, onSignOut: vi.fn(), notice: null }} />
       </StaffSessionContext.Provider>
     </I18nProvider>,
   )
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+/** The file the server sends; a text body, since Node's Response does not take a jsdom Blob. */
+function file(name: string) {
+  return new Response('file', { headers: { 'Content-Disposition': `attachment; filename=${name}` } })
+}
+
+/** The names of the files saved through a download link. */
+function savedFiles() {
+  const saved: string[] = []
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:statistics'), revokeObjectURL: vi.fn() }))
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    saved.push(this.download)
+  })
+  return saved
+}
 
 describe('StaffStatistics', () => {
   it('uses the weekly API response for the metrics and breakdowns', async () => {
@@ -245,6 +263,80 @@ describe('StaffStatistics', () => {
     fireEvent.change(screen.getByLabelText(es.statistics.periodLabel), { target: { value: 'week' } })
     expect(await screen.findByText('122')).toBeInTheDocument()
     expect(screen.queryByText(es.errors.statistics_no_term)).not.toBeInTheDocument()
+  })
+
+  it('lets only Administrators download the period on screen', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply()))
+    openStatistics()
+    await screen.findByText('122')
+    expect(screen.queryByRole('group', { name: es.statistics.download })).not.toBeInTheDocument()
+  })
+
+  it('downloads the period on screen as PDF or Excel', async () => {
+    const saved = savedFiles()
+    const fetchMock = vi.fn(async (url: string) => url.includes('/download')
+      ? file(url.includes('format=pdf') ? 'estadisticas-2026-12-07-2026-12-13.pdf' : 'estadisticas-2026-12-07-2026-12-13.xlsx')
+      : reply())
+    vi.stubGlobal('fetch', fetchMock)
+    openStatistics('es', 'admin')
+    const t = es.statistics
+    const group = await screen.findByRole('group', { name: t.download })
+    await screen.findByText('122')
+
+    fireEvent.click(within(group).getByRole('button', { name: t.downloadPdf }))
+    expect(await screen.findByText(t.downloaded)).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/staff/statistics/download?period=week&date=2026-12-07&format=pdf', expect.anything())
+    fireEvent.click(within(group).getByRole('button', { name: t.downloadExcel }))
+    await waitFor(() => expect(saved).toEqual(['estadisticas-2026-12-07-2026-12-13.pdf', 'estadisticas-2026-12-07-2026-12-13.xlsx']))
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/staff/statistics/download?period=week&date=2026-12-07&format=xlsx', expect.anything())
+  })
+
+  it('downloads a custom range with its own dates and waits while a period loads', async () => {
+    savedFiles()
+    let release: () => void = () => {}
+    const loaded = new Promise<void>((resolve) => { release = resolve })
+    const custom = { ...weekly, period: 'custom', start_date: '2026-12-01', end_date: '2026-12-09' }
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes('/download')) return file('estadisticas-2026-12-01-2026-12-09.xlsx')
+      if (!url.includes('period=custom')) return reply()
+      await loaded
+      return new Response(JSON.stringify(custom))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    openStatistics('es', 'admin')
+    const t = es.statistics
+    await screen.findByText('122')
+    fireEvent.change(screen.getByLabelText(t.periodLabel), { target: { value: 'custom' } })
+    fireEvent.change(screen.getByLabelText(t.startDate), { target: { value: '2026-12-01' } })
+    fireEvent.change(screen.getByLabelText(t.endDate), { target: { value: '2026-12-09' } })
+    fireEvent.click(screen.getByRole('button', { name: t.applyRange }))
+
+    // The old week is still on screen, so its file is not offered for the new range.
+    const excel = screen.getByRole('button', { name: t.downloadExcel })
+    expect(excel).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(excel)
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining('/download'), expect.anything())
+
+    release()
+    await waitFor(() => expect(excel).not.toHaveAttribute('aria-disabled'))
+    fireEvent.click(excel)
+    await screen.findByText(t.downloaded)
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/staff/statistics/download?period=custom&date=2026-12-01&start_date=2026-12-01&end_date=2026-12-09&format=xlsx',
+      expect.anything(),
+    )
+  })
+
+  it('says when the download fails and keeps the statistics', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.includes('/download')
+      ? new Response(JSON.stringify({ error: { code: 'server_error' } }), { status: 500, headers: { 'Content-Type': 'application/json' } })
+      : reply()))
+    openStatistics('es', 'admin')
+    await screen.findByText('122')
+    fireEvent.click(screen.getByRole('button', { name: es.statistics.downloadPdf }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByText('122')).toBeInTheDocument()
+    expect(screen.queryByText(es.statistics.downloaded)).not.toBeInTheDocument()
   })
 
   it('shows an error rather than fake totals and retries', async () => {

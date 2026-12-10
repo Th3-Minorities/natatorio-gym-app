@@ -294,6 +294,22 @@
   font-weight: var(--user-weight-semibold);
 }
 
+.statistics-download {
+  display: grid;
+  gap: var(--spacing-4);
+  margin-left: auto;
+}
+
+.statistics-download__label {
+  margin: 0;
+  font-weight: var(--user-weight-semibold);
+}
+
+.statistics-download__buttons {
+  display: flex;
+  gap: var(--spacing-8);
+}
+
 .statistics-filters__date input,
 .statistics-filters__date select {
   min-height: 44px;

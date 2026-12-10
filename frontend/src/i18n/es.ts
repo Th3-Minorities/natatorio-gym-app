@@ -952,6 +952,12 @@ export const es = {
     quietestDay: 'Día con menos visitas',
     noQuiet: 'Aún sin datos',
     quietBasis: 'Lo más tranquilo solo cuenta los días que ya terminaron con el gimnasio abierto.',
+    // Only Administrators download (REQ-F-101, E-141); the file has the period on screen (E-142).
+    download: 'Descargar este período',
+    downloadPdf: 'PDF',
+    downloadExcel: 'Excel',
+    preparing: 'Preparando archivo…',
+    downloaded: 'Se descargó el archivo.',
     previousPeriod: 'No se pudo actualizar. Estas cifras corresponden al período anterior.',
     chartKeyboardHelp: 'Usa las flechas izquierda y derecha para explorar los valores. Inicio va al primer valor y Fin al último. Escape cierra el valor.',
     peopleInside: 'Personas dentro',

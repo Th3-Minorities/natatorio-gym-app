@@ -22,6 +22,17 @@ class StatisticsController extends Controller
 {
     public function __invoke(Request $request, OpeningDays $openingDays): JsonResponse
     {
+        return response()->json($this->statistics($request, $openingDays));
+    }
+
+    /**
+     * The statistics of the period the request asks for. The Administrator's download (REQ-F-101) uses this too,
+     * so the file and the screen always show the same numbers for the same period (E-142).
+     *
+     * @return array<string, mixed>
+     */
+    public function statistics(Request $request, OpeningDays $openingDays): array
+    {
         $now = Date::now('America/Puerto_Rico')->toImmutable();
         $filters = $request->validate([
             'period' => ['sometimes', 'required', 'string', 'in:day,week,month,term,year,custom'],
@@ -162,7 +173,7 @@ class StatisticsController extends Controller
         $quietHour = $finished === [] ? null : min(array_map(fn (int $hour): int => $finishedHours[$hour], $window));
         $quietDay = $finished === [] ? null : min(array_map(fn (int $index): int => $days[$index]['visits'], array_keys($finished)));
 
-        return response()->json([
+        return [
             'period' => $period,
             'start_date' => $start->toDateString(),
             'end_date' => $end->subDay()->toDateString(),
@@ -193,7 +204,7 @@ class StatisticsController extends Controller
                 array_keys($sports),
                 array_values($sports),
             )),
-        ]);
+        ];
     }
 
     /**
