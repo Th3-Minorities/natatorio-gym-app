@@ -2,7 +2,7 @@
 
 The scans, attacks and package audits of the whole app, what each one found, and what we fixed. Issues #210 and #88. Run on 12/08/2026 (Puerto Rico time) on branch `210-security-scans`, starting from `main` at `4031af8`.
 
-The saved tool reports are in [evidence/security](evidence/security/).
+The saved tool reports are in [evidence/security](evidence/security/). They predate the change of the people and roster searches to POST (2026-12-10), so they still show the old addresses `GET /api/staff/people?search=` and `GET /api/staff/roster?search=`; the current ones are `POST /api/staff/people/search` and `POST /api/staff/roster/search`.
 
 ## What we tested, and where
 
