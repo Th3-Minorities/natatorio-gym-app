@@ -23,7 +23,7 @@ La [guía de la documentación](../README.md#for-developers-where-the-code-is) l
 
 ## Correr la app en tu computadora
 
-Sigue el [README](../../README.md#local-containers): "Local containers", luego "First run, step by step" y "Frontend (React PWA)". En resumen, instalas Docker Desktop y Node 22, levantas los contenedores y abres <http://localhost:8080>.
+Sigue el [README](../../README.md#local-containers): "Local containers", luego "First run, step by step" y "Frontend (React PWA)". En resumen, instalas Docker Engine (dentro de Ubuntu en WSL 2 en Windows, o directo en Linux) y Node 22, levantas los contenedores y abres <http://localhost:8080>. Docker Desktop también funciona si puedes usarlo gratis; el README explica por qué recomendamos Docker Engine.
 
 Para tener datos de prueba, carga los datos falsos:
 
