@@ -167,7 +167,7 @@ class FakeDataSeeder extends Seeder
         $claimed = RosterRecord::factory()->create([
             'student_number' => self::CLAIMED_WITHOUT_ACCOUNT_STUDENT_NUMBER,
             'name' => 'Claimed athlete without account',
-            'institutional_email' => 'claimed.athlete.without.account@upr.example',
+            'institutional_email' => 'claimed.athlete.without.account@'.config('registration.institutional_email_domain'),
         ]);
         Authorization::factory()->athlete($claimed)->create([
             'user_id' => $this->userWithWaiver(['email' => 'claimed-athlete-owner@example.com'], 'Claimed athlete owner')->id,
