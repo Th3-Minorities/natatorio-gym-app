@@ -8,6 +8,7 @@ use App\Models\Authorization;
 use App\Models\User;
 use App\Models\WaiverAcceptance;
 use App\Services\AuditLog;
+use App\Services\AuthorizationRelease;
 use App\Services\CheckIns;
 use App\Services\StaffPeople;
 use App\Services\UserAccountDeletion;
@@ -144,27 +145,17 @@ class UserAccessController extends Controller
      * for approval); the account and its history stay, also when it was the only one (REQ-F-74, E-87, E-106). An open visit keeps counting with no authorization.
      * Only an active authorization is released; a revoked or expired one keeps its number.
      */
-    public function release(int $authorization, AuditLog $log, UserPhotoCleanup $cleanup): Response
+    public function release(int $authorization, AuditLog $log, UserPhotoCleanup $cleanup, AuthorizationRelease $release): Response
     {
-        $photos = DB::transaction(function () use ($authorization, $log) {
+        $photos = DB::transaction(function () use ($authorization, $log, $release) {
             $row = Authorization::query()->whereKey($authorization)->where('type', 'paid')->lockForUpdate()->first()
                 ?? throw new ApiException('number_not_claimed', 404);
             // A revoked number stays claimed, so a refunded order cannot be claimed again (team decision 2026-12-09).
             if (! $this->releasable($row)) {
                 throw new ApiException('authorization_not_active', 409);
             }
-            $before = [
-                'number' => $row->importedMembership->authorization_number, 'user_id' => $row->user_id,
-                'term' => $row->academicTerm->name, 'status' => $row->status,
-            ];
-            $row->delete();
-            $log->record('authorization.release', $row, $before);
-            $photos = Authorization::photoPaths([$row]);
-            if ($photos !== []) {
-                DB::table('pending_photo_deletions')->insert(array_map(fn ($path) => ['path' => $path], $photos));
-            }
 
-            return $photos;
+            return $release->release($row, fn (Authorization $row, array $before) => $log->record('authorization.release', $row, $before));
         });
 
         // The files go once the row is gone; the scheduler retries a failure.
