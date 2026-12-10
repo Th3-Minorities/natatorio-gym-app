@@ -123,8 +123,8 @@ EOF
         systemctl is-active -q docker && systemctl restart docker
     fi
     # Docker's network rules need the netfilter modules of the running kernel. Minimal (cloud) images ship only
-    # kernel-modules-core, and installing Docker may have brought the full modules for a newer kernel only.
-    if ! modinfo -F filename xt_addrtype >/dev/null 2>&1 && ! dnf install -y "kernel-modules-$(uname -r)"; then
+    # kernel-modules-core, and installing Docker may have brought kernel-modules-extra, where they are, for a newer kernel only.
+    if ! modinfo -F filename xt_addrtype >/dev/null 2>&1 && ! dnf install -y "kernel-modules-extra-$(uname -r)"; then
         cat <<EOF
 
 The running kernel lacks the modules Docker needs, and its package is no longer offered. A newer kernel is installed.
