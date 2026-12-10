@@ -741,6 +741,37 @@ describe('N-08 from My account', () => {
     expect(screen.queryByText(/^Sin conexión/)).toBeNull()
   })
 
+  it('shows the error card on a server error, with Reintentar that loads the notice and Volver to My account', async () => {
+    let failing = true
+    answer = async (path) => path.endsWith('/api/privacy') ? (failing ? error('server_error', 500) : json(notice)) : path.endsWith('/me') ? json(account) : new Response(null, { status: 204 })
+    open('/account/privacy')
+    const card = await screen.findByRole('alert')
+    expect(card).toHaveTextContent('No pudimos mostrar el aviso')
+    expect(card).toHaveTextContent('Intenta de nuevo')
+    expect(screen.queryByRole('region', { name: 'Aviso de privacidad' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Volver' })).toHaveAttribute('href', '/account')
+
+    failing = false
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByRole('region', { name: 'Aviso de privacidad' })).toHaveTextContent('BORRADOR')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows the error card again when Reintentar fails too', async () => {
+    answer = async (path) => path.endsWith('/api/privacy') ? error('server_error', 500) : path.endsWith('/me') ? json(account) : new Response(null, { status: 204 })
+    open('/account/privacy')
+    fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }))
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([path]) => String(path).endsWith('/api/privacy'))).toHaveLength(2))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos mostrar el aviso')
+  })
+
+  it('shows the error card on a server error even with a saved copy', async () => {
+    localStorage.setItem('privacy-notice', JSON.stringify({ ...notice, version: '2026-12-01', draft: false }))
+    answer = async (path) => path.endsWith('/api/privacy') ? error('server_error', 500) : path.endsWith('/me') ? json(account) : new Response(null, { status: 204 })
+    open('/account/privacy')
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos mostrar el aviso')
+  })
+
   it('shows the draft frame when offline with nothing saved or with a damaged copy', async () => {
     localStorage.setItem('privacy-notice', '{not json')
     noNetwork()
