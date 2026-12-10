@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
-import { STAFF_FIND_PATH, STAFF_PATH, STAFF_ROSTER_VIEW_PATH } from '../staffPath'
+import { findState, STAFF_FIND_PATH, STAFF_PATH, STAFF_ROSTER_VIEW_PATH } from '../staffPath'
 import { apiError, callsTo, fakeApi, json, lorena, offline } from '../team/fakeTeamApi'
 import { camila } from '../sessions/fakeSessions'
 
@@ -10,7 +10,9 @@ import { camila } from '../sessions/fakeSessions'
 
 const t = es.findPerson
 const name = 'Camila Rivera Santiago'
-const BY_NUMBER = '/api/staff/people?search=802612345'
+const PEOPLE_PATH = '/api/staff/people/search'
+const PEOPLE = `POST ${PEOPLE_PATH}`
+const NUMBER = '802612345'
 const luis = { ...camila, user_id: 8, name: 'Luis Méndez', student_number: null, type: 'student', sport: null, masked_email: 'l***z@upr.edu' }
 const luis2 = { ...luis, user_id: 9, name: 'Luis Méndez Rivera', masked_email: 'l***4@upr.edu' }
 
@@ -27,7 +29,7 @@ afterEach(() => {
 async function search(text: string, routes: Parameters<typeof fakeApi>[0] = {}, loadPhoto = true) {
   const fetchMock = fakeApi({
     '/api/staff/me': () => json(lorena),
-    [BY_NUMBER]: () => json({ people: [camila] }),
+    [PEOPLE]: () => json({ people: [camila] }),
     '/api/staff/occupancy': () => json({ count: 1, max: 40, updated_at: new Date().toISOString(), gym: 'open' }),
     '/api/staff/sessions': () => json({ sessions: [] }),
     ...routes,
@@ -114,11 +116,15 @@ describe('S-03 assisted Check In', () => {
   })
 
   it('finds an athlete, checks the photo and records the entry after asking', async () => {
-    const fetchMock = await search('802612345', {
+    const fetchMock = await search(NUMBER, {
       'POST /api/staff/check-in': () => json({ session: { id: 31, status: 'active' } }, 201),
     })
 
     expect(await screen.findByRole('heading', { name })).toBeInTheDocument()
+    // The number a person types goes in the body, never in an address.
+    expect(callsTo(fetchMock, PEOPLE_PATH)).toEqual([['POST', { search: NUMBER }]])
+    expect(window.location.search).toBe('')
+    expect(fetchMock.mock.calls.some(([path]) => String(path).includes(NUMBER))).toBe(false)
     expect(screen.getByText(t.noSession)).toBeInTheDocument()
     expect(screen.getByRole('img', { name: es.sessionDetail.photo })).toHaveAttribute('src', '/api/staff/people/7/photo')
     fireEvent.click(screen.getByRole('button', { name: t.photoMatches }))
@@ -131,7 +137,7 @@ describe('S-03 assisted Check In', () => {
   })
 
   it('lets Staff pick the right account when names repeat, by the masked email', async () => {
-    await search('Luis Méndez', { [`/api/staff/people?${new URLSearchParams({ search: 'Luis Méndez' })}`]: () => json({ people: [luis, luis2] }) })
+    await search('Luis Méndez', { [PEOPLE]: () => json({ people: [luis, luis2] }) })
 
     expect(await screen.findByRole('heading', { name: t.selectTitle })).toBeInTheDocument()
     expect(screen.getByText('Luis Méndez · l***z@upr.edu')).toBeInTheDocument()
@@ -141,18 +147,18 @@ describe('S-03 assisted Check In', () => {
   })
 
   it('says when nobody matches', async () => {
-    await search('Zoe', { '/api/staff/people?search=Zoe': () => json({ people: [] }) })
+    await search('Zoe', { [PEOPLE]: () => json({ people: [] }) })
 
     expect(await screen.findByRole('heading', { name: t.notFoundTitle })).toBeInTheDocument()
   })
 
   it('says when the search fails or there is no connection', async () => {
-    await search('Zoe', { '/api/staff/people?search=Zoe': () => apiError('server_error', 500) })
+    await search('Zoe', { [PEOPLE]: () => apiError('server_error', 500) })
     expect(await screen.findByRole('heading', { name: t.failedTitle })).toBeInTheDocument()
   })
 
   it('says when there is no connection', async () => {
-    await search('Zoe', { '/api/staff/people?search=Zoe': offline })
+    await search('Zoe', { [PEOPLE]: offline })
     expect(await screen.findByRole('heading', { name: t.offlineTitle })).toBeInTheDocument()
   })
 
@@ -161,7 +167,7 @@ describe('S-03 assisted Check In', () => {
     ['no photo', { has_photo: false }, t.refusals.photoRequired.title],
     ['a pending photo', { photo_pending: true }, t.refusals.photoPending.title],
   ])('explains %s before any entry, with no way to confirm', async (_, change, title) => {
-    await search('802612345', { [BY_NUMBER]: () => json({ people: [{ ...camila, ...change }] }) })
+    await search('802612345', { [PEOPLE]: () => json({ people: [{ ...camila, ...change }] }) })
 
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t.photoMatches })).not.toBeInTheDocument()
@@ -169,7 +175,7 @@ describe('S-03 assisted Check In', () => {
 
   it('shows the open visit instead of a second one (4288:1695)', async () => {
     const startedAt = new Date().toISOString()
-    await search('802612345', { [BY_NUMBER]: () => json({ people: [{ ...camila, active_session: { id: 11, started_at: startedAt } }] }) })
+    await search('802612345', { [PEOPLE]: () => json({ people: [{ ...camila, active_session: { id: 11, started_at: startedAt } }] }) })
 
     expect(await screen.findByRole('heading', { name: t.activeTitle })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: t.openActive })).toHaveAttribute('href', '/staff/sesiones/11')
@@ -222,7 +228,7 @@ describe('S-03 assisted Check In', () => {
   })
 
   it('goes back to an empty search from "No encontramos coincidencias" (4288:1105)', async () => {
-    await search('Zoe', { '/api/staff/people?search=Zoe': () => json({ people: [] }) })
+    await search('Zoe', { [PEOPLE]: () => json({ people: [] }) })
     await screen.findByRole('heading', { name: t.notFoundTitle })
 
     fireEvent.click(screen.getByRole('button', { name: t.backToSearch }))
@@ -235,25 +241,28 @@ describe('S-03 assisted Check In', () => {
   it('asks the same search again from Reintentar (4288:1135)', async () => {
     let calls = 0
     const fetchMock = await search('Zoe', {
-      '/api/staff/people?search=Zoe': () => (++calls === 1 ? apiError('server_error', 500) : json({ people: [] })),
+      [PEOPLE]: () => (++calls === 1 ? apiError('server_error', 500) : json({ people: [] })),
     })
     await screen.findByRole('heading', { name: t.failedTitle })
 
     fireEvent.click(screen.getByRole('button', { name: es.states.retry }))
 
     expect(await screen.findByRole('heading', { name: t.notFoundTitle })).toBeInTheDocument()
-    expect(callsTo(fetchMock, '/api/staff/people?search=Zoe')).toHaveLength(2)
+    expect(callsTo(fetchMock, PEOPLE_PATH)).toEqual([
+      ['POST', { search: 'Zoe' }],
+      ['POST', { search: 'Zoe' }],
+    ])
   })
 
   it('shows a disabled Confirmar Check in when there is no connection (4288:1160)', async () => {
-    await search('Zoe', { '/api/staff/people?search=Zoe': offline })
+    await search('Zoe', { [PEOPLE]: offline })
 
     await screen.findByRole('heading', { name: t.offlineTitle })
     expect(screen.getByRole('button', { name: t.confirm })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('offers Volver a buscar when the account has no authorization (4288:1183)', async () => {
-    await search('802612345', { [BY_NUMBER]: () => json({ people: [{ ...camila, authorization: { current: false, term: null } }] }) })
+    await search('802612345', { [PEOPLE]: () => json({ people: [{ ...camila, authorization: { current: false, term: null } }] }) })
     await screen.findByRole('heading', { name: t.refusals.noAuthorization.title })
 
     fireEvent.click(screen.getByRole('button', { name: t.backToSearch }))
@@ -265,7 +274,7 @@ describe('S-03 assisted Check In', () => {
     ['no photo (4288:1207)', { has_photo: false }, t.refusals.photoRequired.title],
     ['a pending photo (4288:1232)', { photo_pending: true }, t.refusals.photoPending.title],
   ])('draws only a disabled Confirmar Check in for %s', async (_, change, title) => {
-    await search('802612345', { [BY_NUMBER]: () => json({ people: [{ ...camila, ...change }] }) })
+    await search('802612345', { [PEOPLE]: () => json({ people: [{ ...camila, ...change }] }) })
     await screen.findByRole('heading', { name: title })
 
     expect(screen.getByRole('button', { name: t.confirm })).toHaveAttribute('aria-disabled', 'true')
@@ -285,7 +294,7 @@ describe('S-03 assisted Check In', () => {
   })
 
   it('offers Volver a sesiones when the person is already inside (4288:1695)', async () => {
-    await search('802612345', { [BY_NUMBER]: () => json({ people: [{ ...camila, active_session: { id: 11, started_at: new Date().toISOString() } }] }) })
+    await search('802612345', { [PEOPLE]: () => json({ people: [{ ...camila, active_session: { id: 11, started_at: new Date().toISOString() } }] }) })
 
     expect(await screen.findByRole('link', { name: es.sessionDetail.backToSessions })).toHaveAttribute('href', STAFF_PATH)
   })
@@ -310,7 +319,7 @@ describe('S-03 assisted Check In', () => {
   it.each(['server_error', 'offline'] as const)('shows the existing request error when Actualizar datos fails with %s', async (code) => {
     let requests = 0
     const fetchMock = await search('802612345', {
-      [BY_NUMBER]: () => ++requests === 1 ? json({ people: [camila] }) : code === 'offline' ? offline() : apiError(code, 500),
+      [PEOPLE]: () => ++requests === 1 ? json({ people: [camila] }) : code === 'offline' ? offline() : apiError(code, 500),
       'POST /api/staff/check-in': () => apiError('server_error', 500),
     })
     fireEvent.click(screen.getByRole('button', { name: t.photoMatches }))
@@ -321,14 +330,14 @@ describe('S-03 assisted Check In', () => {
     const title = await screen.findByRole('heading', { name: code === 'offline' ? t.offlineTitle : t.failedTitle })
     expect(title.closest('[role="alert"]')).toHaveTextContent(code === 'offline' ? t.offlineText : t.failedText)
     await waitFor(() => expect(title).toHaveFocus())
-    expect(callsTo(fetchMock, BY_NUMBER)).toHaveLength(2)
+    expect(callsTo(fetchMock, PEOPLE_PATH)).toHaveLength(2)
     expect(callsTo(fetchMock, '/api/staff/check-in')).toHaveLength(1)
   })
 
   it('checks again for the entry from Actualizar datos when it could not be confirmed (4288:1329)', async () => {
     let entered = false
     const fetchMock = await search('802612345', {
-      [BY_NUMBER]: () => json({ people: [entered ? { ...camila, active_session: { id: 11, started_at: new Date().toISOString() } } : camila] }),
+      [PEOPLE]: () => json({ people: [entered ? { ...camila, active_session: { id: 11, started_at: new Date().toISOString() } } : camila] }),
       'POST /api/staff/check-in': () => {
         entered = true
         return apiError('server_error', 500)
@@ -342,13 +351,13 @@ describe('S-03 assisted Check In', () => {
     fireEvent.click(screen.getByRole('button', { name: es.sessionDetail.refresh }))
 
     expect(await screen.findByRole('heading', { name: t.activeTitle })).toBeInTheDocument()
-    expect(callsTo(fetchMock, BY_NUMBER)).toHaveLength(2)
+    expect(callsTo(fetchMock, PEOPLE_PATH)).toHaveLength(2)
   })
 })
 
 describe('S-03 and the athlete roster (S-05)', () => {
   it('has "Ver roster" next to Buscar and next to Volver a buscar', async () => {
-    await search('Zoe', { '/api/staff/people?search=Zoe': () => json({ people: [] }) })
+    await search('Zoe', { [PEOPLE]: () => json({ people: [] }) })
 
     await screen.findByRole('heading', { name: t.notFoundTitle })
     expect(screen.getByText(t.notFoundText)).toBeInTheDocument()
@@ -361,8 +370,8 @@ describe('S-03 and the athlete roster (S-05)', () => {
 
   it('opens the roster from "Ver roster"', async () => {
     await search('Zoe', {
-      '/api/staff/people?search=Zoe': () => json({ people: [] }),
-      '/api/staff/roster': () => json({ athletes: [], active_count: 0, total_count: 0 }),
+      [PEOPLE]: () => json({ people: [] }),
+      'POST /api/staff/roster/search': () => json({ athletes: [], active_count: 0, total_count: 0 }),
     })
 
     fireEvent.click(screen.getAllByRole('link', { name: t.viewRoster })[0])
@@ -372,16 +381,31 @@ describe('S-03 and the athlete roster (S-05)', () => {
   })
 
   it('fills the box from the student number in the address and searches once', async () => {
-    window.history.pushState(null, '', `${STAFF_FIND_PATH}?numero=802612345`)
+    window.history.pushState(findState(NUMBER), '', STAFF_FIND_PATH)
     const fetchMock = fakeApi({
       '/api/staff/me': () => json(lorena),
-      [BY_NUMBER]: () => json({ people: [camila] }),
+      [PEOPLE]: () => json({ people: [camila] }),
     })
     render(<StaffApp />)
 
     expect(await screen.findByRole('heading', { name })).toBeInTheDocument()
-    expect(screen.getByLabelText(t.search)).toHaveValue('802612345')
-    expect(callsTo(fetchMock, BY_NUMBER)).toHaveLength(1)
+    expect(screen.getByLabelText(t.search)).toHaveValue(NUMBER)
+    // The number is in neither the address nor any request address: it travels in the body, once.
+    expect(window.location.search).toBe('')
+    expect(callsTo(fetchMock, PEOPLE_PATH)).toEqual([['POST', { search: NUMBER }]])
+    expect(fetchMock.mock.calls.some(([path]) => String(path).includes(NUMBER))).toBe(false)
+    // Used once: Back or a reload does not search it again.
+    expect(window.history.state).toBeNull()
+  })
+
+  it('does not take a student number from the address', async () => {
+    window.history.pushState(null, '', `${STAFF_FIND_PATH}?numero=${NUMBER}`)
+    const fetchMock = fakeApi({ '/api/staff/me': () => json(lorena) })
+    render(<StaffApp />)
+
+    expect(await screen.findByRole('heading', { name: t.startTitle })).toBeInTheDocument()
+    expect(screen.getByLabelText(t.search)).toHaveValue('')
+    expect(callsTo(fetchMock, PEOPLE_PATH)).toEqual([])
   })
 
   it('does not search on its own when the address has no number', async () => {

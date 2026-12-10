@@ -542,12 +542,12 @@ describe('U-01 Check In', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Check-in', level: 1 })))
   })
 
-  it('hides the authorization mark and links to the account when access is not current (4106:1284)', async () => {
+  it('hides the authorization mark and links to the renewal screen when access is not current (4106:1284, #24)', async () => {
     post = async () => refuse('check_in_no_authorization')
     await open()
     await screen.findByText('¿Listo para entrenar?')
     hold()
-    expect(await screen.findByRole('link', { name: 'Revisar mi acceso' })).toHaveAttribute('href', '/account')
+    expect(await screen.findByRole('link', { name: 'Revisar mi acceso' })).toHaveAttribute('href', '/access')
     expect(screen.queryByRole('img', { name: 'Autorización activa' })).toBeNull()
   })
 

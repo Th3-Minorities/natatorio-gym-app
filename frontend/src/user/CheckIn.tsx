@@ -276,7 +276,7 @@ export function CheckIn({ profile, reloadProfile, ended }: { profile: UserProfil
         <h2>{message.title}</h2>
         <p>{message.text}</p>
       </div>
-      <Action href={problem === 'authorization' ? (athlete ? '/gym/information' : '/account') : problem === 'termPhoto' || problem === 'pendingPhoto' ? '/account/photo' : problem === 'closed' ? '/schedule' : undefined}
+      <Action href={problem === 'authorization' ? (athlete ? '/gym/information' : '/access') : problem === 'termPhoto' || problem === 'pendingPhoto' ? '/account/photo' : problem === 'closed' ? '/schedule' : undefined}
         onClick={RETRYABLE.includes(problem!) ? retry : undefined} disabled={busy}>{message.action}</Action>
       {problem === 'denied' && <>
         <Action secondary onClick={(event) => setHelp(event.currentTarget)}>{t.problems.denied.help}</Action>

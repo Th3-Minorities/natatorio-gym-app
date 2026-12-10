@@ -28,9 +28,9 @@ type Detail = {
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; detail: Detail }
 
-type Action = 'check-out' | 'end-early' | 'void' | 'pending'
+type Action = 'check-out' | 'end-early' | 'void' | 'pending' | 'approve'
 
-const DONE: Record<Exclude<Action, 'pending'>, 'checked_out' | 'ended_early' | 'void'> = {
+const DONE: Record<Exclude<Action, 'pending' | 'approve'>, 'checked_out' | 'ended_early' | 'void'> = {
   'check-out': 'checked_out',
   'end-early': 'ended_early',
   void: 'void',
@@ -59,13 +59,14 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
   // The button that was pressed is gone once the data reloads: focus goes to what replaced it (WCAG 2.4.3).
   const sessionTitle = useRef<HTMLHeadingElement>(null)
   const pendingTitle = useRef<HTMLHeadingElement>(null)
-  const focusAfter = useRef<'session' | 'pending' | null>(null)
+  const focusAfter = useRef<'session' | 'pending' | 'approved' | null>(null)
 
   useEffect(() => {
     if (!focusAfter.current || load.status !== 'ready') return
     const { session: visit, person } = load.detail
-    if (focusAfter.current === 'pending' ? person.photo_pending : visit.status !== 'active') {
-      ;(focusAfter.current === 'pending' ? pendingTitle : sessionTitle).current?.focus()
+    const ready = { pending: person.photo_pending, approved: !person.photo_pending, session: visit.status !== 'active' }
+    if (ready[focusAfter.current]) {
+      ;(focusAfter.current === 'session' ? sessionTitle : pendingTitle).current?.focus()
       focusAfter.current = null
     }
   }, [load])
@@ -99,17 +100,23 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
       if (asking === 'pending') {
         await apiRequest(`/staff/people/${detail.person.user_id}/photo-pending`, { method: 'POST' })
         setMessage(t.done.pending)
+      } else if (asking === 'approve') {
+        // The id says which photo Staff saw; a newer upload answers 409 and the reload shows it (#178).
+        await apiRequest(`/staff/people/${detail.person.user_id}/new-photo/approve`, {
+          method: 'POST',
+          body: { new_photo_id: detail.person.new_photo_id },
+        })
       } else {
         await apiRequest(`/staff/sessions/${detail.session.id}/${asking}`, { method: 'POST' })
         setMessage(t.done[DONE[asking]])
       }
       setChanged(false)
-      focusAfter.current = asking === 'pending' ? 'pending' : 'session'
+      focusAfter.current = asking === 'pending' ? 'pending' : asking === 'approve' ? 'approved' : 'session'
       setAsking(null)
     } catch (error) {
       session.reportError(error)
       const apiError = error instanceof ApiError ? error : new ApiError('server_error', 500)
-      if (apiError.status === 409 && asking !== 'pending') {
+      if (apiError.status === 409 && asking !== 'pending' && asking !== 'approve') {
         // Ended or changed elsewhere (122:3141): say so on the page, not in the dialog.
         setChanged(true)
         setAsking(null)
@@ -192,12 +199,14 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
     const { session: visit, person } = load.detail
     const active = visit.status === 'active'
     const emergency = person.emergency_contact
+    const newPhotoId = person.photo_pending ? person.new_photo_id : null
 
     return (
       <>
         <PersonCard
           person={person}
           photo={person.has_photo ? `/api/staff/sessions/${visit.id}/photo` : null}
+          newPhoto={newPhotoId ? `/api/staff/people/${person.user_id}/new-photo?id=${newPhotoId}` : undefined}
           extra={
             emergency && (
               <>
@@ -255,7 +264,19 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
           )}
         </section>
 
-        {person.photo_pending ? (
+        {newPhotoId ? (
+          <section className="photo-question photo-question--new" aria-labelledby={pendingId}>
+            <div>
+              <h2 className="photo-question__title" id={pendingId} ref={pendingTitle} tabIndex={-1}>
+                {t.newPhotoTitle}
+              </h2>
+              <p className="photo-question__text">{t.newPhotoText}</p>
+            </div>
+            <Button aria-disabled={!online || undefined} onClick={() => online && open('approve')}>
+              {t.approveNewPhoto}
+            </Button>
+          </section>
+        ) : person.photo_pending ? (
           <section className="photo-question photo-question--pending" aria-labelledby={pendingId}>
             <h2 className="photo-question__title" id={pendingId} ref={pendingTitle} tabIndex={-1}>
               {t.pendingTitle}
@@ -266,7 +287,7 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
           person.authorization.current && (
             <section className="photo-question" aria-labelledby={pendingId}>
               <div>
-                <h2 className="photo-question__title" id={pendingId}>
+                <h2 className="photo-question__title" id={pendingId} ref={pendingTitle} tabIndex={-1}>
                   {t.photoQuestion}
                 </h2>
                 <p className="photo-question__text">{t.photoQuestionText}</p>
@@ -321,6 +342,9 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
             danger
           />
         )
+      case 'approve':
+        // Figma 4816:17932 draws no student number line and a green button.
+        return <ConfirmDialog {...common} meta={undefined} title={t.approveHeading} text={t.approveText(name)} confirm={t.approveConfirm} />
     }
   }
 }

@@ -15,14 +15,18 @@ export type Person = {
   authorization: { current: boolean; term: string | null }
   waiver: { accepted_at: string; version: string } | null
   photo_pending: boolean
+  /** Names the new photo that waits for Staff approval after the pending mark (#178), or null. */
+  new_photo_id?: string | null
   has_photo: boolean
   active_session: { id: number; started_at: string } | null
   masked_email?: string | null
 }
 
-export function PersonCard({ person, photo, extra, onPhotoSettled, showLoadingCaption }: {
+export function PersonCard({ person, photo, newPhoto, extra, onPhotoSettled, showLoadingCaption }: {
   person: Person
   photo: string | null
+  /** S-02 with a new photo to approve (Figma 4816:17795): the saved and the new photo side by side. */
+  newPhoto?: string
   extra?: ReactNode
   onPhotoSettled?: (loaded: boolean) => void
   showLoadingCaption?: boolean
@@ -34,11 +38,26 @@ export function PersonCard({ person, photo, extra, onPhotoSettled, showLoadingCa
 
   return (
     <section className="person-card" aria-label={person.name ?? t.photo}>
-      <PersonPhoto key={photo} src={photo} name={person.name} size="large" onSettled={onPhotoSettled} showLoadingCaption={showLoadingCaption} />
+      {newPhoto ? (
+        <div className="person-card__photos">
+          {/* The labels stay under both photos, loaded or not (Carlos, 2026-12-09). */}
+          <figure className="person-card__photo">
+            <PersonPhoto key={photo} src={photo} name={person.name} size="large" caption={t.savedPhoto} />
+            <figcaption className="person-card__muted">{t.savedPhoto}</figcaption>
+          </figure>
+          <figure className="person-card__photo">
+            <PersonPhoto key={newPhoto} src={newPhoto} name={person.name} size="large" caption={t.newPhoto} fresh />
+            <figcaption className="person-card__muted">{t.newPhoto}</figcaption>
+          </figure>
+        </div>
+      ) : (
+        <PersonPhoto key={photo} src={photo} name={person.name} size="large" onSettled={onPhotoSettled} showLoadingCaption={showLoadingCaption} />
+      )}
       <div className="person-card__body">
         <h2 className="person-card__name">{person.name}</h2>
         {person.student_number && <p className="person-card__muted">{t.studentNumber(person.student_number)}</p>}
         {person.type && <span className="team-chip team-chip--invited-outline">{texts.activeSessions.types[person.type]}</span>}
+        {newPhoto && <span className="team-chip person-card__pending">{t.pendingTitle}</span>}
         <p className="person-card__line person-card__line--strong">
           {person.sport ? `${person.sport} · ${authorization}` : authorization}
         </p>

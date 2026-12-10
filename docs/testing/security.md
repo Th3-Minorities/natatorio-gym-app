@@ -2,7 +2,7 @@
 
 The scans, attacks and package audits of the whole app, what each one found, and what we fixed. Issues #210 and #88. Run on 12/08/2026 (Puerto Rico time) on branch `210-security-scans`, starting from `main` at `4031af8`.
 
-The saved tool reports are in [evidence/security](evidence/security/).
+The saved tool reports are in [evidence/security](evidence/security/). They predate the change of the people and roster searches to POST (2026-12-10), so they still show the old addresses `GET /api/staff/people?search=` and `GET /api/staff/roster?search=`; the current ones are `POST /api/staff/people/search` and `POST /api/staff/roster/search`.
 
 ## What we tested, and where
 
@@ -52,9 +52,9 @@ sqlmap, level 3, risk 1 (no payloads that change data), against PostgreSQL. Resu
 
 | Address | Parameters tested |
 |---|---|
-| `GET /api/staff/people` (signed in) | `search` |
+| `POST /api/staff/people/search` (signed in) | `search` |
 | `GET /api/staff/sessions` (signed in) | `search` |
-| `GET /api/staff/roster` (signed in) | `search`, `status` |
+| `POST /api/staff/roster/search` (signed in) | `search`, `status` |
 | `POST /api/staff/check-in` (signed in) | `user_id` |
 | `POST /api/staff/sign-in` | `email`, `password` |
 | `POST /api/user/sign-in` | `email`, `password` |
@@ -131,9 +131,10 @@ docker run --rm --network host -v "$PWD:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:sta
 # Certificate and TLS (production only, the local copy has no HTTPS)
 docker run --rm --network host drwetter/testssl.sh:3.2 --quiet <address>:443
 # SQL injection on one parameter, with a signed-in session cookie and its CSRF token
-sqlmap -u "http://localhost:8104/api/staff/people?search=ana" -p search --batch --level=3 --risk=1 \
+sqlmap -u "http://localhost:8104/api/staff/people/search" --data='{"search":"ana"}' -p search --batch --level=3 --risk=1 \
   --dbms=PostgreSQL --cookie="<cookies>" --headers="Referer: http://localhost:8104/
 X-XSRF-TOKEN: <token>
+Content-Type: application/json
 Accept: application/json"
 # Packages
 docker compose exec -T app composer audit

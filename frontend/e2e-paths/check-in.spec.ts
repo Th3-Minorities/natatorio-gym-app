@@ -438,7 +438,7 @@ test('CI-32 a paid member whose term ended is refused', async ({ page, baseURL }
   only('AI')
   await begin(page, baseURL, { authorization: 'ended' }, INSIDE, false)
   await authorizationRefusal(page)
-  await expect(page.getByRole('link', { name: 'Revisar mi acceso' })).toHaveAttribute('href', '/account')
+  await expect(page.getByRole('link', { name: 'Revisar mi acceso' })).toHaveAttribute('href', '/access')
   await expect(page.locator('.check-in-identity .check-in-badge')).toHaveCount(0)
 })
 
@@ -463,14 +463,14 @@ test('CI-35 a removed athlete gets the athlete refusal with a text-only action',
   await expect(page.getByRole('link', { name: 'Ver información de contacto' })).toHaveAttribute('href', '/gym/information')
 })
 
-test('CI-36 Revisar mi acceso opens Mi cuenta without an active authorization', async ({ page, baseURL }) => {
+test('CI-36 Revisar mi acceso opens the renewal screen without an active authorization (#24)', async ({ page, baseURL }) => {
   only('AI')
   await begin(page, baseURL, { authorization: 'ended' }, INSIDE, false)
   await authorizationRefusal(page)
   await page.getByRole('link', { name: 'Revisar mi acceso' }).click()
-  await expect(page).toHaveURL(/\/account$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Mi cuenta' })).toBeVisible()
-  await expect(page.getByText('Sin autorización activa').first()).toBeVisible()
+  await expect(page).toHaveURL(/\/access$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Tu acceso' })).toBeVisible()
+  await expect(page.getByText('Tu autorización venció').first()).toBeVisible()
 })
 
 test('CI-37 the last day of the term still allows Check In', async ({ page, baseURL }) => {

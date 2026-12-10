@@ -39,6 +39,8 @@ type Status = {
     audit_csv: string | null
     staff_deactivated: string[]
     staff_password_reset: string[]
+    // Missing in a state.json written before #230.
+    staff_role_removed?: string[]
   } | null
 }
 
@@ -253,6 +255,7 @@ export function Backups({ shell }: { shell: ShellProps }) {
             <SavedCard text={t.restored(format.date(restoreMoment))}>
               <AccountList title={t.deactivatedTitle} text={t.deactivatedText} header={t.emailColumn} emails={lastRestore.staff_deactivated} />
               <AccountList title={t.passwordResetTitle} text={t.passwordResetText} header={t.emailColumn} emails={lastRestore.staff_password_reset} />
+              <AccountList title={t.roleRemovedTitle} text={t.roleRemovedText} header={t.emailColumn} emails={lastRestore.staff_role_removed ?? []} />
             </SavedCard>
           )}
           {restoringDate !== null && (

@@ -49,12 +49,40 @@ export const STAFF_NOTICES_PATH = '/staff/avisos'
 /** C-04 facility information for Staff, and A-12, its editor with the contact and store link, for Administrators (#200). */
 export const STAFF_INFORMATION_PATH = '/staff/informacion'
 
+/** A-09, release a claimed Authorization Number (#27). Not a menu item: it opens from A-08. */
+export const STAFF_RELEASE_PATH = '/staff/cuentas/liberar'
+
+/**
+ * The number "Liberar número" on A-08 hands to A-09, kept in the history entry and not in the address: an address
+ * reaches the access logs and the browser history. A-09 reads it once and searches.
+ */
+export function releaseState(number: string): { releaseNumber: string } {
+  return { releaseNumber: number }
+}
+
+/** The number A-09 was opened with, or an empty string. */
+export function releaseNumberFromHistory(): string {
+  const state: unknown = window.history.state
+  const number = typeof state === 'object' && state !== null && 'releaseNumber' in state ? state.releaseNumber : null
+  return typeof number === 'string' ? number.trim().slice(0, 20) : ''
+}
+
 /** S-05, the read-only athlete roster for Staff and Administrators (#26). */
 export const STAFF_ROSTER_VIEW_PATH = '/staff/roster'
 
-/** S-03 with a student number already typed in: "Check in" on S-05 opens it, and the search runs once. */
-export function findPersonPath(studentNumber: string): string {
-  return `${STAFF_FIND_PATH}?${new URLSearchParams({ numero: studentNumber })}`
+/**
+ * The student number "Check in" on S-05 hands to S-03, kept in the history entry and not in the address: an address
+ * reaches the access logs and the browser history. S-03 reads it once and searches.
+ */
+export function findState(studentNumber: string): { findNumber: string } {
+  return { findNumber: studentNumber }
+}
+
+/** The student number S-03 was opened with, or an empty string. */
+export function findNumberFromHistory(): string {
+  const state: unknown = window.history.state
+  const number = typeof state === 'object' && state !== null && 'findNumber' in state ? state.findNumber : null
+  return typeof number === 'string' ? number.trim().slice(0, 255) : ''
 }
 
 /** The N-11 pages for a forgotten password and the email links (#84). The emails link to the last two. */
@@ -67,7 +95,7 @@ export function isStaffPath(pathname: string): boolean {
 }
 
 /** Changes the page. replace swaps the current history entry, so Back does not reopen an email link. */
-export type Navigate = (path: string, options?: { replace?: boolean }) => void
+export type Navigate = (path: string, options?: { replace?: boolean; state?: unknown }) => void
 
 /** The address bar's path, and a way to change it without reloading. The browser's back button works too. */
 export function useStaffPath(): [string, Navigate] {
@@ -81,8 +109,8 @@ export function useStaffPath(): [string, Navigate] {
 
   const navigate = useCallback<Navigate>((next, options) => {
     const current = window.location.pathname + window.location.search
-    if (options?.replace) window.history.replaceState(null, '', next)
-    else if (next !== current) window.history.pushState(null, '', next)
+    if (options?.replace) window.history.replaceState(options.state ?? null, '', next)
+    else if (next !== current) window.history.pushState(options?.state ?? null, '', next)
     setPath(new URL(next, window.location.origin).pathname)
   }, [])
 

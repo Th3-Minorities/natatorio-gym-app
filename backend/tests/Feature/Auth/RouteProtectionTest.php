@@ -36,6 +36,9 @@ class RouteProtectionTest extends TestCase
         'POST api/user/registration/complete',
         'POST api/user/registration/athlete/validate',
         'POST api/user/registration/athlete/complete',
+        // The "Soy atleta" link page: the link names the account (diagram 7, #24).
+        'POST api/user/athlete-link/validate',
+        'POST api/user/athlete-link/complete',
     ];
 
     /** @return list<Route> */

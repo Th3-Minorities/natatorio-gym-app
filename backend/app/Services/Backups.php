@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\ApiException;
+use App\Models\EmailLink;
 use App\Models\StaffAccount;
 use App\Support\SafeCsv;
 use Illuminate\Support\Carbon;
@@ -122,7 +123,7 @@ class Backups
         @unlink($this->folder().'/running');
     }
 
-    /** @return array{failed_backup_at?: string|null, last_restore?: array{name: string, ok: bool, at: string, audit_csv: string|null, staff_deactivated: list<string>, staff_password_reset: list<string>}|null} */
+    /** @return array{failed_backup_at?: string|null, last_restore?: array{name: string, ok: bool, at: string, audit_csv: string|null, staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>, staff_role_given?: list<string>}|null} */
     public function state(): array
     {
         $file = $this->folder().'/state.json';
@@ -137,9 +138,10 @@ class Backups
 
     /**
      * $auditCsv: the file with the audit entries made after the copy, so it can be found (see exportAuditAfter).
-     * $staff: the emails of the accounts deactivated again and of those that need a new password (redoStaffChanges).
+     * $staff: the emails of the accounts deactivated again, of those that need a new password and of those that lost the
+     * Administrator role again and of those that got it again (redoStaffChanges).
      *
-     * @param  array{staff_deactivated: list<string>, staff_password_reset: list<string>}  $staff
+     * @param  array{staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>, staff_role_given: list<string>}  $staff
      */
     private function recordRestore(string $name, bool $ok, ?string $auditCsv, array $staff): void
     {
@@ -223,8 +225,8 @@ class Backups
      * to a CSV in the backup folder (exportAuditAfter), because the restore brings the audit log back to the copy's
      * state like every other table. pg_restore runs in one transaction, so a failed restore leaves the database as it
      * was. Nobody stays signed in: the restored sessions, member remember tokens and cache are emptied right after pg_restore, so after a break-in the attacker's
-     * session does not come back with the copy. Staff deactivations and password resets made after the copy are
-     * redone (redoStaffChanges). The result, with the CSV's name and those accounts, is saved in state.json.
+     * session does not come back with the copy. Staff deactivations, password resets and Administrator roles given or taken away
+     * after the copy are redone (redoStaffChanges). The result, with the CSV's name and those accounts, is saved in state.json.
      */
     public function restore(string $name): void
     {
@@ -238,7 +240,7 @@ class Backups
         File::ensureDirectoryExists($incoming);
 
         $auditCsv = null;
-        $staff = ['staff_deactivated' => [], 'staff_password_reset' => []];
+        $staff = ['staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => [], 'staff_role_given' => []];
         $wasDown = app()->isDownForMaintenance();
         Artisan::call('down');
         try {
@@ -313,22 +315,27 @@ class Backups
     }
 
     /**
-     * The staff accounts deactivated (and not reactivated since) and those whose password was reset after the copy,
-     * read from the audit log before the restore replaces it (#218).
+     * The staff accounts deactivated (and not reactivated since), those whose password was reset or whose invitation was
+     * accepted, and the last role each account was given after the copy, read from the audit log before the restore
+     * replaces it (#218, #231).
      *
-     * @return array{deactivated: array<int, string>, password_reset: list<int>} deactivated: account id => when
+     * @return array{deactivated: array<int, string>, password_reset: list<int>, invite_accepted: list<int>, role: array<int, string>} deactivated: account id => when; role: account id => role
      */
     private function staffChangesAfter(string $name): array
     {
-        $changes = ['deactivated' => [], 'password_reset' => []];
+        $changes = ['deactivated' => [], 'password_reset' => [], 'invite_accepted' => [], 'role' => []];
         $entries = DB::table('audit_log_entries')->where('subject_table', 'staff_accounts')
-            ->whereIn('action', ['staff.deactivate', 'staff.reactivate', 'staff.password_reset'])
+            ->whereIn('action', ['staff.deactivate', 'staff.reactivate', 'staff.password_reset', 'staff.role_change', 'staff.invite_accept'])
             ->where('occurred_at', '>', $this->copyTime($name)->toIso8601String())->orderBy('id')->get();
         foreach ($entries as $entry) {
             if ($entry->action === 'staff.deactivate') {
                 $changes['deactivated'][$entry->subject_id] = $entry->occurred_at;
             } elseif ($entry->action === 'staff.reactivate') {
                 unset($changes['deactivated'][$entry->subject_id]);
+            } elseif ($entry->action === 'staff.invite_accept') {
+                $changes['invite_accepted'][] = $entry->subject_id;
+            } elseif ($entry->action === 'staff.role_change') {
+                $changes['role'][$entry->subject_id] = json_decode((string) $entry->after_values, true)['role'] ?? null;
             } else {
                 $changes['password_reset'][] = $entry->subject_id;
             }
@@ -343,22 +350,40 @@ class Backups
      * password is not known: the account gets a random one, so the old password stops working and the person asks
      * for a new reset link. An account the copy already has deactivated, but on an earlier date than the last
      * deactivation, gets that later date without a new entry, so the retention period (E-200) counts from the last
-     * one. Returns the emails of the accounts changed.
+     * one. An Administrator is not deactivated again when no other active Administrator would be left. The last role an
+     * account was given after the copy is given again: an account promoted after the copy is promoted again, and one
+     * demoted is demoted again unless no other active Administrator would be left, so the restore never leaves the app
+     * without an active Administrator. An invitation accepted after the copy is closed: its old link stops working and the account gets a random
+     * password, so the person asks for a new one, as after a reset. Returns the emails of the accounts changed.
      *
-     * @param  array{deactivated: array<int, string>, password_reset: list<int>}  $changes
-     * @return array{staff_deactivated: list<string>, staff_password_reset: list<string>}
+     * @param  array{deactivated: array<int, string>, password_reset: list<int>, invite_accepted: list<int>, role: array<int, string>}  $changes
+     * @return array{staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>, staff_role_given: list<string>}
      */
     private function redoStaffChanges(string $name, array $changes): array
     {
         $log = app(AuditLog::class);
         $reason = "Restored from {$name}";
-        $done = ['staff_deactivated' => [], 'staff_password_reset' => []];
+        $done = ['staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => [], 'staff_role_given' => []];
+        // The order is promotions, deactivations, demotions. Promotions go first so the two guards below see the
+        // Administrators given after the copy; deactivations go before demotions so a demotion sees who is deactivated
+        // again. Each step checks the roles as they are by then, so none can take the last active Administrator.
+        foreach ($changes['role'] as $id => $role) {
+            $account = StaffAccount::query()->whereKey($id)->where('role', 'staff')->first();
+            if ($role === 'admin' && $account !== null) {
+                $account->forceFill(['role' => 'admin'])->save();
+                $log->recordSystem('staff.role_change', $account, ['role' => 'staff'], ['role' => 'admin'], $reason);
+                $done['staff_role_given'][] = $account->email;
+            }
+        }
         foreach ($changes['deactivated'] as $id => $at) {
             $account = StaffAccount::query()->whereKey($id)->first();
             if ($account === null) {
                 continue;
             }
             if ($account->deactivated_at === null) {
+                if ($account->role === 'admin' && ! $this->otherActiveAdministrator($id)) {
+                    continue;
+                }
                 $before = $account->status();
                 $account->forceFill(['deactivated_at' => $at])->save();
                 $log->recordSystem('staff.deactivate', $account, ['status' => $before], ['status' => $account->status()], $reason);
@@ -367,7 +392,24 @@ class Backups
                 $account->forceFill(['deactivated_at' => $at])->save();
             }
         }
-        foreach (array_unique($changes['password_reset']) as $id) {
+        foreach ($changes['role'] as $id => $role) {
+            $account = StaffAccount::query()->whereKey($id)->where('role', 'admin')->first();
+            if ($role === 'staff' && $account !== null && $this->otherActiveAdministrator($id)) {
+                $account->forceFill(['role' => 'staff'])->save();
+                $log->recordSystem('staff.role_change', $account, ['role' => 'admin'], ['role' => 'staff'], $reason);
+                $done['staff_role_removed'][] = $account->email;
+            }
+        }
+        foreach (array_unique($changes['invite_accepted']) as $id) {
+            $account = StaffAccount::query()->whereKey($id)->whereNull('password')->first();
+            if ($account !== null) {
+                EmailLink::query()->where('purpose', 'staff_invite')->where('staff_account_id', $id)->whereNull('used_at')->delete();
+                $account->forceFill(['password' => Str::random(64)])->save();
+                $log->recordSystem('staff.password_invalidate', $account, reason: $reason);
+                $done['staff_password_reset'][] = $account->email;
+            }
+        }
+        foreach (array_diff(array_unique($changes['password_reset']), $changes['invite_accepted']) as $id) {
             $account = StaffAccount::query()->whereKey($id)->whereNotNull('password')->first();
             if ($account !== null) {
                 $account->forceFill(['password' => Str::random(64)])->save();
@@ -377,6 +419,12 @@ class Backups
         }
 
         return $done;
+    }
+
+    /** Whether an Administrator other than this account is active and has a password. */
+    private function otherActiveAdministrator(int $id): bool
+    {
+        return StaffAccount::query()->where('role', 'admin')->whereNull('deactivated_at')->whereNotNull('password')->whereKeyNot($id)->exists();
     }
 
     /**

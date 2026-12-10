@@ -68,7 +68,7 @@ class StaffAssistedCheckInTest extends TestCase
     {
         $camila = $this->athlete();
 
-        $response = $this->send('GET', '/api/staff/people?search=802612345')->assertOk()
+        $response = $this->send('POST', '/api/staff/people/search', ['search' => '802612345'])->assertOk()
             ->assertJsonPath('people.*.user_id', [$camila->id])
             ->assertJsonPath('people.0.student_number', '802612345')
             ->assertJsonPath('people.0.type', 'athlete')
@@ -85,7 +85,7 @@ class StaffAssistedCheckInTest extends TestCase
         $this->person('Elena Santiago', Authorization::factory()->paid()->create(), 'elena@example.com');
 
         // Two people can share a name, so each match carries the email, masked as on every Staff screen (E-72, 4288:1573).
-        $this->send('GET', '/api/staff/people?search=m%C3%A9ndez')->assertOk()->assertJsonPath('people.*.user_id', [$luis->id])
+        $this->send('POST', '/api/staff/people/search', ['search' => 'méndez'])->assertOk()->assertJsonPath('people.*.user_id', [$luis->id])
             ->assertJsonPath('people.0.masked_email', 'p***n@example.com');
     }
 
@@ -105,10 +105,10 @@ class StaffAssistedCheckInTest extends TestCase
         foreach (range(1, 10) as $number) {
             $this->person("Socio Lote {$number}", Authorization::factory()->paid()->create(), "lote{$number}@example.com");
         }
-        $one = $this->queriesOf(fn () => $this->send('GET', '/api/staff/people?search='.urlencode('Lote 1'))->assertOk()
+        $one = $this->queriesOf(fn () => $this->send('POST', '/api/staff/people/search', ['search' => 'Lote 1'])->assertOk()
             ->assertJsonCount(2, 'people'));
         $this->flushSession();
-        $ten = $this->queriesOf(fn () => $this->send('GET', '/api/staff/people?search='.urlencode('Socio Lote'))->assertOk()
+        $ten = $this->queriesOf(fn () => $this->send('POST', '/api/staff/people/search', ['search' => 'Socio Lote'])->assertOk()
             ->assertJsonCount(10, 'people'));
 
         $this->assertSame(count($one), count($ten));
@@ -125,7 +125,7 @@ class StaffAssistedCheckInTest extends TestCase
         }
 
         // The cut is stable: always the ten newest accounts.
-        $response = $this->send('GET', '/api/staff/people?search=802600001')->assertOk()->assertJsonCount(10, 'people');
+        $response = $this->send('POST', '/api/staff/people/search', ['search' => '802600001'])->assertOk()->assertJsonCount(10, 'people');
         $found = $response->json('people.*.user_id');
         sort($found);
         rsort($ids);
@@ -151,16 +151,23 @@ class StaffAssistedCheckInTest extends TestCase
 
         foreach (['802999999', '802000099', '%', '_', "' OR 1=1 --"] as $text) {
             $this->flushSession();
-            $this->send('GET', '/api/staff/people?search='.urlencode($text))->assertOk()->assertJsonPath('people', []);
+            $this->send('POST', '/api/staff/people/search', ['search' => $text])->assertOk()->assertJsonPath('people', []);
         }
     }
 
     public function test_the_search_is_checked(): void
     {
-        $this->send('GET', '/api/staff/people')->assertUnprocessable()->assertJsonPath('error.details.search', ['required']);
+        $this->send('POST', '/api/staff/people/search')->assertUnprocessable()->assertJsonPath('error.details.search', ['required']);
         $this->flushSession();
-        $this->send('GET', '/api/staff/people?search='.str_repeat('a', 256))->assertUnprocessable()
+        $this->send('POST', '/api/staff/people/search', ['search' => str_repeat('a', 256)])->assertUnprocessable()
             ->assertJsonPath('error.details.search', ['max']);
+    }
+
+    public function test_a_student_number_in_the_address_is_not_a_search(): void
+    {
+        $this->athlete();
+
+        $this->send('GET', '/api/staff/people?search=802612345')->assertNotFound();
     }
 
     public function test_the_search_shows_an_open_visit(): void
@@ -168,7 +175,7 @@ class StaffAssistedCheckInTest extends TestCase
         $camila = $this->athlete();
         $session = FacilitySession::factory()->athlete()->startedMinutesAgo(20)->create(['user_id' => $camila->id]);
 
-        $this->send('GET', '/api/staff/people?search=802612345')->assertJsonPath('people.0.active_session.id', $session->id);
+        $this->send('POST', '/api/staff/people/search', ['search' => '802612345'])->assertJsonPath('people.0.active_session.id', $session->id);
     }
 
     public function test_staff_see_the_photo_of_the_current_authorization_only(): void
@@ -254,7 +261,7 @@ class StaffAssistedCheckInTest extends TestCase
 
     public function test_sign_in_is_required(): void
     {
-        $this->fromThePwa()->getJson('/api/staff/people?search=a')->assertUnauthorized();
+        $this->fromThePwa()->postJson('/api/staff/people/search', ['search' => 'a'])->assertUnauthorized();
         $this->fromThePwa()->getJson('/api/staff/people/1/photo')->assertUnauthorized();
         $this->fromThePwa()->postJson('/api/staff/check-in', ['user_id' => 1])->assertUnauthorized();
     }

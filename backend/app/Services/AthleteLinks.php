@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Models\Authorization;
 use App\Models\EmailLink;
 use App\Models\RosterRecord;
+use App\Models\User;
 use App\Notifications\AthleteRegistrationLink;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -15,29 +16,35 @@ use Throwable;
 /**
  * The link sent to the roster email proves the athlete owns the record (REQ-F-15). Earlier links are kept,
  * so an older link can say it was replaced, and the kept rows count toward the request limit (E-73).
+ * A link for a new account is an athlete_registration link; "Soy atleta" sends an athlete_link that carries the
+ * signed-in User who asked (diagram 7, REQ-F-80). Both kinds share one limit per student number.
  */
 class AthleteLinks
 {
+    /** The two kinds of link sent to a roster email. */
+    private const PURPOSES = ['athlete_registration', 'athlete_link'];
+
     public function __construct(private RegistrationLookup $lookup) {}
 
     /** @return array{masked_email: string, resend_in: int} */
-    public function send(RosterRecord $record, string $locale): array
+    public function send(RosterRecord $record, string $locale, ?User $user = null): array
     {
         $token = Str::random(64);
-        $emailLink = DB::transaction(function () use ($record, $token) {
+        $emailLink = DB::transaction(function () use ($record, $token, $user) {
             // Locked, so two requests at once cannot both pass the limit.
             RosterRecord::query()->lockForUpdate()->findOrFail($record->id);
             $this->ensureBelowLimit($record);
 
             return EmailLink::query()->create([
-                'purpose' => 'athlete_registration',
+                'purpose' => $user ? 'athlete_link' : 'athlete_registration',
                 'token_hash' => hash('sha256', $token),
                 'roster_record_id' => $record->id,
+                'user_id' => $user?->id,
                 'expires_at' => now()->addHours(config('registration.athlete_link_hours')),
             ]);
         });
         try {
-            Notification::route('mail', $record->institutional_email)->notify(new AthleteRegistrationLink($token, $locale));
+            Notification::route('mail', $record->institutional_email)->notify(new AthleteRegistrationLink($token, $locale, linking: $user !== null));
         } catch (Throwable $error) {
             // A link that never left must not use up the resend and daily limits.
             $emailLink->delete();
@@ -49,7 +56,7 @@ class AthleteLinks
 
     private function ensureBelowLimit(RosterRecord $record): void
     {
-        $sent = EmailLink::query()->where('purpose', 'athlete_registration')->where('roster_record_id', $record->id)
+        $sent = EmailLink::query()->whereIn('purpose', self::PURPOSES)->where('roster_record_id', $record->id)
             ->where('created_at', '>', now()->subDay())->orderByDesc('created_at')->pluck('created_at');
         $retryAt = null;
         if ($sent->isNotEmpty() && $sent->first()->gt(now()->subSeconds(config('registration.athlete_link_resend_seconds')))) {
@@ -65,10 +72,10 @@ class AthleteLinks
         }
     }
 
-    /** Checks the link the athlete opened. Every failure creates nothing. */
-    public function usable(string $token, bool $lock = false): EmailLink
+    /** Checks the link the athlete opened, of that purpose. Every failure creates nothing. */
+    public function usable(string $token, bool $lock = false, string $purpose = 'athlete_registration'): EmailLink
     {
-        $query = EmailLink::query()->where('purpose', 'athlete_registration')->where('token_hash', hash('sha256', $token));
+        $query = EmailLink::query()->where('purpose', $purpose)->where('token_hash', hash('sha256', $token));
         $link = $query->first();
         $record = $lock ? null : $link?->rosterRecord;
         if ($lock && $link !== null) {
@@ -88,7 +95,7 @@ class AthleteLinks
         if (Authorization::query()->where('roster_record_id', $record->id)->exists()) {
             throw new ApiException('roster_record_claimed', 422, ['contact_number' => [$this->lookup->contactNumber()]]);
         }
-        if (EmailLink::query()->where('purpose', 'athlete_registration')->where('roster_record_id', $record->id)->where('id', '>', $link->id)->exists()) {
+        if (EmailLink::query()->whereIn('purpose', self::PURPOSES)->where('roster_record_id', $record->id)->where('id', '>', $link->id)->exists()) {
             throw new ApiException('athlete_link_replaced', 422);
         }
         if ($link->expires_at->lte(now())) {
