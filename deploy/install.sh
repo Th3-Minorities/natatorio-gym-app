@@ -435,6 +435,8 @@ update_rest() {
     # Before "up --wait": the health check fails in maintenance.
     dc run --rm --no-deps app php artisan up </dev/null
     dc up -d --wait
+    # A new proxy container reads the nginx file of the new code; a running one keeps the file it started with.
+    dc up -d --wait --no-deps --force-recreate proxy
     health
     edge_update
     echo "Now on $(git log --oneline -1)."
