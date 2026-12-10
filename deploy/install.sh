@@ -65,8 +65,8 @@ selinux() {
         *)
             # Permissive for the relabel boot, so a file it missed cannot stop the server from starting; the next run turns it to enforcing.
             sed -i 's/^SELINUX=.*/SELINUX=permissive/' /etc/selinux/config
-            # A selinux=0 boot option also turns SELinux off.
-            grubby --update-kernel ALL --remove-args selinux
+            # A selinux=0 or enforcing=0 boot option also turns SELinux off or to permissive.
+            grubby --update-kernel ALL --remove-args "selinux enforcing"
             touch /.autorelabel
             cat <<EOF
 
@@ -136,7 +136,7 @@ EOF
     systemctl enable --now docker
     usermod -aG docker "$user"
 
-    # Only ssh, http and https. Rocky's default zone also opens cockpit and dhcpv6-client, which the server does not use.
+    # Opens http and https and closes cockpit and dhcpv6-client, which the server does not use. Anything else open is listed, not closed.
     local changed=
     for service in http https; do
         firewall-cmd --permanent --query-service="$service" >/dev/null || { firewall-cmd --permanent --add-service="$service" >/dev/null; changed=1; }
@@ -146,6 +146,9 @@ EOF
     done
     [ -z "$changed" ] || firewall-cmd --reload >/dev/null
     echo "Firewall allows: $(firewall-cmd --list-services)"
+    local extra
+    extra="$(for service in $(firewall-cmd --list-services); do case $service in ssh|http|https) ;; *) echo "service $service" ;; esac; done; for port in $(firewall-cmd --list-ports); do echo "port $port"; done)"
+    [ -z "$extra" ] || echo "The firewall also has these open: $(tr '\n' ',' <<<"$extra" | sed -e 's/,$//' -e 's/,/, /g'). Left as they are, so you can check with CTI whether the server needs them." >&2
     echo "Done. $user must sign out and back in (Docker group), then run: bash install.sh app <domain>"
 }
 
@@ -339,7 +342,7 @@ config_update() {
 
     local mail=smtp
     [ "$MAIL_ASKED" != log ] || mail=log
-    if [ "$mail" = smtp ] && grep -qE '^[[:space:]]*MAIL_MAILER: *(log|\$\{MAIL_MAILER:-log\})[[:space:]]*$' "$prod"; then
+    if [ "$mail" = smtp ] && grep -qE '^[[:space:]]*MAIL_MAILER: *\$\{MAIL_MAILER:-log\}[[:space:]]*$' "$prod"; then
         cp -p "$prod" "$prod.bak-$STAMP"
         # shellcheck disable=SC2016 # A Docker Compose variable, written as it is.
         sed -i -E 's/^([[:space:]]*MAIL_MAILER:).*/\1 ${MAIL_MAILER:-smtp}/' "$prod"
@@ -350,8 +353,12 @@ config_update() {
         sed -i -E 's#^([[:space:]]*- [^:]+:/var/www/backups)[[:space:]]*$#\1:z#' "$prod"
         echo "Changed $prod: backup folder shared with the SELinux label (:z)."
     fi
+    if grep ':/var/www/backups' "$prod" | grep -qvE '[:,]z([,[:space:]#]|$)'; then
+        echo "Left $prod as it is: add :z to the backup folder line (README)." >&2
+    fi
 
-    if [ "$mail" = smtp ] && grep -qx 'MAIL_MAILER=log' .env; then
+    # Only the .env the old script wrote (it has its "log until CTI authorizes" line): a log set by hand, or by this script on a test machine, stays.
+    if [ "$mail" = smtp ] && grep -qx 'MAIL_MAILER=log' .env && grep -q '^# log until CTI authorizes' .env; then
         cp -p .env ".env.bak-$STAMP"
         sed -i -e 's/^MAIL_MAILER=log$/MAIL_MAILER=smtp/' -e '/^# log until CTI authorizes/d' .env
         echo "Changed $PWD/.env: MAIL_MAILER log -> smtp (run with MAIL_MAILER=log to keep log)."
@@ -393,6 +400,12 @@ edge_update() {
     fi
     if [ -n "$changed" ]; then
         (cd "$EDGE_DIR" && docker compose up -d --force-recreate)
+        local running=
+        for _ in $(seq 1 10); do
+            sleep 2
+            [ -z "$(cd "$EDGE_DIR" && docker compose ps --status running -q caddy)" ] || { running=1; break; }
+        done
+        [ -n "$running" ] || die "the HTTPS front did not start: see \"docker compose logs caddy\" in $EDGE_DIR (old copies of the files are there as .bak-$STAMP)"
         echo "HTTPS front restarted."
     fi
 }
@@ -408,6 +421,12 @@ update() {
     git fetch -q origin || die "could not fetch from GitHub: check the network. The app was not touched."
     git rev-parse --verify -q "$REF^{commit}" >/dev/null || die "$REF is not a known commit. The app was not touched."
     git diff --quiet HEAD || die "the code folder has local changes: undo them first. The app was not touched."
+    # A commit from before SELinux support mounts the code folder without ":z": with SELinux enforcing the proxy could not read its file.
+    if command -v getenforce >/dev/null && [ "$(getenforce)" = Enforcing ]; then
+        local compose_ref
+        compose_ref=$(git show "$REF:docker-compose.yml" 2>/dev/null) || compose_ref=
+        grep -q 'html:z' <<<"$compose_ref" || die "$REF is from before December 10, 2026, when the files got SELinux support: restore a backup from the Backups screen instead. The app was not touched."
+    fi
 
     if [ -e backend/storage/framework/down ]; then
         # A stopped update left the app in maintenance. Its backup is the only clean copy (only 2 are kept): do not replace it.
@@ -441,6 +460,8 @@ update_rest() {
     # Before "up --wait": the health check fails in maintenance.
     dc run --rm --no-deps app php artisan up </dev/null
     dc up -d --wait
+    dc exec -T app sh -c 'touch /var/www/backups/.w && rm /var/www/backups/.w' </dev/null \
+        || die "the app cannot write to /var/www/backups: check the backup folder line in $DEPLOY_DIR/prod.yml (it needs :z, README)"
     # A new proxy container reads the nginx file of the new code; a running one keeps the file it started with.
     dc up -d --wait --no-deps --force-recreate proxy
     health
@@ -465,6 +486,10 @@ restore() {
     tar -tf "$tmp/$name" database.dump >/dev/null 2>&1 || die "could not open $file: wrong password, or not a copy downloaded from Backups"
     echo "The copy opens. Installing the app."
 
+    # Before app: it would write a new .env and start containers on a server that already has data.
+    if [ -e "$dir/.env" ] || docker volume inspect "${PROJECT}_postgres_data" >/dev/null 2>&1; then
+        die "this server already has accounts. To go back to a copy on a server in use, use Restore on the Backups screen."
+    fi
     RESTORING=1 app "$domain" "$dir"
     local count
     count=$(dc exec -T app php artisan tinker --execute 'echo "\nCOUNT:".(App\Models\StaffAccount::count() + App\Models\User::count())."\n";' </dev/null | sed -n 's/^COUNT://p')
