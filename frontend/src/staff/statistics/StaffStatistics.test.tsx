@@ -25,6 +25,9 @@ const weekly = {
   hours: hourlyCounts.map((visits, i) => ({ hour: 6 + i, visits })),
   member_visits: { student: 72, employee: 20, athlete: 30, unclassified: 0 },
   sports: [{ sport: 'Voleibol', visits: 30 }],
+  // Over the days that ended with the gym open: Monday to Saturday.
+  quietest_hour: { hours: [12], visits: 0 },
+  quietest_day: { dates: ['2026-12-12'], visits: 11 },
 }
 
 function reply() {
@@ -62,6 +65,8 @@ describe('StaffStatistics', () => {
     expect(screen.getByText(t.maximumOccupancy, { selector: 'dt' }).nextElementSibling).toHaveTextContent('28')
     expect(screen.getByText(t.peakHour).nextElementSibling).toHaveTextContent(`8 a. m.${t.visits}: 17`)
     expect(screen.getByText(t.busiestDay).nextElementSibling).toHaveTextContent(`jue, 10 dic${t.visits}: 32`)
+    expect(screen.getByText(t.quietestHour).nextElementSibling).toHaveTextContent(`12 p. m.${t.visits}: 0`)
+    expect(screen.getByText(t.quietestDay).nextElementSibling).toHaveTextContent(`sáb, 12 dic${t.visits}: 11`)
     expect(within(screen.getByRole('table', { name: t.visitsByGroup })).getByText(t.studentMembers)).toBeInTheDocument()
     expect(within(screen.getByRole('table', { name: t.visitsBySport })).getByText('Voleibol')).toBeInTheDocument()
   })
@@ -109,6 +114,27 @@ describe('StaffStatistics', () => {
     fireEvent.change(screen.getByLabelText(es.statistics.periodLabel), { target: { value: 'month' } })
     expect(await screen.findByText(es.statistics.noCheckIns)).toBeInTheDocument()
     expect(chart.querySelectorAll('.statistics-chart__bar--peak')).toHaveLength(0)
+  })
+
+  it('lists tied quietest hours and days, and waits for an open day to end', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        ...weekly,
+        quietest_hour: { hours: [12, 20], visits: 1 },
+        quietest_day: { dates: ['2026-12-12', '2026-12-13'], visits: 0 },
+      })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ...weekly, period: 'day', quietest_hour: null, quietest_day: null })))
+    vi.stubGlobal('fetch', fetchMock)
+    openStatistics()
+    const t = es.statistics
+    expect(await screen.findByText(t.quietestHour)).toBeInTheDocument()
+    expect(screen.getByText(t.quietestHour).nextElementSibling).toHaveTextContent(`12 p. m.${t.visits}: 1 · 2 ${t.tiedHours}`)
+    expect(screen.getByText(t.quietestDay).nextElementSibling).toHaveTextContent(`sáb, 12 dic${t.visits}: 0 · 2 ${t.tiedDays}`)
+
+    fireEvent.change(screen.getByLabelText(t.periodLabel), { target: { value: 'day' } })
+    expect(await screen.findAllByText(t.noQuiet)).toHaveLength(2)
+    expect(screen.getByText(t.quietestHour).nextElementSibling).toHaveTextContent(t.noQuiet)
+    expect(screen.getByText(t.quietestDay).nextElementSibling).toHaveTextContent(t.noQuiet)
   })
 
   it('exposes exact chart values in the account language', async () => {

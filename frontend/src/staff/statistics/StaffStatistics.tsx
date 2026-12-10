@@ -32,6 +32,9 @@ type PeriodStatistics = {
   hours: { hour: number; visits: number }[]
   member_visits: { student: number; employee: number; athlete: number; unclassified: number }
   sports: { sport: string; visits: number }[]
+  /** Counted only over days that ended with the gym open; null until one has. Ties are all listed. */
+  quietest_hour: { hours: number[]; visits: number } | null
+  quietest_day: { dates: string[]; visits: number } | null
 }
 
 type Row = { label: string; value: number }
@@ -314,8 +317,10 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
   )
 }
 
+type Highlight = { value: number; labels: string[] }
+
 /** The highest positive value and every row that has it; none when nothing was counted. */
-function peakOf(rows: readonly Row[]): { value: number; labels: string[] } {
+function peakOf(rows: readonly Row[]): Highlight {
   const value = Math.max(0, ...rows.map((row) => row.value))
   return { value, labels: value > 0 ? rows.filter((row) => row.value === value).map((row) => row.label) : [] }
 }
@@ -375,9 +380,18 @@ function StatisticsContent({ data, updating }: { data: PeriodStatistics; updatin
   const dayFormat = new Intl.DateTimeFormat(locale, {
     ...dateOptions, weekday: 'short', day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }),
   })
-  const highlights = [
-    { label: t.peakHour, peak: peakOf(hourRows), tied: t.tiedHours },
-    { label: t.busiestDay, peak: peakOf(data.days.map((day) => ({ label: dayFormat.format(localDate(day.date)), value: day.visits }))), tied: t.tiedDays },
+  const dayLabel = (date: string) => dayFormat.format(localDate(date))
+  const highlights: { label: string; peak: Highlight; tied: string; empty: string }[] = [
+    { label: t.peakHour, peak: peakOf(hourRows), tied: t.tiedHours, empty: t.noPeak },
+    { label: t.busiestDay, peak: peakOf(data.days.map((day) => ({ label: dayLabel(day.date), value: day.visits }))), tied: t.tiedDays, empty: t.noPeak },
+    {
+      label: t.quietestHour, tied: t.tiedHours, empty: t.noQuiet,
+      peak: { value: data.quietest_hour?.visits ?? 0, labels: data.quietest_hour?.hours.map(hourLabel) ?? [] },
+    },
+    {
+      label: t.quietestDay, tied: t.tiedDays, empty: t.noQuiet,
+      peak: { value: data.quietest_day?.visits ?? 0, labels: data.quietest_day?.dates.map(dayLabel) ?? [] },
+    },
   ]
 
   return (
@@ -411,11 +425,11 @@ function StatisticsContent({ data, updating }: { data: PeriodStatistics; updatin
       </dl>
 
       <dl className="statistics-highlights">
-        {highlights.map(({ label, peak, tied }) => (
+        {highlights.map(({ label, peak, tied, empty }) => (
           <div className="statistics-card statistics-highlight" key={label}>
             <dt>{label}</dt>
             <dd>
-              <strong>{peak.labels[0] ?? t.noPeak}</strong>
+              <strong>{peak.labels[0] ?? empty}</strong>
               {peak.labels.length > 0 && (
                 <span className="statistics-muted">
                   {t.visits}: {numberFormat.format(peak.value)}
@@ -451,7 +465,7 @@ function StatisticsContent({ data, updating }: { data: PeriodStatistics; updatin
         </section>
       </div>
 
-      <p className="statistics-footer">{t.timeZone} · {t.averageBasis}</p>
+      <p className="statistics-footer">{t.timeZone} · {t.averageBasis} {t.quietBasis}</p>
     </div>
   )
 }

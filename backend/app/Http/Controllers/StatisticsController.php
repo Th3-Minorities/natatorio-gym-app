@@ -6,16 +6,21 @@ use App\Exceptions\ApiException;
 use App\Models\AcademicTerm;
 use App\Models\FacilitySession;
 use App\Models\ScheduleSlot;
+use App\Services\OpeningDays;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 
-/** #29, Puerto Rico reporting periods. Paper-log entries and historical rollups are separate work. */
+/**
+ * #29, Puerto Rico reporting periods. Paper-log entries and historical rollups are separate work. The quietest
+ * hour and day look only at days that have ended and that the gym opened, so a closed Sunday or a day still to
+ * come is never the quietest.
+ */
 class StatisticsController extends Controller
 {
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(Request $request, OpeningDays $openingDays): JsonResponse
     {
         $now = Date::now('America/Puerto_Rico')->toImmutable();
         $filters = $request->validate([
@@ -75,6 +80,17 @@ class StatisticsController extends Controller
         $groups = ['student' => 0, 'employee' => 0, 'athlete' => 0, 'unclassified' => 0];
         $sports = [];
         $hours = array_fill(0, 24, 0);
+        // Days that ended and that the gym opened, by their index in $days, and their Check Ins per hour.
+        $opening = $openingDays->hours();
+        $closed = $openingDays->closedDates($start, $end->subDay(), $opening);
+        $finished = [];
+        foreach ($days as $index => $day) {
+            $date = CarbonImmutable::parse($day['date'], 'America/Puerto_Rico');
+            if ($date < $now->startOfDay() && $openingDays->opened($date, $opening, $closed)) {
+                $finished[$index] = true;
+            }
+        }
+        $finishedHours = array_fill(0, 24, 0);
 
         // Include visits already in progress when the period starts for occupancy, but not as new entries.
         // Pass explicit offsets to PostgreSQL, rather than relying on its session timezone.
@@ -97,7 +113,11 @@ class StatisticsController extends Controller
                 $day = intdiv($entered - $startTime, 86400);
                 $days[$day]['visits']++;
                 // A visit counts in the hour of its Check In; the period starts at a local midnight.
-                $hours[intdiv(($entered - $startTime) % 86400, 3600)]++;
+                $hour = intdiv(($entered - $startTime) % 86400, 3600);
+                $hours[$hour]++;
+                if (isset($finished[$day])) {
+                    $finishedHours[$hour]++;
+                }
                 if ($session->user_id !== null) {
                     $people[$session->user_id] = true;
                 }
@@ -138,6 +158,9 @@ class StatisticsController extends Controller
         arsort($sports, SORT_NUMERIC);
         $elapsed = $throughTime - $startTime;
         [$firstHour, $lastHour] = $this->hourWindow($hours);
+        $window = range($firstHour, $lastHour);
+        $quietHour = $finished === [] ? null : min(array_map(fn (int $hour): int => $finishedHours[$hour], $window));
+        $quietDay = $finished === [] ? null : min(array_map(fn (int $index): int => $days[$index]['visits'], array_keys($finished)));
 
         return response()->json([
             'period' => $period,
@@ -152,6 +175,18 @@ class StatisticsController extends Controller
                 static fn (int $hour): array => ['hour' => $hour, 'visits' => $hours[$hour]],
                 range($firstHour, $lastHour),
             ),
+            // Ties are all listed. Null until a day in the period has ended with the gym open.
+            'quietest_hour' => $quietHour === null ? null : [
+                'hours' => array_values(array_filter($window, fn (int $hour): bool => $finishedHours[$hour] === $quietHour)),
+                'visits' => $quietHour,
+            ],
+            'quietest_day' => $quietDay === null ? null : [
+                'dates' => array_values(array_map(
+                    fn (int $index): string => $days[$index]['date'],
+                    array_filter(array_keys($finished), fn (int $index): bool => $days[$index]['visits'] === $quietDay),
+                )),
+                'visits' => $quietDay,
+            ],
             'member_visits' => $groups,
             'sports' => array_values(array_map(
                 static fn ($sport, int $visits): array => ['sport' => (string) $sport, 'visits' => $visits],

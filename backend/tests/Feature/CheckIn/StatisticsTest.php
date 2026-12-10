@@ -193,6 +193,52 @@ class StatisticsTest extends TestCase
             ->assertExactJson(['error' => ['code' => 'statistics_no_term']]);
     }
 
+    public function test_the_quietest_hour_and_day_count_only_days_that_ended_with_the_gym_open(): void
+    {
+        // Thursday 10 December at noon. The gym opens Monday to Friday, 6 a.m. to 10 p.m.
+        $this->travelTo(CarbonImmutable::parse('2026-12-10T12:00:00-04:00'));
+        foreach (range(1, 5) as $weekday) {
+            ScheduleSlot::factory()->create(['weekday' => $weekday, 'start_time' => '06:00', 'end_time' => '22:00']);
+        }
+        // Tuesday was closed all day.
+        ScheduleSlot::factory()->dated()->create([
+            'starts_at' => '2026-12-08T00:00:00-04:00', 'ends_at' => '2026-12-09T00:00:00-04:00',
+        ]);
+        $staff = StaffAccount::factory()->create();
+        $time = static fn (string $local) => CarbonImmutable::parse($local, 'America/Puerto_Rico');
+        foreach (['2026-12-07 06:30', '2026-12-07 07:10', '2026-12-07 18:00', '2026-12-07 18:20'] as $start) {
+            $this->visit($time($start), 30);
+        }
+        $this->visit($time('2026-12-09 07:20'), 30);
+        $this->visit($time('2026-12-09 18:30'), 30);
+        // Today has not ended, so its Check In counts in the totals but not in the quietest hour.
+        $this->visit($time('2026-12-10 08:10'), 30);
+
+        // Monday 4 and Wednesday 2: closed Tuesday (0), today and the weekend are not the quietest day.
+        // Over Monday and Wednesday, 6, 7 and 6 p.m. had visits; the other 13 opening hours had none.
+        $response = $this->actingAs($staff, 'staff')->fromThePwa()->getJson('/api/staff/statistics')
+            ->assertOk()
+            ->assertJsonPath('quietest_day', ['dates' => ['2026-12-09'], 'visits' => 2])
+            ->assertJsonPath('quietest_hour.visits', 0)
+            ->assertJsonCount(13, 'quietest_hour.hours');
+        // 8 a.m. had only today's Check In, so it is still among the quietest.
+        $this->assertContains(8, $response->json('quietest_hour.hours'));
+        $this->assertNotContains(6, $response->json('quietest_hour.hours'));
+    }
+
+    public function test_a_period_with_no_ended_open_day_has_no_quietest_hour_or_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10T12:00:00-04:00'));
+        ScheduleSlot::factory()->create(['weekday' => 4, 'start_time' => '06:00', 'end_time' => '22:00']);
+        $this->visit(CarbonImmutable::parse('2026-12-10 08:00', 'America/Puerto_Rico'), 30);
+
+        $this->actingAs(StaffAccount::factory()->create(), 'staff')->fromThePwa()
+            ->getJson('/api/staff/statistics?period=day')
+            ->assertOk()
+            ->assertJsonPath('quietest_hour', null)
+            ->assertJsonPath('quietest_day', null);
+    }
+
     private function visit(CarbonImmutable $start, int $minutes, array $overrides = []): void
     {
         FacilitySession::factory()->paid()->create([
