@@ -1,23 +1,23 @@
 import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
-import { Button, ErrorState, LoadingState, OfflineState } from '../../components'
+import { Button, ErrorState, LoadingState, Modal, OfflineState } from '../../components'
 import { DashboardShell } from '../../dashboard/DashboardShell'
 import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
-import { SavedCard } from '../SavedCard'
 import { releaseNumberFromHistory, STAFF_ACCOUNTS_PATH } from '../staffPath'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
 import type { ShellProps } from '../team/StaffTeam'
-import { TermStatus } from '../team/TermStatus'
+import { TermChip, TermStatus } from '../team/TermStatus'
 import '../team/staffTeam.css'
 import '../roster/roster.css'
 import './accounts.css'
 
-// A-09 "Liberar número de autorización" (Figma 108:1782; states 108:1946, 108:1966, 132:3769, 132:3789; #27). It opens
-// from "Liberar número" on A-08. A release deletes only that authorization and its term photo; the account stays (E-106).
+// A-09 "Liberar número de autorización" (Figma 108:1782; states 108:1946, 108:1966, 132:3769, 132:3789, the modal 108:1987
+// and the result 108:2027; #27). It opens from "Liberar número" on A-08. A release deletes only that authorization and its
+// photos; the account stays (E-106).
 
 type Claim = {
   id: number
@@ -38,6 +38,9 @@ type View =
   | { kind: 'offline' }
   | { kind: 'claimed'; claim: Claim }
 
+/** What "Autorización liberada" says after a release: the number and the account that kept it. */
+type Released = { number: string; name: string }
+
 export function ReleaseNumber({ shell }: { shell: ShellProps }) {
   const { notice, ...shellProps } = shell
   const texts = useMessages()
@@ -52,19 +55,32 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
   const [text, setText] = useState(fromAccounts)
   const [view, setView] = useState<View>({ kind: 'start' })
   const [releasing, setReleasing] = useState(false)
-  // "Número liberado." above the empty field after a release, until a new number is typed (team, 2026-12-09).
-  const [released, setReleased] = useState(false)
+  // "Autorización liberada" (108:2027) replaces the search after a release, until Buscar otro número.
+  const [released, setReleased] = useState<Released | null>(null)
+  // "Confirmar liberación" (108:1987) is open: Liberar autorización only opens it.
+  const [confirming, setConfirming] = useState(false)
   const [problem, setProblem] = useState<ApiError | null>(null)
   const numberId = useId()
   const hintId = `${numberId}-hint`
   const input = useRef<HTMLInputElement>(null)
   const resultTitle = useRef<HTMLHeadingElement>(null)
   const lastNumber = useRef('')
+  const focusInput = useRef(false)
 
   // Each new result says what it is first: focus goes to its title (WCAG 2.4.3).
   useEffect(() => {
     if (view.kind !== 'start' && view.kind !== 'searching') resultTitle.current?.focus()
   }, [view])
+  useEffect(() => {
+    if (released) resultTitle.current?.focus()
+  }, [released])
+  // The search box is hidden while the result stands, so the cursor goes back to it once it shows again.
+  useEffect(() => {
+    if (!released && focusInput.current) {
+      focusInput.current = false
+      input.current?.focus()
+    }
+  }, [released])
 
   async function run(number: string) {
     if (!number || view.kind === 'searching') return
@@ -103,13 +119,20 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
     searchFromAccounts()
   }, [fromAccounts])
 
-  /** Starts over: an empty box, and the cursor in it. Also after a release, which has no screen of its own. */
+  /** Starts over: an empty box, and the cursor in it. */
   function startOver() {
     setText('')
-    setReleased(false)
+    setReleased(null)
+    setConfirming(false)
     setProblem(null)
     setView({ kind: 'start' })
+    focusInput.current = true
     input.current?.focus()
+  }
+
+  function closeConfirm() {
+    setConfirming(false)
+    setProblem(null)
   }
 
   async function release(claim: Claim) {
@@ -119,14 +142,19 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
     try {
       await apiRequest(`/staff/authorizations/${claim.id}`, { method: 'DELETE' })
       startOver()
-      setReleased(true)
+      setReleased({ number: claim.number, name: claim.name ?? claim.masked_email ?? '' })
     } catch (error) {
       session.reportError(error)
       // Someone released it meanwhile: the number is free now.
-      if (error instanceof ApiError && error.code === 'number_not_claimed') setView({ kind: 'unclaimed' })
+      if (error instanceof ApiError && error.code === 'number_not_claimed') {
+        setConfirming(false)
+        setView({ kind: 'unclaimed' })
+      }
       // Revoked meanwhile: show the claim as it is now, with no release.
-      else if (error instanceof ApiError && error.code === 'authorization_not_active') void run(claim.number)
-      else setProblem(error instanceof ApiError ? error : new ApiError('server_error', 500))
+      else if (error instanceof ApiError && error.code === 'authorization_not_active') {
+        setConfirming(false)
+        void run(claim.number)
+      } else setProblem(error instanceof ApiError ? error : new ApiError('server_error', 500))
     } finally {
       setReleasing(false)
     }
@@ -151,9 +179,23 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
       <p className="release-intro">{t.intro}</p>
       <TermStatus text={texts.userAccounts.termText} noTermText={texts.userAccounts.noTermText} />
       <div className="team-live" role="status">
-        {released && <SavedCard text={t.released} />}
+        {released && (
+          <section className="accounts-card" aria-labelledby={`${numberId}-released`}>
+            <TermChip />
+            <h2 className="accounts-card__name release-title" id={`${numberId}-released`} ref={resultTitle} tabIndex={-1}>
+              {t.releasedTitle}
+            </h2>
+            <p className="accounts-modal-who">{t.releasedLead(released.number)}</p>
+            <p className="release-muted">{t.releasedText(released.name)}</p>
+            <div>
+              <Button variant="secondary" onClick={startOver}>
+                {t.findAnother}
+              </Button>
+            </div>
+          </section>
+        )}
       </div>
-      <form className="release-search" noValidate onSubmit={search}>
+      <form className="release-search" noValidate hidden={released !== null} onSubmit={search}>
         <div className="field">
           <label className="field__label" htmlFor={numberId}>
             {t.number}
@@ -168,10 +210,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
             maxLength={20}
             value={text}
             aria-describedby={hintId}
-            onChange={(event) => {
-              setText(event.target.value)
-              setReleased(false)
-            }}
+            onChange={(event) => setText(event.target.value)}
           />
         </div>
         <Button type="submit" aria-disabled={searching || undefined}>
@@ -243,16 +282,45 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
             </h2>
             <p className="release-muted">{t.keepsText}</p>
             <p className="release-muted">{t.freeText(claim.number)}</p>
-            <ProblemNotice problem={problem} tone="error" />
             <div className="modal__actions release-actions">
               <Button variant="secondary" onClick={startOver}>
                 {t.cancel}
               </Button>
-              <Button aria-disabled={releasing || !online || undefined} onClick={() => void release(claim)}>
-                {t.confirm}
-              </Button>
+              <Button onClick={() => setConfirming(true)}>{t.confirm}</Button>
             </div>
           </section>
+        )}
+        {confirming && claim.releasable && (
+          <Modal labelledBy={`${numberId}-confirm`} onClose={() => !releasing && closeConfirm()}>
+            <div className="modal__body">
+              <TermChip className="roster-modal-chip" />
+              <h2 className="modal__title release-title" id={`${numberId}-confirm`}>
+                {t.confirmTitle}
+              </h2>
+              <p className="accounts-modal-lines">
+                {t.confirmWho(claim.number, claim.name ?? '')}
+                {claim.masked_email && (
+                  <>
+                    <br />
+                    {claim.masked_email}
+                  </>
+                )}
+                <br />
+                {t.claimedAt(`${dates.date(claim.claimed_at)}, ${dates.time(claim.claimed_at)}`)}
+              </p>
+              <h3 className="accounts-modal-who">{t.confirmKeeps}</h3>
+              <p className="modal__text">{t.confirmText}</p>
+              <ProblemNotice problem={problem} tone="error" />
+              <div className="modal__actions release-actions">
+                <Button variant="secondary" onClick={() => !releasing && closeConfirm()}>
+                  {t.cancel}
+                </Button>
+                <Button aria-disabled={releasing || !online || undefined} onClick={() => void release(claim)}>
+                  {t.confirmButton}
+                </Button>
+              </div>
+            </div>
+          </Modal>
         )}
       </>
     )

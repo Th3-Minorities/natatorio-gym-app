@@ -283,14 +283,67 @@ describe('releasing a number (A-09)', () => {
     expect(screen.getByText(r.claimedAt('4 nov 2026, 10:42 a. m.'), { exact: false })).toBeInTheDocument()
     expect(screen.getByText(r.freeText('AX7K2P'))).toBeInTheDocument()
 
+    // Liberar autorización only opens the confirmation: nothing is deleted yet.
     fireEvent.click(screen.getByRole('button', { name: r.confirm }))
-    await waitFor(() => expect(screen.getByLabelText(r.number)).toHaveValue(''))
-    expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([['DELETE', undefined]])
-    expect(screen.queryByRole('heading', { name: r.claimedTitle })).toBeNull()
-    expect(screen.getByText(r.released).closest('[role="status"]')).not.toBeNull()
+    const dialog = await screen.findByRole('dialog', { name: r.confirmTitle })
+    expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([])
+    expect(within(dialog).getByText(r.confirmWho(claim.number, claim.name), { exact: false })).toBeInTheDocument()
+    expect(within(dialog).getByText(claim.masked_email, { exact: false })).toBeInTheDocument()
+    expect(within(dialog).getByText(r.claimedAt('4 nov 2026, 10:42 a. m.'), { exact: false })).toBeInTheDocument()
+    expect(within(dialog).getByRole('heading', { name: r.confirmKeeps })).toBeInTheDocument()
+    expect(within(dialog).getByText(r.confirmText)).toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText(r.number), { target: { value: 'B' } })
-    expect(screen.queryByText(r.released)).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: r.confirmButton }))
+    expect(await screen.findByRole('heading', { name: r.releasedTitle })).toBeInTheDocument()
+    expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([['DELETE', undefined]])
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('heading', { name: r.claimedTitle })).toBeNull()
+    expect(screen.getByText(r.releasedLead('AX7K2P'))).toBeInTheDocument()
+    expect(screen.getByText(r.releasedText(claim.name))).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: r.releasedTitle })).toHaveFocus()
+    expect(screen.getByRole('heading', { name: r.releasedTitle }).closest('[role="status"]')).not.toBeNull()
+
+    // Buscar otro número starts over with the cursor in an empty box.
+    fireEvent.click(screen.getByRole('button', { name: r.findAnother }))
+    expect(screen.queryByRole('heading', { name: r.releasedTitle })).toBeNull()
+    expect(screen.getByLabelText(r.number)).toHaveValue('')
+    await waitFor(() => expect(screen.getByLabelText(r.number)).toHaveFocus())
+  })
+
+  it('closes the confirmation with Cancelar or Esc and deletes nothing', async () => {
+    window.history.pushState(releaseState('AX7K2P'), '', STAFF_RELEASE_PATH)
+    const fetchMock = fakeApi({ '/api/staff/me': () => json(lorena), [lookup]: () => json({ claim }) })
+    render(<StaffApp />)
+
+    fireEvent.click(await screen.findByRole('button', { name: r.confirm }))
+    let dialog = await screen.findByRole('dialog', { name: r.confirmTitle })
+    expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual([r.cancel, r.confirmButton])
+    fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('heading', { name: r.claimedTitle })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: r.confirm }))
+    dialog = await screen.findByRole('dialog', { name: r.confirmTitle })
+    fireEvent.click(within(dialog).getByRole('button', { name: r.cancel }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([])
+  })
+
+  it('keeps the confirmation open with the problem when the release fails', async () => {
+    window.history.pushState(releaseState('AX7K2P'), '', STAFF_RELEASE_PATH)
+    fakeApi({
+      '/api/staff/me': () => json(lorena),
+      [lookup]: () => json({ claim }),
+      'DELETE /api/staff/authorizations/11': () => apiError('server_error', 500),
+    })
+    render(<StaffApp />)
+
+    fireEvent.click(await screen.findByRole('button', { name: r.confirm }))
+    const dialog = await screen.findByRole('dialog', { name: r.confirmTitle })
+    fireEvent.click(within(dialog).getByRole('button', { name: r.confirmButton }))
+
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: r.releasedTitle })).toBeNull()
   })
 
   it('shows a revoked or expired claim with no release', async () => {

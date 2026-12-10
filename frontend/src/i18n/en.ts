@@ -908,16 +908,25 @@ export const en: Messages = {
     claimedAt: (date: string) => `Claimed: ${date} (Puerto Rico)`,
     keepsTitle: 'The account is never deleted',
     keepsText:
-      'Only this authorization and its term photo will be deleted. The account, its other authorizations and its history are kept, even if this was its only authorization.',
+      'Only this authorization and its photos will be deleted. The account, its other authorizations and its history are kept, even if this was its only authorization.',
     freeText: (number: string) =>
       `${number} can be claimed again. If the person is left with no authorization, they can sign in and claim the correct number.`,
     cancel: 'Cancel',
     confirm: 'Release authorization',
+    confirmTitle: 'Confirm release',
+    confirmWho: (number: string, name: string) => (name ? `${number} · ${name}` : number),
+    confirmKeeps: 'The account is never deleted.',
+    confirmText:
+      'Only this authorization and its photos will be deleted. The account, its other authorizations and its history are kept, even if this is its only authorization.',
+    confirmButton: 'Confirm release',
     unclaimedTitle: 'Number not claimed',
     unclaimedLead: 'This number is not claimed.',
     unclaimedText: 'There is no authorization to release. Check the number or find another.',
     findAnother: 'Find another number',
-    released: 'Number released.',
+    releasedTitle: 'Authorization released',
+    releasedLead: (number: string) => `${number} can be claimed again.`,
+    releasedText: (name: string) =>
+      `That authorization and its photos were deleted. The account of ${name} is kept. They can sign in and claim the correct number.`,
   },
 
   staffRoster: {
