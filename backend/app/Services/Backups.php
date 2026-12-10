@@ -123,7 +123,7 @@ class Backups
         @unlink($this->folder().'/running');
     }
 
-    /** @return array{failed_backup_at?: string|null, last_restore?: array{name: string, ok: bool, at: string, audit_csv: string|null, staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>}|null} */
+    /** @return array{failed_backup_at?: string|null, last_restore?: array{name: string, ok: bool, at: string, audit_csv: string|null, staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>, staff_role_given?: list<string>}|null} */
     public function state(): array
     {
         $file = $this->folder().'/state.json';
@@ -139,9 +139,9 @@ class Backups
     /**
      * $auditCsv: the file with the audit entries made after the copy, so it can be found (see exportAuditAfter).
      * $staff: the emails of the accounts deactivated again, of those that need a new password and of those that lost the
-     * Administrator role again (redoStaffChanges).
+     * Administrator role again and of those that got it again (redoStaffChanges).
      *
-     * @param  array{staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>}  $staff
+     * @param  array{staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>, staff_role_given: list<string>}  $staff
      */
     private function recordRestore(string $name, bool $ok, ?string $auditCsv, array $staff): void
     {
@@ -225,7 +225,7 @@ class Backups
      * to a CSV in the backup folder (exportAuditAfter), because the restore brings the audit log back to the copy's
      * state like every other table. pg_restore runs in one transaction, so a failed restore leaves the database as it
      * was. Nobody stays signed in: the restored sessions, member remember tokens and cache are emptied right after pg_restore, so after a break-in the attacker's
-     * session does not come back with the copy. Staff deactivations, password resets and Administrator roles taken away
+     * session does not come back with the copy. Staff deactivations, password resets and Administrator roles given or taken away
      * after the copy are redone (redoStaffChanges). The result, with the CSV's name and those accounts, is saved in state.json.
      */
     public function restore(string $name): void
@@ -240,7 +240,7 @@ class Backups
         File::ensureDirectoryExists($incoming);
 
         $auditCsv = null;
-        $staff = ['staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => []];
+        $staff = ['staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => [], 'staff_role_given' => []];
         $wasDown = app()->isDownForMaintenance();
         Artisan::call('down');
         try {
@@ -350,19 +350,19 @@ class Backups
      * password is not known: the account gets a random one, so the old password stops working and the person asks
      * for a new reset link. An account the copy already has deactivated, but on an earlier date than the last
      * deactivation, gets that later date without a new entry, so the retention period (E-200) counts from the last
-     * one. An Administrator demoted after the copy is demoted again, unless no other active Administrator would be
-     * left. A role given after the copy is not given again: an Administrator gives it again if it is still right.
-     * An invitation accepted after the copy is closed: its old link stops working and the account gets a random
+     * one. The last role an account was given after the copy is given again: an account promoted after the copy is
+     * promoted again, and one demoted is demoted again unless no other active Administrator would be left, so the
+     * restore never leaves the app without an active Administrator. An invitation accepted after the copy is closed: its old link stops working and the account gets a random
      * password, so the person asks for a new one, as after a reset. Returns the emails of the accounts changed.
      *
      * @param  array{deactivated: array<int, string>, password_reset: list<int>, invite_accepted: list<int>, role: array<int, string>}  $changes
-     * @return array{staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>}
+     * @return array{staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>, staff_role_given: list<string>}
      */
     private function redoStaffChanges(string $name, array $changes): array
     {
         $log = app(AuditLog::class);
         $reason = "Restored from {$name}";
-        $done = ['staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => []];
+        $done = ['staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => [], 'staff_role_given' => []];
         foreach ($changes['deactivated'] as $id => $at) {
             $account = StaffAccount::query()->whereKey($id)->first();
             if ($account === null) {
@@ -375,6 +375,15 @@ class Backups
                 $done['staff_deactivated'][] = $account->email;
             } elseif ($account->deactivated_at->lt(Carbon::parse($at))) {
                 $account->forceFill(['deactivated_at' => $at])->save();
+            }
+        }
+        // Promotions first, so a demotion below sees the Administrators given after the copy.
+        foreach ($changes['role'] as $id => $role) {
+            $account = StaffAccount::query()->whereKey($id)->where('role', 'staff')->first();
+            if ($role === 'admin' && $account !== null) {
+                $account->forceFill(['role' => 'admin'])->save();
+                $log->recordSystem('staff.role_change', $account, ['role' => 'staff'], ['role' => 'admin'], $reason);
+                $done['staff_role_given'][] = $account->email;
             }
         }
         foreach ($changes['role'] as $id => $role) {
