@@ -26,6 +26,7 @@ use App\Http\Controllers\UserAccessController;
 use App\Http\Controllers\UserAccountController;
 use App\Http\Controllers\UserPasswordController;
 use App\Http\Controllers\UserSessionController;
+use App\Http\Controllers\UserStatisticsController;
 use App\Http\Middleware\EnsureRegistrationGuest;
 use App\Http\Middleware\EnsureUserSessionIsCurrent;
 use App\Services\Backups;
@@ -164,6 +165,8 @@ Route::prefix('user')->group(function () {
         // "Actualizar foto": the new-term athlete photo, a missing photo, or a new one after a pending mark (#24).
         Route::post('/photo-update', [PhotoUpdateController::class, 'store'])->middleware('throttle:user.photo-update');
         Route::get('/occupancy', OccupancyController::class);
+        // C-05 for Users: today and the weekly pattern only (E-208, #29).
+        Route::get('/statistics', UserStatisticsController::class);
         // C-02 from Gimnasio; no gym authorization needed (REQ-F-55, #199).
         Route::get('/schedule', [ScheduleController::class, 'show']);
         Route::post('/sign-out', [UserSessionController::class, 'signOut']);
