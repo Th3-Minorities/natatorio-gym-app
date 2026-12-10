@@ -32,7 +32,7 @@ describe('the actions on each row', () => {
 
     const names = async (name: string) =>
       within(await row(name)).queryAllByRole('button').map((button) => button.textContent)
-    expect(await names('Lorena Ortiz')).toEqual([t.changeRole])
+    expect(await names('Lorena Ortiz')).toEqual([t.changeRole, t.view])
     expect(await names('Mariel Vélez Soto')).toEqual([t.changeRole, t.deactivate])
     expect(await names('Nayeli Lugo Paz')).toEqual([t.resend, t.deactivate])
     expect(await names('Damián Ruiz Solís')).toEqual([t.reactivate])
@@ -51,7 +51,7 @@ describe('the actions on each row', () => {
       t.columns.actions,
     ])
     const buttons = within(screen.getByRole('table')).getAllByRole('button')
-    expect(buttons).toHaveLength(6)
+    expect(buttons).toHaveLength(7)
     for (const button of buttons) {
       expect(button).toHaveClass('button--link')
       expect(button).not.toHaveClass('team-action--danger')
@@ -109,6 +109,24 @@ describe('changing a role', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([path]) => String(path).endsWith('/role'))).toBe(false)
+  })
+
+  it('opens Mi cuenta from Ver on your own row, without asking the server or while offline', async () => {
+    const fetchMock = fakeApi({ '/api/staff/me': () => json(lorena), '/api/staff/accounts': () => json({ accounts: team }) })
+    render(<StaffApp />)
+
+    fireEvent.click(within(await row('Lorena Ortiz')).getByRole('button', { name: `${t.view}, Lorena Ortiz` }))
+    const dialog = screen.getByRole('dialog', { name: es.dashboard.myAccount.title })
+    expect(within(dialog).getByText('Lorena Ortiz')).toBeInTheDocument()
+    expect(within(dialog).getByText('lorena@example.com')).toBeInTheDocument()
+    expect(within(dialog).getByText(roles.admin)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: es.dashboard.myAccount.close }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([path]) => String(path).includes('/staff/accounts/1'))).toEqual([])
+
+    act(() => goOffline())
+    fireEvent.click(await within(await row('Lorena Ortiz')).findByRole('button', { name: `${t.view}, Lorena Ortiz` }))
+    expect(screen.getByRole('dialog', { name: es.dashboard.myAccount.title })).toBeInTheDocument()
   })
 
   it('closes without sending when the role is the one it has now', async () => {

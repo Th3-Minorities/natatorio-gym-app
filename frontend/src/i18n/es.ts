@@ -466,6 +466,8 @@ export const es = {
       auditLog: 'Registro de auditoría',
     },
     roles: { staff: 'Staff', admin: 'Administrador' },
+    // "Mi cuenta" of Staff and Administrators, Figma 4740:3951 and 4740:1852 (#208).
+    myAccount: { title: 'Mi cuenta', email: 'Correo electrónico', role: 'Rol', close: 'Cerrar' },
     signOut: 'Cerrar sesión',
     // Not drawn in Figma: the sign-out could not reach the server, so the person is still signed in.
     signOutFailedTitle: 'No se pudo cerrar sesión',
@@ -720,6 +722,8 @@ export const es = {
       `Enviamos una nueva invitación a ${email}. ${firstName} seguirá como Invitado hasta crear su contraseña.`,
     // Cambiar rol, Figma 4039:3226, 4039:3252 and 4039:3285.
     changeRole: 'Cambiar rol',
+    // Ver, your own row, Figma 100:841: opens Mi cuenta.
+    view: 'Ver',
     currentRole: (role: string) => `Rol actual: ${role}`,
     newRole: 'Nuevo rol',
     roleAudit: 'Este cambio quedará registrado en el registro de auditoría.',

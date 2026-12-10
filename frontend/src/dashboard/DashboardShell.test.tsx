@@ -7,8 +7,8 @@ import { DashboardShell, type StaffAccount } from './DashboardShell'
 
 // Figma MOCKUPS-GYM, "Dashboard / Shell" (node 98:5). The sign-in that supplies the account is #16.
 
-const admin: StaffAccount = { name: 'Lorena Ortiz', role: 'admin' }
-const staff: StaffAccount = { name: 'Luis Ortiz', role: 'staff' }
+const admin: StaffAccount = { name: 'Lorena Ortiz', email: 'lorena.ortiz@uprm.example.edu', role: 'admin' }
+const staff: StaffAccount = { name: 'Rafael Colón', email: 'rafael.colon@uprm.example.edu', role: 'staff' }
 
 function renderShell(account: StaffAccount, onSignOut = vi.fn()) {
   render(
@@ -59,6 +59,42 @@ describe('DashboardShell', () => {
     expect(screen.getByText(`Lorena Ortiz · ${es.dashboard.roles.admin}`)).toBeInTheDocument()
   })
 
+  it.each([
+    ['Staff', staff, es.dashboard.roles.staff],
+    ['an Administrator', admin, es.dashboard.roles.admin],
+  ])('opens Mi cuenta for %s from the name and role (4740:3951, 4740:1852)', (_kind, account, role) => {
+    renderShell(account)
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: `${account.name} · ${role}` }))
+    const dialog = screen.getByRole('dialog', { name: es.dashboard.myAccount.title })
+    expect(within(dialog).getByText(account.name)).toBeInTheDocument()
+    expect(within(dialog).getByText(es.dashboard.myAccount.email).nextElementSibling).toHaveTextContent(account.email)
+    expect(within(dialog).getByText(es.dashboard.myAccount.role).nextElementSibling).toHaveTextContent(role)
+    // Read only, with no way to change the password yet.
+    expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual([es.dashboard.myAccount.close])
+
+    fireEvent.click(within(dialog).getByRole('button', { name: es.dashboard.myAccount.close }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('closes Mi cuenta with Esc and says in English what it shows', () => {
+    render(
+      <I18nProvider locale="en">
+        <DashboardShell account={staff} onSignOut={() => {}} title="Page title">
+          <p>Content</p>
+        </DashboardShell>
+      </I18nProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: `Rafael Colón · ${en.dashboard.roles.staff}` }))
+    const dialog = screen.getByRole('dialog', { name: en.dashboard.myAccount.title })
+    expect(within(dialog).getByText(en.dashboard.myAccount.email)).toBeInTheDocument()
+    expect(within(dialog).getByText(en.dashboard.myAccount.role)).toBeInTheDocument()
+    fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('signs out from the sidebar', () => {
     const onSignOut = renderShell(staff)
 
@@ -105,7 +141,7 @@ describe('DashboardShell', () => {
   })
 
   it('shows the account name as text, never as HTML', () => {
-    renderShell({ name: '<img src=x onerror="alert(1)">', role: 'staff' })
+    renderShell({ name: '<img src=x onerror="alert(1)">', email: 'x@example.edu', role: 'staff' })
 
     expect(document.querySelector('img')).toBeNull()
   })

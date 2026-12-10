@@ -90,7 +90,7 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   }
 
   const shell = {
-    account: { name: account.name, role: account.role },
+    account: { name: account.name, email: account.email, role: account.role },
     onSignOut: signOut,
     navigation,
     notice: signOutFailed ? <Notice tone="error" title={texts.signOutFailedTitle}>{texts.signOutFailedText}</Notice> : null,

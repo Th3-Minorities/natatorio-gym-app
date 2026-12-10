@@ -449,6 +449,7 @@ export const en: Messages = {
       auditLog: 'Audit log',
     },
     roles: { staff: 'Staff', admin: 'Administrator' },
+    myAccount: { title: 'My account', email: 'Email', role: 'Role', close: 'Close' },
     signOut: 'Sign out',
     signOutFailedTitle: 'Could not sign out',
     signOutFailedText: 'Check the connection and try again.',
@@ -679,6 +680,7 @@ export const en: Messages = {
     resentText: (email: string, firstName: string) =>
       `We sent a new invitation to ${email}. ${firstName} will stay Invited until they create their password.`,
     changeRole: 'Change role',
+    view: 'View',
     currentRole: (role: string) => `Current role: ${role}`,
     newRole: 'New role',
     roleAudit: 'This change will be recorded in the audit log.',

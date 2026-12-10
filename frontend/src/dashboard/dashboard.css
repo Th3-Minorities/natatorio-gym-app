@@ -170,9 +170,44 @@
 
 .person__name {
   margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-sans);
   font-size: 13px;
   font-weight: var(--weight-medium);
   line-height: 19px;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* "Mi cuenta" (4740:3951, 4740:1852): the name, then each label above its value. */
+.my-account__name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  line-height: 21px;
+}
+
+.my-account__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.my-account__close {
+  min-width: 120px;
+}
+
+.my-account__list dt,
+.my-account__list dd {
+  margin: 0;
 }
 
 .person__sign-out {
