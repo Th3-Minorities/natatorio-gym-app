@@ -8,6 +8,7 @@ use App\Models\EmailLink;
 use App\Models\RosterRecord;
 use App\Services\AuditLog;
 use App\Services\FacilitySessions;
+use App\Support\RosterFields;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -95,7 +96,7 @@ class RosterController extends Controller
 
     public function update(Request $request, RosterRecord $athlete, AuditLog $log): JsonResponse
     {
-        $input = $this->validated($request);
+        $input = $this->validated($request, $athlete);
 
         $athlete = $this->saving($input, function () use ($input, $athlete, $log) {
             $before = $this->values($athlete);
@@ -210,19 +211,22 @@ class RosterController extends Controller
         }
     }
 
-    /** @return array{name: string, sport: string, student_number: string, institutional_email: string} */
-    private function validated(Request $request): array
+    /**
+     * The rules are the paste's too (RosterFields). An email another record has is refused here and by the paste
+     * review, so one email never belongs to two athletes.
+     *
+     * @return array{name: string, sport: string, student_number: string, institutional_email: string}
+     */
+    private function validated(Request $request, ?RosterRecord $athlete = null): array
     {
-        $input = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'sport' => ['required', 'string', 'max:50'],
-            // E-160: exactly 9 digits, whatever the first ones are.
-            'student_number' => ['required', 'string', 'digits:9'],
-            'institutional_email' => ['required', 'string', 'email', 'max:255'],
-        ]);
-        $input['institutional_email'] = mb_strtolower($input['institutional_email']);
+        $email = $request->input('institutional_email');
+        if (is_string($email)) {
+            $request->merge(['institutional_email' => mb_strtolower($email)]);
+        }
+        $rules = RosterFields::rules();
+        $rules['institutional_email'][] = Rule::unique('roster_records', 'institutional_email')->ignore($athlete?->id);
 
-        return $input;
+        return $request->validate($rules);
     }
 
     /** Name in any case, or part of the student number. % and _ are searched as plain text. */
