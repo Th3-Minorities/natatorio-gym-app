@@ -293,7 +293,7 @@ class UserAccessTest extends TestCase
     {
         $this->grant(['academic_term_id' => $this->past->id])->assertConflict()->assertJsonPath('error.code', 'term_ended');
         $this->authorization();
-        $this->grant()->assertConflict()->assertJsonPath('error.code', 'authorization_active');
+        $this->grant()->assertConflict()->assertJsonPath('error.code', 'grant_authorization_active');
 
         $this->assertSame(1, Authorization::query()->count());
         $this->assertSame(0, AuditLogEntry::query()->count());
@@ -308,7 +308,7 @@ class UserAccessTest extends TestCase
             }
         });
 
-        $this->grant()->assertConflict()->assertJsonPath('error.code', 'authorization_active');
+        $this->grant()->assertConflict()->assertJsonPath('error.code', 'grant_authorization_active');
 
         $this->assertSame(0, Authorization::query()->count());
         $this->assertSame(0, AuditLogEntry::query()->count());

@@ -84,7 +84,7 @@ class UserAccessController extends Controller
             $person = $this->grantLocked($user, $input, $log);
         } catch (QueryException $error) {
             // A claim or reinstate for the same term won the race: the one-active-per-term index refused this row (E-68).
-            throw $error->getCode() === '23505' ? new ApiException('authorization_active', 409) : $error;
+            throw $error->getCode() === '23505' ? new ApiException('grant_authorization_active', 409) : $error;
         }
 
         return response()->json(['account' => $this->account($person)], 201);
@@ -102,7 +102,7 @@ class UserAccessController extends Controller
                 throw new ApiException('term_ended', 409);
             }
             if (Authorization::query()->where('user_id', $person->id)->where('academic_term_id', $term->id)->where('status', 'active')->exists()) {
-                throw new ApiException('authorization_active', 409);
+                throw new ApiException('grant_authorization_active', 409);
             }
             $row = Authorization::query()->create([
                 'user_id' => $person->id, 'academic_term_id' => $term->id, 'type' => 'manual', 'status' => 'active',
