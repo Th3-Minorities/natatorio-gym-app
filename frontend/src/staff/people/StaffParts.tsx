@@ -9,12 +9,15 @@ import { initials } from './personText'
 export function StaffLink({
   href,
   navigate,
+  state,
   className,
   children,
   'aria-label': label,
 }: {
   href: string
-  navigate?: (path: string) => void
+  navigate?: (path: string, options?: { state?: unknown }) => void
+  /** Handed to the next screen in the history entry, for what must stay out of the address. */
+  state?: unknown
   className?: string
   children: ReactNode
   'aria-label'?: string
@@ -27,7 +30,7 @@ export function StaffLink({
       onClick={(event) => {
         if (!navigate || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
         event.preventDefault()
-        navigate(href)
+        navigate(href, state === undefined ? undefined : { state })
       }}
     >
       {children}

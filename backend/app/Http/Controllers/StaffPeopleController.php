@@ -22,7 +22,10 @@ class StaffPeopleController extends Controller
 {
     public function __construct(private StaffPeople $people) {}
 
-    /** An athlete by student number, or anyone registered by part of the name (4288:1573). */
+    /**
+     * An athlete by student number, or anyone registered by part of the name (4288:1573). A POST with the search in the
+     * body, so a student number never reaches the access logs or the browser history.
+     */
     public function search(Request $request): JsonResponse
     {
         $input = $request->validate(['search' => ['required', 'string', 'max:255']]);

@@ -64,9 +64,19 @@ export function releaseNumberFromHistory(): string {
 /** S-05, the read-only athlete roster for Staff and Administrators (#26). */
 export const STAFF_ROSTER_VIEW_PATH = '/staff/roster'
 
-/** S-03 with a student number already typed in: "Check in" on S-05 opens it, and the search runs once. */
-export function findPersonPath(studentNumber: string): string {
-  return `${STAFF_FIND_PATH}?${new URLSearchParams({ numero: studentNumber })}`
+/**
+ * The student number "Check in" on S-05 hands to S-03, kept in the history entry and not in the address: an address
+ * reaches the access logs and the browser history. S-03 reads it once and searches.
+ */
+export function findState(studentNumber: string): { findNumber: string } {
+  return { findNumber: studentNumber }
+}
+
+/** The student number S-03 was opened with, or an empty string. */
+export function findNumberFromHistory(): string {
+  const state: unknown = window.history.state
+  const number = typeof state === 'object' && state !== null && 'findNumber' in state ? state.findNumber : null
+  return typeof number === 'string' ? number.trim().slice(0, 255) : ''
 }
 
 /** The N-11 pages for a forgotten password and the email links (#84). The emails link to the last two. */

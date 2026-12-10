@@ -79,7 +79,8 @@ Route::prefix('staff')->group(function () {
         Route::post('/sessions/{session}/end-early', [ActiveSessionsController::class, 'endEarly'])->where('session', '[0-9]{1,18}');
         Route::post('/sessions/{session}/void', [ActiveSessionsController::class, 'void'])->where('session', '[0-9]{1,18}');
         // S-03: find a person, compare the photo, mark it pending, and the assisted Check In (REQ-F-46, REQ-F-94).
-        Route::get('/people', [StaffPeopleController::class, 'search']);
+        // A POST with the search in the body: it can be a student number, which stays out of the access logs.
+        Route::post('/people/search', [StaffPeopleController::class, 'search']);
         Route::get('/people/{user}/photo', [StaffPeopleController::class, 'photo'])->where('user', '[0-9]{1,18}');
         Route::post('/people/{user}/photo-pending', [StaffPeopleController::class, 'photoPending'])->where('user', '[0-9]{1,18}');
         Route::post('/check-in', [StaffPeopleController::class, 'checkIn']);
@@ -139,7 +140,8 @@ Route::prefix('staff')->group(function () {
 
     // Athlete roster: Staff read the active athletes (E-59); Administrators add and edit them on A-05 (REQ-F-49).
     Route::middleware(['auth:staff', 'staff.active', 'role:staff,admin'])->group(function () {
-        Route::get('/roster', [RosterController::class, 'index']);
+        // A POST with the search in the body, like S-03's: the search can be a student number.
+        Route::post('/roster/search', [RosterController::class, 'index']);
     });
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
         // The whole roster as Word or PDF (REQ-F-100); Staff cannot download it (E-140).
