@@ -95,7 +95,7 @@ class PhotoUpdateController extends Controller
         }
         Authorization::query()->whereKey($earlier->modelKeys())->update(['photo_path' => null, 'new_photo_path' => null]);
 
-        return $this->queue($earlier->pluck('photo_path')->merge($earlier->pluck('new_photo_path'))->filter()->unique()->values()->all());
+        return $this->queue(Authorization::photoPaths($earlier));
     }
 
     /**

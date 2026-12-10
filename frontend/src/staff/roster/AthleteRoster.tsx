@@ -79,9 +79,8 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
 
   useEffect(() => {
     let current = true
-    const params = new URLSearchParams({ status })
-    if (search) params.set('search', search)
-    apiRequest<Roster>(`/staff/roster?${params}`).then(
+    // A POST with the search in the body: it can be a student number, which must stay out of the address.
+    apiRequest<Roster>('/staff/roster/search', { method: 'POST', body: search ? { status, search } : { status } }).then(
       (roster) => {
         if (current) setLoad({ status: 'ready', roster, search })
       },

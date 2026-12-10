@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
 import { STAFF_ROSTER_PATH } from '../staffPath'
-import { apiError, callsTo, fakeApi, json, lorena } from '../team/fakeTeamApi'
+import { apiError, bySearch, callsTo, fakeApi, json, lorena } from '../team/fakeTeamApi'
 
 // "Descargar roster" on A-05 (Figma 4039:2032 and 4039:2077, REQ-F-100, #21).
 
@@ -47,7 +47,7 @@ afterEach(() => {
 async function openDialog(routes: Parameters<typeof fakeApi>[0] = {}) {
   const fetchMock = fakeApi({
     '/api/staff/me': () => json(lorena),
-    '/api/staff/roster?status=active': () => json({ athletes: [alina], active_count: 1 }),
+    'POST /api/staff/roster/search': bySearch({ active: () => json({ athletes: [alina], active_count: 1 }) }),
     ...routes,
   })
   render(<StaffApp />)

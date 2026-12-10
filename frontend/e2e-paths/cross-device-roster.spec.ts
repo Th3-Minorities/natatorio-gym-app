@@ -466,7 +466,7 @@ test('TR-X10 Staff on S-05 see an athlete the Administrator withdraws leave the 
     }
     await find()
     const row = staff.page.getByRole('row', { name: new RegExp(escapeRe(record.name)) })
-    await expect(row.getByRole('link', { name: `Check in, ${record.name}` })).toHaveAttribute('href', `/staff/buscar?numero=${record.student_number}`)
+    await expect(row.getByRole('link', { name: `Check in, ${record.name}` })).toHaveAttribute('href', '/staff/buscar')
 
     await signInApi(phone.page.request, baseURL!, athlete)
     await openCheckIn(phone.page)

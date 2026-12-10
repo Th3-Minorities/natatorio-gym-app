@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
 import { STAFF_ROSTER_PATH } from '../staffPath'
-import { apiError, callsTo, fakeApi, json, lorena } from '../team/fakeTeamApi'
+import { apiError, bySearch, callsTo, fakeApi, json, lorena } from '../team/fakeTeamApi'
 
 // Retirar and Restituir on A-05 (Figma 101:1221, 101:1248, 101:1285 and 101:1383, #21).
 
@@ -25,7 +25,11 @@ const darel = {
   status: 'withdrawn',
 }
 
-const ALL = '/api/staff/roster?status=all'
+const ROSTER_PATH = '/api/staff/roster/search'
+
+/** The reloads of the list with both filters on. */
+const allCalls = (fetchMock: ReturnType<typeof fakeApi>) =>
+  callsTo(fetchMock, ROSTER_PATH).filter(([, body]) => (body as { status?: string }).status === 'all')
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token; path=/'
@@ -42,8 +46,10 @@ async function openScreen(routes: Parameters<typeof fakeApi>[0] = {}) {
   let list: object[] = [alina, darel]
   const fetchMock = fakeApi({
     '/api/staff/me': () => json(lorena),
-    '/api/staff/roster?status=active': () => json({ athletes: [alina], active_count: 1 }),
-    [ALL]: () => json({ athletes: list, active_count: 1 }),
+    [`POST ${ROSTER_PATH}`]: bySearch({
+      active: () => json({ athletes: [alina], active_count: 1 }),
+      all: () => json({ athletes: list, active_count: 1 }),
+    }),
     ...routes,
   })
   render(<StaffApp />)
@@ -100,7 +106,7 @@ describe('withdrawing an athlete', () => {
     const { fetchMock } = await openScreen({
       'POST /api/staff/roster/1/withdraw': () => apiError('roster_status_changed', 409),
     })
-    const before = callsTo(fetchMock, ALL).length
+    const before = allCalls(fetchMock).length
 
     fireEvent.click(screen.getByRole('button', { name: `${t.withdraw}, ${alina.name}` }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: t.withdrawConfirm }))
@@ -108,7 +114,7 @@ describe('withdrawing an athlete', () => {
     const changed = await within(screen.getByRole('dialog')).findByText(es.errors.roster_status_changed)
     // The pink error banner, as N-11 draws its errors (Figma 4745:2133).
     expect(changed.closest('.notice')).toHaveClass('notice--error')
-    await waitFor(() => expect(callsTo(fetchMock, ALL).length).toBeGreaterThan(before))
+    await waitFor(() => expect(allCalls(fetchMock).length).toBeGreaterThan(before))
   })
 })
 

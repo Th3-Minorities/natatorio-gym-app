@@ -8,6 +8,7 @@ use App\Services\AuditLog;
 use App\Services\CheckIns;
 use App\Services\FacilitySessions;
 use App\Services\StaffPeople;
+use App\Services\UserPhotoCleanup;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,10 @@ class StaffPeopleController extends Controller
 {
     public function __construct(private StaffPeople $people) {}
 
-    /** An athlete by student number, or anyone registered by part of the name (4288:1573). */
+    /**
+     * An athlete by student number, or anyone registered by part of the name (4288:1573). A POST with the search in the
+     * body, so a student number never reaches the access logs or the browser history.
+     */
     public function search(Request $request): JsonResponse
     {
         $input = $request->validate(['search' => ['required', 'string', 'max:255']]);
@@ -64,6 +68,51 @@ class StaffPeopleController extends Controller
                 $log->record('photo.pending', $authorization, null, null, null, $request->user('staff'));
             }
         });
+
+        return response()->json(['person' => $this->people->person($person->fresh())]);
+    }
+
+    /** The new photo a "photo pending" person uploaded, for Staff to compare with the person (#178). */
+    public function newPhoto(int $user): StreamedResponse
+    {
+        $current = User::query()->find($user)?->currentAuthorization();
+        $path = $current?->photo_pending_at !== null ? $current->new_photo_path : null;
+        if (! $path || ! Storage::disk('local')->exists($path)) {
+            throw new ApiException('not_found', 404);
+        }
+
+        return Storage::disk('local')->response($path, null, ['Cache-Control' => 'private, no-store']);
+    }
+
+    /**
+     * Staff approve the new photo (#178, REQ-F-94): it becomes the photo, the mark goes and Check In works again. The
+     * old file is deleted after the commit. The system never accepts a new photo by itself. The request names the photo
+     * Staff saw (new_photo_id); a newer upload since then is refused, so Staff look again.
+     */
+    public function approveNewPhoto(Request $request, int $user, AuditLog $log): JsonResponse
+    {
+        $person = User::query()->find($user) ?? throw new ApiException('not_found', 404);
+        $seen = $request->validate(['new_photo_id' => ['required', 'string', 'max:64']])['new_photo_id'];
+
+        $old = DB::transaction(function () use ($person, $request, $log, $seen) {
+            $current = $person->currentAuthorization() ?? throw new ApiException('check_in_no_authorization', 409);
+            $current = $current->newQuery()->whereKey($current->id)->lockForUpdate()->firstOrFail();
+            $waiting = StaffPeople::newPhotoId($current);
+            if ($waiting === null || ! hash_equals($waiting, $seen)) {
+                throw new ApiException('new_photo_not_waiting', 409);
+            }
+            $old = $current->photo_path;
+            $current->forceFill(['photo_path' => $current->new_photo_path, 'new_photo_path' => null, 'photo_pending_at' => null])->save();
+            $log->record('photo.approve', $current, null, null, null, $request->user('staff'));
+            if ($old !== null) {
+                DB::table('pending_photo_deletions')->insert(['path' => $old]);
+            }
+
+            return $old;
+        });
+        if ($old !== null) {
+            app(UserPhotoCleanup::class)->deletePending([$old]);
+        }
 
         return response()->json(['person' => $this->people->person($person->fresh())]);
     }

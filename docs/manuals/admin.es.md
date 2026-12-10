@@ -152,7 +152,11 @@ Al terminar:
 
 - Todas las sesiones se cierran, también la tuya. Inicia sesión otra vez.
 - Las entradas del registro de auditoría posteriores a la copia se guardan en un archivo aparte en el servidor.
-- La pantalla puede mostrar dos listas: **Cuentas desactivadas otra vez** y **Cuentas que deben pedir una contraseña nueva**. Avisa a esas personas. Las de la segunda lista entran con **¿Olvidaste tu contraseña?**
+- La pantalla puede mostrar tres listas: **Cuentas desactivadas otra vez**, **Cuentas que deben pedir una contraseña nueva** y **Cuentas que siguen como Staff**. Avisa a esas personas. Las de la segunda lista entran con **¿Olvidaste tu contraseña?** Las de la tercera perdieron el rol de Administrador después de la copia, así que siguen como Staff.
+
+## Horarios
+
+El Administrador carga el horario del gimnasio en **Horarios**, en el menú: el horario de la semana, los cierres y los horarios especiales. Sin horario, la app muestra el gimnasio como cerrado.
 
 ## Registro de auditoría
 
@@ -165,7 +169,7 @@ Estas partes llegan en una próxima versión, y este manual se actualizará con 
 - **Sincronización de la tienda:** traer las membresías pagadas de la tienda en línea.
 - **Cuentas:** dar acceso a mano y revocar un acceso con un motivo, también cuando el Departamento devuelve el dinero de una membresía.
 - Liberar un número de autorización que ya se usó en una cuenta.
-- **Horarios**, **Avisos** e **Información:** los horarios, los cierres, los avisos y la información del gimnasio. Hasta que exista la pantalla de horarios, la persona responsable del servidor carga el horario del gimnasio en el servidor. Sin horario, la app muestra el gimnasio como cerrado.
+- **Avisos** e **Información:** los avisos y la información del gimnasio.
 - **Registro de auditoría** y **Estadísticas**.
 
 Mientras tanto, guarda las hojas de papel que te entregue el personal.

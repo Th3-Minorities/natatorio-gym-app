@@ -3,6 +3,7 @@
 namespace Tests\Feature\Backups;
 
 use App\Models\AuditLogEntry;
+use App\Models\EmailLink;
 use App\Models\StaffAccount;
 use App\Models\User;
 use App\Services\AuditLog;
@@ -376,7 +377,7 @@ class BackupsTest extends TestCase
         // The result is read from the backup folder, not the database, so it survives the emptying.
         $this->assertSame(
             ['name' => $name, 'ok' => true, 'at' => '2026-11-18T14:15:00.000000Z', 'audit_csv' => 'audit-after-2026-11-04-020000-restored-2026-11-18-101500.csv',
-                'staff_deactivated' => [], 'staff_password_reset' => []],
+                'staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => [], 'staff_role_given' => []],
             app(Backups::class)->state()['last_restore'],
         );
     }
@@ -487,6 +488,171 @@ class BackupsTest extends TestCase
             ->assertJsonPath('last_restore.ok', true)
             ->assertJsonPath('last_restore.staff_deactivated', [])
             ->assertJsonPath('last_restore.staff_password_reset', []);
+    }
+
+    public function test_a_restore_keeps_the_administrator_roles_given_and_taken_away_after_the_copy(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $demoted = StaffAccount::factory()->admin()->create();
+        $promoted = StaffAccount::factory()->create();
+        $changes = app(StaffAccountChanges::class);
+        $this->travelTo('2026-11-10 09:00:00');
+        $changes->changeRole($this->admin, $demoted, 'staff');
+        $changes->changeRole($this->admin, $promoted, 'admin');
+        $this->travelTo('2026-11-18 10:15:00');
+        // The copy has the old roles and no audit entry after it.
+        $this->whenRestoring = function () use ($demoted, $promoted) {
+            DB::table('staff_accounts')->where('id', $demoted->id)->update(['role' => 'admin']);
+            DB::table('staff_accounts')->where('id', $promoted->id)->update(['role' => 'staff']);
+            DB::table('audit_log_entries')->delete();
+        };
+
+        $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
+
+        $this->assertSame('staff', $demoted->fresh()->role);
+        $this->assertSame('admin', $promoted->fresh()->role, 'A role given after the copy is given again.');
+        $this->assertSame([
+            ['staff.role_change', $promoted->id, ['role' => 'staff'], ['role' => 'admin'], "Restored from {$name}"],
+            ['staff.role_change', $demoted->id, ['role' => 'admin'], ['role' => 'staff'], "Restored from {$name}"],
+        ], AuditLogEntry::query()->where('subject_table', 'staff_accounts')->orderBy('id')->get()
+            ->map(fn (AuditLogEntry $entry) => [$entry->action, $entry->subject_id, $entry->before_values, $entry->after_values, $entry->reason])->all());
+        $this->asAdmin()->getJson('/api/staff/backups')
+            ->assertJsonPath('last_restore.staff_role_removed', [$demoted->email])
+            ->assertJsonPath('last_restore.staff_role_given', [$promoted->email]);
+    }
+
+    public function test_a_restore_closes_an_invitation_accepted_after_the_copy(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $invited = StaffAccount::factory()->create(['password' => null]);
+        $link = EmailLink::query()->create([
+            'purpose' => 'staff_invite', 'token_hash' => hash('sha256', 'old-invitation'),
+            'staff_account_id' => $invited->id, 'expires_at' => '2026-11-30 00:00:00',
+        ]);
+        $this->travelTo('2026-11-05 09:00:00');
+        $this->postJson('/api/staff/invitation/accept', [
+            'token' => 'old-invitation', 'password' => 'a new password 789', 'password_confirmation' => 'a new password 789',
+        ])->assertNoContent();
+        $this->travelTo('2026-11-06 10:00:00');
+        // The copy has the account still invited and the link not used.
+        $this->whenRestoring = function () use ($invited, $link) {
+            DB::table('staff_accounts')->where('id', $invited->id)->update(['password' => null]);
+            DB::table('email_links')->where('id', $link->id)->update(['used_at' => null]);
+            DB::table('audit_log_entries')->delete();
+        };
+
+        $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
+
+        $this->postJson('/api/staff/invitation/validate', ['token' => 'old-invitation'])->assertUnprocessable()
+            ->assertJsonPath('error.code', 'staff_invite_link_invalid');
+        $this->assertSame('active', $invited->fresh()->status(), 'The person asks for a new password, like after a reset.');
+        $this->assertFalse(Hash::check('a new password 789', $invited->fresh()->password));
+        $this->assertDatabaseMissing('email_links', ['id' => $link->id]);
+        $this->assertSame([['staff.password_invalidate', $invited->id, "Restored from {$name}"]],
+            AuditLogEntry::query()->where('subject_table', 'staff_accounts')->get()
+                ->map(fn (AuditLogEntry $entry) => [$entry->action, $entry->subject_id, $entry->reason])->all());
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.staff_password_reset', [$invited->email]);
+    }
+
+    public function test_a_restore_gives_the_role_to_the_account_promoted_after_the_copy_and_takes_it_from_the_one_demoted(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $changes = app(StaffAccountChanges::class);
+        $this->travelTo('2026-11-10 09:00:00');
+        $newAdmin = StaffAccount::factory()->create();
+        $changes->changeRole($this->admin, $newAdmin, 'admin');
+        $changes->changeRole($newAdmin, $this->admin, 'staff');
+        $this->travelTo('2026-11-18 10:15:00');
+        // In the copy the other account is still Staff and this one is the only Administrator.
+        $this->whenRestoring = function () use ($newAdmin) {
+            DB::table('staff_accounts')->where('id', $this->admin->id)->update(['role' => 'admin']);
+            DB::table('staff_accounts')->where('id', $newAdmin->id)->update(['role' => 'staff']);
+            DB::table('audit_log_entries')->delete();
+        };
+
+        $this->actingAs($newAdmin->fresh(), 'staff')->fromThePwa()
+            ->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
+
+        $this->assertSame('admin', $newAdmin->fresh()->role);
+        $this->assertSame('staff', $this->admin->fresh()->role);
+        $this->actingAs($newAdmin->fresh(), 'staff')->fromThePwa()->getJson('/api/staff/backups')
+            ->assertJsonPath('last_restore.staff_role_given', [$newAdmin->email])
+            ->assertJsonPath('last_restore.staff_role_removed', [$this->admin->email]);
+    }
+
+    public function test_a_restore_never_leaves_the_app_without_an_active_administrator(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $other = StaffAccount::factory()->create();
+        $changes = app(StaffAccountChanges::class);
+        $this->travelTo('2026-11-10 09:00:00');
+        // Administrator A promotes B, and B deactivates A. The copy has A as the only Administrator.
+        $changes->changeRole($this->admin, $other, 'admin');
+        $changes->deactivate($other, $this->admin);
+        $this->travelTo('2026-11-18 10:15:00');
+        $this->whenRestoring = function () use ($other) {
+            DB::table('staff_accounts')->where('id', $this->admin->id)->update(['deactivated_at' => null]);
+            DB::table('staff_accounts')->where('id', $other->id)->update(['role' => 'staff']);
+            DB::table('audit_log_entries')->delete();
+        };
+
+        $this->actingAs($other->fresh(), 'staff')->fromThePwa()
+            ->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
+
+        $this->assertSame('deactivated', $this->admin->fresh()->status());
+        $this->assertSame('admin', $other->fresh()->role);
+        $this->assertSame('active', $other->fresh()->status());
+        $this->assertSame(1, StaffAccount::query()->where('role', 'admin')->whereNull('deactivated_at')->whereNotNull('password')->count(),
+            'Somebody must still be able to manage the app.');
+        $this->actingAs($other->fresh(), 'staff')->fromThePwa()->getJson('/api/staff/backups')
+            ->assertJsonPath('last_restore.staff_deactivated', [$this->admin->email])
+            ->assertJsonPath('last_restore.staff_role_given', [$other->email]);
+    }
+
+    public function test_a_restore_does_not_deactivate_the_only_administrator_when_the_one_who_deactivated_it_is_not_in_the_copy(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $newAdmin = StaffAccount::factory()->admin()->create();
+        $changes = app(StaffAccountChanges::class);
+        $this->travelTo('2026-11-10 09:00:00');
+        // After the copy, B is invited as Administrator, accepts, and deactivates A. The copy has only A.
+        $changes->deactivate($newAdmin, $this->admin);
+        $this->travelTo('2026-11-18 10:15:00');
+        $this->whenRestoring = function () use ($newAdmin) {
+            DB::table('staff_accounts')->where('id', $this->admin->id)->update(['deactivated_at' => null]);
+            DB::table('audit_log_entries')->delete();
+            DB::table('staff_accounts')->where('id', $newAdmin->id)->delete();
+        };
+
+        $this->actingAs($newAdmin->fresh(), 'staff')->fromThePwa()
+            ->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
+
+        $this->assertSame('active', $this->admin->fresh()->status());
+        $this->assertGreaterThanOrEqual(1, StaffAccount::query()->where('role', 'admin')->whereNull('deactivated_at')->whereNotNull('password')->count(),
+            'Somebody must still be able to manage the app.');
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.staff_deactivated', []);
+    }
+
+    public function test_a_restore_never_takes_the_role_from_the_last_active_administrator(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $other = StaffAccount::factory()->create();
+        $changes = app(StaffAccountChanges::class);
+        $this->travelTo('2026-11-10 09:00:00');
+        $changes->changeRole($this->admin, $other, 'admin');
+        $changes->deactivate($this->admin, $other);
+        // The audit log says this account lost the role after the copy, but the only other Administrator is deactivated.
+        app(AuditLog::class)->record('staff.role_change', $this->admin, ['role' => 'admin'], ['role' => 'staff'], by: $other);
+        $this->travelTo('2026-11-18 10:15:00');
+        $this->whenRestoring = function () use ($other) {
+            DB::table('staff_accounts')->where('id', $other->id)->update(['role' => 'staff', 'deactivated_at' => null]);
+            DB::table('audit_log_entries')->delete();
+        };
+
+        $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
+
+        $this->assertSame('admin', $this->admin->fresh()->role, 'Somebody must still be able to manage the app.');
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.staff_role_removed', []);
     }
 
     public function test_an_account_deactivated_again_after_the_copy_gets_the_later_date_without_a_new_entry(): void

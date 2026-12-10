@@ -6,7 +6,7 @@ import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { StaffLink } from '../people/StaffParts'
-import { findPersonPath } from '../staffPath'
+import { findState, STAFF_FIND_PATH } from '../staffPath'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
@@ -67,9 +67,8 @@ export function StaffRoster({ shell }: { shell: ShellProps }) {
   // Every search is a new request, never filtered from the last answer (the list changes as people come and go).
   useEffect(() => {
     let current = true
-    const params = new URLSearchParams()
-    if (search) params.set('search', search)
-    apiRequest<Roster>(`/staff/roster${params.size ? `?${params}` : ''}`).then(
+    // A POST with the search in the body: it can be a student number, which must stay out of the address.
+    apiRequest<Roster>('/staff/roster/search', { method: 'POST', body: search ? { search } : {} }).then(
       (roster) => {
         if (current) setLoad({ status: 'ready', roster, search, loadedAt: Date.now(), stale: false })
       },
@@ -301,8 +300,9 @@ export function StaffRoster({ shell }: { shell: ShellProps }) {
     }
     return (
       <StaffLink
-        href={findPersonPath(athlete.student_number)}
+        href={STAFF_FIND_PATH}
         navigate={navigate}
+        state={findState(athlete.student_number)}
         className="button button--secondary"
         aria-label={label}
       >

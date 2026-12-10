@@ -368,10 +368,8 @@ test('TR-11 the Términos, Gestionar atletas and Roster de atletas items are lin
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
     await expect(menu.getByRole('link', { name: item, exact: true })).toHaveAttribute('aria-current', 'page')
   }
-  for (const path of ['/api/staff/terms', '/api/staff/roster']) {
-    const answer = await rawApi(page.request, 'get', path, baseURL!)
-    expect(answer.status, path).toBe(200)
-  }
+  expect((await rawApi(page.request, 'get', '/api/staff/terms', baseURL!)).status, '/api/staff/terms').toBe(200)
+  expect((await rawApi(page.request, 'post', '/api/staff/roster/search', baseURL!)).status, '/api/staff/roster/search').toBe(200)
 })
 
 // ============================================================================================== phone: student number lookup
@@ -1077,7 +1075,7 @@ test('TR-N14 Staff see the roster read only on S-05: search by name and number, 
     expect(answer.body?.error?.code, `${method} ${path}`).toBe('forbidden')
   }
   expect(rosterById(record.id)).toEqual(record)
-  const asked = await call(page.request, 'get', '/api/staff/roster?status=withdrawn', baseURL!)
+  const asked = await call(page.request, 'post', '/api/staff/roster/search', baseURL!, { status: 'withdrawn' })
   expect(asked.status).toBe(200)
   expect((asked.body.athletes as { status: string }[]).every((row) => row.status === 'active')).toBe(true)
   expect(JSON.stringify(asked.body)).not.toContain('institutional_email')
@@ -1090,8 +1088,8 @@ test('TR-N34 the roster is for signed-in staff: a signed-out call gets 401 on th
   desktopOnly()
   const signedOut = await playwright.request.newContext({ baseURL })
   try {
-    for (const path of ['/api/staff/roster', '/api/staff/roster/download?format=docx']) {
-      const answer = await call(signedOut, 'get', path, baseURL!)
+    for (const [method, path] of [['post', '/api/staff/roster/search'], ['get', '/api/staff/roster/download?format=docx']] as const) {
+      const answer = await call(signedOut, method, path, baseURL!)
       expect(answer.status, path).toBe(401)
     }
   } finally { await signedOut.dispose() }
@@ -1149,7 +1147,7 @@ test('TR-N16 withdrawing a record with no account: confirm text, confirmation ca
     expect(rosterAudit(athlete.id)).toEqual([{ action: 'roster.withdraw', before: { status: 'active', authorizations: [] }, after: { status: 'withdrawn', authorizations: [] }, reason: null }])
 
     await api(staff, 'post', '/api/staff/sign-in', baseURL!, { email: STAFF.email, password: STAFF.password })
-    const seen = await call(staff, 'get', `/api/staff/roster?search=${athlete.number}`, baseURL!)
+    const seen = await call(staff, 'post', '/api/staff/roster/search', baseURL!, { search: String(athlete.number) })
     expect(seen.body.athletes).toEqual([])
   } finally {
     dropRoster(athlete.id)
