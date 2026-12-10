@@ -43,6 +43,12 @@ export const STAFF_AUDIT_PATH = '/staff/auditoria'
 /** C-02 Schedules for both roles, with the A-10 editor for Administrators (#199). */
 export const STAFF_SCHEDULE_PATH = '/staff/horarios'
 
+/** C-03 notices for Staff, and A-11, the notices editor, for Administrators (#200). */
+export const STAFF_NOTICES_PATH = '/staff/avisos'
+
+/** C-04 facility information for Staff, and A-12, its editor with the contact and store link, for Administrators (#200). */
+export const STAFF_INFORMATION_PATH = '/staff/informacion'
+
 /** A-09, release a claimed Authorization Number (#27). Not a menu item: it opens from A-08. */
 export const STAFF_RELEASE_PATH = '/staff/cuentas/liberar'
 

@@ -1,0 +1,92 @@
+/* C-03, C-04, A-11 and A-12 on the dashboard (#200). No Figma frame yet: the same cards, borders and type as A-04. */
+
+.content-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.content-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  padding: var(--spacing-16);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.content-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-12);
+}
+
+.content-card__title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* Plain text from the Administrator: line breaks stay, long words wrap. */
+.content-card__text,
+.content-table__text,
+.content-quote {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.content-card__meta,
+.content-field-hint {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.content-values {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--spacing-4) var(--spacing-16);
+  margin: 0;
+}
+
+.content-values dt {
+  color: var(--muted-foreground);
+}
+
+.content-values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.content-table__text {
+  max-width: 28rem;
+}
+
+.content-table__actions {
+  white-space: nowrap;
+}
+
+.content-table__actions .team-action + .team-action {
+  margin-left: var(--spacing-12);
+}
+
+/* The table's name for screen readers; the page title already shows it. */
+.content-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.content-warning {
+  font-weight: var(--weight-medium);
+}

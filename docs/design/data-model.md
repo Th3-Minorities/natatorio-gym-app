@@ -336,7 +336,7 @@ erDiagram
   }
   facility_information {
     bigint id PK
-    varchar(30) topic "rules, towel, footwear, machines or equipment"
+    varchar(30) topic UK "rules, towel, footwear, machines or equipment"
     text text_es
     text text_en "NULL shows the Spanish text"
   }
