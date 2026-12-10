@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
 import { releaseState, STAFF_ACCOUNTS_PATH, STAFF_RELEASE_PATH } from '../staffPath'
-import { apiError, callsTo, fakeApi, json, lorena } from '../team/fakeTeamApi'
+import { apiError, callsTo, fakeApi, goOffline, goOnline, json, lorena } from '../team/fakeTeamApi'
 
 // A-08 "Cuentas" (Figma 107:1560, 107:1761, 107:1791, 107:1813, 107:1833, 107:1845, 107:1863, 107:1851, 107:1897,
 // 107:1903) and A-09 "Liberar número" (108:1782, 108:1966), #27.
@@ -28,6 +28,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  goOnline()
   vi.unstubAllGlobals()
   window.history.pushState(null, '', '/')
 })
@@ -301,7 +302,8 @@ describe('releasing a number (A-09)', () => {
     expect(screen.getByText(r.releasedLead('AX7K2P'))).toBeInTheDocument()
     expect(screen.getByText(r.releasedText(claim.name))).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: r.releasedTitle })).toHaveFocus()
-    expect(screen.getByRole('heading', { name: r.releasedTitle }).closest('[role="status"]')).not.toBeNull()
+    // Focus moves to the title, so the card is not also a live region that would read it twice.
+    expect(screen.getByRole('heading', { name: r.releasedTitle }).closest('[role="status"]')).toBeNull()
 
     // Buscar otro número starts over with the cursor in an empty box.
     fireEvent.click(screen.getByRole('button', { name: r.findAnother }))
@@ -327,6 +329,19 @@ describe('releasing a number (A-09)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: r.cancel }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([])
+  })
+
+  it('keeps Liberar autorización disabled with no connection and opens no dialog', async () => {
+    window.history.pushState(releaseState('AX7K2P'), '', STAFF_RELEASE_PATH)
+    fakeApi({ '/api/staff/me': () => json(lorena), [lookup]: () => json({ claim }) })
+    render(<StaffApp />)
+    const button = await screen.findByRole('button', { name: r.confirm })
+
+    act(() => goOffline())
+    fireEvent.click(button)
+
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('keeps the confirmation open with the problem when the release fails', async () => {

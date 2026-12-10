@@ -178,7 +178,8 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
       </a>
       <p className="release-intro">{t.intro}</p>
       <TermStatus text={texts.userAccounts.termText} noTermText={texts.userAccounts.noTermText} />
-      <div className="team-live" role="status">
+      {/* The card is not a live region: focus moves to its title, so a screen reader reads it once. */}
+      <div className="team-live">
         {released && (
           <section className="accounts-card" aria-labelledby={`${numberId}-released`}>
             <TermChip />
@@ -286,7 +287,9 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
               <Button variant="secondary" onClick={startOver}>
                 {t.cancel}
               </Button>
-              <Button onClick={() => setConfirming(true)}>{t.confirm}</Button>
+              <Button aria-disabled={!online || undefined} onClick={() => online && setConfirming(true)}>
+                {t.confirm}
+              </Button>
             </div>
           </section>
         )}

@@ -55,6 +55,8 @@ Manual test evidence for [issue #82](https://github.com/Th3-Minorities/natatorio
 | Staff C-04 facility information `/staff/informacion` | Pending | Pending | Pending | Pending | Pending | N/A | Pending | Not checked yet (#200). Administrators get the A-12 editor on the same screen. |
 | Administrator A-11 notice dialog and delete dialog | Pending | Pending | Pending | Pending | Pending | N/A | N/A | Not checked yet (#200). |
 | Administrator A-12 topic dialog and contact and store dialog | Pending | Pending | Pending | Pending | Pending | N/A | N/A | Not checked yet (#200). |
+| Administrator A-09 release `/staff/cuentas/liberar` | Pending | Pending | Pending | N/A | Pending | N/A | Pending | Not checked yet (#27). Focus should move to the result title, including "Autorización liberada". Offline, Liberar autorización stays disabled. |
+| A-09 Confirmar liberación dialog | Pending | Pending | Pending | N/A | Pending | N/A | N/A | Not checked yet (#27). Keyboard, Escape, focus on Cancelar when it opens, focus back to Liberar autorización when it closes, and a failed release shows its error inside the dialog. |
 
 ## Findings
 
