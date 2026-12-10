@@ -357,7 +357,7 @@ export function StaffTeam({ shell }: { shell: ShellProps }) {
     if (account.email === myEmail) {
       return [
         rowAction(t.changeRole, () => open('ownRole', account), blocked, true),
-        rowAction(t.view, () => setDialog({ kind: 'view', account })),
+        rowAction(t.view, () => setDialog({ kind: 'view', account }), false),
       ]
     }
     return [rowAction(t.changeRole, () => open('role', account), blocked, true), deactivate]

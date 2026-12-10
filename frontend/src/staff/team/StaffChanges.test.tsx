@@ -125,7 +125,9 @@ describe('changing a role', () => {
     expect(fetchMock.mock.calls.filter(([path]) => String(path).includes('/staff/accounts/1'))).toEqual([])
 
     act(() => goOffline())
-    fireEvent.click(await within(await row('Lorena Ortiz')).findByRole('button', { name: `${t.view}, Lorena Ortiz` }))
+    const offlineView = await within(await row('Lorena Ortiz')).findByRole('button', { name: `${t.view}, Lorena Ortiz` })
+    expect(offlineView).not.toHaveAttribute('aria-disabled')
+    fireEvent.click(offlineView)
     expect(screen.getByRole('dialog', { name: es.dashboard.myAccount.title })).toBeInTheDocument()
   })
 
