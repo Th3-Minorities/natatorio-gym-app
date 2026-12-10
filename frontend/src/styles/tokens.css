@@ -77,8 +77,8 @@
   --user-navigation-account-icon-size: 22px;
   --user-navigation-check-in-icon-size: 26px;
   --user-field-background: var(--surface);
-  /* User fields keep the Figma border (179:6164), as the product owner chose; --border-input above stays for the dashboard. */
-  --user-border-input: var(--border);
+  /* User fields use the darker field border (3:1) instead of the Figma border (179:6164), as the team chose. */
+  --user-border-input: var(--border-input);
   --user-field-text: #737373;
   --user-field-error: var(--user-danger);
   --user-navigation-height: 90px;

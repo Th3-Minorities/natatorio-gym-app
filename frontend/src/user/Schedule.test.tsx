@@ -1,0 +1,94 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { es } from '../i18n/es'
+import { en } from '../i18n/en'
+import { UserApp } from './UserApp'
+
+// C-02 Schedules from Gimnasio (REQ-F-55, REQ-F-58, #199).
+
+const t = es.schedule
+const member = { name: 'Daniel Rivera', email: 'daniel@email.com', locale: 'es', authorization: null, updated_at: '2026-12-07T14:00:00Z' }
+const schedule = {
+  state: 'closed', updated_at: '2026-12-07T14:00:00.000000Z',
+  weekly: [{ id: 1, type: 'regular_hours', weekday: 1, start_time: '06:00', end_time: '22:00', text_es: null, text_en: null }],
+  dated: [{ id: 2, type: 'closure', starts_at: '2026-12-24T04:00:00.000000Z', ends_at: '2026-12-26T04:00:00.000000Z', text_es: 'Cerrado por Navidad.', text_en: null }],
+}
+
+let answer: () => Promise<Response>
+let profile: object
+
+beforeEach(() => {
+  profile = member
+  answer = async () => new Response(JSON.stringify(schedule))
+  vi.stubGlobal('fetch', vi.fn((path: string) => {
+    if (path.endsWith('/user/me')) return Promise.resolve(new Response(JSON.stringify(profile)))
+    if (path.endsWith('/user/schedule')) return answer()
+    if (path.endsWith('/user/occupancy')) return Promise.resolve(new Response(JSON.stringify({ count: 3, max: 60, updated_at: '2026-12-07T14:00:00Z' })))
+    return Promise.resolve(new Response(null, { status: 204 }))
+  }))
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  window.history.replaceState({}, '', '/')
+})
+
+async function open(path = '/schedule') {
+  window.history.replaceState({}, '', path)
+  render(<UserApp />)
+}
+
+describe('C-02 Schedules', () => {
+  it('opens from Horarios on Gimnasio', async () => {
+    await open('/gym')
+
+    fireEvent.click(await screen.findByRole('link', { name: es.gym.schedules }))
+
+    expect(window.location.pathname).toBe('/schedule')
+    expect(await screen.findByRole('heading', { level: 1, name: t.title })).toBeInTheDocument()
+  })
+
+  it('shows the state, the week and the coming closure to a User without an authorization', async () => {
+    await open()
+
+    expect(await screen.findByText(t.state.closed)).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: t.weeklyTitle })).getByText('Lunes')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: t.datedTitle })).getByText('Cerrado por Navidad.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: new RegExp(`^${t.edit}`) })).not.toBeInTheDocument()
+  })
+
+  it('shows the Spanish text to an English reader when there is no English text', async () => {
+    profile = { ...member, locale: 'en' }
+    await open()
+
+    expect(await screen.findByRole('heading', { level: 1, name: en.schedule.title })).toBeInTheDocument()
+    expect(await screen.findByText('Cerrado por Navidad.')).toBeInTheDocument()
+    expect(screen.getByText('Monday')).toBeInTheDocument()
+  })
+
+  it('says when nothing is published', async () => {
+    answer = async () => new Response(JSON.stringify({ ...schedule, weekly: [], dated: [] }))
+    await open()
+
+    expect(await screen.findByRole('heading', { name: t.emptyTitle })).toBeInTheDocument()
+  })
+
+  it('shows the error state with a retry', async () => {
+    let fail = true
+    answer = async () => fail ? new Response(JSON.stringify({ error: { code: 'server_error' } }), { status: 500 }) : new Response(JSON.stringify(schedule))
+    await open()
+
+    expect(await screen.findByRole('heading', { name: es.states.errorTitle })).toBeInTheDocument()
+    fail = false
+    fireEvent.click(screen.getByRole('button', { name: es.states.retry }))
+
+    expect(await screen.findByText(t.state.closed)).toBeInTheDocument()
+  })
+
+  it('shows the no connection state when the first load cannot leave the phone', async () => {
+    answer = async () => { throw new TypeError('Failed to fetch') }
+    await open()
+
+    expect(await screen.findByRole('heading', { name: es.states.offlineTitle })).toBeInTheDocument()
+  })
+})

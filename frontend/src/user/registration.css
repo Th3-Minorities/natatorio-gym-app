@@ -84,3 +84,17 @@
 .registration--contact .user-content .field__input { border-color: var(--border); }
 .registration--contact .user-content .field__input[aria-invalid="true"] { border-color: var(--user-danger); }
 .registration-document { display: flex; flex-direction: column; gap: var(--spacing-16); height: 360px; overflow-y: auto; padding: var(--spacing-12); font-size: var(--user-body-size); line-height: var(--user-body-line); color: var(--muted-foreground); }
+.registration-saved { margin: 0; font-weight: var(--weight-medium); color: var(--hero); }
+/* U-02 "Actualiza tu foto" (Figma 4668:9228): one 12 px gap, the account and term cards, the two photo actions side by side. */
+.photo-update .user-content { gap: var(--spacing-12); }
+.photo-update .user-content > [role="status"]:empty { margin-top: calc(-1 * var(--spacing-12)); }
+.photo-update .user-content h1 { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); font-weight: var(--user-weight-bold); color: var(--hero); }
+.photo-update-account { display: flex; align-items: center; gap: var(--spacing-12); height: 60px; padding: var(--spacing-4) var(--spacing-12); }
+.photo-update-account .user-avatar { width: 52px; height: 52px; margin-top: 0; background: var(--user-sage-soft); }
+.photo-update-account p { font-size: var(--user-body-size); line-height: var(--user-body-line); }
+.photo-update-account .photo-update-account__name { font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--user-weight-semibold); color: var(--hero); }
+.photo-update-term { display: flex; flex-direction: column; gap: var(--spacing-8); padding: 10px var(--spacing-12); border-radius: var(--spacing-12); background: var(--user-sage-soft); }
+.photo-update-term p { font-size: var(--user-body-size); line-height: var(--user-body-line); }
+.photo-update-term .photo-update-term__name { font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--weight-medium); color: var(--foreground); }
+.photo-update .registration-caption { font-size: var(--user-label-size); line-height: var(--spacing-20); color: var(--muted-foreground); }
+.photo-update-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-12); }

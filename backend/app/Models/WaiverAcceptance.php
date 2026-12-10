@@ -18,6 +18,12 @@ class WaiverAcceptance extends Model
     /** @use HasFactory<WaiverAcceptanceFactory> */
     use HasFactory, SavesDatesInAppTimezone;
 
+    /** The emergency contact rules, the same at registration and in My account (REQ-F-60). */
+    public const CONTACT_RULES = [
+        'emergency_contact_name' => ['required', 'string', 'max:255'],
+        'emergency_contact_phone' => ['required', 'string', 'max:30', 'regex:/^\+?[0-9() .-]{7,30}$/', 'regex:/[0-9].*[0-9].*[0-9].*[0-9].*[0-9].*[0-9].*[0-9]/'],
+    ];
+
     protected function casts(): array
     {
         return ['accepted_at' => 'datetime'];

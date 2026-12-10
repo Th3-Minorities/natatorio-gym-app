@@ -219,13 +219,14 @@ class DataRetentionTest extends TestCase
         $user = User::factory()->create(['last_signed_in_at' => now()]);
         $membership = ImportedMembership::factory()->create(['created_at' => $cutoff]);
         $expired = Authorization::factory()->paid($membership)->create([
-            'user_id' => $user->id, 'photo_path' => 'photos/old.jpg', 'created_at' => $cutoff,
+            'user_id' => $user->id, 'photo_path' => 'photos/old.jpg', 'new_photo_path' => 'photos/old-waiting.jpg', 'created_at' => $cutoff,
         ]);
         $recent = Authorization::factory()->manual()->create([
             'user_id' => $user->id, 'photo_path' => 'photos/new.jpg', 'created_at' => $cutoff->copy()->addSecond(),
             'academic_term_id' => AcademicTerm::factory()->create()->id,
         ]);
         Storage::disk('local')->put('photos/old.jpg', 'photo');
+        Storage::disk('local')->put('photos/old-waiting.jpg', 'photo');
         Storage::disk('local')->put('photos/new.jpg', 'photo');
         $visit = $this->visit($user, now()->subDay(), now(), $expired->id);
 
@@ -236,6 +237,8 @@ class DataRetentionTest extends TestCase
         $this->assertNull($visit->fresh()->authorization_id);
         $this->assertNull($user->fresh()->deleted_at);
         Storage::disk('local')->assertMissing('photos/old.jpg');
+        // A new photo still waiting for Staff (#24) leaves with its authorization.
+        Storage::disk('local')->assertMissing('photos/old-waiting.jpg');
         Storage::disk('local')->assertExists('photos/new.jpg');
         $this->assertDatabaseCount('pending_photo_deletions', 0);
         // The order is no longer referenced once the authorization is gone.

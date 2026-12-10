@@ -6,7 +6,11 @@ import { useDateFormat } from '../format/dateTime'
 import { I18nProvider, useLocale, useMessages, type Locale } from '../i18n'
 import { InstallHelp } from './InstallHelp'
 import { CheckIn } from './CheckIn'
+import { EmergencyContact } from './EmergencyContact'
 import { Gym } from './Gym'
+import { MyVisits } from './MyVisits'
+import { PhotoUpdate } from './PhotoUpdate'
+import { Schedule } from './Schedule'
 import { UserAccess } from './UserAccess'
 import { Registration } from './Registration'
 import { AccountHeading, OfflineBanner, UserLoading, UserNotice, UserPage } from './ui'
@@ -20,6 +24,12 @@ import './user.css'
 export type UserProfile = {
   name: string | null; email: string; locale: Locale;
   account_type: AccountType | null; authorization: { type: AccountType; term: string } | null;
+  /** What a new photo is for now (#24): the new term, a missing photo, or after a pending mark. */
+  photo_update?: 'term' | 'required' | 'pending' | null
+  /** A new photo after a pending mark waits for Staff (#178). */
+  new_photo_waiting?: boolean
+  /** The term of a new term photo, which has no authorization yet (U-02). */
+  photo_update_term?: string | null
   updated_at: string
 }
 
@@ -49,8 +59,11 @@ const register: Route = { render: (c) => <Registration path={c.path} navigate={c
 const USER_ROUTES: Record<string, Route> = {
   '/account': account,
   '/account/delete': account,
+  '/account/emergency-contact': { protected: true, render: (c) => <EmergencyContact ended={c.ended} /> },
   '/account/privacy': account,
+  '/account/photo': { protected: true, render: (c) => <PhotoUpdate profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} /> },
   '/account/settings': account,
+  '/account/visits': { protected: true, render: (c) => <MyVisits profile={c.profile} ended={c.ended} /> },
   '/check-in': { protected: true, render: (c) => <CheckIn profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} /> },
   '/gym': { protected: true, render: (c) => <Gym ended={c.ended} /> },
   '/install': { render: () => <InstallHelp /> },
@@ -64,6 +77,7 @@ const USER_ROUTES: Record<string, Route> = {
   '/register/photo': register,
   '/register/waiver': register,
   '/reset-password': access('reset'),
+  '/schedule': { protected: true, render: (c) => <Schedule ended={c.ended} /> },
   '/sign-in': access('sign-in'),
   '/welcome': { render: (c) => <Welcome locale={c.deviceLocale} chooseLocale={c.chooseLocale} /> },
 }
@@ -73,6 +87,8 @@ function RouteScreen({ route, context }: { route: Route; context: RouteContext }
 const isUserPath = (path: string) => Object.hasOwn(USER_ROUTES, path)
 
 export function UserEntry({ children }: { children: ReactNode }) {
+  // The bare address is where new people start; the installed app opens /account (manifest start_url).
+  if (window.location.pathname === '/') window.history.replaceState({}, '', '/welcome')
   return isUserPath(window.location.pathname) ? <UserApp /> : children
 }
 
@@ -391,12 +407,11 @@ function AccountOverview({ profile, offline }: { profile: UserProfile; offline: 
     </div>
     {offline && <p className="user-caption">{t.stale(dates.time(profile.updated_at))}</p>}
     <div className="user-account-scroll" ref={list} onScroll={measure}>
-      <AccountRow icon={History} title={t.visits} detail={t.visitsDetail} />
-      <AccountRow icon={Heart} title={t.emergency} detail={t.emergencyDetail} />
+      <AccountRow icon={History} title={t.visits} detail={t.visitsDetail} href="/account/visits" />
+      <AccountRow icon={Heart} title={t.emergency} detail={t.emergencyDetail} href="/account/emergency-contact" />
       <AccountRow icon={Download} title={t.installApp} detail={t.installAppDetail} href="/install" />
       <AccountRow icon={ShieldCheck} title={t.privacyRow} detail={t.privacyRowDetail} href="/account/privacy" />
       <AccountRow icon={Settings} title={t.settings} detail={t.settingsDetail} href="/account/settings" />
-      {!authorization && <span className="button button--secondary user-action">{t.iAmAthlete}</span>}
     </div>
     {more && <p className="user-scroll-hint" aria-hidden="true">{t.scrollForMore}<ChevronDown size={16} absoluteStrokeWidth /></p>}
   </div>

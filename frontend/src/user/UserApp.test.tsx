@@ -455,7 +455,6 @@ describe('U-03 and U-05', () => {
     open('/account')
     expect(await screen.findByText('Sin autorización activa')).toBeInTheDocument()
     expect(screen.queryByText(/^(Miembro|Atleta|Acceso manual)$/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Contacto de emergencia|Mis visitas/ })).not.toBeInTheDocument()
   })
 
   it.each([['paid', 'Miembro'], ['athlete', 'Atleta'], ['manual', 'Acceso manual']])('shows the confirmed %s account type and cached access offline', async (type, label) => {
@@ -579,6 +578,16 @@ describe('U-03 and U-05', () => {
 })
 
 describe('User destinations', () => {
+  it('sends the bare address to the welcome screen without a history entry', () => {
+    window.history.replaceState({}, '', '/')
+    const historyLength = window.history.length
+    render(<UserEntry><p>Health page</p></UserEntry>)
+    expect(window.location.pathname).toBe('/welcome')
+    expect(window.history.length).toBe(historyLength)
+    expect(screen.getByRole('heading', { name: 'Bienvenido' })).toBeInTheDocument()
+    expect(screen.queryByText('Health page')).toBeNull()
+  })
+
   it('opens the welcome screen collapsed, then expands it with the Figma copy and its links', () => {
     window.history.replaceState({}, '', '/welcome')
     render(<UserEntry><p>Health page</p></UserEntry>)
@@ -660,7 +669,8 @@ describe('User destinations', () => {
   it('keeps account destinations without screens as non-links', async () => {
     open('/account')
     await screen.findByRole('heading', { name: 'Mi cuenta' })
-    expect(screen.queryByRole('link', { name: 'Soy atleta' })).toBeNull()
+    // "Soy atleta" stays hidden until its flow exists (#223).
+    expect(screen.queryByText('Soy atleta')).toBeNull()
     expect(screen.getByRole('link', { name: 'Gimnasio' })).toHaveAttribute('href', '/gym')
     expect(screen.getByRole('link', { name: 'Check-in' })).toHaveAttribute('href', '/check-in')
     expect(screen.getByRole('link', { name: 'Mi cuenta' })).toHaveAttribute('href', '/account')

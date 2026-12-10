@@ -28,8 +28,8 @@ export function Gym({ ended }: { ended: (error: unknown) => boolean }) {
       {/* Becomes a link to the whole card once the User statistics screen exists. */}
       <p className="gym-occupancy__more">{t.bestHours}</p>
     </section>
-    {/* These destinations are supplied by the schedules, notices and machine-guide issues. */}
-    <div className="gym-shortcuts"><div><Calendar aria-hidden="true" /><span>{t.schedules}</span></div><div><Megaphone aria-hidden="true" /><span>{t.notices}</span></div></div>
+    {/* Horarios opens C-02 (#199). Avisos and the machine guide come with their own issues. */}
+    <div className="gym-shortcuts"><a href="/schedule"><Calendar aria-hidden="true" /><span>{t.schedules}</span></a><div><Megaphone aria-hidden="true" /><span>{t.notices}</span></div></div>
     <h2 className="gym-guide-title">{t.guide}</h2>
     <div className="gym-machine"><Image aria-hidden="true" /><div><h3>{t.bench}</h3><p>{t.learnBench}</p></div></div>
     <div className="gym-machine"><Image aria-hidden="true" /><div><h3>{t.pulldown}</h3><p>{t.learnPulldown}</p></div></div>

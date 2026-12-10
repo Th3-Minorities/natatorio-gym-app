@@ -9,6 +9,8 @@ import { ForgotPasswordPage, SetPasswordPage } from './access/StaffAccessPages'
 import { FindPerson } from './people/FindPerson'
 import {
   sessionIdIn,
+  STAFF_ACCOUNTS_PATH,
+  STAFF_AUDIT_PATH,
   STAFF_BACKUPS_PATH,
   STAFF_FIND_PATH,
   STAFF_FORGOT_PATH,
@@ -18,11 +20,14 @@ import {
   STAFF_ROSTER_PATH,
   STAFF_ROSTER_VIEW_PATH,
   STAFF_STATISTICS_PATH,
+  STAFF_SCHEDULE_PATH,
   STAFF_TEAM_PATH,
   STAFF_TERMS_PATH,
   useStaffPath,
   type Navigate,
 } from './staffPath'
+import { UserAccounts } from './accounts/UserAccounts'
+import { AuditLog } from './audit/AuditLog'
 import { Backups } from './backups/Backups'
 import { AthleteRoster } from './roster/AthleteRoster'
 import { StaffRoster } from './roster/StaffRoster'
@@ -30,6 +35,7 @@ import { ActiveSessions } from './sessions/ActiveSessions'
 import { SessionDetail } from './sessions/SessionDetail'
 import { StaffStatistics } from './statistics/StaffStatistics'
 import { StaffTeam } from './team/StaffTeam'
+import { StaffSchedule } from './schedule/StaffSchedule'
 import { AcademicTerms } from './terms/AcademicTerms'
 import { useStaffSession, type StaffAccount } from './useStaffSession'
 
@@ -60,6 +66,9 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
     roster: STAFF_ROSTER_PATH,
     backups: STAFF_BACKUPS_PATH,
     statistics: STAFF_STATISTICS_PATH,
+    accounts: STAFF_ACCOUNTS_PATH,
+    auditLog: STAFF_AUDIT_PATH,
+    schedules: STAFF_SCHEDULE_PATH,
   }
   const visitId = sessionIdIn(path)
   // A Staff account at an Administrator address sees the empty dashboard; the API refuses the list anyway.
@@ -86,12 +95,16 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   if (admin && path === STAFF_TERMS_PATH) return <AcademicTerms shell={shell} />
   if (admin && path === STAFF_ROSTER_PATH) return <AthleteRoster shell={shell} />
   if (admin && path === STAFF_BACKUPS_PATH) return <Backups shell={shell} />
+  if (admin && path === STAFF_ACCOUNTS_PATH) return <UserAccounts shell={shell} />
+  if (admin && path === STAFF_AUDIT_PATH) return <AuditLog shell={shell} />
   // S-01, the first screen after sign-in for both roles (#26).
   if (path === STAFF_PATH) return <ActiveSessions shell={shell} />
   // S-03 and S-02, for both roles (#26).
   if (path === STAFF_FIND_PATH) return <FindPerson shell={shell} />
   // S-05, the read-only roster, for both roles (#26).
   if (path === STAFF_ROSTER_VIEW_PATH) return <StaffRoster shell={shell} />
+  // C-02 for both roles; Administrators also edit it there (A-10, #199).
+  if (path === STAFF_SCHEDULE_PATH) return <StaffSchedule shell={shell} admin={admin} />
   if (visitId !== null) return <SessionDetail key={visitId} shell={shell} sessionId={visitId} />
 
   if (path === STAFF_STATISTICS_PATH) return <StaffStatistics shell={shell} />

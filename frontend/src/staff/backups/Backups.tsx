@@ -31,7 +31,15 @@ type Status = {
   next_at: string
   failed_at: string | null
   // at: when the restore ended. audit_csv: the file in the backup folder with the audit entries made after the copy.
-  last_restore: { name: string; ok: boolean; at: string; audit_csv: string | null } | null
+  // staff_*: the emails of the staff accounts the restore set back after the copy (deactivated again, must reset).
+  last_restore: {
+    name: string
+    ok: boolean
+    at: string
+    audit_csv: string | null
+    staff_deactivated: string[]
+    staff_password_reset: string[]
+  } | null
 }
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'offline' } | { status: 'ready'; data: Status }
@@ -48,6 +56,36 @@ function size(bytes: number): string {
 function copyMoment(name: string): string | null {
   const match = /^backup-(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})(\d{2})\.tar$/.exec(name)
   return match ? `${match[1]}T${match[2]}:${match[3]}:${match[4]}-04:00` : null
+}
+
+/** One list of A-16 "Restauración completada · cuentas corregidas" (Figma 4815:671), shown only when it has emails. */
+function AccountList({ title, text, header, emails }: { title: string; text: string; header: string; emails: string[] }) {
+  const id = useId()
+  if (emails.length === 0) return null
+  return (
+    <div className="backups-accounts">
+      <h3 className="backups-accounts__title" id={id}>
+        {title}
+      </h3>
+      <p className="backups-accounts__text">{text}</p>
+      <div className="team-table">
+        <table className="backups-accounts__table" aria-labelledby={id}>
+          <thead>
+            <tr>
+              <th scope="col">{header}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {emails.map((email) => (
+              <tr key={email}>
+                <td>{email}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
 }
 
 export function Backups({ shell }: { shell: ShellProps }) {
@@ -211,7 +249,12 @@ export function Backups({ shell }: { shell: ShellProps }) {
 
         {/* One live region that is always on the page, so "Respaldando" is read when it appears (WCAG 4.1.3). */}
         <div className="team-live" role="status">
-          {showRestore && lastRestore.ok && <SavedCard text={t.restored(format.date(restoreMoment))} />}
+          {showRestore && lastRestore.ok && (
+            <SavedCard text={t.restored(format.date(restoreMoment))}>
+              <AccountList title={t.deactivatedTitle} text={t.deactivatedText} header={t.emailColumn} emails={lastRestore.staff_deactivated} />
+              <AccountList title={t.passwordResetTitle} text={t.passwordResetText} header={t.emailColumn} emails={lastRestore.staff_password_reset} />
+            </SavedCard>
+          )}
           {restoringDate !== null && (
             <section className="state">
               <h2 className="state__title">{t.restoringTitle}</h2>

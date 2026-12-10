@@ -26,6 +26,8 @@ class AppServiceProvider extends ServiceProvider
         GymBoundary::assertNearTheGym();
 
         RateLimiter::for('user.check-in', fn (Request $request) => Limit::perMinute(10)->by('check-in|'.$request->user('web')?->id));
+        // Each photo update runs Imagick on up to 10 MB.
+        RateLimiter::for('user.photo-update', fn (Request $request) => Limit::perMinute(10)->by('photo-update|'.$request->user('web')?->id));
 
         foreach (['user.password.email' => 10, 'user.password.validate' => 30, 'user.password.reset' => 10,
             'staff.invitation.validate' => 30, 'staff.invitation.accept' => 10, 'user.registration.athlete.validate' => 30,

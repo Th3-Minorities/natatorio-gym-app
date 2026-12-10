@@ -389,6 +389,26 @@ describe('U-01 Check In', () => {
     expect(screen.queryByRole('button', { name: 'Continuar' })).not.toBeInTheDocument()
   })
 
+  it('shows one date line on the visit-ended screen when the visit was on another day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-09T15:00:00Z'))
+    status = { ...idle, last_session: { id: 7, started_at: '2026-11-07T16:42:00Z', ended_at: '2026-11-07T18:00:00Z', end_reason: 'checked_out' } }
+    await open()
+    expect(await screen.findByText('7 nov 2026', { selector: '.check-in-id__small' })).toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
+  it('shows no date line on the visit-ended screen when the visit was today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-07T19:00:00Z'))
+    status = { ...idle, last_session: { id: 7, started_at: '2026-11-07T16:42:00Z', ended_at: '2026-11-07T18:00:00Z', end_reason: 'checked_out' } }
+    await open()
+    expect(await screen.findByRole('button', { name: 'Continuar' })).toBeInTheDocument()
+    expect(screen.queryByText('7 nov 2026')).not.toBeInTheDocument()
+    expect(screen.queryByText('Hoy')).not.toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
   it('shows the athlete initial state (4104:173)', async () => {
     status = { ...idle, account_type: 'athlete' }
     await open()
@@ -671,6 +691,33 @@ describe('U-01 Check In', () => {
     expect(screen.getByRole('button', { name: 'Mantén presionado para entrar' })).toBeInTheDocument()
   })
 
+  it.each(['check_in_photo_required', 'check_in_photo_pending'])('links Actualizar foto to the photo screen for %s (#24)', async (code) => {
+    post = async () => refuse(code)
+    await open()
+    await screen.findByText('¿Listo para entrenar?')
+    hold()
+    expect(await screen.findByRole('link', { name: 'Actualizar foto' })).toHaveAttribute('href', '/account/photo')
+  })
+
+  it('asks an athlete still on the roster in a new term for the term photo, not the no-access panel (#24)', async () => {
+    account = { ...athlete, account_type: 'athlete', authorization: null, photo_update: 'term' }
+    status = { ...idle, account_type: 'athlete' }
+    await open()
+
+    expect(await screen.findByRole('heading', { name: 'Necesitamos una foto nueva' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Actualizar foto' })).toHaveAttribute('href', '/account/photo')
+    expect(screen.queryByRole('heading', { name: 'Tu acceso de atleta no está vigente' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mantén presionado para entrar' })).not.toBeInTheDocument()
+  })
+
+  it('links Ver horarios to the schedules screen when the gym is closed (#199)', async () => {
+    post = async () => refuse('check_in_gym_closed')
+    await open()
+    await screen.findByText('¿Listo para entrenar?')
+    hold()
+    expect(await screen.findByRole('link', { name: 'Ver horarios' })).toHaveAttribute('href', '/schedule')
+  })
+
   it('shows members when they can enter during the exclusive period (4105:639)', async () => {
     status = { ...idle, athletes_period: { state: 'active', ...period } }
     await open()
@@ -679,6 +726,7 @@ describe('U-01 Check In', () => {
     for (const text of ['Horario exclusivo · 2:00–4:00 p. m.', 'Podrás registrar tu entrada', 'A partir de las 4:00 p. m.', 'Tu membresía sigue vigente.', 'Ver horarios']) {
       expect(within(panel).getByText(text)).toBeInTheDocument()
     }
+    expect(within(panel).getByRole('link', { name: 'Ver horarios' })).toHaveAttribute('href', '/schedule')
     expect(screen.getByText('Check-in disponible al terminar este periodo.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Mantén presionado para entrar' })).toBeNull()
   })

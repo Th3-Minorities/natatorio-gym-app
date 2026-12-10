@@ -47,6 +47,12 @@ export type DashboardNavigation = {
   /** A-16 (#86). */
   backups: string
   statistics: string
+  /** A-08 (#27). */
+  accounts: string
+  /** A-13 (#69). */
+  auditLog: string
+  /** C-02 and A-10 (#199). */
+  schedules?: string
 }
 
 /** Icons as drawn: 18px, line 1.5 (2 for Información and Cuentas del staff), orange only for the first two. */
@@ -160,7 +166,7 @@ export function DashboardShell({
             label={texts.generalSection}
             navigation={navigation}
             items={[
-              { label: general.schedules, icon: Clock },
+              { label: general.schedules, icon: Clock, href: navigation?.schedules },
               { label: general.notices, icon: Megaphone },
               { label: general.information, icon: Info, strokeWidth: 2 },
               { label: general.statistics, icon: ChartColumn, href: navigation?.statistics },
@@ -176,11 +182,11 @@ export function DashboardShell({
                 { label: admin.terms, icon: Calendar, href: navigation?.terms },
                 { label: admin.manageAthletes, icon: ClipboardList, href: navigation?.roster },
                 { label: admin.storeSync, icon: RefreshCw },
-                { label: admin.accounts, icon: UserCog },
+                { label: admin.accounts, icon: UserCog, href: navigation?.accounts },
                 { label: admin.staffAccounts, icon: ShieldCheck, strokeWidth: 2, href: navigation?.staffAccounts },
                 { label: admin.backups, icon: Database, href: navigation?.backups },
                 { label: admin.manualEntries, icon: NotebookPen },
-                { label: admin.auditLog, icon: ScrollText },
+                { label: admin.auditLog, icon: ScrollText, href: navigation?.auditLog },
               ]}
             />
           )}

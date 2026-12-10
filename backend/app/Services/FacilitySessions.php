@@ -230,6 +230,26 @@ class FacilitySessions
         ];
     }
 
+    /**
+     * U-09: the User's finished visits, newest first, with when each started and ended and nothing else, so never
+     * a location (REQ-F-92, REQ-NF-03). The visit still open and voided visits are left out.
+     *
+     * @return list<array{started_at: string, ended_at: string}>
+     */
+    public function history(User $user): array
+    {
+        $now = $this->databaseNow();
+
+        return $this->query()->where('user_id', $user->id)->where('facility_sessions.status', '<>', 'void')
+            ->orderByDesc('started_at')->orderByDesc('id')->get()
+            ->map(fn (FacilitySession $session) => $this->resolveEnd($session, $now))
+            ->reject(fn (FacilitySession $session) => $session->status === 'active')
+            ->map(fn (FacilitySession $session) => [
+                'started_at' => $session->started_at->toISOString(),
+                'ended_at' => $session->ended_at->toISOString(),
+            ])->values()->all();
+    }
+
     /** Staff ending a visit early means the same to the person as a check-out. */
     private function endReason(FacilitySession $session): ?string
     {

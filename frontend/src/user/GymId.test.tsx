@@ -266,7 +266,9 @@ describe('Gimnasio occupancy', () => {
   it('keeps future destinations visible without interactive or focusable elements', async () => {
     render(<Gym ended={ended} />)
     await flush()
-    for (const label of ['Horarios', 'Avisos', 'Banco de pesas', 'Jalón al pecho', 'Aprende a usarlo →', 'Aprende a usarla →']) {
+    // Horarios opens C-02 (#199); the rest wait for their own issues.
+    expect(screen.getByRole('link', { name: 'Horarios' })).toHaveAttribute('href', '/schedule')
+    for (const label of ['Avisos', 'Banco de pesas', 'Jalón al pecho', 'Aprende a usarlo →', 'Aprende a usarla →']) {
       const text = screen.getByText(label)
       expect(text).toBeVisible()
       expect(text.closest('a, button, [role="link"], [role="button"], [tabindex]')).toBeNull()

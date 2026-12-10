@@ -31,11 +31,20 @@ export const STAFF_TERMS_PATH = '/staff/terminos'
 /** A-05, the Administrator's athlete roster (#21). */
 export const STAFF_ROSTER_PATH = '/staff/atletas'
 
+/** A-08, the Administrator's User accounts screen (#27). */
+export const STAFF_ACCOUNTS_PATH = '/staff/cuentas'
+
 /** A-16, the Administrator's backups screen (#86). */
 export const STAFF_BACKUPS_PATH = '/staff/respaldos'
 
 /** C-05, the dashboard entry for utilization analytics (#29). */
 export const STAFF_STATISTICS_PATH = '/staff/estadisticas'
+
+/** A-13, the Administrator's audit log (#69). */
+export const STAFF_AUDIT_PATH = '/staff/auditoria'
+
+/** C-02 Schedules for both roles, with the A-10 editor for Administrators (#199). */
+export const STAFF_SCHEDULE_PATH = '/staff/horarios'
 
 /** S-05, the read-only athlete roster for Staff and Administrators (#26). */
 export const STAFF_ROSTER_VIEW_PATH = '/staff/roster'
