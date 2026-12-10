@@ -235,7 +235,7 @@ describe('giving access by hand', () => {
 
   it('says when the account already has access in that term', async () => {
     const { dialog } = await openGrant({
-      'POST /api/staff/users/6/authorizations': () => apiError('authorization_active', 409),
+      'POST /api/staff/users/6/authorizations': () => apiError('grant_authorization_active', 409),
     })
     fireEvent.click(within(dialog).getByRole('radio', { name: t.memberGroup.student }))
     fireEvent.change(within(dialog).getByLabelText(t.reason), { target: { value: reason } })

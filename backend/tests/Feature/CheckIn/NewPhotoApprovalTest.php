@@ -54,7 +54,7 @@ class NewPhotoApprovalTest extends TestCase
     /** The id of the waiting photo, as Staff got it with the person's details. */
     private function seenId(): string
     {
-        return $this->send('GET', '/api/staff/people?search=Camila')->json('people.0.new_photo_id');
+        return $this->send('POST', '/api/staff/people/search', null, ['search' => 'Camila'])->json('people.0.new_photo_id');
     }
 
     private function approve(?string $id = null, ?StaffAccount $as = null): TestResponse
@@ -64,7 +64,7 @@ class NewPhotoApprovalTest extends TestCase
 
     public function test_the_person_says_a_new_photo_is_waiting(): void
     {
-        $response = $this->send('GET', '/api/staff/people?search=Camila')->assertOk()->assertJsonPath('people.0.photo_pending', true);
+        $response = $this->send('POST', '/api/staff/people/search', null, ['search' => 'Camila'])->assertOk()->assertJsonPath('people.0.photo_pending', true);
 
         $this->assertSame(hash('sha256', 'photos/new.jpg'), $response->json('people.0.new_photo_id'));
         $this->assertStringNotContainsString('photos/', $response->getContent());
