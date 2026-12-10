@@ -103,14 +103,17 @@ class RosterPaste
         $separator = str_contains($text, "\t") ? "\t" : ',';
         $cells = array_values(array_filter(array_map('trim', explode($separator, $text)), fn (string $cell) => $cell !== ''));
 
-        // Only a cell of exactly 9 digits is the student number (E-160); any other number, a phone for one, is not.
-        $names = $numbers = $emails = [];
+        // Only a cell of exactly 9 digits is the student number (E-160). A cell of any other number of digits, a phone
+        // for one, is never part of the name: it is dropped from the row and, with no 9-digit cell, makes it an error.
+        $names = $numbers = $wrongLength = $emails = [];
         foreach ($cells as $cell) {
             $digits = (string) preg_replace(self::NUMBER_SEPARATORS, '', $cell);
             if (str_contains($cell, '@')) {
                 $emails[] = mb_strtolower($cell);
             } elseif (preg_match('/^[0-9]{9}$/D', $digits)) {
                 $numbers[] = $digits;
+            } elseif (preg_match('/^[0-9]+$/D', $digits)) {
+                $wrongLength[] = $digits;
             } else {
                 $names[] = $cell;
             }
@@ -134,9 +137,12 @@ class RosterPaste
         $validator = Validator::make(Arr::only($row, $fields), Arr::only(RosterFields::rules(), $fields));
         $failed = $validator->fails() ? $validator->failed() : [];
         foreach (self::CODES as $field => $codes) {
-            if (isset($failed[$field])) {
-                $row['errors'][] = $codes[Str::snake((string) array_key_first($failed[$field]))] ?? $codes['*'];
+            if (! isset($failed[$field])) {
+                continue;
             }
+            $row['errors'][] = $field === 'student_number' && $wrongLength !== []
+                ? $codes['*']
+                : ($codes[Str::snake((string) array_key_first($failed[$field]))] ?? $codes['*']);
         }
 
         return $row;

@@ -83,7 +83,7 @@ class RosterPasteTest extends TestCase
             "Atleta Ocho\t802000208\tatleta.ocho@upr.edu\totro@upr.edu",
         ]))->assertOk()
             ->assertJsonPath('rows.0.errors', ['email_not_institutional'])
-            ->assertJsonPath('rows.1.errors', ['student_number_missing'])
+            ->assertJsonPath('rows.1.errors', ['student_number_digits'])
             ->assertJsonPath('rows.2.errors', ['email_missing'])
             ->assertJsonPath('rows.3.errors', ['name_missing'])
             ->assertJsonPath('rows.4.errors', ['student_number_missing', 'email_missing'])
@@ -127,12 +127,15 @@ class RosterPasteTest extends TestCase
             "Atleta Ejemplo Cuatro\t787 555 0100\tatleta.cuatro@upr.edu",
             "Atleta Ejemplo Cinco\t8020002190\tatleta.cinco@upr.edu",
         ]))->assertOk()
+            ->assertJsonPath('rows.0.name', 'Atleta Ejemplo Uno')
             ->assertJsonPath('rows.0.student_number', '802000216')
             ->assertJsonPath('rows.0.errors', [])
             ->assertJsonPath('rows.1.student_number', '802000217')
             ->assertJsonPath('rows.2.student_number', '802000218')
-            ->assertJsonPath('rows.3.errors', ['student_number_missing'])
-            ->assertJsonPath('rows.4.errors', ['student_number_missing'])
+            ->assertJsonPath('rows.3.name', 'Atleta Ejemplo Cuatro')
+            ->assertJsonPath('rows.3.errors', ['student_number_digits'])
+            ->assertJsonPath('rows.4.name', 'Atleta Ejemplo Cinco')
+            ->assertJsonPath('rows.4.errors', ['student_number_digits'])
             ->assertJsonPath('counts', ['new' => 3, 'on_roster' => 0, 'repeated' => 0, 'error' => 2]);
     }
 
