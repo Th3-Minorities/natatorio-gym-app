@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\FacilitySession;
-use App\Models\ScheduleSlot;
+use App\Services\OpeningDays;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -12,25 +12,32 @@ use Illuminate\Support\Facades\Date;
 /**
  * C-05 for Users (E-208, #29): today's visits per hour and, for each day of the week, the average occupancy in
  * each opening hour over the last 4 weeks. Counts only, with no groups, sports or other periods. Voided sessions
- * and paper-log entries are left out, as in the staff statistics.
+ * and paper-log entries are left out, as in the staff statistics. A day the Administrator closed in Horarios is
+ * not a quiet day: today says it is closed, and the pattern leaves that date out.
  */
 class UserStatisticsController extends Controller
 {
     private const WEEKS = 4;
 
-    public function __invoke(): JsonResponse
+    /** A day of the week needs this many open dates in the window before its averages mean "usual". */
+    private const MIN_DATES = 2;
+
+    public function __invoke(OpeningDays $days): JsonResponse
     {
         $now = Date::now('America/Puerto_Rico')->toImmutable();
         $today = $now->startOfDay();
-        $opening = $this->openingHours();
+        $opening = $days->hours();
+        $closed = $days->closedDates($today->subWeeks(self::WEEKS), $today, $opening);
+        $closedToday = isset($closed[$today->toDateString()]);
 
         return response()->json([
             'max' => config('check_in.occupancy_max'),
             'today' => [
                 'date' => $today->toDateString(),
-                'hours' => $this->todayHours($today, $now, $opening[$today->dayOfWeekIso] ?? null),
+                'closed' => $closedToday,
+                'hours' => $closedToday ? [] : $this->todayHours($today, $now, $opening[$today->dayOfWeekIso] ?? null),
             ],
-            'pattern' => $this->pattern($today, $opening),
+            'pattern' => $this->pattern($today, $opening, $closed),
         ]);
     }
 
@@ -69,12 +76,14 @@ class UserStatisticsController extends Controller
 
     /**
      * Average people inside in each opening hour, per day of the week, over the last 4 whole weeks before today.
-     * A day is divided only by the dates that had data, so a gym open for 2 weeks is not shown at half its use.
+     * A day is divided only by the dates that had data and were not closed, so a new gym or a holiday does not
+     * look emptier than it is. A day of the week with fewer than 2 such dates is not enough to call anything usual.
      *
      * @param  array<int, array{int, int}>  $opening  first and last opening hour by ISO weekday
-     * @return array{weeks: int, days: list<array{weekday: int, hours: list<array{hour: int, average: float}>}>}
+     * @param  array<string, true>  $closed  closed dates, as Y-m-d
+     * @return array{weeks: int, days: list<array{weekday: int, enough: bool, hours: list<array{hour: int, average: float}>}>}
      */
-    private function pattern(CarbonImmutable $today, array $opening): array
+    private function pattern(CarbonImmutable $today, array $opening, array $closed): array
     {
         $first = FacilitySession::query()->where('status', '!=', 'void')
             ->whereNull('entered_by_staff_account_id')->min('started_at');
@@ -84,8 +93,13 @@ class UserStatisticsController extends Controller
 
         $dates = array_fill(1, 7, 0);
         $seconds = array_fill(1, 7, array_fill(0, 24, 0));
-        for ($day = $start; $day < $today; $day = $day->addDay()) {
-            $dates[$day->dayOfWeekIso]++;
+        $skip = [];
+        for ($index = 0, $day = $start; $day < $today; $index++, $day = $day->addDay()) {
+            if (isset($closed[$day->toDateString()])) {
+                $skip[$index] = true;
+            } else {
+                $dates[$day->dayOfWeekIso]++;
+            }
         }
 
         $startTime = $start->getTimestamp();
@@ -97,17 +111,19 @@ class UserStatisticsController extends Controller
             while ($from < $until) {
                 $offset = $from - $startTime;
                 $hourEnd = min($until, $startTime + (intdiv($offset, 3600) + 1) * 3600);
-                $weekday = $start->addDays(intdiv($offset, 86400))->dayOfWeekIso;
-                $seconds[$weekday][intdiv($offset % 86400, 3600)] += $hourEnd - $from;
+                if (! isset($skip[intdiv($offset, 86400)])) {
+                    $weekday = $start->addDays(intdiv($offset, 86400))->dayOfWeekIso;
+                    $seconds[$weekday][intdiv($offset % 86400, 3600)] += $hourEnd - $from;
+                }
                 $from = $hourEnd;
             }
         }
 
         $days = [];
         foreach (range(1, 7) as $weekday) {
-            $open = $opening[$weekday] ?? null;
-            $marks = $open ?? array_keys(array_filter($seconds[$weekday]));
-            $days[] = ['weekday' => $weekday, 'hours' => $marks === [] ? [] : array_map(
+            $enough = $dates[$weekday] >= self::MIN_DATES;
+            $marks = $opening[$weekday] ?? array_keys(array_filter($seconds[$weekday]));
+            $days[] = ['weekday' => $weekday, 'enough' => $enough, 'hours' => ! $enough || $marks === [] ? [] : array_map(
                 static fn (int $hour): array => [
                     'hour' => $hour,
                     'average' => $dates[$weekday] === 0 ? 0.0 : round($seconds[$weekday][$hour] / (3600 * $dates[$weekday]), 1),
@@ -117,32 +133,6 @@ class UserStatisticsController extends Controller
         }
 
         return ['weeks' => $weeks, 'days' => $days];
-    }
-
-    /**
-     * First and last opening hour for each ISO weekday, from the weekly regular and athletes-only hours. A day
-     * with no weekly hours is closed and has no entry.
-     *
-     * @return array<int, array{int, int}>
-     */
-    private function openingHours(): array
-    {
-        $opening = [];
-        $slots = ScheduleSlot::query()->toBase()
-            ->whereIn('type', ['regular_hours', 'athletes_only'])
-            ->whereNotNull('weekday')
-            ->groupBy('weekday')
-            ->selectRaw('weekday, MIN(start_time) AS opens, MAX(end_time) AS closes')
-            ->get();
-        foreach ($slots as $slot) {
-            [$closingHour, $closingMinute] = array_map('intval', explode(':', $slot->closes));
-            // Closing at 22:00 makes 21:00 to 22:00 the last open hour; midnight closes the day.
-            $last = $closingHour === 0 ? 23 : min(23, $closingMinute === 0 ? $closingHour - 1 : $closingHour);
-            // Schedule weekdays count from Sunday as 0; ISO weekdays run from Monday as 1 to Sunday as 7.
-            $opening[(int) $slot->weekday === 0 ? 7 : (int) $slot->weekday] = [(int) explode(':', $slot->opens)[0], $last];
-        }
-
-        return $opening;
     }
 
     /** Visits that overlap the range, with explicit offsets for PostgreSQL. */
