@@ -32,8 +32,8 @@ flowchart LR
   GEO["Browser Geolocation API<br/>on the User's phone"]
   WOO["Athletic department store<br/>WooCommerce on the department's WordPress"]
   LISTS["Department athlete lists<br/>Word files, one per sport"]
-  MAIL["Outgoing mail<br/>mail service on the VM, relay to the CTI mail gateway<br/>needs CTI to authorize the VM; SPF and DKIM not discussed"]
-  NAME["Own UPRM subdomain, name still to pick<br/>domain ticket by the owner<br/>HTTPS certificate pending CTI answer"]
+  MAIL["Outgoing mail<br/>mail service on the VM, relay to the CTI mail gateway<br/>VM authorized by CTI on 2026-12-09; SPF published, DKIM not discussed"]
+  NAME["Own UPRM subdomain: gimnasiopesas.uprm.edu<br/>domain ticket by the owner<br/>Let's Encrypt certificate through Caddy (E-209)"]
   PWN["Compromised-password check<br/>external call from the VM<br/>only a 5-character hash prefix leaves, no student data"]
 
   U -->|"register, Check In, Gym ID"| SYS
@@ -47,11 +47,9 @@ flowchart LR
   SYS -->|"password check when a password is set"| PWN
   NAME -.-|"how users reach it"| SYS
 
-  classDef pending stroke-dasharray: 5 5
-  class MAIL,NAME pending
 ```
 
-**About this diagram:** the mail box waits on CTI authorizing the VM (M-07) and the name box on M-03. The dashed WooCommerce link is the store sync (REQ-F-28, REQ-F-97, E-127): the app is the only side that calls, and it waits on outbound HTTPS from the VM (M-12). The password check is E-63. It sends no student data, so it is not submitted to M-11 (E-98).
+**About this diagram:** CTI created the name on 2026-11-24 (M-03) and authorized the VM on its mail gateway on 2026-12-09 (M-07). The dashed WooCommerce link is the store sync (REQ-F-28, REQ-F-97, E-127): the app is the only side that calls, and it waits on outbound HTTPS from the VM (M-12). The password check is E-63. It sends no student data, so it is not submitted to M-11 (E-98).
 
 Notes:
 
@@ -74,8 +72,8 @@ flowchart TD
   FD["Front desk computer<br/>browser with a staff account<br/>dashboard path<br/>device still to confirm with the gym"]
 
   subgraph HOST["docker-compose on one host: member PC or CTI VM. CTI delivers plain Linux; the team installs the container engine"]
-    subgraph PXC["proxy container: nginx (E-173)"]
-      PX["HTTPS end and routing<br/>two rules: /api to Laravel, the rest to the PWA<br/>one name for app and API, proposed<br/>certificate pending CTI answer"]
+    subgraph PXC["proxy container: nginx (E-173); in production behind Caddy (E-209)"]
+      PX["HTTPS end and routing<br/>two rules: /api to Laravel, the rest to the PWA<br/>one name for app and API, proposed<br/>production: Caddy ends HTTPS in front, Let's Encrypt (E-209)"]
       ST["PWA static files<br/>React, TypeScript, Vite build<br/>served at /, user routes and the dashboard path"]
     end
     APP["app container<br/>Laravel on PHP-FPM<br/>API at /api"]
@@ -87,7 +85,7 @@ flowchart TD
   end
 
   STORE["WooCommerce store<br/>REST API, wc/v3 orders<br/>outbound HTTPS from the VM pending CTI answer"]
-  MAIL["Mail<br/>development: fake mail server container<br/>production: CTI mail gateway, after CTI authorizes the VM<br/>external provider only if it does not"]
+  MAIL["Mail<br/>development: fake mail server container<br/>production: CTI mail gateway, VM authorized on 2026-12-09"]
   BK["Backups in a folder on the main disk (E-198)<br/>every two weeks, the last 2 kept<br/>the Friday download is the only copy outside the VM"]
 
   PH -->|"HTTPS"| PX
@@ -108,10 +106,10 @@ flowchart TD
   PV -->|"backup every two weeks"| BK
 
   classDef pending stroke-dasharray: 5 5
-  class MAIL,RELAY,STORE pending
+  class RELAY,STORE pending
 ```
 
-**About this diagram:** pending items are M-03 (certificate), M-13 (disk encryption), M-07 (CTI authorizing the VM) and M-12 (outbound HTTPS to the store). Backups are decided (E-198, E-199, REQ-NF-06). The proxy is nginx (D1, E-173). The `/api` rule is D2, the scheduler is D3 and mail during the request is D4. The front desk device is gym question G-06. Every kind of data is kept 5 years (REQ-NF-05, E-125, E-131), but only the current photo of each person is kept (REQ-NF-04, E-135).
+**About this diagram:** pending items are M-13 (disk encryption) and M-12 (outbound HTTPS to the store). Backups are decided (E-198, E-199, REQ-NF-06). The proxy is nginx, with Caddy in front in production (D1, E-173, E-209). The `/api` rule is D2, the scheduler is D3 and mail during the request is D4. The front desk device is gym question G-06. Every kind of data is kept 5 years (REQ-NF-05, E-125, E-131), but only the current photo of each person is kept (REQ-NF-04, E-135).
 
 Notes:
 
@@ -169,7 +167,7 @@ Notes:
 
 **Type:** Deployment diagram. **Use it to:** plan the CTI VM setup, the image build and the separate demo environment.
 
-Production runs on a Rocky Linux 10 CTI VM (E-123) with its own UPRM subdomain (E-124) and HTTPS. Who asks: the project owner. The VM and the domain are separate tickets on the CTI request page; the team's VPN is a VPN ticket or an email from him with the team's emails. CTI assigns the IP and acts only on the owner's request. The team gives the owner the size and the name. The December demo runs in a separate environment with the classroom boundary, so the classroom boundary never reaches production (REQ-NF-29, team decision E-42). Where the demo runs is not decided (D5).
+Production runs on a Rocky Linux 10 CTI VM (E-123) with its own UPRM subdomain (E-124) and HTTPS. Who asks: the project owner. The VM and the domain are separate tickets on the CTI request page; the team's VPN is a VPN ticket or an email from him with the team's emails. CTI assigns the IP and acts only on the owner's request. The team gives the owner the size and the name. The December demo runs in a separate environment with the classroom boundary, so the classroom boundary never reaches production (REQ-NF-29, team decision E-42). It runs with fake data on a team member's computer or the team's remote test machine (D5, E-215).
 
 ```mermaid
 flowchart LR
@@ -181,7 +179,7 @@ flowchart LR
 
   subgraph VM["CTI VM: Rocky Linux 10 (E-123). Typically ready the same day to about a day after the owner's ticket; first account with sudo to the owner. No approval step described; early access not asked"]
     subgraph PROD["docker-compose, production, with Docker CE (E-123)"]
-      PX2["proxy<br/>HTTPS for the app's own UPRM subdomain, dashboard as a path<br/>name: the owner files a domain ticket, CTI gives the IP<br/>certificate pending CTI answer"]
+      PX2["proxy<br/>HTTPS for the app's own UPRM subdomain, dashboard as a path<br/>name: the owner files a domain ticket, CTI gives the IP<br/>Caddy in front ends HTTPS, Let's Encrypt certificate (E-209)"]
       APP2["app<br/>gym boundary, no flag set<br/>refuses to start if the boundary is over 50 m from the gym"]
       SCH2["scheduler"]
       DB2[("PostgreSQL")]
@@ -189,14 +187,14 @@ flowchart LR
     end
   end
 
-  subgraph DEMO["Demo environment, December. Host not decided"]
+  subgraph DEMO["Demo environment, December. A team member's computer or the team's remote test machine (D5)"]
     DEMOAPP["Same images, own database and volumes<br/>classroom boundary<br/>never production settings"]
   end
 
-  SMTP["Outgoing mail: relay to the CTI mail gateway after CTI authorizes the VM<br/>sender: usually no-reply at the server's name, owner may want another<br/>SPF and DKIM not discussed"]
+  SMTP["Outgoing mail: relay to the CTI mail gateway, VM authorized on 2026-12-09<br/>sender: no-reply at the server's name, owner may want another<br/>SPF published, DKIM not discussed"]
   BK2["Backups in a folder on the main disk (E-198)<br/>every two weeks, the last 2 kept<br/>the Friday download is the only copy outside the VM"]
 
-  PHN -->|"HTTPS, reach from the internet not answered (M-01)"| PX2
+  PHN -->|"HTTPS, open from the internet since 2026-12-09 (M-01)"| PX2
   DESK -->|"HTTPS"| PX2
   PX2 --> APP2
   APP2 --> DB2
@@ -211,16 +209,16 @@ flowchart LR
   INST -.-> PROD
 
   classDef pending stroke-dasharray: 5 5
-  class SMTP,BUILD,DEMO,LAP pending
+  class BUILD,LAP pending
 ```
 
-**About this diagram:** pending CTI items are M-01 (reach from the internet), M-03, M-04, M-05, M-06, M-07 (authorization), M-13 and M-18 (ports); see the table below. The demo host is D5 and the build place is D8. The 50 m rule is D6.
+**About this diagram:** pending CTI items are M-04, M-05, M-06 and M-13; see the table below. M-01, M-03, M-07 and M-18 are answered. The demo host is D5 and the build place is D8. The 50 m rule is D6.
 
 Notes:
 
 - The 50 m startup check is how REQ-NF-29 is enforced (`design-notes.md`, team decision E-16). The 50 m check always runs at startup. Only a flag allows another boundary, and development and the demo set it. Production does not set it. Without the flag, a boundary farther than 50 m stops the app from starting (D6).
 - Server credentials live in protected configuration outside the repository. Development and production settings are separate (`context.md` section 3). The read-only store key is one of them: it lives only in the server's environment file (E-127).
-- Whoever has administrator access to the VM can read the database and the photos volume. That conflicts with REQ-NF-23 if team members run the server (M-16, gym G-01). CTI usually creates an account with sudo for the owner, who passes it to the team or makes another; off campus the team needs a VPN the owner requests, and the owner answers for those accounts. CTI has no staff to take over the system, and part of the install and orientation after December is the owner's.
+- Whoever has administrator access to the VM can read the database and the photos volume. That conflicts with REQ-NF-23 if team members run the server (M-16, gym G-01). CTI usually creates an account with sudo for the owner, who passes it to the team or makes another; off campus the team needs a VPN the owner requests, and the owner answers for those accounts. CTI has no staff to take over the system, and part of the install and orientation after December is the owner's. The team keeps its server access after delivery, to maintain it, and has no Administrator account in the app (E-213).
 - Staff accounts have no recovery code (E-114). A forgotten staff password is reset with a single-use email link at `/staff/recuperar` (E-166).
 - If an external mail provider is used, the SMTP arrow leaves the VM, and student email addresses go with it (M-11).
 - VM request: CTI's usual size for a web app is 2 processors, 4 GB of memory and 40 to 60 GB of disk. The team asked for 2 processors, 8 GB of memory, a 60 GB main disk and a 40 GB second disk for backups, with a large margin on purpose (E-111). CTI approved 2 processors, 4 GB of memory and one disk on 2026-11-27, and the backups go to a folder on that disk (E-198). The VM has one 50 GB disk (E-205).
@@ -230,17 +228,17 @@ Notes:
 
 | ID | Question | Where it shows | If the answer is bad |
 |---|---|---|---|
-| M-01 | Can phones on mobile data reach the VM? Not answered; off-campus use by Users is a gym question (G-31) | Diagram 4, phone to proxy | Campus only: no Check In on mobile data. Hosting plan changes. Automatic certificates (D1, Caddy) would not work either |
+| M-01 | Can phones on mobile data reach the VM? Answered: CTI opened 80 and 443 from the internet on 2026-12-09 | Diagram 4, phone to proxy | Closed |
 | M-02 | Containers on the VM: Docker, Podman or none (answered: team's choice) | Diagrams 2 and 4, host box | No containers: deployment redesigned on CTI services |
-| M-03 | Who makes the subdomain and certificate; app and API on one name | Diagrams 1, 2 and 4, proxy | Two names: cookie login design changes (cross-site cookies, CORS) |
+| M-03 | Who makes the subdomain and certificate; app and API on one name. Answered: CTI made gimnasiopesas.uprm.edu, the certificate comes from Let's Encrypt (issued 2026-12-09, E-209), and the app and the API share the name | Diagrams 1, 2 and 4, proxy | Closed |
 | M-04 | What CTI needs to approve the VM, and how long | Diagram 4, VM box | Late VM: no production in December. CTI stated no conditions and described no approval step (to confirm). CTI did not say whether its usual requests (audit log, installer, disaster plan) are conditions; any condition becomes a new requirement |
 | M-05 | Early access to the VM | Diagram 4, VM box | First real deployment happens close to the demo. Demo option D5 A is at risk |
 | M-06 | Where backups go and for how long | Diagrams 2 and 4, backup box | Decided by the team (E-198): a folder on the main disk of the same VM, every two weeks, the last 2 kept, plus the Administrator's encrypted download every Friday as the only copy outside the VM. CTI snapshots were not discussed |
-| M-07 | Outgoing mail: answered A in principle (CTI relay after CTI authorizes the VM). Open: the authorization, SPF and DKIM, the sender. External provider only if CTI declines | Diagrams 1, 2 and 4, mail box | CTI cannot provide it: the team uses an external SMTP or transactional provider (E-61), which needs approval (M-11) because email addresses leave the VM. "No mail" is no longer a plan |
+| M-07 | Outgoing mail: answered A (CTI relay). CTI authorized the VM on mail.uprm.edu and SPF was published for gimnasiopesas.uprm.edu on 2026-12-09. Open: DKIM | Diagrams 1, 2 and 4, mail box | CTI cannot provide it: the team uses an external SMTP or transactional provider (E-61), which needs approval (M-11) because email addresses leave the VM. "No mail" is no longer a plan |
 | M-09 | PostgreSQL accepted (answered: team's choice) | Diagrams 2 and 4, database | MySQL required: REQ-F-17 and REQ-F-36 need a new design |
 | M-13 | Data on the VM disk, disk encryption (data on the VM disk: answered; encryption still pending) | Diagrams 2 and 4, volumes | Disk not encrypted: team decides whether to encrypt files itself |
 | M-12 | Can the VM make outbound HTTPS requests to the WooCommerce store? Open (E-127); a new question to number in `cti.md`. The read-only key itself comes from the store owner (G-35) | Diagrams 1 and 2, app and scheduler to the store | The app cannot read the store, so new paid members cannot register and no sync runs |
-| M-18 | Which ports are open to the VM (80 and 443), and whether a firewall request is needed | Diagram 4, proxy | Port closed: nobody reaches the app |
+| M-18 | Which ports are open to the VM (80 and 443), and whether a firewall request is needed. Answered: both open from the internet since 2026-12-09 | Diagram 4, proxy | Closed |
 
 Also relevant, not in the list asked for this issue: M-11 (external services approval, affects the tunnel and an external mail provider; the compromised-password check is not submitted, E-98) and M-16 (who administers the server).
 
@@ -309,11 +307,11 @@ Notes:
 
 ## Design decisions to confirm
 
-D2, D3, D4, D6 and D7 are **Decided** (team, 2026-10-19) and can be revisited. D1 is **Decided** (team, 2026-11-08). D5 and D8 are still **Proposed**. The team decides them in the PR review.
+D2, D3, D4, D6 and D7 are **Decided** (team, 2026-10-19) and can be revisited. D1 is **Decided** (team, 2026-11-08, changed 2026-12-10) and D5 is **Decided** (team, 2026-12-10). D8 is still **Proposed**. The team decides it in the PR review.
 
-### D1: Proxy, nginx
+### D1: Proxy, nginx behind Caddy
 
-**Status:** Decided (team, 2026-11-08), A, E-173.
+**Status:** Decided (team, 2026-11-08), A, E-173. Changed (team, 2026-12-10), E-209: Caddy in front of nginx in production.
 
 `context.md` lists "nginx or Caddy". Both can serve the static PWA files and pass `/api` to PHP-FPM.
 
@@ -321,6 +319,8 @@ D2, D3, D4, D6 and D7 are **Decided** (team, 2026-10-19) and can be revisited. D
 - **B. Caddy.** Gets and renews certificates by itself, with a short config. That only works if the VM is reachable from the internet (or DNS can be changed by the team) and UPRM allows that kind of certificate (M-01, M-03). If CTI hands over a certificate, this advantage is gone.
 
 Decision: A, nginx. It already runs in the docker-compose setup. The certificate source stays open until CTI answers M-03: CTI gives it, or the team adds certbot with a renewal job.
+
+Change (E-209): CTI opened ports 80 and 443 from the internet on 2026-12-09, so in production Caddy is the HTTPS front. It runs in its own container on the server, gets the Let's Encrypt certificate and renews it while port 443 stays open. It passes every request to the nginx proxy of the app's compose stack, which keeps the two routing rules of D2. Development has no Caddy.
 
 ### D2: All backend routes under `/api`
 
@@ -354,12 +354,12 @@ Decision: A. Email is only for athlete registration links, "I am an athlete" lin
 
 ### D5: Where the demo environment runs
 
-**Status:** Proposed.
+**Status:** Decided (team, 2026-12-10), B, E-215.
 
 - **A. A second compose project on the CTI VM** with its own name, database and volumes. Shows the real deployment. Needs a second subdomain (M-03), room on the VM (M-04), access in time (M-05), and reach from the classroom (M-01).
 - **B. A member's laptop with a tunnel** in the classroom. No CTI dependency. Depends on the classroom network and the tunnel; it is not the production setup.
 
-Recommendation: A if the VM is ready in time, with B prepared as a fallback in any case.
+Decision: B. Production holds real data only, so the classroom demo runs with fake data on a team member's computer or on the team's remote test machine, never on the CTI VM (E-215).
 
 ### D6: How the app knows it must enforce the gym boundary
 
