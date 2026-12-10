@@ -10,6 +10,7 @@ use App\Models\RosterRecord;
 use App\Models\StaffAccount;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CallsTheApiFromThePwa;
@@ -183,6 +184,45 @@ class RosterRecordsTest extends TestCase
             ->assertUnprocessable()->assertJsonPath('error.details.institutional_email', ['unique']);
         $this->asAdmin('PATCH', "/api/staff/roster/{$other->id}", [...self::ATHLETE, 'student_number' => '802523481', 'institutional_email' => 'jairo.pagan@upr.edu', 'sport' => 'Natación'])
             ->assertOk();
+    }
+
+    /**
+     * Another save wins between this one's checks and its insert: the unique index refuses the second, and the answer
+     * is the one a repeated email always gets, not a server error.
+     */
+    public function test_an_email_taken_by_a_save_at_the_same_moment_gives_the_unique_answer(): void
+    {
+        $this->takeTheEmailAfterTheChecks('Alina.Mercado@UPR.edu');
+
+        $this->asAdmin('POST', '/api/staff/roster', self::ATHLETE)
+            ->assertUnprocessable()->assertJsonPath('error.details.institutional_email', ['unique']);
+        $this->assertSame(['Alina.Mercado@UPR.edu'], RosterRecord::query()->pluck('institutional_email')->all());
+    }
+
+    public function test_an_edit_to_an_email_taken_by_a_save_at_the_same_moment_gives_the_unique_answer(): void
+    {
+        $athlete = $this->athlete(['student_number' => '802523481', 'institutional_email' => 'jairo.pagan@upr.edu']);
+        $this->takeTheEmailAfterTheChecks('alina.mercado@upr.edu');
+
+        $this->asAdmin('PATCH', "/api/staff/roster/{$athlete->id}", [...self::ATHLETE, 'student_number' => '802523481'])
+            ->assertUnprocessable()->assertJsonPath('error.details.institutional_email', ['unique']);
+        $this->assertSame('jairo.pagan@upr.edu', $athlete->fresh()->institutional_email);
+        $this->assertSame(2, RosterRecord::query()->count());
+    }
+
+    /** Inserts a record with this email right after the student number check, the last query before the save. */
+    private function takeTheEmailAfterTheChecks(string $email): void
+    {
+        $done = false;
+        DB::listen(function ($query) use (&$done, $email) {
+            if (! $done && str_contains($query->sql, '"student_number" =')) {
+                $done = true;
+                DB::table('roster_records')->insert([
+                    'student_number' => '802999999', 'name' => 'Teodoro Vélez Rey', 'sport' => 'Voleibol',
+                    'institutional_email' => $email, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+        });
     }
 
     /** E-160: a UPRM student number has exactly 9 digits, and not every one starts with 802. */
