@@ -36,11 +36,11 @@ export function createAthlete(options: AthleteOptions = {}): Athlete {
   const { id, number } = json<{ id: number; number: string }>(`
 $number = ${fixed};
 if ($number === null) { do { $number = '802'.str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT); } while (${Roster}::where('student_number', $number)->exists()); }
-$record = ${Roster}::factory()->create(['student_number' => $number, 'institutional_email' => 'ar'.$number.'@upr.example', 'name' => 'Atleta '.$number${options.removed ? ", 'removed_at' => now()" : ''}]);
-${options.account ? `${User}::factory()->create(['email' => 'ar'.$number.'@upr.example']);` : ''}
+$record = ${Roster}::factory()->create(['student_number' => $number, 'institutional_email' => 'ar'.$number.'@upr.edu', 'name' => 'Atleta '.$number${options.removed ? ", 'removed_at' => now()" : ''}]);
+${options.account ? `${User}::factory()->create(['email' => 'ar'.$number.'@upr.edu']);` : ''}
 echo json_encode(['id' => $record->id, 'number' => $number]);`)
-  const email = `ar${number}@upr.example`
-  return { id, number, email, name: `Atleta ${number}`, masked: `a***${number.at(-1)}@upr.example` }
+  const email = `ar${number}@upr.edu`
+  return { id, number, email, name: `Atleta ${number}`, masked: `a***${number.at(-1)}@upr.edu` }
 }
 
 /** Marks the record as claimed: an account and an athlete authorization in the current term. */
