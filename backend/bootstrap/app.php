@@ -28,6 +28,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // A-16's screen keeps asking whether a restore is still running while the app is in maintenance (#86).
         $middleware->preventRequestsDuringMaintenance(except: ['api/staff/backups']);
 
+        // The pasted roster keeps its blank first lines, so each row number matches the line in the box (#207).
+        $middleware->trimStrings(except: [fn (Request $request) => $request->is('api/staff/roster/paste', 'api/staff/roster/paste/review')]);
+
         // Every staff route: auth:staff, then staff.active (E-130), then role:... (REQ-F-52).
         $middleware->alias([
             'staff.active' => EnsureStaffSessionIsActive::class,

@@ -276,7 +276,7 @@ export function CheckIn({ profile, reloadProfile, ended }: { profile: UserProfil
         <h2>{message.title}</h2>
         <p>{message.text}</p>
       </div>
-      <Action href={problem === 'authorization' && !athlete ? '/access' : problem === 'termPhoto' || problem === 'pendingPhoto' ? '/account/photo' : problem === 'closed' ? '/schedule' : undefined}
+      <Action href={problem === 'authorization' ? (athlete ? '/gym/information' : '/access') : problem === 'termPhoto' || problem === 'pendingPhoto' ? '/account/photo' : problem === 'closed' ? '/schedule' : undefined}
         onClick={RETRYABLE.includes(problem!) ? retry : undefined} disabled={busy}>{message.action}</Action>
       {problem === 'denied' && <>
         <Action secondary onClick={(event) => setHelp(event.currentTarget)}>{t.problems.denied.help}</Action>
@@ -331,7 +331,7 @@ function Note({ icon: Svg, children }: { icon: LucideIcon; children: string }) {
 /**
  * Destinations without a screen yet stay as text, not links (approved by the owner):
  * "Ver horarios" opens C-02 (#199); "Actualizar foto" opens the photo screen (#24);
- * "Ver cómo activar ubicación" with the location help screen; "Ver información de contacto" with the gym contact screen.
+ * "Ver cómo activar ubicación" with the location help screen. "Ver información de contacto" opens C-04 (#200).
  */
 function Action({ href, onClick, disabled, secondary, children }: { href?: string; onClick?: MouseEventHandler<HTMLButtonElement>; disabled?: boolean; secondary?: boolean; children: string }) {
   const className = `button check-in-action ${secondary ? 'check-in-action--secondary' : ''}`

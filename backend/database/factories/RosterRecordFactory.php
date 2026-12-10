@@ -14,7 +14,7 @@ class RosterRecordFactory extends Factory
 {
     public function definition(): array
     {
-        $person = FakePerson::make('upr.example');
+        $person = FakePerson::make((string) config('registration.institutional_email_domain'));
 
         return [
             // E-160: exactly 9 digits.

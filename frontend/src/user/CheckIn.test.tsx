@@ -559,7 +559,8 @@ describe('U-01 Check In', () => {
     hold()
     expect(await screen.findByRole('heading', { name: 'Tu acceso de atleta no está vigente' })).toBeInTheDocument()
     expect(screen.getByText('No encontramos una autorización de atleta vigente. Consulta con el personal para revisar tu acceso.')).toBeInTheDocument()
-    expect(screen.getByText('Ver información de contacto')).toBeInTheDocument()
+    // It opens C-04, the facility information with the gym's contact number (#200).
+    expect(screen.getByRole('link', { name: 'Ver información de contacto' })).toHaveAttribute('href', '/gym/information')
   })
 
   it('shows a denied location permission with retry and help (4433:4364)', async () => {

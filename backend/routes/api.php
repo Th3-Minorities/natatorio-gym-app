@@ -10,13 +10,17 @@ use App\Http\Controllers\BackupController;
 use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\CheckOutController;
 use App\Http\Controllers\EmergencyContactController;
+use App\Http\Controllers\FacilityInformationController;
+use App\Http\Controllers\GymSettingsController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\OccupancyController;
 use App\Http\Controllers\PaidRegistrationController;
 use App\Http\Controllers\PhotoUpdateController;
 use App\Http\Controllers\PrivacyNoticeController;
 use App\Http\Controllers\RosterController;
 use App\Http\Controllers\RosterDownloadController;
+use App\Http\Controllers\RosterPasteController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffInvitationController;
@@ -91,13 +95,24 @@ Route::prefix('staff')->group(function () {
         Route::post('/check-in', [StaffPeopleController::class, 'checkIn']);
         // C-02 in the dashboard menu (REQ-F-55, #199).
         Route::get('/schedule', [ScheduleController::class, 'show']);
+        // C-03 and C-04 from the dashboard menu (REQ-F-55, #200).
+        Route::get('/notices', [NoticeController::class, 'current']);
+        Route::get('/facility-information', [FacilityInformationController::class, 'show']);
     });
 
     // A-10 Schedules editor (REQ-F-55, #199): only Administrators change the schedule.
+    // A-11 notices editor and A-12 facility information, contact number and store link (REQ-F-55, E-66, #200).
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
         Route::post('/schedule', [ScheduleController::class, 'store']);
         Route::patch('/schedule/{slot}', [ScheduleController::class, 'update'])->whereNumber('slot');
         Route::delete('/schedule/{slot}', [ScheduleController::class, 'destroy'])->whereNumber('slot');
+        Route::get('/notices/manage', [NoticeController::class, 'index']);
+        Route::post('/notices', [NoticeController::class, 'store']);
+        Route::patch('/notices/{notice}', [NoticeController::class, 'update'])->whereNumber('notice');
+        Route::delete('/notices/{notice}', [NoticeController::class, 'destroy'])->whereNumber('notice');
+        Route::put('/facility-information/{topic}', [FacilityInformationController::class, 'update'])->where('topic', '[a-z]{1,30}');
+        Route::get('/gym-settings', [GymSettingsController::class, 'show']);
+        Route::put('/gym-settings', [GymSettingsController::class, 'update']);
     });
 
     // Staff accounts screen (A-15, REQ-F-88).
@@ -152,6 +167,9 @@ Route::prefix('staff')->group(function () {
         // The whole roster as Word or PDF (REQ-F-100); Staff cannot download it (E-140).
         Route::get('/roster/download', RosterDownloadController::class);
         Route::post('/roster', [RosterController::class, 'store']);
+        // One sport's rows pasted from the department's list: the review saves nothing (E-196, #207).
+        Route::post('/roster/paste/review', [RosterPasteController::class, 'review']);
+        Route::post('/roster/paste', [RosterPasteController::class, 'store']);
         Route::patch('/roster/{athlete}', [RosterController::class, 'update'])->whereNumber('athlete');
         Route::post('/roster/{athlete}/withdraw', [RosterController::class, 'withdraw'])->whereNumber('athlete');
         Route::post('/roster/{athlete}/reinstate', [RosterController::class, 'reinstate'])->whereNumber('athlete');
@@ -185,6 +203,9 @@ Route::prefix('user')->group(function () {
         Route::get('/occupancy', OccupancyController::class);
         // C-02 from Gimnasio; no gym authorization needed (REQ-F-55, #199).
         Route::get('/schedule', [ScheduleController::class, 'show']);
+        // C-03 and C-04 from Gimnasio; no gym authorization needed (REQ-F-55, #200).
+        Route::get('/notices', [NoticeController::class, 'current']);
+        Route::get('/facility-information', [FacilityInformationController::class, 'show']);
         Route::post('/sign-out', [UserSessionController::class, 'signOut']);
         Route::patch('/locale', [UserAccountController::class, 'locale']);
         Route::delete('/account', [UserAccountController::class, 'delete']);

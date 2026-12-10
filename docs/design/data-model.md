@@ -176,7 +176,7 @@ erDiagram
     bigint id PK
     varchar(20) student_number UK "one roster, not one per term (D16)"
     varchar(255) name
-    varchar(255) institutional_email "the gym adds it to the list (#62, question 15)"
+    varchar(255) institutional_email UK "the gym adds it to the list (#62, question 15), unique on lower(institutional_email)"
     varchar(50) sport "from the coach's team list (#62, question 15)"
     timestamptz removed_at "NULL while the athlete is on the roster (D16)"
   }
@@ -336,7 +336,7 @@ erDiagram
   }
   facility_information {
     bigint id PK
-    varchar(30) topic "rules, towel, footwear, machines or equipment"
+    varchar(30) topic UK "rules, towel, footwear, machines or equipment"
     text text_es
     text text_en "NULL shows the Spanish text"
   }
@@ -385,6 +385,7 @@ Rules written as SQL in the migrations. Laravel's schema builder cannot express 
 | A manual grant has a reason | `authorizations` | `CHECK (type <> 'manual' OR reason IS NOT NULL)`. The reason is required, free text of 10 characters or more (E-86); the backend checks the length and writes the reason to the audit log | REQ-F-87 |
 | One waiver per account | `waiver_acceptances` | `UNIQUE (user_id)` | REQ-F-60 |
 | One staff account per email | `staff_accounts` | `CREATE UNIQUE INDEX ON staff_accounts (lower(email))`. Separate from `users`, so the same email may have a User account too (D13) | REQ-F-52 (D13) |
+| One athlete per institutional email | `roster_records` | `CREATE UNIQUE INDEX ON roster_records (lower(institutional_email))`. Withdrawn records count (the team's decision, 2026-12-10). The migration refuses to run while two records already share an email, and deletes nothing | REQ-F-51 (E-116) |
 | A staff account is Staff or Administrator | `staff_accounts` | `CHECK (role IN ('staff','admin'))` | REQ-F-52 (D13) |
 | One staff password reset per email | `staff_password_reset_tokens` | `email` is the primary key, apart from `password_reset_tokens`, so a User and a staff account with the same email never collide | REQ-F-06, REQ-F-88 |
 | A paper log count is at least one visit, for a real time block | `manual_visit_counts` | `CHECK (visits > 0)` and `CHECK (ends_at > starts_at)` | REQ-F-95 (E-132) |
