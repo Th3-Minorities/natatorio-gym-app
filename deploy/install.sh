@@ -213,6 +213,12 @@ code_setup() {
         && chown www-data:www-data .env && chmod 600 .env" </dev/null
 }
 
+# The build downloads packages from several sites; one of them failing for a moment (pecl.php.net answered 504 once in
+# testing) should not stop the install, so the build gets a second try.
+build() {
+    dc build || { echo "The build failed. Trying once more in 30 seconds, in case a download failed."; sleep 30; dc build; }
+}
+
 health() {
     grep -q '"status":"ok"' <<<"$(curl -fsS "http://127.0.0.1:$APP_PORT/api/health" || true)" || die "/api/health did not answer ok on port $APP_PORT"
     echo "App is up: http://127.0.0.1:$APP_PORT/api/health answers ok."
@@ -257,7 +263,7 @@ EOF
         echo "Wrote $DEPLOY_DIR/prod.yml."
     fi
 
-    dc build
+    build
 
     if [ ! -f backend/.env ]; then
         # Docker's address on the stack network: the proxy sees Caddy's requests coming from it.
@@ -429,7 +435,7 @@ update() {
 
 update_rest() {
     config_update
-    dc build
+    build
     code_setup
     dc run --rm app php artisan migrate --force </dev/null
     # Before "up --wait": the health check fails in maintenance.
