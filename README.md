@@ -172,7 +172,7 @@ Before you start you need:
    sudo bash install.sh system "$USER"
    ```
 
-   It turns SELinux on (enforcing), installs Docker and git, locks the Docker packages at their installed versions, and lets only `ssh`, `http` and `https` through the firewall. If SELinux was disabled, it stops and says so: run `sudo reboot`, wait a few minutes (the first boot labels every file and restarts once more on its own), sign in again and run the same `sudo bash install.sh system "$USER"`.
+   It turns SELinux on (enforcing), installs Docker and git, locks the Docker packages at their installed versions, opens `http` and `https` in the firewall and closes `cockpit` and `dhcpv6-client`. If anything else is open, it lists it and leaves it, so you can check with CTI. If SELinux was disabled, it stops and says so: run `sudo reboot`, wait a few minutes (the first boot labels every file and restarts once more on its own), sign in again and run the same `sudo bash install.sh system "$USER"`. It may also stop and ask for a reboot to load the kernel modules Docker needs: do the same.
 
    Sign out and back in, so your user can run Docker.
 
@@ -204,7 +204,7 @@ A test machine that the internet cannot reach gets no certificate from Let's Enc
 
 Mail settings live in `~/app/.env`: `MAIL_MAILER` (`smtp` or `log`), `MAIL_HOST` and `MAIL_PORT`. After a change, run `docker compose -f docker-compose.yml -f ~/deploy/prod.yml up -d` in `~/app`.
 
-HSTS starts at one day (`max-age=86400` in `~/edge/Caddyfile`), so a certificate problem in the first weeks does not lock browsers out for long. Once HTTPS has worked for a few weeks, change it to `max-age=31536000` (one year) and run `docker compose restart` in `~/edge`.
+HSTS starts at one day (`max-age=86400` in `~/edge/Caddyfile`), so a certificate problem in the first weeks does not lock browsers out for long. Once HTTPS has worked for a few weeks, change it to `max-age=31536000` (one year) and run `docker compose restart` in `~/edge`. A Caddyfile written by hand may have no such line: add `header Strict-Transport-Security "max-age=86400"` inside the site block, then run `docker compose restart` in `~/edge`.
 
 Docker versions: `system` locks the Docker packages, so `dnf update` never moves Docker to a new version on its own. To move to a newer one, on purpose:
 
@@ -224,11 +224,11 @@ bash ~/app/deploy/install.sh update
 
 It makes a backup, puts the app in maintenance, moves the code to the newest `main`, rebuilds the images, runs the migrations and brings the app back. If a step fails, the app stays in maintenance: fix the cause and run the update again. That second run keeps the backup made before the failed one instead of making a new one, because only the two newest backups are kept.
 
-The update keeps your own changes in `~/deploy/prod.yml`, `~/edge/Caddyfile` and `~/app/.env`. It changes them only where they still hold a default of an older version of the script (`tls internal`, a Caddyfile without HSTS, `MAIL_MAILER=log`, a backup folder without the SELinux label), keeps a copy of each changed file next to it (`.bak-<date>`) and prints each change. On a test machine, run it with `TLS_INTERNAL=1 MAIL_MAILER=log` to keep the own certificate and the mail log. To replace `prod.yml` and the Caddyfile with today's defaults, run it with `REWRITE_CONFIG=1`.
+The update keeps your own changes in `~/deploy/prod.yml`, `~/edge/Caddyfile` and `~/app/.env`. It changes them only where they still hold a default of an older version of the script (a Caddyfile exactly as an older script wrote it, which gets HSTS and loses `tls internal`; `MAIL_MAILER=log` in a `.env` an older script wrote; a backup folder without the SELinux label). A file you edited by hand is left as it is, and the update says so. It keeps a copy of each changed file next to it (`.bak-<date>`) and prints each change. On a test machine, run it with `TLS_INTERNAL=1 MAIL_MAILER=log` to keep the own certificate and the mail log. To replace `prod.yml` and the Caddyfile with today's defaults, run it with `REWRITE_CONFIG=1`.
 
 A server installed with a version of the script from before December 10, 2026 (the CTI VM) does not run SELinux and has the old defaults. Bring it up to date once with the newest script, downloaded as in step 1: `sudo bash install.sh system "$USER"` (with the reboot it asks for), then `bash install.sh update` from the same folder. Later updates use the copy in `~/app/deploy`.
 
-To go back to an older version, name its commit: `REF=<commit> bash ~/app/deploy/install.sh update`. This does not undo database changes. For that, restore the backup the update made, from the Backups screen.
+To go back to an older version, name its commit: `REF=<commit> bash ~/app/deploy/install.sh update`. This does not undo database changes. For that, restore the backup the update made, from the Backups screen. With SELinux on, the update refuses a commit from before December 10, 2026: those files were not labeled for SELinux, and the site would stop.
 
 ### Restore on a new server
 

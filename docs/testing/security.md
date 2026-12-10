@@ -16,7 +16,7 @@ Tool versions: OWASP ZAP 2.17.1 (`ghcr.io/zaproxy/zaproxy:stable`), testssl.sh 3
 
 On the local copy the sign-in limits were switched off during the attacks (`CACHE_STORE=array` in `backend/.env`), so every payload reached the code instead of being stopped after a few tries. The limits themselves are tested by `StaffSignInThrottleTest` and `UserSignInThrottleTest`.
 
-The production server uses its own certificate (Caddy `tls internal`) on purpose, until CTI opens ports 80 and 443 to the internet. testssl.sh therefore reports the certificate chain as not trusted. That is expected and is not a finding to fix in the app.
+When these scans ran, the production server used its own certificate (Caddy `tls internal`) on purpose, because CTI had not opened ports 80 and 443 to the internet. testssl.sh therefore reported the certificate chain as not trusted. CTI opened the ports on 2026-12-09, and the server now has a Let's Encrypt certificate (checked on 2026-12-10). testssl.sh has not been run again since.
 
 ## Findings
 
@@ -33,10 +33,10 @@ Sorted by severity. "Real issue" says whether it matters for this app.
 | 7 | Low | ZAP baseline, rule 10036 | Production, every answer | The `Server` header shows the nginx version | Yes, it tells an attacker which holes to try | Fixed with `server_tokens off` |
 | 8 | Low | ZAP baseline, rule 10021 | Production, every answer | No `X-Content-Type-Options` | Yes | Fixed: `nosniff` |
 | 9 | Low | ZAP baseline, rule 10063 | Production, every answer | No `Permissions-Policy` | Yes | Fixed: camera and location allowed for the app's own address only (registration photo and Check In need them), microphone, payment and USB off |
-| 10 | Low | ZAP baseline, rule 10035; testssl.sh | Production | No `Strict-Transport-Security` (HSTS) | Yes | Fixed: Caddy, which ends HTTPS, sends `Strict-Transport-Security: max-age=86400`. `deploy/install.sh` writes it in the Caddyfile, and an update adds it to a Caddyfile from an older install. One day to start, raised to one year once HTTPS has worked for a few weeks (README, "Production (CTI VM)") |
+| 10 | Low | ZAP baseline, rule 10035; testssl.sh | Production | No `Strict-Transport-Security` (HSTS) | Yes | Fixed in `deploy/install.sh`: Caddy, which ends HTTPS, sends `Strict-Transport-Security: max-age=86400` on new installs and on a Caddyfile exactly as an older script wrote it. Production does not send it yet (checked on 2026-12-10): it gets it with the next update, or by hand (README, "Production (CTI VM)"). One day to start, raised to one year once HTTPS has worked for a few weeks (README, "Production (CTI VM)") |
 | 11 | Low | ZAP baseline and full scan, rule 90004 | Production and local, pages | No `Cross-Origin-Embedder-Policy`, `-Opener-Policy` or `-Resource-Policy` | No: the app opens no windows on other sites and needs no cross-origin isolation | Stays, for this reason |
 | 12 | Low | ZAP API and full scans, rule 10010 | Local, `XSRF-TOKEN` cookie | The cookie is not HttpOnly | No: Sanctum's design. The PWA must read this cookie to send it back as a header, and it holds no session | Stays, for this reason |
-| 13 | Low | testssl.sh | Production | Grade B, capped by the certificate chain | No: the own certificate (see above) | Stays until the real certificate |
+| 13 | Low | testssl.sh | Production | Grade B, capped by the certificate chain | No: the own certificate (see above) | The real certificate is live since 2026-12-09. Run testssl.sh again to confirm the grade |
 | 14 | Low | ZAP full scan, rule 90027 | Local, images and fonts in `/assets` | "Cookie Slack Detector": the answer is the same with or without some cookies | No: static files do not depend on cookies | Stays, for this reason |
 | 15 | Info | ZAP | Production and local | Modern web application, cacheable content, authentication and session requests found | No: descriptions, not problems | None |
 
@@ -107,9 +107,9 @@ Each item, how to repeat the check, and the result. List: https://owasp.org/Top1
 | Item | How to repeat it | Result |
 |---|---|---|
 | A01 Broken Access Control | The access checks above; `RouteProtectionTest`, `StaffRolesTest`, `StaffGuardTest` | Pass: every role gets only its own addresses; no User address takes another person's id |
-| A02 Security Misconfiguration | ZAP baseline and testssl.sh against the server; `curl -I` on `/`, `/sw.js` and `/api/health` | Fixed in PR #229: headers, nginx version, CORS (findings 1, 4 to 9). HSTS in Caddy (finding 10). Errors show only a code, never a trace (`ApiErrorFormatTest`; production answers `{"error":{"code":"not_found"}}`) |
+| A02 Security Misconfiguration | ZAP baseline and testssl.sh against the server; `curl -I` on `/`, `/sw.js` and `/api/health` | Fixed in PR #229: headers, nginx version, CORS (findings 1, 4 to 9). HSTS in Caddy for new installs; production after its next update (finding 10). Errors show only a code, never a trace (`ApiErrorFormatTest`; production answers `{"error":{"code":"not_found"}}`) |
 | A03 Software Supply Chain Failures | `composer audit`, `npm audit --omit=dev` | Fixed: Laravel updated (findings 2 and 3). CI now fails on a high or critical advisory. Packages are pinned by `composer.lock` and `package-lock.json`, and the Docker images by version |
-| A04 Cryptographic Failures | testssl.sh against the server | Pass: TLS 1.2 and 1.3 only, forward secrecy on every cipher. Plain HTTP gets a 308 redirect to HTTPS. Passwords are stored with Laravel's bcrypt hash. Not yet: the trusted certificate, which waits on CTI |
+| A04 Cryptographic Failures | testssl.sh against the server | Pass: TLS 1.2 and 1.3 only, forward secrecy on every cipher. Plain HTTP gets a 308 redirect to HTTPS. Passwords are stored with Laravel's bcrypt hash. Trusted Let's Encrypt certificate since 2026-12-09 |
 | A05 Injection | sqlmap and ZAP above; `StaffAccountInputsTest`, `UserInputsTest`, `StaffAccountInjectionTest` | Pass: no SQL or script injection found |
 | A06 Insecure Design | Read the limits in `AppServiceProvider` and `config/registration.php`; `StaffSignInThrottleTest`, `UserSignInThrottleTest` | Pass: sign-in, password reset, invitation, athlete link and Check In have per-minute limits, and registration has a global failure limit |
 | A07 Authentication Failures | The session checks above; `StaffSignInTest`, `UserSignInTest`, `StaffSessionTimeoutTest`, `UserSessionStorageTest` | Pass: new session id at sign-in, sessions end at sign-out, one active User session per account, Staff sessions end after two hours without activity and Administrator sessions after twenty minutes, new passwords are checked against known leaked passwords (`uncompromised()`) |
