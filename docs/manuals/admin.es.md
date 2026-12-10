@@ -158,6 +158,8 @@ Al terminar:
 
 El Administrador carga el horario del gimnasio en **Horarios**, en el menú: el horario de la semana, los cierres y los horarios especiales. Sin horario, la app muestra el gimnasio como cerrado.
 
+En enero el gimnasio abre para todos. En la app, eso solo significa cargar el horario regular de la semana en **Horarios**.
+
 ## Registro de auditoría
 
 La app ya anota quién hizo cada uno de estos cambios y cuándo: cambios de rol, cuentas desactivadas, términos, roster, respaldos y restauraciones. Nadie puede editar ni borrar esas entradas. La pantalla para verlas todavía no está en la app.

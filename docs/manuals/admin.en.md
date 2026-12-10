@@ -158,6 +158,8 @@ When it finishes:
 
 The Administrator loads the gym's hours in **Schedules**, in the menu: the weekly hours, closures and special hours. Without hours, the app shows the gym as closed.
 
+In January the gym opens to everyone. In the app, that only means loading the regular weekly hours in **Schedules**.
+
 ## Audit log
 
 The app already records who made each of these changes and when: role changes, deactivated accounts, terms, roster, backups and restores. Nobody can edit or delete those entries. The screen to see them is not in the app yet.
