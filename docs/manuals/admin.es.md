@@ -142,7 +142,7 @@ Guarda la contraseña en un lugar seguro y separado del archivo. Se necesita par
 
 ### Restaurar una copia
 
-Restaurar reemplaza **todo** lo que se guardó después de esa copia. Hazlo solo si los datos se dañaron o se borraron por error. No devuelve lo que se quitó a propósito después de esa copia: una cuenta que una persona eliminó sigue eliminada, un acceso que un Administrador revocó sigue revocado y los datos que pasaron su plazo de 5 años se borran otra vez.
+Restaurar reemplaza **todo** lo que se guardó después de esa copia. Hazlo solo si los datos se dañaron o se borraron por error. No devuelve lo que se quitó a propósito después de esa copia: una cuenta que una persona eliminó sigue eliminada, un acceso que un Administrador revocó sigue revocado, un atleta retirado sigue retirado, un número de autorización que se liberó sigue liberado y los datos que pasaron su plazo de 5 años se borran otra vez.
 
 1. En la fila de la copia, haz clic en **Restaurar**.
 2. Escribe `RESTAURAR`.
