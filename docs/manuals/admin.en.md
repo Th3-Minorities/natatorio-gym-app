@@ -142,7 +142,7 @@ Keep the password somewhere safe and apart from the file. It is needed to restor
 
 ### Restore a copy
 
-Restoring replaces **everything** saved after that copy. Do it only if the data was damaged or deleted by mistake.
+Restoring replaces **everything** saved after that copy. Do it only if the data was damaged or deleted by mistake. It does not give back what was removed on purpose after that copy: an account a person deleted stays deleted, an access an Administrator revoked stays revoked, and data past its 5-year keep period is deleted again.
 
 1. On the copy's row, click **Restore**.
 2. Type `RESTAURAR`.
