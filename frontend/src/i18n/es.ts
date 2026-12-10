@@ -496,6 +496,16 @@ export const es = {
     markPending: 'Marcar foto pendiente',
     pendingTitle: 'Foto pendiente',
     pendingText: 'Debe subir una foto nueva desde su teléfono. No puede hacer Check In ni Check In asistido.',
+    // "Foto nueva por aprobar" (Figma 4816:17795) and its confirmation (4816:17932), E-168 (#178).
+    savedPhoto: 'Foto guardada',
+    newPhoto: 'Foto nueva',
+    newPhotoTitle: 'Foto nueva por aprobar',
+    newPhotoText: 'Compara la foto nueva con la persona. Al aprobarla, se borra la foto anterior y vuelve a funcionar el Check In.',
+    approveNewPhoto: 'Aprobar foto nueva',
+    approveHeading: '¿Aprobar la foto nueva?',
+    approveText: (name: string) =>
+      `La foto anterior de ${name} se borrará para siempre y no se puede recuperar. La foto nueva queda como su foto de identificación y vuelve a funcionar el Check In.`,
+    approveConfirm: 'Aprobar foto',
     // The confirmations, Figma 122:3040, 122:3058, 122:3076 and 122:3094: the title, then the question, then the text.
     checkOutHeading: 'Confirmar salida',
     endEarlyHeading: 'Confirmar fin anticipado',
@@ -1084,6 +1094,7 @@ export const es = {
     check_in_photo_required: 'Actualiza tu foto para el nuevo término antes de registrar tu entrada.',
     check_in_photo_pending: 'El personal marcó tu foto como pendiente. Carga una foto nueva desde tu teléfono.',
     photo_update_not_needed: 'Tu foto ya está al día. No necesitas subir otra.',
+    new_photo_not_waiting: 'La foto nueva cambió. Revisa la foto otra vez antes de aprobar.',
     check_in_athletes_only: 'Check-in disponible al terminar este periodo.',
     check_out_session_not_active: 'Esta visita ya terminó.',
     // S-03 "Ya tiene una sesión activa" (Figma 4288:1695).

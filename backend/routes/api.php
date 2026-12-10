@@ -82,6 +82,9 @@ Route::prefix('staff')->group(function () {
         Route::get('/people', [StaffPeopleController::class, 'search']);
         Route::get('/people/{user}/photo', [StaffPeopleController::class, 'photo'])->where('user', '[0-9]{1,18}');
         Route::post('/people/{user}/photo-pending', [StaffPeopleController::class, 'photoPending'])->where('user', '[0-9]{1,18}');
+        // The new photo after a pending mark, and its approval (#178, REQ-F-94).
+        Route::get('/people/{user}/new-photo', [StaffPeopleController::class, 'newPhoto'])->where('user', '[0-9]{1,18}');
+        Route::post('/people/{user}/new-photo/approve', [StaffPeopleController::class, 'approveNewPhoto'])->where('user', '[0-9]{1,18}');
         Route::post('/check-in', [StaffPeopleController::class, 'checkIn']);
         // C-02 in the dashboard menu (REQ-F-55, #199).
         Route::get('/schedule', [ScheduleController::class, 'show']);
