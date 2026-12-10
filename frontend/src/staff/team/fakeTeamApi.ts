@@ -42,6 +42,20 @@ export function fakeApi(routes: Record<string, Answer>) {
   return fetchMock
 }
 
+/**
+ * One answer for a POST search route, picked by the body: its status and search text joined with ":", like "active",
+ * "active:8026", "all" or just "Zoe". A student number travels in the body, so one route serves every filter.
+ */
+export function bySearch(answers: Record<string, Answer>): Answer {
+  return (body) => {
+    const { status, search } = (body ?? {}) as { status?: string; search?: string }
+    const key = [status, search].filter(Boolean).join(':')
+    const answer = answers[key]
+    if (!answer) throw new Error(`No fake answer for the search "${key}"`)
+    return answer(body)
+  }
+}
+
 /** The calls the screen made to one route, as [method, body]. */
 export function callsTo(fetchMock: ReturnType<typeof fakeApi>, path: string) {
   return fetchMock.mock.calls

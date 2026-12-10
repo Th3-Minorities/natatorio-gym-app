@@ -5,7 +5,7 @@ import { es } from '../../i18n/es'
 import { camila } from '../sessions/fakeSessions'
 import { StaffApp } from '../StaffApp'
 import { STAFF_FIND_PATH, STAFF_ROSTER_VIEW_PATH } from '../staffPath'
-import { apiError, callsTo, fakeApi, goOffline, goOnline, json, lorena, offline } from '../team/fakeTeamApi'
+import { apiError, bySearch, callsTo, fakeApi, goOffline, goOnline, json, lorena, offline } from '../team/fakeTeamApi'
 
 // S-05 "Roster de atletas", read only (Figma 121:3383, 4265:2957, 122:3214, 122:3222, 122:3280, 122:3253, #26).
 
@@ -15,7 +15,8 @@ const camilaRow = { id: 1, name: 'Camila Rivera Santiago', sport: 'Baloncesto fe
 const jairo = { id: 2, name: 'Jairo Pagán Vélez', sport: 'Voleibol', student_number: '802523481', active_session: null }
 const inside = { ...jairo, active_session: { started_at: '2026-11-09T13:42:00Z' } }
 
-const ROSTER = '/api/staff/roster'
+const ROSTER_PATH = '/api/staff/roster/search'
+const ROSTER = `POST ${ROSTER_PATH}`
 
 function roster(athletes: object[], activeCount = athletes.length) {
   return () => json({ athletes, active_count: activeCount, total_count: activeCount })
@@ -93,21 +94,24 @@ describe('S-05 athlete roster, read only', () => {
   })
 
   it('opens S-03 with the student number and runs that search once', async () => {
-    const byNumber = '/api/staff/people?search=802612345'
     const fetchMock = await openScreen({
-      [byNumber]: () => json({ people: [camila] }),
+      'POST /api/staff/people/search': () => json({ people: [camila] }),
       '/api/staff/sessions': () => json({ sessions: [] }),
     })
 
     const link = await screen.findByRole('link', { name: `${t.checkIn}, ${camilaRow.name}` })
-    expect(link).toHaveAttribute('href', `${STAFF_FIND_PATH}?numero=802612345`)
+    // The number is not in the link: it goes in the history entry.
+    expect(link).toHaveAttribute('href', STAFF_FIND_PATH)
     fireEvent.click(link)
 
     expect(await screen.findByRole('heading', { level: 1, name: es.findPerson.title })).toBeInTheDocument()
     fireEvent.load(await screen.findByAltText(es.sessionDetail.photo))
     expect(await screen.findByRole('heading', { name: es.findPerson.verifyTitle })).toBeInTheDocument()
     expect(screen.getByLabelText(es.findPerson.search)).toHaveValue('802612345')
-    expect(callsTo(fetchMock, byNumber)).toHaveLength(1)
+    expect(window.location.pathname).toBe(STAFF_FIND_PATH)
+    expect(window.location.search).toBe('')
+    expect(callsTo(fetchMock, '/api/staff/people/search')).toEqual([['POST', { search: '802612345' }]])
+    expect(fetchMock.mock.calls.some(([path]) => String(path).includes('802612345'))).toBe(false)
   })
 
   it('says it is loading, with three skeleton lines', async () => {
@@ -141,7 +145,7 @@ describe('S-05 athlete roster, read only', () => {
     fireEvent.click(screen.getByRole('button', { name: es.states.retry }))
 
     expect(await screen.findByText(camilaRow.name)).toBeInTheDocument()
-    expect(callsTo(fetchMock, ROSTER)).toHaveLength(2)
+    expect(callsTo(fetchMock, ROSTER_PATH)).toHaveLength(2)
   })
 
   it('has no rows to keep when the first load finds no connection', async () => {
@@ -175,7 +179,7 @@ describe('S-05 athlete roster, read only', () => {
     expect(within(panel).queryByRole('button', { name: es.states.retry })).not.toBeInTheDocument()
 
     act(() => goOnline())
-    await waitFor(() => expect(callsTo(fetchMock, ROSTER)).toHaveLength(2))
+    await waitFor(() => expect(callsTo(fetchMock, ROSTER_PATH)).toHaveLength(2))
     expect(await screen.findByRole('link', { name: `${t.checkIn}, ${camilaRow.name}` })).toBeInTheDocument()
   })
 
@@ -211,7 +215,7 @@ describe('S-05 athlete roster, read only', () => {
   })
 
   it('moves focus to "Sin resultados" when a search ends there with focus lost, and keeps the cursor in the search box', async () => {
-    await openScreen({ [`${ROSTER}?search=Zoe`]: roster([], 2), [`${ROSTER}?search=Zo`]: roster([], 2) })
+    await openScreen({ [ROSTER]: bySearch({ '': roster([camilaRow, jairo]), Zoe: roster([], 2), Zo: roster([], 2) }) })
     await screen.findByText(camilaRow.name)
 
     // Typing: the cursor stays where it is.
@@ -229,8 +233,7 @@ describe('S-05 athlete roster, read only', () => {
 
   it('asks the server again for every search and drops the rows that do not match', async () => {
     const fetchMock = await openScreen({
-      [`${ROSTER}?search=Jairo`]: roster([jairo], 2),
-      [`${ROSTER}?search=Zoe`]: roster([], 2),
+      [ROSTER]: bySearch({ '': roster([camilaRow, jairo]), Jairo: roster([jairo], 2), Zoe: roster([], 2) }),
     })
     await screen.findByText(camilaRow.name)
 
@@ -244,7 +247,25 @@ describe('S-05 athlete roster, read only', () => {
 
     fireEvent.change(screen.getByLabelText(t.search), { target: { value: '' } })
     expect(await screen.findByText(camilaRow.name)).toBeInTheDocument()
-    expect(callsTo(fetchMock, ROSTER)).toHaveLength(2)
-    expect(callsTo(fetchMock, `${ROSTER}?search=Jairo`)).toHaveLength(1)
+    expect(callsTo(fetchMock, ROSTER_PATH)).toEqual([
+      ['POST', {}],
+      ['POST', { search: 'Jairo' }],
+      ['POST', { search: 'Zoe' }],
+      ['POST', {}],
+    ])
+  })
+
+  it('sends a student number in the body, never in an address', async () => {
+    const fetchMock = await openScreen({
+      [ROSTER]: bySearch({ '': roster([camilaRow, jairo]), '802612': roster([camilaRow], 2) }),
+    })
+    await screen.findByText(jairo.name)
+
+    fireEvent.change(screen.getByLabelText(t.search), { target: { value: '802612' } })
+
+    await waitFor(() => expect(screen.queryByText(jairo.name)).not.toBeInTheDocument())
+    expect(callsTo(fetchMock, ROSTER_PATH)).toEqual([['POST', {}], ['POST', { search: '802612' }]])
+    expect(window.location.search).toBe('')
+    expect(fetchMock.mock.calls.some(([path]) => String(path).includes('802612'))).toBe(false)
   })
 })

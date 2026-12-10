@@ -6,7 +6,7 @@ import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
-import { STAFF_PATH, STAFF_ROSTER_VIEW_PATH, staffSessionPath } from '../staffPath'
+import { findNumberFromHistory, STAFF_PATH, STAFF_ROSTER_VIEW_PATH, staffSessionPath } from '../staffPath'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
@@ -54,9 +54,10 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
   useDocumentTitle(t.title)
   const online = useConnection()
   const session = useStaffSession()
-  // "Check in" on S-05 arrives with the student number in the address: it fills the box and the search runs once.
-  const [fromAddress] = useState(() => new URLSearchParams(window.location.search).get('numero')?.trim().slice(0, 255) ?? '')
-  const [text, setText] = useState(fromAddress)
+  // "Check in" on S-05 arrives with the student number in the history entry, never in the address: it fills the box
+  // and the search runs once.
+  const [fromRoster] = useState(findNumberFromHistory)
+  const [text, setText] = useState(fromRoster)
   const [view, setView] = useState<View>({ kind: 'start' })
   const [photoReadyFor, setPhotoReadyFor] = useState<number | null>(null)
   const [photoFailedFor, setPhotoFailedFor] = useState<number | null>(null)
@@ -100,7 +101,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
     setPhotoAttempt(0)
     setView({ kind: 'searching' })
     try {
-      const { people } = await apiRequest<{ people: Person[] }>(`/staff/people?${new URLSearchParams({ search: query })}`)
+      const { people } = await apiRequest<{ people: Person[] }>('/staff/people/search', { method: 'POST', body: { search: query } })
       if (people.length === 0) setView({ kind: 'notFound' })
       else if (people.length === 1) choose(people[0])
       else setView({ kind: 'select', people })
@@ -110,14 +111,15 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
     }
   }
 
-  const searchFromAddress = useEffectEvent(() => void run(fromAddress))
+  const searchFromRoster = useEffectEvent(() => void run(fromRoster))
   const prefilled = useRef(false)
   useEffect(() => {
-    // Once, on the first render: the number came in the address, nobody typed it.
-    if (prefilled.current || !fromAddress) return
+    // Once, on the first render: the number came from S-05, nobody typed it. Back or a reload does not search it again.
+    if (prefilled.current || !fromRoster) return
     prefilled.current = true
-    searchFromAddress()
-  }, [fromAddress])
+    window.history.replaceState(null, '', window.location.href)
+    searchFromRoster()
+  }, [fromRoster])
 
   function choose(person: Person) {
     setView({ kind: 'person', person, refusal: refusalOf(person) })
@@ -135,7 +137,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
     if (busy || !online) return
     setBusy(true)
     try {
-      const { people } = await apiRequest<{ people: Person[] }>(`/staff/people?${new URLSearchParams({ search: lastQuery.current })}`)
+      const { people } = await apiRequest<{ people: Person[] }>('/staff/people/search', { method: 'POST', body: { search: lastQuery.current } })
       const updated = people.find((other) => other.user_id === person.user_id)
       if (updated) choose(updated)
       else setView({ kind: 'notFound' })

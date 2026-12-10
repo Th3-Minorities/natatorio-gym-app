@@ -81,7 +81,8 @@ Route::prefix('staff')->group(function () {
         Route::post('/sessions/{session}/end-early', [ActiveSessionsController::class, 'endEarly'])->where('session', '[0-9]{1,18}');
         Route::post('/sessions/{session}/void', [ActiveSessionsController::class, 'void'])->where('session', '[0-9]{1,18}');
         // S-03: find a person, compare the photo, mark it pending, and the assisted Check In (REQ-F-46, REQ-F-94).
-        Route::get('/people', [StaffPeopleController::class, 'search']);
+        // A POST with the search in the body: it can be a student number, which stays out of the access logs.
+        Route::post('/people/search', [StaffPeopleController::class, 'search']);
         Route::get('/people/{user}/photo', [StaffPeopleController::class, 'photo'])->where('user', '[0-9]{1,18}');
         Route::post('/people/{user}/photo-pending', [StaffPeopleController::class, 'photoPending'])->where('user', '[0-9]{1,18}');
         // The new photo after a pending mark, and its approval (#178, REQ-F-94).
@@ -110,9 +111,13 @@ Route::prefix('staff')->group(function () {
         Route::post('/accounts/{account}/reactivate', [StaffAccountController::class, 'reactivate'])->whereNumber('account');
     });
 
-    // A-08 User accounts (#27): find an account, revoke an authorization by hand, delete the account when asked.
+    // A-08 User accounts (#27): find an account, grant or revoke an authorization by hand, delete the account when
+    // asked; A-09: release a claimed Authorization Number.
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
         Route::get('/users', [UserAccessController::class, 'index']);
+        Route::post('/users/{user}/authorizations', [UserAccessController::class, 'grant'])->where('user', '[0-9]{1,18}');
+        Route::post('/claims/lookup', [UserAccessController::class, 'claim']);
+        Route::delete('/authorizations/{authorization}', [UserAccessController::class, 'release'])->where('authorization', '[0-9]{1,18}');
         Route::post('/authorizations/{authorization}/revoke', [UserAccessController::class, 'revoke'])->where('authorization', '[0-9]{1,18}');
         Route::delete('/users/{user}', [UserAccessController::class, 'destroy'])->where('user', '[0-9]{1,18}');
     });
@@ -140,7 +145,8 @@ Route::prefix('staff')->group(function () {
 
     // Athlete roster: Staff read the active athletes (E-59); Administrators add and edit them on A-05 (REQ-F-49).
     Route::middleware(['auth:staff', 'staff.active', 'role:staff,admin'])->group(function () {
-        Route::get('/roster', [RosterController::class, 'index']);
+        // A POST with the search in the body, like S-03's: the search can be a student number.
+        Route::post('/roster/search', [RosterController::class, 'index']);
     });
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
         // The whole roster as Word or PDF (REQ-F-100); Staff cannot download it (E-140).
