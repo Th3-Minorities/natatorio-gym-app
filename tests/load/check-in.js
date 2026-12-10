@@ -7,13 +7,14 @@
 //   stress = 100 Check Ins over 5 minutes (double)
 //   burst  = 50 users at the same moment, each sending two Check In requests in parallel (one batch). Exactly one of the
 //            pair must answer 201 and the other 200 with the same session id (REQ-F-37). There is no second round.
-// The numbers are a team decision (peak 50 Check Ins in 5 minutes, stress double; to be recorded as a decision), not an SRS target.
+// The numbers are team decision E-186 (peak 50 Check Ins in 5 minutes, stress 100), not an SRS target.
 //
 // Thresholds:
-//   peak and stress: Check In p95 under 3000 ms. A team threshold, the SRS has no target for it.
-//   burst: Check In p95 under 5000 ms. Burst is an extra profile, not one of the E-186 levels. All 100 requests reach the
-//     server in the same instant, so most of the wait is the queue for a PHP-FPM worker, not the work of one request.
-//     The limit is a guard against going back to a small or growing pool (docker/php/pool.conf); see results/machine.txt.
+//   peak and stress: Check In p95 under 3000 ms. Pending a team decision; the SRS has no target for it.
+//   burst: Check In p95 under 5000 ms. Pending a team decision. Burst is an extra profile, not one of the E-186 levels. All
+//     100 requests reach the server in the same instant, so most of the wait is the queue for a PHP-FPM worker, not the
+//     work of one request. The limit catches a gross regression like the 8.61 s laptop run, not a return to the old
+//     4-worker pool, which measured 2.58 s on the Dell (docker/php/pool.conf); see results/machine.txt.
 //   all profiles: Check In and occupancy error rate under 1%, and every check passes (rate==1): REQ-NF-42 and REQ-NF-50,
 //     one session per User
 //

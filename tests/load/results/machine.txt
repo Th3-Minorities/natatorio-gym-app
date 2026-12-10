@@ -16,7 +16,9 @@ Burst p95 of Check In by pool, after one discarded warm-up burst per setting, 5 
 Chosen setting, the three runs kept in results/ (burst.txt, burst-2.txt, burst-3.txt): 1.39  1.89  1.58
 Single runs before the warm-up rule: static 12 gave 2.07 and 0.98; static 8 gave 1.29 and 0.93; static 6 gave 1.68 and 3.06.
 More workers than 8 did not help: the work is limited by the CPU.
-Earlier run on the laptop, with the dynamic pool: burst p95 8.61 s (see the git history of results/burst.txt).
+Earlier run on the laptop (Intel Core i7-1260P, Docker Desktop on Windows), with the PHP-FPM default dynamic pool of 5 workers
+before pool.conf existed: burst p95 8.61 s and peak p95 1.61 s. Those files are in commit 1a3ee70 and are the Midterm report
+numbers. They are not comparable with the runs above, and the 8.61 s was not reproduced.
 
 Memory of the app container, sampled every 0.2 s from /proc inside the container during every run above and the peak and
 stress runs (8 workers running; similar figures in all runs):
