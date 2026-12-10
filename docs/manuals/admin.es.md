@@ -152,7 +152,7 @@ Al terminar:
 
 - Todas las sesiones se cierran, también la tuya. Inicia sesión otra vez.
 - Las entradas del registro de auditoría posteriores a la copia se guardan en un archivo aparte en el servidor.
-- La pantalla puede mostrar dos listas: **Cuentas desactivadas otra vez** y **Cuentas que deben pedir una contraseña nueva**. Avisa a esas personas. Las de la segunda lista entran con **¿Olvidaste tu contraseña?**
+- La pantalla puede mostrar tres listas: **Cuentas desactivadas otra vez**, **Cuentas que deben pedir una contraseña nueva** y **Cuentas que siguen como Staff**. Avisa a esas personas. Las de la segunda lista entran con **¿Olvidaste tu contraseña?** Las de la tercera perdieron el rol de Administrador después de la copia, así que siguen como Staff.
 
 ## Horarios
 

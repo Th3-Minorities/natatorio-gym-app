@@ -152,7 +152,7 @@ When it finishes:
 
 - Every session is closed, yours too. Sign in again.
 - The audit log entries made after the copy are saved in a separate file on the server.
-- The screen may show two lists: **Accounts deactivated again** and **Accounts that must request a new password**. Tell those people. The ones on the second list get in with **Forgot your password?**
+- The screen may show three lists: **Accounts deactivated again**, **Accounts that must request a new password** and **Accounts that stay as Staff**. Tell those people. The ones on the second list get in with **Forgot your password?** The ones on the third list lost the Administrator role after the copy, so they stay as Staff.
 
 ## Schedules
 
