@@ -122,6 +122,17 @@ EOF
         echo "Turned on Docker's SELinux support in $conf."
         systemctl is-active -q docker && systemctl restart docker
     fi
+    # Docker's network rules need the netfilter modules of the running kernel. Minimal (cloud) images ship only
+    # kernel-modules-core, and installing Docker may have brought the full modules for a newer kernel only.
+    if ! modinfo -F filename xt_addrtype >/dev/null 2>&1 && ! dnf install -y "kernel-modules-$(uname -r)"; then
+        cat <<EOF
+
+The running kernel lacks the modules Docker needs, and its package is no longer offered. A newer kernel is installed.
+  1. sudo reboot
+  2. Sign in again and run the same command: sudo bash install.sh system $user
+EOF
+        exit 3
+    fi
     systemctl enable --now docker
     usermod -aG docker "$user"
 
