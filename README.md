@@ -161,15 +161,18 @@ The production server runs Rocky Linux 10. `deploy/install.sh` sets it up from a
 Before you start you need:
 
 - A user on the server that can use `sudo` (on the CTI VM, `estudiante`).
-- The app's domain (on the CTI VM, `gimnasiopesas.uprm.edu`).
+- The app's domain (on the CTI VM, `gimnasiopesas.uprm.edu`), pointing to the server, with ports 80 and 443 open from the internet. Caddy needs both to get its certificate from Let's Encrypt.
 - Internet access from the server to GitHub, Docker Hub and `download.docker.com`.
+- For email: the university IT office (CTI) has authorized the server on `mail.uprm.edu`, which then takes mail from it on port 25 without a password.
 
-1. Download the script, then install Docker and git and open the web ports. It asks for the `sudo` password:
+1. Download the script, then prepare the server. It asks for the `sudo` password:
 
    ```bash
    curl -fsSLO https://raw.githubusercontent.com/Th3-Minorities/natatorio-gym-app/main/deploy/install.sh
    sudo bash install.sh system "$USER"
    ```
+
+   It turns SELinux on (enforcing), installs Docker and git, locks the Docker packages at their installed versions, and lets only `ssh`, `http` and `https` through the firewall. If SELinux was disabled, it stops and says so: run `sudo reboot`, wait a few minutes (the first boot labels every file and restarts once more on its own), sign in again and run the same `sudo bash install.sh system "$USER"`.
 
    Sign out and back in, so your user can run Docker.
 
@@ -179,7 +182,7 @@ Before you start you need:
    bash install.sh app gimnasiopesas.uprm.edu
    ```
 
-   It clones the repository to `~/app` and writes the secrets to `~/app/.env` and `~/app/backend/.env`. The script never prints them. Both files are readable only by their owner, and `~/app/backend/.env` belongs to the container's web user, so editing it needs `sudo`. It also writes `~/deploy/prod.yml`, the production settings kept outside the code folder. Then it builds the images, runs the migrations, starts the app on `127.0.0.1:8080` and starts the HTTPS front (Caddy) from `~/edge`. Backups go to `~/backups`, outside the code folder, so a reinstall or an update never deletes them. The VM runs with SELinux disabled, so the script sets no SELinux labels.
+   It clones the repository to `~/app` and writes the secrets to `~/app/.env` and `~/app/backend/.env`. The script never prints them. Both files are readable only by their owner, and `~/app/backend/.env` belongs to the container's web user, so editing it needs `sudo`. It also writes `~/deploy/prod.yml`, the production settings kept outside the code folder. Then it builds the images, runs the migrations, starts the app on `127.0.0.1:8080` and starts the HTTPS front (Caddy) from `~/edge`. Caddy gets a certificate from Let's Encrypt and tells browsers to use only HTTPS for the site (HSTS). Emails go out through `mail.uprm.edu`, from `no-reply@gimnasiopesas.uprm.edu`. Backups go to `~/backups`, outside the code folder, so a reinstall or an update never deletes them. Each folder the containers use gets the SELinux label for containers (`:z` in the compose files).
 
 3. Create the first Administrator with the command the script prints at the end. It shows the password once. To do it in step 2 instead, set `ADMIN_NAME` and `ADMIN_EMAIL` before the command (`ADMIN_NAME="Full name" ADMIN_EMAIL=name@upr.edu bash install.sh app ...`): the script creates the Administrator and prints the password once on your terminal. If an active Administrator already exists, it says so and goes on.
 
@@ -189,7 +192,7 @@ Before you start you need:
    cd ~/app && docker compose -f docker-compose.yml -f ~/deploy/prod.yml up -d
    ```
 
-To check it worked: the script ends with `App is up`, and `https://gimnasiopesas.uprm.edu` opens the app. Until CTI opens ports 80 and 443 to the internet, Caddy uses its own certificate and browsers warn about it. After that, delete the `tls internal` line in `~/edge/Caddyfile` and run `docker compose restart` in `~/edge`; Caddy then gets a certificate from Let's Encrypt.
+To check it worked: the script ends with `App is up`, and `https://gimnasiopesas.uprm.edu` opens the app with no certificate warning.
 
 Every Docker Compose command in production names both files, so the development override is never loaded:
 
@@ -197,7 +200,21 @@ Every Docker Compose command in production names both files, so the development 
 cd ~/app && docker compose -f docker-compose.yml -f ~/deploy/prod.yml ps
 ```
 
-Mail: until CTI authorizes the server on `mail.uprm.edu`, emails such as invitations and password links are only written to the app log (`docker compose -f docker-compose.yml -f ~/deploy/prod.yml logs app`). To send them, set `MAIL_MAILER=smtp` and the `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` and `MAIL_SCHEME` values in `~/app/.env`, then run `docker compose -f docker-compose.yml -f ~/deploy/prod.yml up -d` in `~/app`.
+A test machine that the internet cannot reach gets no certificate from Let's Encrypt, and `mail.uprm.edu` does not take its mail. Install it with `TLS_INTERNAL=1 MAIL_MAILER=log bash install.sh app <domain>`: Caddy makes its own certificate (browsers warn about it), and emails are only written to the app log (`docker compose -f docker-compose.yml -f ~/deploy/prod.yml logs app`).
+
+Mail settings live in `~/app/.env`: `MAIL_MAILER` (`smtp` or `log`), `MAIL_HOST` and `MAIL_PORT`. After a change, run `docker compose -f docker-compose.yml -f ~/deploy/prod.yml up -d` in `~/app`.
+
+HSTS starts at one day (`max-age=86400` in `~/edge/Caddyfile`), so a certificate problem in the first weeks does not lock browsers out for long. Once HTTPS has worked for a few weeks, change it to `max-age=31536000` (one year) and run `docker compose restart` in `~/edge`.
+
+Docker versions: `system` locks the Docker packages, so `dnf update` never moves Docker to a new version on its own. To move to a newer one, on purpose:
+
+```bash
+sudo dnf versionlock delete docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo dnf update docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo bash ~/app/deploy/install.sh system "$USER"
+```
+
+The last command locks the new versions.
 
 ### Update and roll back
 
@@ -207,4 +224,25 @@ bash ~/app/deploy/install.sh update
 
 It makes a backup, puts the app in maintenance, moves the code to the newest `main`, rebuilds the images, runs the migrations and brings the app back. If a step fails, the app stays in maintenance: fix the cause and run the update again. That second run keeps the backup made before the failed one instead of making a new one, because only the two newest backups are kept.
 
+The update keeps your own changes in `~/deploy/prod.yml`, `~/edge/Caddyfile` and `~/app/.env`. It changes them only where they still hold a default of an older version of the script (`tls internal`, a Caddyfile without HSTS, `MAIL_MAILER=log`, a backup folder without the SELinux label), keeps a copy of each changed file next to it (`.bak-<date>`) and prints each change. On a test machine, run it with `TLS_INTERNAL=1 MAIL_MAILER=log` to keep the own certificate and the mail log. To replace `prod.yml` and the Caddyfile with today's defaults, run it with `REWRITE_CONFIG=1`.
+
+A server installed with a version of the script from before December 10, 2026 (the CTI VM) does not run SELinux and has the old defaults. Bring it up to date once with the newest script, downloaded as in step 1: `sudo bash install.sh system "$USER"` (with the reboot it asks for), then `bash install.sh update` from the same folder. Later updates use the copy in `~/app/deploy`.
+
 To go back to an older version, name its commit: `REF=<commit> bash ~/app/deploy/install.sh update`. This does not undo database changes. For that, restore the backup the update made, from the Backups screen.
+
+### Restore on a new server
+
+If the server is lost, set up a new one from the last copy downloaded from the Backups screen (the Friday copy) and its password:
+
+1. Prepare the new server as in step 1 above.
+2. Copy the file to the new server's home folder, keeping the name the app gave it (`backup-<date>-<time>.tar.enc`), for example with `scp`.
+3. Install the app and load the copy:
+
+   ```bash
+   bash install.sh restore backup-2026-12-05-140000.tar.enc gimnasiopesas.uprm.edu
+   ```
+
+   It asks for the copy's password first, so a wrong password stops it before anything is installed. Then it installs the app as in step 2 and loads the copy: the data, the photos and the staff accounts. Everyone signs in with the password they had when the copy was made. Nobody needs a new Administrator.
+4. Fill in the store values as in step 4.
+
+It works only on a server with no accounts yet. On a server in use, restore a copy from the Backups screen.
