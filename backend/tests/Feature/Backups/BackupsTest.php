@@ -401,7 +401,8 @@ class BackupsTest extends TestCase
         $this->assertNull($member->fresh()->remember_token);
         $this->assertFalse(app()->isDownForMaintenance(), 'The app comes back up.');
         $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.name', $name)
-            ->assertJsonPath('last_restore.ok', false);
+            ->assertJsonPath('last_restore.ok', false)
+            ->assertJsonPath('last_restore.prune_ok', null);
     }
 
     public function test_a_restore_keeps_the_staff_deactivations_and_password_resets_made_after_the_copy(): void
@@ -807,6 +808,32 @@ class BackupsTest extends TestCase
             ->assertJsonPath('last_restore.users_deleted', []);
     }
 
+    public function test_a_second_restore_of_the_same_copy_keeps_the_reason_the_administrator_typed_for_a_revocation(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        [$user, $authorization, $copy] = $this->memberInTheCopy();
+        $reason = 'Membership refunded in the payment gateway.';
+        // Minutes before the restore: the Administrator's session ends after a long pause.
+        $this->travelTo('2026-11-18 10:05:00');
+        $this->asAdmin()->postJson("/api/staff/authorizations/{$authorization->id}/revoke", ['reason' => $reason])->assertOk();
+        $this->travelTo('2026-11-18 10:15:00');
+        $this->whenRestoring = fn () => $this->bringBackTheCopy($copy);
+        $this->restoreNow($name);
+
+        // The same copy again: it has the access active, and the log has the entry the first restore wrote.
+        $this->travelTo('2026-11-18 10:20:00');
+        $this->whenRestoring = fn () => DB::table('authorizations')->where('id', $authorization->id)
+            ->update(['status' => 'active', 'reason' => $copy['authorizations'][0]->reason]);
+        $this->restoreNow($name);
+
+        $this->assertSame('revoked', $authorization->fresh()->status);
+        $this->assertSame($reason, $authorization->fresh()->reason);
+        $revocations = AuditLogEntry::query()->where('action', 'authorization.revoke')->orderBy('id')->get();
+        $this->assertCount(2, $revocations);
+        $this->assertSame($reason, $revocations->last()->after_values['reason']);
+        $this->assertSame("Restored from {$name}", $revocations->last()->reason);
+    }
+
     public function test_a_restore_runs_the_five_year_cleanup_again(): void
     {
         $name = $this->copy('2026-11-04-020000');
@@ -831,6 +858,25 @@ class BackupsTest extends TestCase
         $this->assertSame([['user.delete', $old->id, null, "Restored from {$name}"]],
             $this->entriesOfTheRedo()->map(fn (AuditLogEntry $entry) => [$entry->action, $entry->subject_id, $entry->staff_account_id, $entry->reason])->all());
         $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.users_deleted', [$old->id]);
+    }
+
+    public function test_a_cleanup_that_fails_on_the_second_account_still_records_the_first_it_deleted(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $first = User::factory()->create(['created_at' => '2020-01-01 08:00:00', 'last_signed_in_at' => '2020-02-01 08:00:00']);
+        $second = User::factory()->create(['created_at' => '2020-01-01 08:00:00', 'last_signed_in_at' => '2020-02-01 08:00:00']);
+        User::saving(fn (User $user) => $user->deleted_at !== null && $user->id === $second->id ? throw new RuntimeException('simulated cleanup failure') : null);
+
+        $this->restoreNow($name);
+
+        $this->assertNotNull($first->fresh()->deleted_at);
+        $this->assertNull($second->fresh()->deleted_at);
+        $this->assertSame([['user.delete', $first->id, "Restored from {$name}"]],
+            $this->entriesOfTheRedo()->map(fn (AuditLogEntry $entry) => [$entry->action, $entry->subject_id, $entry->reason])->all());
+        $this->asAdmin()->getJson('/api/staff/backups')
+            ->assertJsonPath('last_restore.ok', true)
+            ->assertJsonPath('last_restore.prune_ok', false)
+            ->assertJsonPath('last_restore.users_deleted', [$first->id]);
     }
 
     public function test_the_deletions_and_revocations_made_before_the_copy_are_not_redone(): void
@@ -882,6 +928,36 @@ class BackupsTest extends TestCase
             ->assertJsonPath('last_restore.ok', false)
             ->assertJsonPath('last_restore.users_deleted', [])
             ->assertJsonPath('last_restore.authorizations_revoked', []);
+    }
+
+    public function test_a_redo_that_fails_is_tried_once_more_after_migrating(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        [$user, $authorization, $copy] = $this->memberInTheCopy();
+        // Minutes before the restore: the Administrator's session ends after a long pause.
+        $this->travelTo('2026-11-18 10:05:00');
+        $this->asAdmin()->postJson("/api/staff/authorizations/{$authorization->id}/revoke", ['reason' => 'Membership refunded in the payment gateway.'])->assertOk();
+        $this->travelTo('2026-11-18 10:15:00');
+        $failed = false;
+        $this->whenRestoring = function () use ($copy, $authorization, &$failed) {
+            $this->bringBackTheCopy($copy);
+            Authorization::saving(function (Authorization $row) use ($authorization, &$failed) {
+                if ($row->id === $authorization->id && ! $failed) {
+                    $failed = true;
+                    throw new RuntimeException('simulated failure of the first attempt');
+                }
+            });
+        };
+
+        $this->restoreNow($name);
+
+        $this->assertTrue($failed, 'The first attempt failed.');
+        $this->assertSame('revoked', $authorization->fresh()->status);
+        $this->assertCount(1, $this->entriesOfTheRedo());
+        $this->assertSame(2, array_count_values($this->ran)['migrate'], 'Once before the second attempt and once at the end.');
+        $this->asAdmin()->getJson('/api/staff/backups')
+            ->assertJsonPath('last_restore.ok', true)
+            ->assertJsonPath('last_restore.authorizations_revoked', [$authorization->id]);
     }
 
     /** @return array{0: RosterRecord, 1: Authorization, 2: array<string, list<object>>} an athlete with an active authorization, and the copy's rows of both */

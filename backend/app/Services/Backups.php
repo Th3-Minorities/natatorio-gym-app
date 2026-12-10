@@ -126,7 +126,7 @@ class Backups
         @unlink($this->folder().'/running');
     }
 
-    /** @return array{failed_backup_at?: string|null, last_restore?: array{name: string, ok: bool, at: string, audit_csv: string|null, staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>, staff_role_given?: list<string>, users_deleted?: list<int>, authorizations_revoked?: list<int>, athletes_withdrawn?: list<int>, authorizations_released?: list<int>, prune_ok?: bool}|null} */
+    /** @return array{failed_backup_at?: string|null, last_restore?: array{name: string, ok: bool, at: string, audit_csv: string|null, staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>, staff_role_given?: list<string>, users_deleted?: list<int>, authorizations_revoked?: list<int>, athletes_withdrawn?: list<int>, authorizations_released?: list<int>, prune_ok?: bool|null}|null} */
     public function state(): array
     {
         $file = $this->folder().'/state.json';
@@ -146,11 +146,11 @@ class Backups
      * accounts deleted again, of the authorizations revoked again, of the athletes withdrawn again and of the
      * authorizations released again (redoUserChanges): ids only, a deleted account has no name.
      * $pruneOk: false when the restore worked but the five-year cleanup after it failed (pruneAgain), so the result
-     * does not say the restore failed.
+     * does not say the restore failed. null when the restore failed: the cleanup did not run.
      *
      * @param  array<string, list<string>|list<int>>  $redone
      */
-    private function recordRestore(string $name, bool $ok, ?string $auditCsv, array $redone, bool $pruneOk = true): void
+    private function recordRestore(string $name, bool $ok, ?string $auditCsv, array $redone, ?bool $pruneOk): void
     {
         $this->saveState(['last_restore' => ['name' => $name, 'ok' => $ok, 'prune_ok' => $pruneOk, 'at' => Carbon::now()->toISOString(), 'audit_csv' => $auditCsv, ...$redone]]);
     }
@@ -236,7 +236,7 @@ class Backups
      * after the copy are redone (redoStaffChanges). So are the User account deletions, the authorizations revoked, the
      * athletes withdrawn from the roster and the authorization numbers released after the copy, and the five-year cleanup
      * runs again at the end (redoUserChanges, pruneAgain), so a restore never gives back data a person asked to delete or
-     * access that was taken away. The result, with the CSV's name and those accounts, is saved in state.json. When only
+     * access that was taken away. If that redo fails it migrates and tries once more. The result, with the CSV's name and those accounts, is saved in state.json. When only
      * that last cleanup fails, the restore is done: the result says ok with prune_ok false, and this returns false.
      *
      * @return bool whether the five-year cleanup after the restore worked
@@ -275,11 +275,21 @@ class Backups
             Cache::flush();
             // Also before migrate, so a failed migration never gives back access that was taken away after the copy.
             // All or none, so the lists saved in state.json always match what was changed.
-            $redone = DB::transaction(fn () => [...$this->redoStaffChanges($name, $staffChanges), ...$this->redoUserChanges($name, $userChanges)]);
-            // The copy may come from before a migration that has run since.
-            if (Artisan::call('migrate', ['--force' => true]) !== 0) {
-                throw new RuntimeException('The migrations failed after the restore: '.Artisan::output());
+            $redo = fn () => DB::transaction(fn () => [...$this->redoStaffChanges($name, $staffChanges), ...$this->redoUserChanges($name, $userChanges)]);
+            try {
+                $redone = $redo();
+            } catch (Throwable $e) {
+                // The copy may come from before a migration that the redo needs: migrate, then try once more.
+                try {
+                    $this->migrateAfterRestore();
+                } catch (Throwable $migration) {
+                    report($migration);
+                    throw $e;
+                }
+                $redone = $redo();
             }
+            // The copy may come from before a migration that has run since.
+            $this->migrateAfterRestore();
 
             $this->swapPhotos($root, $incoming, $stamp);
             // The photos of the deleted accounts are in the copy's folder, so their files go now that it is in place.
@@ -291,7 +301,7 @@ class Backups
 
             return $pruneOk;
         } catch (Throwable $e) {
-            $this->recordRestore($name, false, $auditCsv, $redone);
+            $this->recordRestore($name, false, $auditCsv, $redone, null);
             throw $e;
         } finally {
             File::deleteDirectory($work);
@@ -299,6 +309,13 @@ class Backups
             if (! $wasDown) {
                 Artisan::call('up');
             }
+        }
+    }
+
+    private function migrateAfterRestore(): void
+    {
+        if (Artisan::call('migrate', ['--force' => true]) !== 0) {
+            throw new RuntimeException('The migrations failed after the restore: '.Artisan::output());
         }
     }
 
@@ -467,7 +484,8 @@ class Backups
             if ($entry->action === 'user.delete' && $entry->subject_table === 'users') {
                 $changes['users_deleted'][] = (int) $entry->subject_id;
             } elseif ($entry->action === 'authorization.revoke' && $entry->subject_table === 'authorizations') {
-                $changes['authorizations_revoked'][$entry->subject_id] = $entry->reason;
+                // The reason an Administrator typed is in the values. The reason column of a redo's own entry says "Restored from", and a second restore of the same copy reads that entry.
+                $changes['authorizations_revoked'][$entry->subject_id] = json_decode((string) $entry->after_values, true)['reason'] ?? $entry->reason;
             } elseif ($entry->action === 'roster.withdraw' && $entry->subject_table === 'roster_records') {
                 $changes['athletes_withdrawn'][] = (int) $entry->subject_id;
             } elseif ($entry->action === 'roster.reinstate' && $entry->subject_table === 'roster_records') {
