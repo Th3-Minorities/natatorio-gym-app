@@ -6,6 +6,7 @@ use App\Models\AcademicTerm;
 use App\Models\AuditLogEntry;
 use App\Models\Authorization;
 use App\Models\EmailLink;
+use App\Models\RosterRecord;
 use App\Models\StaffAccount;
 use App\Models\User;
 use App\Models\WaiverAcceptance;
@@ -379,9 +380,9 @@ class BackupsTest extends TestCase
         $this->assertNull(Cache::get('in-memory'));
         // The result is read from the backup folder, not the database, so it survives the emptying.
         $this->assertSame(
-            ['name' => $name, 'ok' => true, 'at' => '2026-11-18T14:15:00.000000Z', 'audit_csv' => 'audit-after-2026-11-04-020000-restored-2026-11-18-101500.csv',
+            ['name' => $name, 'ok' => true, 'prune_ok' => true, 'at' => '2026-11-18T14:15:00.000000Z', 'audit_csv' => 'audit-after-2026-11-04-020000-restored-2026-11-18-101500.csv',
                 'staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => [], 'staff_role_given' => [],
-                'users_deleted' => [], 'authorizations_revoked' => []],
+                'users_deleted' => [], 'authorizations_revoked' => [], 'athletes_withdrawn' => [], 'authorizations_released' => []],
             app(Backups::class)->state()['last_restore'],
         );
     }
@@ -881,6 +882,220 @@ class BackupsTest extends TestCase
             ->assertJsonPath('last_restore.ok', false)
             ->assertJsonPath('last_restore.users_deleted', [])
             ->assertJsonPath('last_restore.authorizations_revoked', []);
+    }
+
+    /** @return array{0: RosterRecord, 1: Authorization, 2: array<string, list<object>>} an athlete with an active authorization, and the copy's rows of both */
+    private function athleteInTheCopy(string $name = 'Alina Mercado Cruz'): array
+    {
+        $term = AcademicTerm::query()->firstOrCreate(['name' => 'Agosto - diciembre 2026'], ['starts_on' => '2026-08-10', 'ends_on' => '2026-12-18']);
+        $athlete = RosterRecord::factory()->create(['name' => $name]);
+        $authorization = Authorization::factory()->athlete($athlete)->create(['academic_term_id' => $term->id, 'photo_path' => 'photos/mariela.jpg']);
+        $copy = [
+            'roster_records' => DB::table('roster_records')->where('id', $athlete->id)->get()->all(),
+            'authorizations' => DB::table('authorizations')->where('id', $authorization->id)->get()->all(),
+        ];
+
+        return [$athlete, $authorization, $copy];
+    }
+
+    /** @return array{0: Authorization, 1: array<string, list<object>>} a paid authorization with its photo, and the copy's row of it */
+    private function paidInTheCopy(): array
+    {
+        $term = AcademicTerm::query()->firstOrCreate(['name' => 'Agosto - diciembre 2026'], ['starts_on' => '2026-08-10', 'ends_on' => '2026-12-18']);
+        $authorization = Authorization::factory()->create(['academic_term_id' => $term->id, 'photo_path' => 'photos/mariela.jpg']);
+        Storage::disk('local')->put('photos/mariela.jpg', 'photo');
+
+        return [$authorization, ['authorizations' => DB::table('authorizations')->where('id', $authorization->id)->get()->all()]];
+    }
+
+    public function test_a_restore_withdraws_again_an_athlete_withdrawn_after_the_copy(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        [$athlete, $authorization, $copy] = $this->athleteInTheCopy();
+        // Minutes before the restore: the Administrator's session ends after a long pause.
+        $this->travelTo('2026-11-18 10:05:00');
+        $this->asAdmin()->postJson("/api/staff/roster/{$athlete->id}/withdraw")->assertOk();
+        $this->travelTo('2026-11-18 10:15:00');
+        $this->whenRestoring = fn () => $this->bringBackTheCopy($copy);
+
+        $this->restoreNow($name);
+
+        $this->assertNotNull($athlete->fresh()->removed_at);
+        $this->assertSame('revoked', $authorization->fresh()->status);
+        $this->assertSame('removed from roster', $authorization->fresh()->reason);
+        $this->assertEquals([['roster.withdraw', 'roster_records', $athlete->id, null,
+            ['status' => 'active', 'authorizations' => [$authorization->id => 'active']],
+            ['status' => 'withdrawn', 'authorizations' => [$authorization->id => 'revoked']], "Restored from {$name}"]],
+            $this->entriesOfTheRedo()->map(fn (AuditLogEntry $entry) => [$entry->action, $entry->subject_table, $entry->subject_id, $entry->staff_account_id, $entry->before_values, $entry->after_values, $entry->reason])->all());
+        $this->asAdmin()->getJson('/api/staff/backups')
+            ->assertJsonPath('last_restore.athletes_withdrawn', [$athlete->id])
+            ->assertJsonPath('last_restore.authorizations_revoked', []);
+    }
+
+    public function test_a_restore_does_not_withdraw_again_an_athlete_reinstated_after_the_copy(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        [$athlete, $authorization, $copy] = $this->athleteInTheCopy();
+        $this->travelTo('2026-11-18 10:05:00');
+        $this->asAdmin()->postJson("/api/staff/roster/{$athlete->id}/withdraw")->assertOk();
+        $this->asAdmin()->postJson("/api/staff/roster/{$athlete->id}/reinstate", ['reason' => 'Retirado por error, sigue en el equipo.'])->assertOk();
+        $this->travelTo('2026-11-18 10:15:00');
+        $this->whenRestoring = fn () => $this->bringBackTheCopy($copy);
+
+        $this->restoreNow($name);
+
+        $this->assertNull($athlete->fresh()->removed_at);
+        $this->assertSame('active', $authorization->fresh()->status);
+        $this->assertCount(0, $this->entriesOfTheRedo());
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.athletes_withdrawn', []);
+    }
+
+    public function test_a_restore_skips_a_withdrawal_of_an_athlete_the_copy_does_not_have_or_already_has_withdrawn(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        [$missing] = $this->athleteInTheCopy('Alina Mercado Cruz');
+        [$withdrawn, $withdrawnAuthorization] = $this->athleteInTheCopy('Rafael Soto Vega');
+        // The copy has this athlete withdrawn already; after it, the athlete came back and was withdrawn again.
+        $withdrawn->forceFill(['removed_at' => '2026-11-03 09:00:00'])->save();
+        $withdrawnAuthorization->forceFill(['status' => 'revoked', 'reason' => 'removed from roster'])->save();
+        $copy = [
+            'roster_records' => DB::table('roster_records')->where('id', $withdrawn->id)->get()->all(),
+            'authorizations' => DB::table('authorizations')->where('id', $withdrawnAuthorization->id)->get()->all(),
+        ];
+        $this->travelTo('2026-11-18 10:05:00');
+        $this->asAdmin()->postJson("/api/staff/roster/{$missing->id}/withdraw")->assertOk();
+        $this->asAdmin()->postJson("/api/staff/roster/{$withdrawn->id}/reinstate", ['reason' => 'Retirado por error, sigue en el equipo.'])->assertOk();
+        $this->asAdmin()->postJson("/api/staff/roster/{$withdrawn->id}/withdraw")->assertOk();
+        $this->travelTo('2026-11-18 10:15:00');
+        $this->whenRestoring = function () use ($copy, $missing) {
+            DB::table('authorizations')->where('roster_record_id', $missing->id)->delete();
+            DB::table('roster_records')->where('id', $missing->id)->delete();
+            $this->bringBackTheCopy($copy);
+        };
+
+        $this->restoreNow($name);
+
+        $this->assertDatabaseMissing('roster_records', ['id' => $missing->id]);
+        $this->assertCount(0, $this->entriesOfTheRedo(), 'No entry for an athlete the copy lacks or already has withdrawn.');
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.ok', true)->assertJsonPath('last_restore.athletes_withdrawn', []);
+    }
+
+    public function test_a_restore_releases_again_an_authorization_number_released_after_the_copy(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        [$authorization, $copy] = $this->paidInTheCopy();
+        $number = $authorization->importedMembership->authorization_number;
+        $this->travelTo('2026-11-18 10:05:00');
+        $this->asAdmin()->deleteJson("/api/staff/authorizations/{$authorization->id}")->assertNoContent();
+        $this->travelTo('2026-11-18 10:15:00');
+        $this->whenRestoring = fn () => $this->bringBackTheCopy($copy);
+
+        $this->restoreNow($name);
+
+        $this->assertDatabaseMissing('authorizations', ['id' => $authorization->id]);
+        $this->assertNull($authorization->user->fresh()->deleted_at, 'The account stays.');
+        $this->assertDatabaseHas('imported_memberships', ['id' => $authorization->imported_membership_id]);
+        Storage::disk('local')->assertMissing('photos/mariela.jpg');
+        $this->assertDatabaseCount('pending_photo_deletions', 0);
+        $this->assertEquals([['authorization.release', 'authorizations', $authorization->id, null,
+            ['number' => $number, 'user_id' => $authorization->user_id, 'term' => 'Agosto - diciembre 2026', 'status' => 'active'], null, "Restored from {$name}"]],
+            $this->entriesOfTheRedo()->map(fn (AuditLogEntry $entry) => [$entry->action, $entry->subject_table, $entry->subject_id, $entry->staff_account_id, $entry->before_values, $entry->after_values, $entry->reason])->all());
+        $this->asAdmin()->getJson('/api/staff/backups')
+            ->assertJsonPath('last_restore.authorizations_released', [$authorization->id])
+            ->assertJsonPath('last_restore.authorizations_revoked', []);
+    }
+
+    public function test_a_restore_skips_a_release_of_an_authorization_the_copy_does_not_have(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        [$authorization] = $this->paidInTheCopy();
+        $this->travelTo('2026-11-18 10:05:00');
+        $this->asAdmin()->deleteJson("/api/staff/authorizations/{$authorization->id}")->assertNoContent();
+        $this->travelTo('2026-11-18 10:15:00');
+        // The authorization was made after the copy, so the copy has no row for it.
+        $this->whenRestoring = fn () => $this->bringBackTheCopy([]);
+
+        $this->restoreNow($name);
+
+        $this->assertCount(0, $this->entriesOfTheRedo());
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.ok', true)->assertJsonPath('last_restore.authorizations_released', []);
+    }
+
+    public function test_the_withdrawals_and_releases_made_before_the_copy_are_not_redone(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        [$athlete, $athleteAuthorization] = $this->athleteInTheCopy();
+        [$paid] = $this->paidInTheCopy();
+        $log = app(AuditLog::class);
+        // The copy already has these changes, so a restore must leave the athlete and the authorization as they are.
+        $this->travelTo('2026-11-02 09:00:00');
+        $log->record('roster.withdraw', $athlete, by: $this->admin);
+        $log->record('authorization.release', $paid, by: $this->admin);
+        $this->travelTo('2026-11-18 10:15:00');
+
+        $this->restoreNow($name);
+
+        $this->assertNull($athlete->fresh()->removed_at);
+        $this->assertSame('active', $athleteAuthorization->fresh()->status);
+        $this->assertNotNull($paid->fresh());
+        $this->asAdmin()->getJson('/api/staff/backups')
+            ->assertJsonPath('last_restore.athletes_withdrawn', [])
+            ->assertJsonPath('last_restore.authorizations_released', []);
+    }
+
+    public function test_the_withdrawals_and_releases_are_redone_with_the_other_changes_all_or_none(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        [$athlete, $athleteAuthorization, $athleteCopy] = $this->athleteInTheCopy();
+        [$paid, $paidCopy] = $this->paidInTheCopy();
+        $this->travelTo('2026-11-18 10:05:00');
+        $this->asAdmin()->postJson("/api/staff/roster/{$athlete->id}/withdraw")->assertOk();
+        $this->asAdmin()->deleteJson("/api/staff/authorizations/{$paid->id}")->assertNoContent();
+        $this->travelTo('2026-11-18 10:15:00');
+        $this->whenRestoring = function () use ($athleteCopy, $paidCopy, $paid) {
+            $this->bringBackTheCopy(['roster_records' => $athleteCopy['roster_records'], 'authorizations' => [...$athleteCopy['authorizations'], ...$paidCopy['authorizations']]]);
+            Authorization::deleting(fn (Authorization $row) => $row->id === $paid->id
+                ? throw new RuntimeException('simulated failure on the release')
+                : null);
+        };
+
+        $this->restoreNow($name);
+
+        $this->assertNull($athlete->fresh()->removed_at, 'The withdrawal was rolled back with the failed release.');
+        $this->assertSame('active', $athleteAuthorization->fresh()->status);
+        $this->assertNotNull($paid->fresh());
+        $this->assertCount(0, $this->entriesOfTheRedo());
+        $this->asAdmin()->getJson('/api/staff/backups')
+            ->assertJsonPath('last_restore.ok', false)
+            ->assertJsonPath('last_restore.athletes_withdrawn', [])
+            ->assertJsonPath('last_restore.authorizations_released', []);
+    }
+
+    public function test_a_failed_cleanup_after_the_swap_leaves_the_restore_done_and_says_which_step_failed(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        Storage::disk('local')->put('photos/current.jpg', 'a photo');
+        // Inactive for more than 5 years, so the cleanup deletes it, and the deletion fails.
+        User::factory()->create(['created_at' => '2020-01-01 08:00:00', 'last_signed_in_at' => '2020-02-01 08:00:00']);
+        User::saving(fn (User $user) => $user->deleted_at !== null ? throw new RuntimeException('simulated cleanup failure') : null);
+        $this->whenRestoring = function () {
+            $photos = rtrim(Storage::disk('local')->path(''), '/').'/.restore-2026-11-18-101500/photos';
+            File::ensureDirectoryExists($photos);
+            file_put_contents("{$photos}/from-the-copy.jpg", 'photo');
+        };
+
+        $this->restoreNow($name);
+
+        Storage::disk('local')->assertExists('photos/from-the-copy.jpg');
+        Storage::disk('local')->assertMissing('photos/current.jpg');
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->asAdmin()->getJson('/api/staff/backups')
+            ->assertJsonPath('last_restore.name', $name)
+            ->assertJsonPath('last_restore.ok', true)
+            ->assertJsonPath('last_restore.prune_ok', false);
+        $entry = AuditLogEntry::query()->where('action', 'like', 'backup.restore%')->sole();
+        $this->assertSame('backup.restore', $entry->action);
+        $this->assertSame(['name' => $name, 'prune_ok' => false], $entry->after_values);
     }
 
     public function test_the_list_says_which_job_runs_and_on_which_copy(): void
