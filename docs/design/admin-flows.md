@@ -352,7 +352,7 @@ flowchart TD
   class L9 audit
 ```
 
-**About this diagram:** a release never deletes the account (E-106). That holds when the claim created the account, when the account has other authorizations (E-87, D12), and when the released authorization was its only one. The photo of the released authorization is deleted with it (E-57). Account deletion stays a separate action (section 14). With no authorization left, the person sees U-07 after sign-in and can claim the correct number. The confirm screen (A-09) says that the account stays. No rule reads the `created_account` flag any more; whether to keep it is to confirm in the data model.
+**About this diagram:** a release never deletes the account (E-106). That holds when the claim created the account, when the account has other authorizations (E-87, D12), and when the released authorization was its only one. The photos of the released authorization (the term photo and any new photo waiting for approval) are deleted with it (E-57). Account deletion stays a separate action (section 14). With no authorization left, the person sees U-07 after sign-in and can claim the correct number. The confirm screen (A-09) says that the account stays. No rule reads the `created_account` flag any more; whether to keep it is to confirm in the data model.
 
 ### 14. Account deletion when a User asks
 
@@ -581,7 +581,7 @@ Marked Decided when the team chose in the design review (October 2026) or earlie
 **D12. Release when the account created by the claim has other authorizations.** Decided (E-87): option A.
 - A: remove only the released authorization; keep the account.
 - B: delete the account anyway, as REQ-F-74 reads literally, losing the other authorizations.
-- Decided: A. Release deletes only that authorization and its term photo; the account, other authorizations and history stay. Why: it follows the rule that nobody loses their history (E-69). REQ-F-74 says so in SRS v0.7.
+- Decided: A. Release deletes only that authorization and its photos (the term photo and any new photo waiting for approval); the account, other authorizations and history stay. Why: it follows the rule that nobody loses their history (E-69). REQ-F-74 says so in SRS v0.7.
 - Extended, decided (E-106): the account is kept in every release case, also when the released authorization was its only one. The person signs in, sees U-07 and can claim the correct number. REQ-F-74 and the A-09 confirm text must say so.
 
 **D13. One alert per window for the global lookup limit.**

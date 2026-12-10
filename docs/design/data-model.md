@@ -402,7 +402,7 @@ There is no import undo any more (E-127, REQ-F-31 Removed), so its old column is
 |---|---|---|
 | `users` | Row kept with no personal data: `email`, `password`, `locale`, `current_session_id`, `remember_token` set to NULL, `deleted_at` set (decision D2). The email is free again | Kept in every release case: also when the claim created the account (E-87) and when the released authorization was the account's only one (E-106) |
 | `authorizations` | Deleted. Only expired or revoked ones can exist, because deletion needs no active authorization | Only the released one is deleted. Other authorizations of the same account stay (E-87) |
-| Photo files | Deleted with their authorizations | Deleted with the released authorization, row and file (E-57, E-87), also when the number was added to an existing account |
+| Photo files | Deleted with their authorizations | Deleted with the released authorization, rows and files, including a new photo waiting for approval (E-57, E-87), also when the number was added to an existing account |
 | `waiver_acceptances` | Deleted | Kept |
 | `sign_in_sessions` | All of the User's rows deleted | Kept |
 | `facility_sessions` | Kept and still linked to the anonymous `users` row, so Check In counts, paid versus athlete and distinct people do not change (REQ-F-61) | Kept; `authorization_id` set to NULL |
