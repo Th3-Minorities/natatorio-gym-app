@@ -4,6 +4,8 @@ import { ApiError, apiRequest } from '../api/client'
 import { Button, LoadingState } from '../components'
 import { useDateFormat } from '../format/dateTime'
 import { I18nProvider, useLocale, useMessages, type Locale } from '../i18n'
+import { Access } from './Access'
+import { AthleteLink } from './AthleteLink'
 import { InstallHelp } from './InstallHelp'
 import { CheckIn } from './CheckIn'
 import { EmergencyContact } from './EmergencyContact'
@@ -57,6 +59,8 @@ const register: Route = { render: (c) => <Registration path={c.path} navigate={c
 
 // One line per User path, sorted by path. A new screen adds its own line here and nothing else in the routing.
 const USER_ROUTES: Record<string, Route> = {
+  '/access': { protected: true, render: (c) => <Access path={c.path} navigate={c.navigate} ended={c.ended} reloadProfile={c.reloadProfile} /> },
+  '/access/athlete': { protected: true, render: (c) => <Access path={c.path} navigate={c.navigate} ended={c.ended} reloadProfile={c.reloadProfile} /> },
   '/account': account,
   '/account/delete': account,
   '/account/emergency-contact': { protected: true, render: (c) => <EmergencyContact ended={c.ended} /> },
@@ -64,6 +68,7 @@ const USER_ROUTES: Record<string, Route> = {
   '/account/photo': { protected: true, render: (c) => <PhotoUpdate profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} /> },
   '/account/settings': account,
   '/account/visits': { protected: true, render: (c) => <MyVisits profile={c.profile} ended={c.ended} /> },
+  '/athlete-link': { render: (c) => <AthleteLink navigate={c.navigate} /> },
   '/check-in': { protected: true, render: (c) => <CheckIn profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} /> },
   '/gym': { protected: true, render: (c) => <Gym ended={c.ended} /> },
   '/install': { render: () => <InstallHelp /> },
@@ -412,6 +417,8 @@ function AccountOverview({ profile, offline }: { profile: UserProfile; offline: 
       <AccountRow icon={Download} title={t.installApp} detail={t.installAppDetail} href="/install" />
       <AccountRow icon={ShieldCheck} title={t.privacyRow} detail={t.privacyRowDetail} href="/account/privacy" />
       <AccountRow icon={Settings} title={t.settings} detail={t.settingsDetail} href="/account/settings" />
+      {/* U-06 only without an active authorization (#24). */}
+      {!authorization && <a className="button button--secondary user-action" href="/access/athlete">{t.iAmAthlete}</a>}
     </div>
     {more && <p className="user-scroll-hint" aria-hidden="true">{t.scrollForMore}<ChevronDown size={16} absoluteStrokeWidth /></p>}
   </div>

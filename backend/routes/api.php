@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\AcademicTermController;
+use App\Http\Controllers\AccessRenewalController;
 use App\Http\Controllers\ActiveSessionsController;
+use App\Http\Controllers\AthleteLinkController;
 use App\Http\Controllers\AthleteRegistrationController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\BackupController;
@@ -158,8 +160,18 @@ Route::prefix('user')->group(function () {
         ->name('user.password.validate')->middleware('throttle:user.password.validate');
     Route::post('/password/reset', [UserPasswordController::class, 'reset'])
         ->name('user.password.reset')->middleware('throttle:user.password.reset');
+    // The page the "Soy atleta" email opens: the link names the account, so no sign-in is needed (diagram 7, #24).
+    Route::post('/athlete-link/validate', [AthleteLinkController::class, 'validateLink'])
+        ->name('user.athlete-link.validate')->middleware('throttle:user.athlete-link.validate');
+    Route::post('/athlete-link/complete', [AthleteLinkController::class, 'complete'])
+        ->name('user.athlete-link.complete')->middleware('throttle:user.athlete-link.complete');
 
     Route::middleware(EnsureUserSessionIsCurrent::class)->group(function () {
+        // U-07, U-08 and U-06 without an active authorization (diagrams 6 and 7, #24).
+        Route::get('/access', [AccessRenewalController::class, 'show']);
+        Route::post('/renewal/lookup', [AccessRenewalController::class, 'renewalLookup']);
+        Route::post('/renewal/complete', [AccessRenewalController::class, 'renewalComplete']);
+        Route::post('/athlete/lookup', [AccessRenewalController::class, 'athleteLookup']);
         Route::get('/me', [UserAccountController::class, 'me']);
         Route::get('/photo', [UserAccountController::class, 'photo']);
         // "Actualizar foto": the new-term athlete photo, a missing photo, or a new one after a pending mark (#24).

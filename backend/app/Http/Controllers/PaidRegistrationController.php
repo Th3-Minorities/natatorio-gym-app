@@ -12,7 +12,6 @@ use App\Services\AthleteLinks;
 use App\Services\PrivacyNotice;
 use App\Services\RegistrationLookup;
 use App\Services\RegistrationPhoto;
-use App\Services\UserPhotoCleanup;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -176,7 +175,6 @@ class PaidRegistrationController extends Controller
 
     protected function discardPhoto(string $path): void
     {
-        DB::table('pending_photo_deletions')->insert(['path' => $path]);
-        app(UserPhotoCleanup::class)->deletePending([$path]);
+        RegistrationPhoto::discard($path);
     }
 }
