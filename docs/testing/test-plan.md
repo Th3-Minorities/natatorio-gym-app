@@ -84,5 +84,5 @@ The proposal names a 60-minute visit. The team replaced it with check-out at the
 ## Not covered here
 
 - Check In on real phones through the tunnel (REQ-NF-43): #174.
-- The load test (REQ-NF-50): #83.
+- The load test (REQ-NF-50): #83. Thresholds are in the header of `tests/load/check-in.js` and the latest results are in `tests/load/results/`.
 - Objectives 4 and 5 (roles and analytics): later issues.

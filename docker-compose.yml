@@ -31,7 +31,12 @@ services:
     image: natatorio-gym-app-php:local
     build: ./docker/php
     restart: always
-    mem_limit: 1g
+    # 8 PHP-FPM workers x 128M memory_limit = 1024M is the PHP worst case, plus 512M of margin for the master, shared code
+    # and Imagick (capped per photo at 64M memory and 128M map, RegistrationPhoto.php). Past the limit, the container's OOM
+    # killer stops one worker, not the VM (docker/php/pool.conf).
+    # Budget on the 7.7 GB CTI VM: app 1536m + db 1g + scheduler 256m + proxy 128m = about 2.9 GB of limits at most. The rest
+    # is for Caddy, the system and the file cache. The measured use under load is far lower (tests/load/results/machine.txt).
+    mem_limit: 1536m
     logging: *logging
     # Same user as the web requests, so no command run with "docker compose exec" creates files as root.
     # For the rare command that needs root: docker compose exec -u root app ...
