@@ -159,6 +159,17 @@
   gap: var(--spacing-24);
 }
 
+.release-search[hidden] {
+  display: none;
+}
+
+/* The titles of "Confirmar liberación" and "Autorización liberada" (108:1987, 108:2027) are larger than a card's. */
+.modal__title.release-title,
+.accounts-card__name.release-title {
+  font-size: 20px;
+  line-height: 28px;
+}
+
 .release-search .field {
   width: 480px;
   max-width: 100%;
