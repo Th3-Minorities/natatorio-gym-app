@@ -186,6 +186,8 @@ caddyfile() {
     printf '\t%s\n' "# Browsers use only HTTPS for this site from now on. One day to start: once HTTPS has worked for a few weeks," \
         "# raise it to max-age=31536000 (one year) and run \"docker compose restart\" in this folder." \
         'header Strict-Transport-Security "max-age=86400"' \
+        "# Compressed answers (zstd or gzip, whichever the browser takes)." \
+        "encode zstd gzip" \
         "reverse_proxy 127.0.0.1:$port"
     echo "}"
 }
@@ -222,6 +224,12 @@ code_setup() {
 # testing) should not stop the install, so the build gets a second try.
 build() {
     dc build || { echo "The build failed. Trying once more in 30 seconds, in case a download failed."; sleep 30; dc build; }
+}
+
+# Laravel's config, route, event and view caches, built from the code and .env of now. After a hand edit of backend/.env,
+# run this again (README, "Production (CTI VM)").
+optimize() {
+    dc run --rm --no-deps app php artisan optimize </dev/null
 }
 
 health() {
@@ -293,6 +301,7 @@ EOF
 
     code_setup
     dc run --rm --no-deps app sh -c 'grep -q "^APP_KEY=." .env || php artisan key:generate --force' </dev/null
+    optimize
     dc up -d --wait db
     dc run --rm app php artisan migrate --force </dev/null
     dc up -d --wait
@@ -376,7 +385,7 @@ config_update() {
 # The same for the HTTPS front. Caddy restarts only when a file changed.
 edge_update() {
     [ -z "${NO_EDGE:-}" ] && [ -f "$EDGE_DIR/Caddyfile" ] || return 0
-    local file=$EDGE_DIR/Caddyfile changed='' body
+    local file=$EDGE_DIR/Caddyfile changed='' caddyfile_changed='' body
     # The Caddyfile the old install.sh wrote: one site, maybe "tls internal", and the proxy line, nothing else.
     body=$(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$file" | tr '\n' '|')
     local old='^([^ |]+) \{\|(tls internal\|)?reverse_proxy 127\.0\.0\.1:([0-9]+)\|\}\|$'
@@ -391,10 +400,29 @@ edge_update() {
         cp -p "$file" "$file.bak-$STAMP"
         caddyfile "$domain" "$port" > "$file"
         echo "Rewrote $file with today's defaults: $(grep -q 'tls internal' "$file" && echo 'own certificate' || echo "Let's Encrypt certificate"), HSTS header (old copy: $file.bak-$STAMP)."
-        changed=1
+        caddyfile_changed=1
     elif ! grep -q 'Strict-Transport-Security' "$file"; then
         echo "Left $file as it is (it has changes of its own). It has no HSTS header: README, Production, says how to add it."
     fi
+    # A Caddyfile from before compression: the line goes in after the site line, and the rest stays as it is. Only when the
+    # file starts with its site ("domain {"); a global block or anything else is left to the README.
+    if ! grep -qE '^[[:space:]]*encode([[:space:]]|$)' "$file"; then
+        if sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$file" | head -n 1 | grep -qE '^[^ ({]+ \{$'; then
+            [ -f "$file.bak-$STAMP" ] || cp -p "$file" "$file.bak-$STAMP"
+            sed -i '0,/{[[:space:]]*$/s//{\n\tencode zstd gzip/' "$file"
+            echo "Changed $file: compressed answers (encode zstd gzip)."
+            caddyfile_changed=1
+        else
+            echo "Left $file as it is (it has changes of its own). It does not compress answers: README, Production, says how to add it."
+        fi
+    fi
+    # A Caddyfile Caddy cannot read would stop the HTTPS front: then the old copy goes back.
+    if [ -n "$caddyfile_changed" ] && ! (cd "$EDGE_DIR" && docker compose run --rm caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile </dev/null >/dev/null 2>&1); then
+        cp -p "$file.bak-$STAMP" "$file"
+        echo "Put back the old $file: Caddy could not read the changed one (it is not restarted for it)."
+        caddyfile_changed=''
+    fi
+    [ -z "$caddyfile_changed" ] || changed=1
     if grep -qE '^[[:space:]]*- \./Caddyfile:/etc/caddy/Caddyfile:ro[[:space:]]*$' "$EDGE_DIR/compose.yml"; then
         cp -p "$EDGE_DIR/compose.yml" "$EDGE_DIR/compose.yml.bak-$STAMP"
         sed -i -E 's#(\./Caddyfile:/etc/caddy/Caddyfile:ro)[[:space:]]*$#\1,z#' "$EDGE_DIR/compose.yml"
@@ -461,8 +489,11 @@ update_rest() {
     config_update
     build
     code_setup
+    optimize
     dc run --rm app php artisan migrate --force </dev/null
-    # Before "up --wait": the health check fails in maintenance.
+    # A new app container while still in maintenance: in production OPcache never checks the PHP files, so the old one
+    # would answer with old code from the new files. No --wait: the health check fails in maintenance.
+    dc up -d --no-deps --force-recreate app
     dc run --rm --no-deps app php artisan up </dev/null
     dc up -d --wait
     dc exec -T app sh -c 'touch /var/www/backups/.w && rm /var/www/backups/.w' </dev/null \

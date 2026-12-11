@@ -9,6 +9,7 @@ use App\Models\StaffAccount;
 use App\Models\User;
 use App\Models\WaiverAcceptance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -73,6 +74,17 @@ class StaffSessionsListTest extends TestCase
             ->assertJsonCount(6, 'sessions.0');
     }
 
+    public function test_the_list_carries_the_occupancy_answer_also_when_searching(): void
+    {
+        $this->visit('Luis Méndez', 38);
+        $this->visit('Elena Santiago', 24);
+
+        $occupancy = $this->asStaff('/api/staff/occupancy')->assertOk()->json();
+        $this->assertSame(2, $occupancy['count']);
+        $this->assertSame($occupancy, $this->asStaff('/api/staff/sessions')->assertOk()->json('occupancy'));
+        $this->assertSame($occupancy, $this->asStaff('/api/staff/sessions?search=Luis')->assertOk()->json('occupancy'));
+    }
+
     public function test_the_list_and_occupancy_agree(): void
     {
         $this->visit('Ana Torres', 30);
@@ -82,6 +94,22 @@ class StaffSessionsListTest extends TestCase
         $listed = count($this->asStaff('/api/staff/sessions')->json('sessions'));
         $this->flushSession();
         $this->assertSame($listed, $this->asStaff('/api/staff/occupancy')->json('count'));
+    }
+
+    // #192: a Check In saved as the next whole second shows in the list and in the count at once.
+    public function test_the_list_and_occupancy_agree_right_after_a_check_in_rounded_up(): void
+    {
+        $this->travelTo(now()->addMilliseconds(800));
+        $visit = $this->visit('Ana Torres', 30);
+        $startedAt = now()->subMilliseconds(200);
+        DB::table('facility_sessions')->where('id', $visit->id)->update([
+            'started_at' => $startedAt->format('Y-m-d H:i:s.uP'),
+            'ends_at' => $startedAt->copy()->addHours(2)->format('Y-m-d H:i:s.uP'),
+        ]);
+
+        $this->asStaff('/api/staff/sessions')->assertOk()->assertJsonCount(1, 'sessions');
+        $this->flushSession();
+        $this->asStaff('/api/staff/occupancy')->assertOk()->assertJsonPath('count', 1);
     }
 
     public function test_search_matches_part_of_the_name_in_any_case(): void

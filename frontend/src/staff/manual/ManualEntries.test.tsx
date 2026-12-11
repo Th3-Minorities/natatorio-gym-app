@@ -60,8 +60,11 @@ async function row(text: string) {
 }
 
 async function openNewEntry() {
-  fireEvent.click(await screen.findByRole('button', { name: t.newEntry }))
-  return screen.getByRole('dialog', { name: t.newTitle })
+  const button = await screen.findByRole('button', { name: t.newEntry })
+  // The button stays aria-disabled until the list has loaded, and a click before that does nothing.
+  await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'))
+  fireEvent.click(button)
+  return screen.findByRole('dialog', { name: t.newTitle })
 }
 
 /** Searches for Mariela and picks her from the matches. */

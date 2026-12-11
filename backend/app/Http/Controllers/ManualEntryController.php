@@ -130,13 +130,18 @@ class ManualEntryController extends Controller
     {
         $user = User::query()->whereNull('deleted_at')->whereKey($userId)->first() ?? throw new ApiException('not_found', 404);
         $day = $start->toDateString();
-        // Staff checked the payment by hand during the outage (REQ-NF-31); the visit still needs an authorization of that day's term.
+        // Staff checked the payment by hand during the outage (REQ-NF-31); the visit still needs an authorization of that day's term,
+        // one that already existed by the end of that day.
         $authorization = Authorization::query()->select('authorizations.*')
             ->join('academic_terms', 'academic_terms.id', '=', 'authorizations.academic_term_id')
             ->where('authorizations.user_id', $user->id)->where('authorizations.status', 'active')
+            ->where('authorizations.created_at', '<=', $start->endOfDay())
             ->where('academic_terms.starts_on', '<=', $day)->where('academic_terms.ends_on', '>=', $day)
             ->orderByDesc('academic_terms.starts_on')->first()
             ?? throw new ApiException('manual_entry_no_authorization', 409);
+
+        // The one-visit-at-a-time constraint only blocks up to ends_at (2 hours), so a longer paper visit is stored capped.
+        $end = $end->min($start->addHours(2));
 
         try {
             $session = DB::transaction(function () use ($user, $authorization, $start, $end, $log) {

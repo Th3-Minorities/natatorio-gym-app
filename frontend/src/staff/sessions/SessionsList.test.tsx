@@ -10,7 +10,6 @@ import { camilaVisit, luisVisit, sessions } from './fakeSessions'
 
 const t = es.activeSessions
 const SESSIONS = '/api/staff/sessions'
-const occupancy = { count: 2, max: 40, updated_at: new Date().toISOString(), gym: 'open' }
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token; path=/'
@@ -25,7 +24,6 @@ afterEach(() => {
 function openList(routes: Parameters<typeof fakeApi>[0] = {}) {
   const fetchMock = fakeApi({
     '/api/staff/me': () => json(lorena),
-    '/api/staff/occupancy': () => json(occupancy),
     [SESSIONS]: sessions([camilaVisit, luisVisit]),
     ...routes,
   })
@@ -49,7 +47,7 @@ describe('S-01 list', () => {
   it.each([
     [[luisVisit], '1 sesión activa'], [[camilaVisit, luisVisit], '2 sesiones activas'],
   ])('counts %#: the title says how many visits are listed', async (list, title) => {
-    openList({ [SESSIONS]: sessions(list), '/api/staff/occupancy': () => json({ ...occupancy, count: list.length }) })
+    openList({ [SESSIONS]: sessions(list) })
 
     expect(await screen.findByText(title)).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: t.inside })).getByText(String(list.length))).toBeInTheDocument()
@@ -57,7 +55,7 @@ describe('S-01 list', () => {
 
   // Was path SS-15.
   it('shows an empty gym with no visits, a count of 0, the low level and an empty bar', async () => {
-    openList({ [SESSIONS]: sessions([]), '/api/staff/occupancy': () => json({ ...occupancy, count: 0 }) })
+    openList({ [SESSIONS]: sessions([]) })
 
     expect(await screen.findByRole('heading', { name: t.emptyTitle })).toBeInTheDocument()
     expect(screen.getByText(t.count(0))).toBeInTheDocument()
@@ -135,7 +133,6 @@ describe('S-01 list', () => {
     let list = [camilaVisit, luisVisit]
     openList({
       [SESSIONS]: () => sessions(list)(),
-      '/api/staff/occupancy': () => json({ ...occupancy, count: list.length }),
       'POST /api/staff/sessions/11/check-out': () => {
         list = [luisVisit]
         return json({ session: { id: 11, status: 'checked_out' } })

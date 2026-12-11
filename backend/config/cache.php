@@ -53,6 +53,13 @@ return [
             'lock_path' => storage_path('framework/cache/locks'),
         ],
 
+        // Short-lived answers that are the same for everyone (occupancy, the schedule, User statistics: App\Support\Answers).
+        // Files, so a hit costs no database query. The tests use array.
+        'answers' => [
+            'driver' => env('ANSWERS_CACHE_DRIVER', 'file'),
+            'path' => storage_path('framework/cache/answers'),
+        ],
+
         'storage' => [
             'driver' => 'storage',
             'disk' => env('CACHE_STORAGE_DISK'),

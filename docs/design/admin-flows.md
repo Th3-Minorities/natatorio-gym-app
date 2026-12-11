@@ -339,7 +339,7 @@ Notes:
 flowchart TD
   L0["Administrator types the Authorization Number"] --> L1{"Claimed?"}
   L1 -->|"No"| L2["Nothing to release"]
-  L1 -->|"Yes"| L3["Show the account, masked email, claim time<br/>say that the account stays"]
+  L1 -->|"Yes"| L3["Show the account, email, claim time<br/>say that the account stays"]
   L3 --> L4{"Administrator confirms?"}
   L4 -->|"No"| L5["Nothing changes"]
   L4 -->|"Yes"| L6["Delete only that authorization<br/>and its term photo, record and file"]

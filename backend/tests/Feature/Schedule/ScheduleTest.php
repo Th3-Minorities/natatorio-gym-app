@@ -125,6 +125,34 @@ class ScheduleTest extends TestCase
         $this->assertSame('regular_hours', $entry->after_values['type']);
     }
 
+    public function test_each_change_reaches_the_kept_gym_state_at_once(): void
+    {
+        // The schedule and the occupancy answer are kept for a while (App\Support\Answers); every change drops them.
+        $slot = $this->weekly(0, '08:00', '12:00');
+        $user = User::factory()->create(['current_session_id' => 'device']);
+        $gym = function () use ($user) {
+            $gym = $this->actingAs($user, 'web')->withSession(['user_session_id' => 'device'])->fromThePwa()
+                ->getJson('/api/user/occupancy')->assertOk()->json('gym');
+            $this->flushSession();
+
+            return $gym;
+        };
+        $this->assertSame('open', $gym());
+
+        $this->asAdmin('PATCH', "/api/staff/schedule/{$slot->id}", [
+            'type' => 'regular_hours', 'weekday' => 0, 'start_time' => '11:00', 'end_time' => '12:00',
+        ])->assertOk();
+        $this->assertSame('closed', $gym());
+
+        $special = $this->asAdmin('POST', '/api/staff/schedule', [
+            'type' => 'special_hours', 'starts_at' => '2026-12-06T09:00:00-04:00', 'ends_at' => '2026-12-06T11:00:00-04:00',
+        ])->assertCreated()->json('slot.id');
+        $this->assertSame('open', $gym());
+
+        $this->asAdmin('DELETE', "/api/staff/schedule/{$special}")->assertNoContent();
+        $this->assertSame('closed', $gym());
+    }
+
     public function test_an_administrator_adds_a_closure_with_its_reason(): void
     {
         $this->asAdmin('POST', '/api/staff/schedule', [
