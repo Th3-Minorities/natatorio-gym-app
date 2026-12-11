@@ -200,7 +200,19 @@ caddy_log() {
     printf '\t\t%s\n' "output file /data/access.log {"
     printf '\t\t\t%s\n' "roll_size 10MiB" "roll_keep 10" "roll_keep_for 2160h"
     printf '\t\t%s\n' "}"
+    caddy_log_format
     printf '\t%s\n' "}"
+}
+
+# Sign-in, reset and invitation links carry ?token= and ?email=, and the Referer header repeats them, so the log never writes them.
+caddy_log_format() {
+    printf '\t\t%s\n' "# The links in emails carry a token and an email: the log does not keep them (query values and the Referer header)." "format filter {"
+    printf '\t\t\t%s\n' "wrap json" "fields {"
+    printf '\t\t\t\t%s\n' "request>uri query {"
+    printf '\t\t\t\t\t%s\n' "delete token" "delete email"
+    printf '\t\t\t\t%s\n' "}" "request>headers>Referer delete"
+    printf '\t\t\t%s\n' "}"
+    printf '\t\t%s\n' "}"
 }
 
 edge_compose() {
@@ -439,6 +451,14 @@ edge_update() {
         else
             echo "Left $file as it is (it has changes of its own). It has no access log: copy the log block of caddy_log() in this script into the site."
         fi
+    fi
+    # A log block without the filter (written by an earlier copy of this script): the filter goes in after the "log {" line.
+    if grep -qE '^[[:space:]]*log[[:space:]]*\{[[:space:]]*$' "$file" && ! grep -qE '^[[:space:]]*format([[:space:]]|$)' "$file"; then
+        [ -f "$file.bak-$STAMP" ] || cp -p "$file" "$file.bak-$STAMP"
+        { sed -n '0,/^[[:space:]]*log[[:space:]]*{[[:space:]]*$/p' "$file"; caddy_log_format; sed '0,/^[[:space:]]*log[[:space:]]*{[[:space:]]*$/d' "$file"; } > "$file.new"
+        cat "$file.new" > "$file" && rm -f "$file.new"
+        echo "Changed $file: the access log no longer keeps tokens and emails of links."
+        caddyfile_changed=1
     fi
     # A Caddyfile Caddy cannot read would stop the HTTPS front: then the old copy goes back.
     if [ -n "$caddyfile_changed" ] && ! (cd "$EDGE_DIR" && docker compose run --rm caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile </dev/null >/dev/null 2>&1); then
