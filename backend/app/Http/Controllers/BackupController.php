@@ -93,9 +93,11 @@ class BackupController extends Controller
 
         defer(function () use ($admin, $backup) {
             $this->inBackground(function (AuditLog $log) use ($admin, $backup) {
+                $pruneOk = true;
                 try {
-                    // restore() saves its own result in state.json, with the audit CSV's name.
-                    $this->backups->restore($backup);
+                    // restore() saves its own result in state.json, with the audit CSV's name. It returns false when only
+                    // the cleanup after it failed: the restore worked, so the entry says so and adds that the cleanup did not.
+                    $pruneOk = $this->backups->restore($backup);
                     $ok = true;
                 } catch (Throwable $e) {
                     report($e);
@@ -103,9 +105,10 @@ class BackupController extends Controller
                 }
                 // After the restore, the account may not exist in the restored data; the entry stays as a system one then.
                 $action = $ok ? 'backup.restore' : 'backup.restore_failed';
+                $after = ['name' => $backup, ...($pruneOk ? [] : ['prune_ok' => false])];
                 StaffAccount::query()->whereKey($admin->id)->exists()
-                    ? $log->record($action, after: ['name' => $backup], by: $admin)
-                    : $log->recordSystem($action, after: ['name' => $backup, 'staff_account_id' => $admin->id]);
+                    ? $log->record($action, after: $after, by: $admin)
+                    : $log->recordSystem($action, after: [...$after, 'staff_account_id' => $admin->id]);
             });
         });
 

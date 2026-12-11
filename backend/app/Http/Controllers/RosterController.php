@@ -8,6 +8,7 @@ use App\Models\EmailLink;
 use App\Models\RosterRecord;
 use App\Services\AuditLog;
 use App\Services\FacilitySessions;
+use App\Services\RosterWithdrawal;
 use App\Support\RosterFields;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -29,7 +30,7 @@ class RosterController extends Controller
     private const FIELDS = ['name', 'sport', 'student_number', 'institutional_email'];
 
     /** The reason a withdrawal writes on the authorizations it revokes (E-93). */
-    private const REMOVED = 'removed from roster';
+    private const REMOVED = RosterWithdrawal::REMOVED;
 
     public function index(Request $request, FacilitySessions $sessions): JsonResponse
     {
@@ -126,18 +127,11 @@ class RosterController extends Controller
      * reason "removed from roster" (E-93), so the Gym ID and Check In stop at once. An open visit stays open
      * until it ends (REQ-F-49). Past terms are history and stay as they were.
      */
-    public function withdraw(RosterRecord $athlete, AuditLog $log): JsonResponse
+    public function withdraw(RosterRecord $athlete, AuditLog $log, RosterWithdrawal $withdrawal): JsonResponse
     {
-        $athlete = DB::transaction(function () use ($athlete, $log) {
+        $athlete = DB::transaction(function () use ($athlete, $log, $withdrawal) {
             $athlete = $this->locked($athlete, removed: false);
-            $athlete->forceFill(['removed_at' => now()])->save();
-            $ids = $this->authorizations($athlete)->where('authorizations.status', 'active')->pluck('authorizations.id')->all();
-            Authorization::query()->whereKey($ids)
-                ->update(['status' => 'revoked', 'reason' => self::REMOVED, 'updated_at' => now()]);
-            // The entry lists the authorizations the withdrawal revoked, so reinstating can be traced back to them.
-            $log->record('roster.withdraw', $athlete,
-                ['status' => 'active', 'authorizations' => (object) array_fill_keys($ids, 'active')],
-                ['status' => 'withdrawn', 'authorizations' => (object) array_fill_keys($ids, 'revoked')]);
+            $withdrawal->withdraw($athlete, fn (array $before, array $after) => $log->record('roster.withdraw', $athlete, $before, $after));
 
             return $athlete;
         });
@@ -198,10 +192,7 @@ class RosterController extends Controller
     /** The athlete's authorizations in terms that have not ended. */
     private function authorizations(RosterRecord $athlete): Builder
     {
-        return Authorization::query()->select('authorizations.*')
-            ->join('academic_terms', 'academic_terms.id', '=', 'authorizations.academic_term_id')
-            ->where('authorizations.roster_record_id', $athlete->id)
-            ->where('academic_terms.ends_on', '>=', today()->toDateString());
+        return app(RosterWithdrawal::class)->authorizations($athlete);
     }
 
     private function refuseSecondActive(Authorization $authorization): void
