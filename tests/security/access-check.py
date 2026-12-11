@@ -3,6 +3,7 @@
 Run on the machine with the stack, after `php artisan db:seed --force`:
   docker compose -p <project> exec -T app php artisan route:list --path=api --json -v > routes.json
   python3 tests/security/access-check.py http://localhost:<APP_PORT> routes.json <project>
+It refuses any address other than localhost or 127.0.0.1 unless --allow-remote is added.
 
 Prints one line per check: what was sent | expected | got. The last line counts the mismatches.
 Requests to a route the role may use are sent only for GET. What the run changes on the copy:
@@ -24,27 +25,35 @@ import urllib.parse
 import urllib.request
 from http.cookiejar import CookieJar
 
-BASE, ROUTES, PROJECT = sys.argv[1], sys.argv[2], sys.argv[3]
+ARGS = [a for a in sys.argv[1:] if a != '--allow-remote']
+BASE, ROUTES, PROJECT = ARGS[0], ARGS[1], ARGS[2]
+if urllib.parse.urlsplit(BASE).hostname not in ('localhost', '127.0.0.1') and '--allow-remote' not in sys.argv:
+    sys.exit(f'{BASE} is not localhost or 127.0.0.1. This script changes data: add --allow-remote only for a local copy on another address.')
+# The audit log export starts with a BOM, which a Windows console (cp1252) cannot print.
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 ADMIN = ('staff', 'admin@example.com', 'password')
 STAFF = ('staff', 'staff@example.com', 'password')
 USER = ('user', 'user@example.com', 'test-user-password-129')
 OTHER_USER = ('user', 'sin-autorizacion@example.com', 'password')
-lines, failures = [], 0
+lines, failures, skipped = [], 0, []
 
 
 class Client:
-    def __init__(self, same_site=True):
+    def __init__(self, origin=None):
         self.jar = CookieJar()
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
-        self.same_site = same_site
+        # The site the request comes from, as a browser sends it: this app by default, '' for none.
+        self.origin = BASE if origin is None else origin
 
     def cookie(self, name):
         return next((c.value for c in self.jar if c.name == name), None)
 
     def send(self, method, path, body=None, csrf=True):
         headers = {'Accept': 'application/json', 'Content-Type': 'application/json'}
-        if self.same_site:
+        if self.origin == BASE:
             headers['Referer'] = BASE + '/'
+        if self.origin:
+            headers['Origin'] = self.origin
         token = self.cookie('XSRF-TOKEN')
         if csrf and token:
             headers['X-XSRF-TOKEN'] = urllib.parse.unquote(token)
@@ -85,7 +94,7 @@ def artisan(php):
 # 1. Every API route, with no session, each guard and each role, from the route list itself.
 clients = {'no session': Client(), 'User session': Client().sign_in(USER),
            'Staff role': Client().sign_in(STAFF), 'Administrator': Client().sign_in(ADMIN)}
-for route in json.load(open(ROUTES)):
+for route in json.load(open(ROUTES, encoding='utf-8-sig')):
     method = route['method'].split('|')[0]
     # Route values that pass each route's pattern, so the request reaches the middleware.
     samples = {'backup': 'backup-2026-01-01-000000.tar', 'topic': 'hours'}
@@ -97,6 +106,7 @@ for route in json.load(open(ROUTES)):
     elif 'EnsureUserSessionIsCurrent' in middleware:
         expect = {'no session': 401, 'Staff role': 401, 'Administrator': 401, 'User session': allowed}
     else:
+        skipped.append(f'{method} {path}')
         continue
     for who, expected in expect.items():
         if expected is allowed and method != 'GET':
@@ -106,10 +116,11 @@ for route in json.load(open(ROUTES)):
 # 2. Requests a browser on another site could make with the victim's cookies.
 admin = clients['Administrator']
 check('Admin POST without the CSRF token /api/staff/sign-out', 419, *admin.send('POST', '/api/staff/sign-out', {}, csrf=False))
-other_site = Client(same_site=False)
-other_site.jar = admin.jar
-other_site.opener = admin.opener
-check('Admin cookie sent from another site GET /api/staff/me', 401, *other_site.send('GET', '/api/staff/me'))
+for origin, label in (('', 'with no Referer or Origin'), ('https://example.org', 'with Origin https://example.org')):
+    other_site = Client(origin=origin)
+    other_site.jar = admin.jar
+    other_site.opener = admin.opener
+    check(f'Admin cookie sent from another site {label} GET /api/staff/me', 401, *other_site.send('GET', '/api/staff/me'))
 
 # 3. Session fixation: the id changes at sign-in and the old one stops working.
 fixed = Client()
@@ -176,5 +187,7 @@ for path in ('/api/user/me', '/api/user/photo', '/api/user/visits'):
               'same answer' if answer(f'{path}?{field}={their_id}') == answer(path) else 'different answer')
 
 print('\n'.join(lines))
+print(f'Skipped {len(skipped)} routes with neither the Staff nor the User session middleware (public):')
+print('\n'.join('  ' + s for s in skipped))
 print(f'{len(lines)} checks, {failures} mismatches')
 sys.exit(1 if failures else 0)
