@@ -61,7 +61,7 @@ class StaffSignInThrottleTest extends TestCase
 
         $this->assertSame(10, AuditLogEntry::query()->where('action', 'staff.sign_in_failed')->count());
         $entry = AuditLogEntry::query()->where('action', 'staff.sign_in_locked')->sole();
-        $this->assertSame(['locked' => ['email', 'ip']], $entry->after_values);
+        $this->assertNull($entry->after_values);
         $this->assertSame('staff_accounts', $entry->subject_table);
         $this->assertSame('203.0.113.7', $entry->ip_address);
     }

@@ -39,7 +39,7 @@ class UserSignInThrottleTest extends TestCase
         $this->assertSame($user->id, (int) $failed[0]->subject_id);
         $this->assertNull($failed[0]->staff_account_id);
         $this->assertSame('198.51.100.1', $failed[0]->ip_address);
-        $this->assertSame(['locked' => ['email', 'ip']], AuditLogEntry::query()->where('action', 'user.sign_in_locked')->sole()->after_values);
+        $this->assertNull(AuditLogEntry::query()->where('action', 'user.sign_in_locked')->sole()->after_values);
         $this->assertStringNotContainsString('"wrong"', AuditLogEntry::query()->get()->toJson());
     }
 

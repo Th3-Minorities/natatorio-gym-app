@@ -56,7 +56,7 @@ class UserSessionController extends Controller
             $account = User::query()->whereRaw('lower(email) = lower(?)', [$credentials['email']])->first();
             $log->recordSignInAttempt('user.sign_in_failed', $account);
             if ($locked !== []) {
-                $log->recordSignInAttempt('user.sign_in_locked', $account, ['locked' => $locked]);
+                $log->recordSignInAttempt('user.sign_in_locked', $account);
             }
             throw new ApiException('user_credentials_invalid', 422);
         }

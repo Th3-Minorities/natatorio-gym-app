@@ -48,7 +48,7 @@ class StaffSessionController extends Controller
             $locked = $throttle->recordFailure($credentials['email'], $request->ip());
             $log->recordSignInAttempt('staff.sign_in_failed', $account);
             if ($locked !== []) {
-                $log->recordSignInAttempt('staff.sign_in_locked', $account, ['locked' => $locked]);
+                $log->recordSignInAttempt('staff.sign_in_locked', $account);
             }
 
             throw new ApiException('staff_credentials_invalid', 422);
