@@ -188,7 +188,8 @@ export type Phone = { context: BrowserContext; page: Page; close: () => Promise<
 
 /** A phone next to the dashboard: Pixel 7 in Chromium, or iPhone 13 in WebKit, with the location at the gym. */
 export async function openPhone(browser: Browser, playwright: Playwright, baseURL: string | undefined, kind: PhoneKind): Promise<Phone> {
-  const owner = kind === 'iphone' ? await playwright.webkit.launch() : browser
+  // The iPhone gets its own WebKit, without the Edge channel of the desktop-edge project.
+  const owner = kind === 'iphone' ? await playwright.webkit.launch({ channel: undefined }) : browser
   const context = await owner.newContext({ ...playwright.devices[kind === 'iphone' ? 'iPhone 13' : 'Pixel 7'], baseURL, serviceWorkers: 'block' })
   const page = await context.newPage()
   await fakeLocation(page, INSIDE)
