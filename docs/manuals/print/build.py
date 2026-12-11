@@ -133,6 +133,13 @@ def build_manual(md: Path, tmp: str) -> Path:
             fixed = Path(tmp) / out.name
             with fitz.open(out) as printed:
                 printed.set_toc([[level, title, p] for (level, title), p in zip(outline, pages)])
+                # Links to the other manuals were resolved against the temp folder: keep only the file name.
+                for page_ in printed:
+                    for ln in page_.get_links():
+                        target = ln.get("file") or ln.get("uri", "")
+                        if target.startswith(("file:///", "/C:/")):
+                            page_.update_link({"kind": fitz.LINK_URI, "xref": ln["xref"], "from": ln["from"],
+                                               "uri": target.rsplit("/", 1)[1]})
                 printed.save(fixed, garbage=3, deflate=True)
             fixed.replace(out)
             return out
