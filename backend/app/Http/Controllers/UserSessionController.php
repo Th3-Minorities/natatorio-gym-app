@@ -34,7 +34,8 @@ class UserSessionController extends Controller
             $user = User::query()->whereRaw('lower(email) = lower(?)', [$credentials['email']])->lockForUpdate()->first();
             // A dummy hash keeps unknown accounts on the password hashing path too.
             $passwordMatches = Hash::check($credentials['password'], $user?->password ?? self::standInHash());
-            if ($user?->password === null || ! $passwordMatches || $user->deleted_at !== null) {
+            // After 100 failures in a row even the right password gets the wrong-password answer, until a reset.
+            if ($user?->password === null || ! $passwordMatches || $user->deleted_at !== null || $throttle->passwordRefused($credentials['email'])) {
                 return null;
             }
 

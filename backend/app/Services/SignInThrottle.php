@@ -4,11 +4,16 @@ namespace App\Services;
 
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Failed sign-in counters per email and per IP (REQ-F-07). After 10 failures that email or IP
  * waits, and each new lockout waits longer. Counters live in the cache table and expire on
  * their own, so nothing personal stays once the wait ends (E-91).
+ *
+ * Two more limits per account: after 100 failed sign-ins in a row the password stops working until a
+ * password reset (NIST SP 800-63B-4, 3.2.2), and a reset sends at most 5 emails an hour. A password reset
+ * clears the account's counters, because it proves the owner is there; it never goes through ensureNotLocked.
  */
 class SignInThrottle
 {
@@ -23,6 +28,15 @@ class SignInThrottle
     /** The lockout number, which makes the next wait longer, is forgotten a day after the last one. */
     private const LOCKOUT_MEMORY = 86400;
 
+    /** Failed sign-ins in a row after which only a password reset opens the account. */
+    private const HARD_LIMIT = 100;
+
+    /** Reset emails per account and hour. */
+    private const RESET_EMAILS_PER_HOUR = 5;
+
+    /** The count of failures in a row waits this long (a year) for the reset that clears it. */
+    private const HARD_LIMIT_MEMORY = 31536000;
+
     /** @param  string  $prefix  keeps staff and User counters apart, for example "staff-sign-in" */
     public function __construct(private string $prefix) {}
 
@@ -36,9 +50,27 @@ class SignInThrottle
         }
     }
 
+    /** True after 100 failures in a row: even the right password is refused until a password reset. */
+    public function passwordRefused(string $email): bool
+    {
+        return (int) Cache::get($this->key('consecutive', $this->emailSubject($email)), 0) >= self::HARD_LIMIT;
+    }
+
+    /** True while the account has reset emails left this hour; the request counts, whether or not the account exists. */
+    public function allowResetEmail(string $email): bool
+    {
+        $key = $this->key('reset-emails', $this->emailSubject($email));
+
+        return RateLimiter::attempt($key, self::RESET_EMAILS_PER_HOUR, static fn () => true, 3600);
+    }
+
     /** @return list<string> what this failure locked: "email", "ip", both or none */
     public function recordFailure(string $email, ?string $ip): array
     {
+        $inARow = $this->key('consecutive', $this->emailSubject($email));
+        Cache::add($inARow, 0, self::HARD_LIMIT_MEMORY);
+        Cache::increment($inARow);
+
         $locked = [];
         foreach ($this->subjects($email, $ip) as $subject) {
             Cache::add($this->key('failures', $subject), 0, self::FAILURE_WINDOW);
@@ -56,6 +88,16 @@ class SignInThrottle
     public function clearAccount(string $email): void
     {
         Cache::forget($this->key('failures', $this->emailSubject($email)));
+        Cache::forget($this->key('consecutive', $this->emailSubject($email)));
+    }
+
+    /** A password reset also ends the wait and forgets the lockouts, so the owner can sign in at once. The IP keeps its count. */
+    public function clearAfterReset(string $email): void
+    {
+        $this->clearAccount($email);
+        $subject = $this->emailSubject($email);
+        Cache::forget($this->key('locked_until', $subject));
+        Cache::forget($this->key('lockouts', $subject));
     }
 
     private function lock(string $subject): void
