@@ -22,7 +22,9 @@
 #   DOCKER_VERSION  Docker version for a new install, default 29.10.1. system locks the Docker packages at the installed versions.
 #   REF             What update moves to, default origin/main. Use a commit to go back.
 #   REWRITE_CONFIG  Set to any value and update rewrites prod.yml and the Caddyfile with today's defaults (old copies kept).
-#   BACKUP_PASSWORD Password of the copy for restore. Without it, restore asks for it.
+#   BACKUP_PASSWORD Password of the copy for restore. Without it, restore asks for it, which is the safer way. Never type it
+#                   in the command (BACKUP_PASSWORD=... bash install.sh): it stays in the shell history. To set it, read it
+#                   first without showing it: read -rs BACKUP_PASSWORD && export BACKUP_PASSWORD
 #   ADMIN_NAME, ADMIN_EMAIL  Set both and app creates the first Administrator at the end. The password is shown once, on the terminal.
 set -Eeuo pipefail
 trap 'echo "install.sh: FAILED at line $LINENO" >&2' ERR
