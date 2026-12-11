@@ -374,7 +374,7 @@ export function Backups({ shell }: { shell: ShellProps }) {
           !load.data.running && (
             <section className="state">
               <h2 className="state__title">{t.emptyTitle}</h2>
-              <p className="state__detail">{t.emptyText(`${format.date(nextAt)}, ${format.time(nextAt)}`)}</p>
+              <p className="state__detail">{t.emptyText(`${format.date(nextAt)}, ${format.timeBeforePeriod(nextAt)}`)}</p>
               <div className="state__action">
                 <Button className="state__button" aria-disabled={disabled} onClick={() => void backUpNow()}>
                   {t.backUpNow}

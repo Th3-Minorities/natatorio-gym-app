@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { en } from '../i18n/en'
 import { es } from '../i18n/es'
 import { StaffApp } from './StaffApp'
-import { isStaffPath, STAFF_STATISTICS_PATH } from './staffPath'
+import { isStaffPath, STAFF_PATH, STAFF_STATISTICS_PATH, STAFF_TEAM_PATH } from './staffPath'
 
 // The staff part of the PWA at /staff: N-11 until someone signs in, then the dashboard shell (#16).
 
@@ -108,6 +108,17 @@ describe('signing in and out', () => {
     expect(await screen.findByRole('heading', { level: 1, name: es.activeSessions.title })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/staff')
     expect(screen.queryByRole('heading', { name: es.signIn.title })).not.toBeInTheDocument()
+  })
+
+  it('sends a Staff account that opens an Administrator address to Sesiones activas', async () => {
+    window.history.pushState(null, '', STAFF_TEAM_PATH)
+    fakeApi({ '/api/staff/me': () => json({ ...lorena, role: 'staff' }) })
+
+    render(<StaffApp />)
+
+    expect(await screen.findByRole('heading', { level: 1, name: es.activeSessions.title })).toBeInTheDocument()
+    expect(window.location.pathname).toBe(STAFF_PATH)
+    expect(screen.queryByRole('heading', { level: 1, name: es.staffTeam.title })).not.toBeInTheDocument()
   })
 
   it('goes back to N-11 after signing out', async () => {

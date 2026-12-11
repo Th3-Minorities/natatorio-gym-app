@@ -139,7 +139,7 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
       {/* One live region that stays on the page, so a new message is read out (WCAG 4.1.3). */}
       <div role="status" className="sessions-live">
         {message && <p className="sessions-message">{message}</p>}
-        {!online && load.status === 'ready' && updatedAt && <p className="sessions-message">{t.offlineText(dates.time(updatedAt))}</p>}
+        {!online && load.status === 'ready' && updatedAt && <p className="sessions-message">{t.offlineText(dates.timeBeforePeriod(updatedAt))}</p>}
       </div>
       {changed && (
         <section className="notice notice--error" aria-labelledby={changedId}>

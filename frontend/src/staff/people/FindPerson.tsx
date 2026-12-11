@@ -317,7 +317,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
         {open ? (
           <section className="state">
             {heading(t.activeTitle)}
-            <p className="state__detail">{t.activeText(person.name ?? '', dates.time(open.started_at))}</p>
+            <p className="state__detail">{t.activeText(person.name ?? '', dates.timeBeforePeriod(open.started_at))}</p>
             <StaffLink href={staffSessionPath(open.id)} navigate={navigate} className="button button--secondary find-link">
               {t.openActive}
             </StaffLink>

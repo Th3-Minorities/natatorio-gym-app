@@ -602,7 +602,7 @@ export const es = {
     loadingHint: 'Las acciones de sesión y de foto estarán disponibles cuando carguen los datos.',
     errorTitle: 'No se pudo cargar la información',
     errorText: 'No pudimos cargar los datos de la persona y su sesión. Inténtalo de nuevo.',
-    offlineText: (time: string) => `Sin conexión. Datos actualizados a las ${time.replace(/\.$/, '')}.`,
+    offlineText: (time: string) => `Sin conexión. Datos actualizados a las ${time}.`,
     // Not drawn: said after a correction.
     done: {
       checked_out: 'Se marcó la salida.',
@@ -685,7 +685,7 @@ export const es = {
     },
     activeTitle: 'Ya tiene una sesión activa',
     activeText: (name: string, time: string) =>
-      `${name} ya tiene Check in registrado hoy a las ${time.replace(/\.$/, '')}. No se registró otra entrada.`,
+      `${name} ya tiene Check in registrado hoy a las ${time}. No se registró otra entrada.`,
     openActive: 'Ver sesión',
   },
 
@@ -1109,7 +1109,7 @@ export const es = {
     loadingTitle: 'Cargando…',
     loadingText: 'Espera un momento mientras se consultan los datos.',
     emptyTitle: 'Sin respaldo todavía',
-    emptyText: (next: string) => `Próximo automático: ${next.replace(/\.$/, '')}.`,
+    emptyText: (next: string) => `Próximo automático: ${next}.`,
     runningTitle: 'Respaldando',
     runningText: 'Creando una copia de la base de datos y las fotos…',
     running: 'Respaldando…',
