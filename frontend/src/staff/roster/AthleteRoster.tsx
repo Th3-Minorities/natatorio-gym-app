@@ -11,6 +11,7 @@ import type { ShellProps } from '../team/StaffTeam'
 import { TermStatus } from '../team/TermStatus'
 import { AthleteDialog } from './AthleteDialog'
 import { DownloadDialog } from './DownloadDialog'
+import { RosterPaste } from './RosterPaste'
 import { ReinstateDialog, WithdrawDialog } from './StatusDialogs'
 import '../team/staffTeam.css'
 import './roster.css'
@@ -56,6 +57,9 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
   const [statusChange, setStatusChange] = useState<StatusChange | null>(null)
   const [downloading, setDownloading] = useState(false)
   const [saved, setSaved] = useState('')
+  // "Pegar roster" (#207) takes the page until the Administrator saves or goes back.
+  const [pasting, setPasting] = useState(false)
+  const pasted = useRef(false)
   // The row whose first action gets focus once the list reloads, since the button pressed is gone.
   const focusRow = useRef<number | null>(null)
   const tableRef = useRef<HTMLDivElement>(null)
@@ -68,6 +72,12 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
     focusRow.current = null
     ;(target ?? tableRef.current)?.focus()
   }, [load])
+
+  useEffect(() => {
+    // Back from "Pegar roster": the roster's h1 takes focus, as after a menu click.
+    if (pasting) pasted.current = true
+    else if (pasted.current) document.querySelector<HTMLElement>('#dashboard-content h1')?.focus()
+  }, [pasting])
 
   const report = useEffectEvent((error: unknown) => session.reportError(error))
   const status = filters.active && filters.withdrawn ? 'all' : filters.active ? 'active' : 'withdrawn'
@@ -133,6 +143,21 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
     setAttempt((n) => n + 1)
   }
 
+  if (pasting) {
+    return (
+      <RosterPaste
+        shell={shell}
+        onBack={() => setPasting(false)}
+        onSaved={(added, updated) => {
+          setPasting(false)
+          setSaved(t.pasteSaved(added, updated))
+          setAttempt((n) => n + 1)
+        }}
+        onError={(error) => session.reportError(error)}
+      />
+    )
+  }
+
   const addButton = (
     <Button aria-disabled={!online || undefined} onClick={() => open(null)}>
       {t.add}
@@ -190,6 +215,17 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
             }}
           >
             {t.download}
+          </Button>
+          <Button
+            variant="secondary"
+            aria-disabled={!online || undefined}
+            onClick={() => {
+              if (!online) return
+              setSaved('')
+              setPasting(true)
+            }}
+          >
+            {t.paste}
           </Button>
           {addButton}
         </div>

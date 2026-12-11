@@ -841,6 +841,32 @@ export const en: Messages = {
     pdfName: 'PDF',
     preparing: 'Preparing the file…',
     downloaded: 'The roster was downloaded.',
+    // Pegar roster, Figma 4850:5442, 4850:6265 and 4850:7088 (#207). The hint under "Paste the rows" joins the column names.
+    paste: 'Paste roster',
+    pasteRows: 'Paste the rows',
+    pasteNew: 'New',
+    pasteDifferent: 'Different data',
+    pasteRepeated: 'Repeated',
+    pasteErrors: 'With errors',
+    pasteUpdate: 'Update',
+    pasteList: (value: string) => `List: ${value}`,
+    pasteApp: (value: string) => `In the app: ${value}`,
+    pasteLines: (lines: number[]) =>
+      lines.length === 1 ? `Row ${lines[0]}` : `Rows ${lines.slice(0, -1).join(', ')} and ${lines[lines.length - 1]}`,
+    pasteEmailDomain: 'The email must end in @upr.edu.',
+    pasteWillSave: (added: number, updated: number) => {
+      const add = added === 1 ? '1 athlete will be added' : `${added} athletes will be added`
+      const update = updated === 1 ? '1 will be updated' : `${updated} will be updated`
+      if (added > 0 && updated > 0) return `${add} and ${update}.`
+      if (added > 0) return `${add}.`
+      return updated > 0 ? `${updated === 1 ? '1 athlete will be updated' : `${updated} athletes will be updated`}.` : ''
+    },
+    pasteSaved: (added: number, updated: number) => {
+      const add = added === 1 ? 'Added 1 athlete' : `Added ${added} athletes`
+      if (added > 0 && updated > 0) return `${add} and updated ${updated}.`
+      if (added > 0) return `${add}.`
+      return updated === 1 ? 'Updated 1 athlete.' : `Updated ${updated} athletes.`
+    },
   },
 
   userAccounts: {
