@@ -94,7 +94,7 @@ describe('the roster screen', () => {
     expect(screen.getAllByRole('term').map((label) => label.textContent)).toEqual([t.filterActive, t.filterWithdrawn, t.sports])
     // The roster is the same across terms, so it has no term chip.
     expect(screen.queryByText('Agosto - diciembre 2026')).not.toBeInTheDocument()
-    expect(screen.getByText(t.noteTitle)).toBeInTheDocument()
+    expect(screen.queryByText(t.noteTitle)).not.toBeInTheDocument()
   })
 
   it('filters by Activos or Retirados, one at a time', async () => {

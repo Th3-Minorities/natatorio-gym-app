@@ -284,10 +284,6 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
           {athletes.length === 0 ? empty() : table(athletes)}
         </div>
 
-        <section className="team-note">
-          <h2 className="team-note__title">{t.noteTitle}</h2>
-          <p className="team-note__text">{t.noteText}</p>
-        </section>
       </>
     )
   }
