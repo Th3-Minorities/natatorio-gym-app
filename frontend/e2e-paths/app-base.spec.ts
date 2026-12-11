@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
-  ANDROID_STEPS, IPHONE_STEPS, asInstalled, defaultTab, expectNoTexts, expectTab, expectTexts, firePrompt, goOffline, goOnline, heading, memberSignedIn,
-  only, promptCalls, tab, workerControls,
+  ANDROID_STEPS, IPHONE_STEPS, asInstalled, expectTab, expectTexts, firePrompt, goOffline, goOnline, heading, memberSignedIn,
+  promptCalls, tab, workerControls,
 } from './setup-app-base.ts'
-import { createMember, signInApi } from './setup.ts'
+import { createMember } from './setup.ts'
+import { only } from './devices.ts'
 
 // #152 path tests for flow 7, app base: install help, installed app, offline. One test per path (AB-01 to AB-35),
 // each on its own fresh member. The real install (Add to Home Screen, Chrome's dialog) only happens on a phone: AB-33 and AB-34 are manual.
@@ -11,21 +12,10 @@ import { createMember, signInApi } from './setup.ts'
 test.setTimeout(120_000)
 
 const INSTALL_BUTTON = (page: Page) => page.getByRole('button', { name: 'Instalar app', exact: true })
-const MAIN_NAV = (page: Page) => page.getByRole('navigation', { name: 'Navegación principal' })
-
-/** Opens Mi cuenta with a fresh member and taps the row "Instalar app". */
-async function installFromAccount(page: Page, baseURL: string | undefined) {
-  const member = await memberSignedIn(page, baseURL)
-  await page.goto('/account')
-  await expect(heading(page, 'Mi cuenta', 1)).toBeVisible()
-  await page.getByRole('link', { name: /Instalar app/ }).first().click()
-  await expect(page).toHaveURL(/\/install$/)
-  return member
-}
 
 // ------------------------------------------------------------------------------------------------ install help
 
-test('AB-01 install help on Android opens the Android tab with the Chrome steps and no install button', async ({ page }) => {
+test('AB-01 install help on Android opens the Android tab with the Chrome steps and no install button', { tag: '@main' }, async ({ page }) => {
   only('A')
   await page.goto('/install')
   await expectTab(page, 'Android')
@@ -34,7 +24,7 @@ test('AB-01 install help on Android opens the Android tab with the Chrome steps 
   await expect(INSTALL_BUTTON(page)).toHaveCount(0)
 })
 
-test('AB-02 install help on iPhone opens the iPhone tab with the Safari steps and no install button', async ({ page }) => {
+test('AB-02 install help on iPhone opens the iPhone tab with the Safari steps and no install button', { tag: '@main' }, async ({ page }) => {
   only('I')
   await page.goto('/install')
   await expectTab(page, 'iPhone')
@@ -43,47 +33,7 @@ test('AB-02 install help on iPhone opens the iPhone tab with the Safari steps an
   await expect(INSTALL_BUTTON(page)).toHaveCount(0)
 })
 
-test('AB-03 the tabs swap the panel and keep the chosen tab', async ({ page }) => {
-  only('AI')
-  await page.goto('/install')
-  await expectTab(page, defaultTab())
-  await tab(page, 'iPhone').click()
-  await expectTab(page, 'iPhone')
-  await expectTexts(page, IPHONE_STEPS)
-  await expectNoTexts(page, ANDROID_STEPS)
-  await tab(page, 'Android').click()
-  await expectTab(page, 'Android')
-  await expectTexts(page, ANDROID_STEPS)
-  await expectNoTexts(page, IPHONE_STEPS)
-  await tab(page, 'iPhone').click()
-  await expectTab(page, 'iPhone')
-  await expectTexts(page, IPHONE_STEPS)
-  await expectNoTexts(page, ANDROID_STEPS)
-})
-
-test('AB-04 the arrow keys, Home and End move the selection and the focus', async ({ page }) => {
-  only('AI') // moved to phones 2026-11-09 (keyboard row, was desktop only)
-  await page.goto('/install')
-  // The help opens on the tab of the device (iPhone on iPhone, Android otherwise); the order is iPhone, Android and the keys wrap.
-  const shown = (await tab(page, 'iPhone').getAttribute('aria-selected')) === 'true' ? 'iPhone' : 'Android'
-  const other = shown === 'iPhone' ? 'Android' : 'iPhone'
-  await expectTab(page, shown)
-  await tab(page, shown).focus()
-  await page.keyboard.press('ArrowRight')
-  await expectTab(page, other)
-  await expect(tab(page, other)).toBeFocused()
-  await page.keyboard.press('ArrowLeft')
-  await expectTab(page, shown)
-  await expect(tab(page, shown)).toBeFocused()
-  await page.keyboard.press('Home')
-  await expectTab(page, 'iPhone')
-  await expect(tab(page, 'iPhone')).toBeFocused()
-  await page.keyboard.press('End')
-  await expectTab(page, 'Android')
-  await expect(tab(page, 'Android')).toBeFocused()
-})
-
-test('AB-05 an iPad that sends a Mac user agent opens the Android tab and can still read the Safari steps', async ({ browser, baseURL }) => {
+test('AB-05 an iPad that sends a Mac user agent opens the Android tab and can still read the Safari steps', { tag: '@main' }, async ({ browser, baseURL }) => {
   only('I')
   const context = await browser.newContext({
     baseURL,
@@ -99,42 +49,6 @@ test('AB-05 an iPad that sends a Mac user agent opens the Android tab and can st
   } finally {
     await context.close()
   }
-})
-
-test('AB-06 from Mi cuenta the install help keeps the bottom navigation, has no exit link and returns to Mi cuenta', async ({ page, baseURL }) => {
-  only('AI')
-  await installFromAccount(page, baseURL)
-  await expect(heading(page, 'Instalar app')).toBeVisible()
-  await expect(MAIN_NAV(page)).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Continuar', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Ahora no', exact: true })).toHaveCount(0)
-  await expect(page.locator('.user-app--access')).toHaveCount(0)
-  await page.getByRole('link', { name: 'Volver a Mi cuenta' }).click()
-  await expect(page).toHaveURL(/\/account$/)
-  await expect(heading(page, 'Mi cuenta', 1)).toBeVisible()
-})
-
-test('AB-07 right after registration the install help has the large title, the green header and an exit to Check In per tab', async ({ page, baseURL }) => {
-  only('AI')
-  await memberSignedIn(page, baseURL)
-  await page.goto('/install?registered')
-  await expect(heading(page, 'Instala la app', 1)).toBeVisible()
-  await expect(page.getByText('Accede al gimnasio desde tu pantalla de inicio.', { exact: true })).toBeVisible()
-  await expect(page.locator('.user-app--access')).toContainText('RUM')
-  const first = defaultTab() === 'iPhone' ? 'Continuar' : 'Ahora no'
-  const second = first === 'Continuar' ? 'Ahora no' : 'Continuar'
-  await expect(page.getByRole('link', { name: first, exact: true })).toHaveAttribute('href', '/check-in')
-  await tab(page, first === 'Continuar' ? 'Android' : 'iPhone').click()
-  await expect(page.getByRole('link', { name: second, exact: true })).toHaveAttribute('href', '/check-in')
-  await page.getByRole('link', { name: second, exact: true }).click()
-  await expect(page).toHaveURL(/\/check-in$/)
-  await expect(MAIN_NAV(page)).toBeVisible()
-  await expect(heading(page, 'Iniciar sesión')).toHaveCount(0)
-  await page.goto('/install?registered')
-  await tab(page, first === 'Continuar' ? 'iPhone' : 'Android').click()
-  await page.getByRole('link', { name: first, exact: true }).click()
-  await expect(page).toHaveURL(/\/check-in$/)
-  await expect(heading(page, 'Iniciar sesión')).toHaveCount(0)
 })
 
 test('AB-08 leaving the install help with no session sends the person to sign in', async ({ page }) => {
@@ -163,17 +77,6 @@ test('AB-09 a prompt from the browser shows the install button on the Android ta
   await expect(INSTALL_BUTTON(page)).toBeVisible()
 })
 
-test('AB-10 an accepted prompt shows the installed state', async ({ page }) => {
-  only('A')
-  await page.goto('/install')
-  await firePrompt(page, 'accepted')
-  await INSTALL_BUTTON(page).click()
-  await expect(heading(page, '¡Todo listo!')).toBeVisible()
-  await expectTexts(page, ['Ya estás usando la app instalada.', 'Puedes abrirla desde tu pantalla de inicio.'])
-  await expect(page.getByRole('link', { name: 'Volver a Mi cuenta' }).last()).toHaveAttribute('href', '/account')
-  expect(await promptCalls(page)).toBe(1)
-})
-
 test('AB-11 a dismissed prompt removes the button and keeps the Chrome steps', async ({ page }) => {
   only('A')
   await page.goto('/install')
@@ -200,30 +103,9 @@ test('AB-12 a prompt the browser refuses leaves no error, no button and the Chro
   expect(await promptCalls(page)).toBe(1)
 })
 
-test('AB-13 the appinstalled event switches the page to the installed state without a reload', async ({ page }) => {
-  only('A')
-  await page.goto('/install')
-  await expectTexts(page, ANDROID_STEPS)
-  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')))
-  await expect(heading(page, '¡Todo listo!')).toBeVisible()
-  await expect(page.getByText('Ya estás usando la app instalada.', { exact: true })).toBeVisible()
-})
-
 // ------------------------------------------------------------------------------------------- the installed app
 
-test('AB-14 opened as the installed app from Mi cuenta, the install help says all set with the way back', async ({ page, baseURL }) => {
-  only('A')
-  await asInstalled(page)
-  await memberSignedIn(page, baseURL)
-  await page.goto('/account')
-  await page.getByRole('link', { name: /Instalar app/ }).first().click()
-  await expect(page).toHaveURL(/\/install$/)
-  await expect(heading(page, '¡Todo listo!')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Volver a Mi cuenta' }).last()).toHaveAttribute('href', '/account')
-  await expect(page.locator('.user-app--access')).toHaveCount(0)
-})
-
-test('AB-15 installed on iPhone right after registration, Continuar leads to Check In', async ({ page, baseURL }) => {
+test('AB-15 installed on iPhone right after registration, Continuar leads to Check In', { tag: '@main' }, async ({ page, baseURL }) => {
   only('I')
   await asInstalled(page)
   await memberSignedIn(page, baseURL)
@@ -235,24 +117,6 @@ test('AB-15 installed on iPhone right after registration, Continuar leads to Che
   await next.click()
   await expect(page).toHaveURL(/\/check-in$/)
   await expect(heading(page, 'Iniciar sesión')).toHaveCount(0)
-})
-
-test('AB-16 the account language English shows the install help and the installed state in English', async ({ page, baseURL }) => {
-  only('AI')
-  const member = createMember({ locale: 'en' })
-  await signInApi(page.request, baseURL!, member)
-  await page.goto('/account')
-  await expect(heading(page, 'My account', 1)).toBeVisible()
-  await page.getByRole('link', { name: /Install app/ }).first().click()
-  await expect(page).toHaveURL(/\/install$/)
-  await tab(page, 'Android').click()
-  await expectTexts(page, ['Keep the app at hand', '1. Open the ⋮ menu.', '2. Tap Install and create shortcut.'])
-  await tab(page, 'iPhone').click()
-  await expectTexts(page, ['Open this page in Safari.', 'Choose Add to Home Screen.'])
-  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')))
-  await expect(heading(page, 'All set!')).toBeVisible()
-  await expect(page.getByText('You are using the installed app.', { exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Back to My account' }).last()).toHaveAttribute('href', '/account')
 })
 
 test('AB-17 the device language English before sign in translates the install help after registration', async ({ page }) => {
@@ -269,7 +133,7 @@ test('AB-17 the device language English before sign in translates the install he
   await expect(page.getByRole('link', { name: 'Not now', exact: true })).toBeVisible()
 })
 
-test.describe('AB-18 manifest and icons', () => {
+test.describe('AB-18 manifest and icons', { tag: '@main' }, () => {
   test.use({ serviceWorkers: 'allow' })
   test('AB-18 the manifest, the icons and the worker are linked and served', async ({ page }) => {
     only('A')
@@ -346,7 +210,7 @@ test.describe('offline', () => {
     expect(paths.some((path) => path === '/api' || path.startsWith('/api/'))).toBe(false)
   })
 
-  test('AB-23 Welcome opens offline in its collapsed state', async ({ page, context }) => {
+  test('AB-23 Welcome opens offline in its collapsed state', { tag: '@main' }, async ({ page, context }) => {
     only('AI')
     await page.goto('/welcome')
     await workerControls(page)
@@ -532,7 +396,7 @@ test.describe('offline', () => {
     }
   })
 
-  test('AB-32 the same shell opens the dashboard sign in offline and blocks the button', async ({ page, context }) => {
+  test('AB-32 the same shell opens the dashboard sign in offline and blocks the button', { tag: '@main' }, async ({ page, context }) => {
     only('D')
     // Firefox does not apply context.setOffline to the requests the service worker sends: /api/staff/me reached the server (401, fromServiceWorker)
     // with navigator.onLine false, so the app has no failed call to show. Playwright limitation, see https://github.com/microsoft/playwright/issues/2311

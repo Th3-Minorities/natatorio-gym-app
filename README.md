@@ -165,6 +165,8 @@ npm run test:e2e  # browser test through the proxy at http://localhost:8080
 
 The dev server sends `/api` to the proxy, so the stack must be up. The browser only sees one origin, which keeps login cookies working. Before the first `test:e2e`, run `npx playwright install chromium` once.
 
+The browser path tests (`npm run test:e2e:paths`) need a stack of their own. How to start it, how to run them, and where each path runs are in the [test plan](docs/testing/test-plan.md#how-to-run-it).
+
 To check the shared pieces and the dashboard shell against Figma, open <http://localhost:5173/component-preview.html> and <http://localhost:5173/dashboard-preview.html> on the dev server. How to use them is in the [frontend base](docs/design/frontend-base.md).
 
 GitHub runs `.github/workflows/frontend.yml` on every pull request: lint, build, page tests, and the browser test against the full stack.
@@ -267,7 +269,7 @@ If the server is lost, set up a new one from the last copy downloaded from the B
    bash install.sh restore backup-2026-12-05-140000.tar.enc gimnasiopesas.uprm.edu
    ```
 
-   It asks for the copy's password first, so a wrong password stops it before anything is installed. Then it installs the app as in step 2 and loads the copy: the data, the photos and the staff accounts. Everyone signs in with the password they had when the copy was made. Nobody needs a new Administrator.
+   It asks for the copy's password first, so a wrong password stops it before anything is installed. Type it at that prompt, never as `BACKUP_PASSWORD=... bash install.sh`: a password in the command stays in the shell history. Then it installs the app as in step 2 and loads the copy: the data, the photos and the staff accounts. Everyone signs in with the password they had when the copy was made. Nobody needs a new Administrator.
 4. Fill in the store values as in step 4.
 
 It works only on a server with no accounts yet. On a server in use, restore a copy from the Backups screen.

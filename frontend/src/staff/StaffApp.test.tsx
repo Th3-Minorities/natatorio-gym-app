@@ -1,9 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { en } from '../i18n/en'
 import { es } from '../i18n/es'
 import { StaffApp } from './StaffApp'
-import { isStaffPath, STAFF_STATISTICS_PATH } from './staffPath'
+import { isStaffPath, STAFF_PATH, STAFF_STATISTICS_PATH, STAFF_TEAM_PATH } from './staffPath'
 
 // The staff part of the PWA at /staff: N-11 until someone signs in, then the dashboard shell (#16).
 
@@ -93,20 +93,32 @@ describe('signing in and out', () => {
     fireEvent.change(screen.getByLabelText(es.signIn.password), { target: { value: 'password' } })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: es.signIn.submit })))
 
-    expect(await screen.findByText(`Lorena Ortiz · ${en.dashboard.roles.admin}`)).toBeInTheDocument()
+    expect(within((await screen.findByText('Lorena Ortiz')).closest('.person') as HTMLElement).getByText(en.dashboard.roles.admin)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: en.dashboard.signOut })).toBeInTheDocument()
   })
 
-  it('shows the shell with an empty main area when already signed in', async () => {
+  it('sends an address with no screen to Sesiones activas instead of an empty page', async () => {
+    window.history.pushState(null, '', '/staff/no-such-page')
     fakeApi({ '/api/staff/me': () => json(lorena) })
 
     render(<StaffApp />)
 
-    expect(await screen.findByText(`Lorena Ortiz · ${es.dashboard.roles.admin}`)).toBeInTheDocument()
+    expect(within((await screen.findByText('Lorena Ortiz')).closest('.person') as HTMLElement).getByText(es.dashboard.roles.admin)).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: es.dashboard.menu })).toBeInTheDocument()
-    // No screen exists yet for the main area (#26 builds S-01), but screen readers still get a page heading.
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(es.dashboard.brandName)
+    expect(await screen.findByRole('heading', { level: 1, name: es.activeSessions.title })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/staff')
     expect(screen.queryByRole('heading', { name: es.signIn.title })).not.toBeInTheDocument()
+  })
+
+  it('sends a Staff account that opens an Administrator address to Sesiones activas', async () => {
+    window.history.pushState(null, '', STAFF_TEAM_PATH)
+    fakeApi({ '/api/staff/me': () => json({ ...lorena, role: 'staff' }) })
+
+    render(<StaffApp />)
+
+    expect(await screen.findByRole('heading', { level: 1, name: es.activeSessions.title })).toBeInTheDocument()
+    expect(window.location.pathname).toBe(STAFF_PATH)
+    expect(screen.queryByRole('heading', { level: 1, name: es.staffTeam.title })).not.toBeInTheDocument()
   })
 
   it('goes back to N-11 after signing out', async () => {
@@ -130,9 +142,9 @@ describe('signing in and out', () => {
     const signOutButton = await screen.findByRole('button', { name: es.dashboard.signOut })
     await act(async () => fireEvent.click(signOutButton))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(es.dashboard.signOutFailedTitle)
-    expect(screen.getByRole('alert')).toHaveTextContent(es.dashboard.signOutFailedText)
-    expect(screen.getByRole('alert')).toHaveClass('notice--error')
+    const alert = (await screen.findByText(es.dashboard.signOutFailedTitle)).closest('[role="alert"]')
+    expect(alert).toHaveTextContent(es.dashboard.signOutFailedText)
+    expect(alert).toHaveClass('notice--error')
     expect(screen.getByRole('button', { name: es.dashboard.signOut })).toBeInTheDocument()
   })
 })
@@ -186,6 +198,9 @@ describe('when the sign-in ends by itself', () => {
     await act(() => vi.advanceTimersByTimeAsync(60_000))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(es.signIn.deactivatedTitle)
+    // Was path SA-81: the open dashboard is gone and only the sign in shows.
+    expect(screen.getByRole('heading', { level: 1, name: es.signIn.title })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: es.dashboard.signOut })).not.toBeInTheDocument()
   })
 })
 

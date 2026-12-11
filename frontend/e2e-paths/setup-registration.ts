@@ -18,7 +18,7 @@ export function tinker(php: string): string {
 // PHP class names in tinker code, built with a real backslash (no escaping to get wrong).
 const BS = String.fromCharCode(92)
 const cls = (...parts: string[]) => parts.join(BS)
-const [Term, Membership, Import, User, Setting] = ['AcademicTerm', 'ImportedMembership', 'Import', 'User', 'Setting'].map((name) => cls('App', 'Models', name))
+const [Term, Membership, Import, User] = ['AcademicTerm', 'ImportedMembership', 'Import', 'User', 'Setting'].map((name) => cls('App', 'Models', name))
 
 export const flushLimiter = () => { if (!process.env.TEST_PROJECT) throw new Error('TEST_PROJECT is not set'); flushCache() }
 
@@ -44,10 +44,6 @@ export function createOrder(prefix: string, options: OrderOptions = {}) {
 
 export function createUser(email: string) {
   tinker(`${User}::factory()->create(['email'=>'${email}']);`)
-}
-
-export function setStoreUrl(url: string | null) {
-  tinker(url ? `${Setting}::updateOrCreate(['name'=>'store_url'],['value'=>'${url}']);` : `${Setting}::where('name','store_url')->delete();`)
 }
 
 // Image fixtures that need a real encoder (Pillow): a small JPEG and an 8 MB, 6000x4000 JPEG with EXIF orientation and GPS.
@@ -82,27 +78,3 @@ export function fixtures() {
   return { smallJpeg: readFileSync(join(dir, 'small.jpg')), bigJpegPath: join(dir, 'big.jpg') }
 }
 
-/** Dimensions and whether the file still carries EXIF, read from the JPEG markers. */
-export function jpegInfo(data: Buffer) {
-  let offset = 2
-  let exif = false
-  while (offset + 4 < data.length) {
-    if (data[offset] !== 0xff) break
-    const marker = data[offset + 1]
-    const length = data.readUInt16BE(offset + 2)
-    if (marker === 0xe1 && data.toString('latin1', offset + 4, offset + 8) === 'Exif') exif = true
-    if (marker >= 0xc0 && marker <= 0xc3) return { height: data.readUInt16BE(offset + 5), width: data.readUInt16BE(offset + 7), exif, jpeg: data[0] === 0xff && data[1] === 0xd8 }
-    offset += 2 + length
-  }
-  return { height: 0, width: 0, exif, jpeg: data[0] === 0xff && data[1] === 0xd8 }
-}
-
-export const clearSessions = () => { tinker(`${cls('Illuminate', 'Support', 'Facades', 'DB')}::table('sign_in_sessions')->delete();`) }
-
-/** The end date of "Término actual" as stored, so a test can restore it. */
-export const termEnd = () => tinker(`echo ${Term}::where('name','Término actual')->first()->getRawOriginal('ends_on');`).trim()
-
-export function setTermEnd(value: 'today' | 'yesterday' | string) {
-  const date = value === 'today' ? 'now()->toDateString()' : value === 'yesterday' ? 'now()->subDay()->toDateString()' : `'${value}'`
-  tinker(`${Term}::where('name','Término actual')->update(['ends_on'=>${date}]);`)
-}

@@ -92,4 +92,17 @@ class ConcurrentInsertsTest extends TestCase
 
         $this->assertSecondInsertLoses('facility_sessions', $session, $session, '23P01');
     }
+
+    // Was path TR-N13.
+    public function test_the_same_student_number_at_the_same_time(): void
+    {
+        $record = ['name' => 'Ana Rivera', 'sport' => 'Voleibol', 'student_number' => '802111111', 'institutional_email' => 'ana.rivera@upr.edu'];
+
+        $this->assertSecondInsertLoses(
+            'roster_records',
+            $record,
+            [...$record, 'name' => 'Ana Rivera copia', 'institutional_email' => 'ana.copia@upr.edu'],
+            '23505',
+        );
+    }
 }

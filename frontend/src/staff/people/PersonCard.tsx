@@ -23,12 +23,14 @@ export type Person = {
   email?: string | null
 }
 
-export function PersonCard({ person, photo, newPhoto, extra, onPhotoSettled, showLoadingCaption }: {
+export function PersonCard({ person, photo, newPhoto, extra, photoAction, onPhotoSettled, showLoadingCaption }: {
   person: Person
   photo: string | null
   /** S-02 with a new photo to approve (Figma 4816:17795): the saved and the new photo side by side. */
   newPhoto?: string
   extra?: ReactNode
+  /** S-02's "Marcar foto pendiente", right under the photo (Figma 4846:4664). */
+  photoAction?: ReactNode
   onPhotoSettled?: (loaded: boolean) => void
   showLoadingCaption?: boolean
 }) {
@@ -52,7 +54,10 @@ export function PersonCard({ person, photo, newPhoto, extra, onPhotoSettled, sho
           </figure>
         </div>
       ) : (
-        <PersonPhoto key={photo} src={photo} name={person.name} size="large" onSettled={onPhotoSettled} showLoadingCaption={showLoadingCaption} />
+        <div className="person-card__photo-column">
+          <PersonPhoto key={photo} src={photo} name={person.name} size="large" onSettled={onPhotoSettled} showLoadingCaption={showLoadingCaption} />
+          {photoAction}
+        </div>
       )}
       <div className="person-card__body">
         <h2 className="person-card__name">{person.name}</h2>

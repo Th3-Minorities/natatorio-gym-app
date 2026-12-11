@@ -80,7 +80,8 @@ describe('Gym ID and ended visits', () => {
     unmount()
     render(<CheckIn profile={profile} reloadProfile={reloadProfile} ended={ended} />)
     await flush()
-    expect(screen.getByText('Tu entrada está registrada')).toBeInTheDocument()
+    expect(screen.getByText('Sesión activa', { selector: '.check-in-id__state span' })).toBeInTheDocument()
+    expect(screen.queryByText('¡Tu entrada quedó registrada!')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
@@ -88,16 +89,18 @@ describe('Gym ID and ended visits', () => {
     await registerVisit()
     status = { ...status, session: { ...session, id: 2 } }
     await act(async () => { await vi.advanceTimersByTimeAsync(25000) })
-    expect(screen.getByText('Tu entrada está registrada')).toBeInTheDocument()
+    expect(screen.getByText('Sesión activa', { selector: '.check-in-id__state span' })).toBeInTheDocument()
+    expect(screen.queryByText('¡Tu entrada quedó registrada!')).not.toBeInTheDocument()
     status = { ...status, session }
     await act(async () => { await vi.advanceTimersByTimeAsync(25000) })
-    expect(screen.getByText('Tu entrada está registrada')).toBeInTheDocument()
+    expect(screen.getByText('Sesión activa', { selector: '.check-in-id__state span' })).toBeInTheDocument()
+    expect(screen.queryByText('¡Tu entrada quedó registrada!')).not.toBeInTheDocument()
   })
 
   it('uses the server clock despite a wrong device clock, ticks once a second and freezes offline', async () => {
     render(<CheckIn profile={profile} reloadProfile={reloadProfile} ended={ended} />)
     await flush()
-    expect(screen.getByText('Tu entrada está registrada')).toBeInTheDocument()
+    expect(screen.getByText('Sesión activa', { selector: '.check-in-id__state span' })).toBeInTheDocument()
     expect(screen.getByText('00:25:24')).toBeInTheDocument()
     expect(document.querySelector('img[src="/api/user/photo"]')).toHaveAttribute('alt', '')
     await act(async () => { await vi.advanceTimersByTimeAsync(999) })
@@ -369,6 +372,19 @@ describe('Gimnasio occupancy', () => {
     resolve(json(occupancy))
     await flush()
     expect(screen.getByText('18')).toBeInTheDocument()
+  })
+  // Was paths GI-32, GI-33, GI-34, GI-35 and GI-36: the edges of each level with the real maximum of 40.
+  it.each([
+    [13, 'Baja', 13 / 40 * 100], [14, 'Moderada', 14 / 40 * 100], [26, 'Moderada', 26 / 40 * 100],
+    [27, 'Alta', 27 / 40 * 100], [40, 'Alta', 100], [41, 'Alta', 100],
+  ])('shows %i of 40 as %s with the bar at the right width', async (count, level, percent) => {
+    occupancy = { count, max: 40, updated_at: '2026-11-07T17:07:24Z' }
+    render(<Gym ended={ended} />)
+    await flush()
+    expect(document.querySelector('.gym-occupancy__count strong')).toHaveTextContent(String(count))
+    expect(document.querySelector('.gym-occupancy__badge')).toHaveTextContent(level)
+    const bar = document.querySelector('.gym-occupancy__bar > div') as HTMLElement
+    expect(parseFloat(bar.style.width)).toBeCloseTo(percent)
   })
   it('does not show a number or request occupancy when opened offline', async () => {
     connection(false)

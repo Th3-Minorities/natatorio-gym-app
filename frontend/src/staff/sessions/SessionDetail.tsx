@@ -1,3 +1,4 @@
+import { Flag } from 'lucide-react'
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
 import { Button, LoadingState } from '../../components'
@@ -59,6 +60,8 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
   // The button that was pressed is gone once the data reloads: focus goes to what replaced it (WCAG 2.4.3).
   const sessionTitle = useRef<HTMLHeadingElement>(null)
   const pendingTitle = useRef<HTMLHeadingElement>(null)
+  // After an approval the pending heading is gone: focus goes to "Marcar foto pendiente" under the photo.
+  const flagButton = useRef<HTMLButtonElement>(null)
   const focusAfter = useRef<'session' | 'pending' | 'approved' | null>(null)
 
   useEffect(() => {
@@ -66,7 +69,7 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
     const { session: visit, person } = load.detail
     const ready = { pending: person.photo_pending, approved: !person.photo_pending, session: visit.status !== 'active' }
     if (ready[focusAfter.current]) {
-      ;(focusAfter.current === 'session' ? sessionTitle : pendingTitle).current?.focus()
+      ;(focusAfter.current === 'session' ? sessionTitle.current : (pendingTitle.current ?? flagButton.current))?.focus()
       focusAfter.current = null
     }
   }, [load])
@@ -130,13 +133,13 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
   }
 
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description}>
+    <DashboardShell {...shellProps} title={t.title}>
       {notice}
       {dialog()}
       {/* One live region that stays on the page, so a new message is read out (WCAG 4.1.3). */}
       <div role="status" className="sessions-live">
         {message && <p className="sessions-message">{message}</p>}
-        {!online && load.status === 'ready' && updatedAt && <p className="sessions-message">{t.offlineText(dates.time(updatedAt))}</p>}
+        {!online && load.status === 'ready' && updatedAt && <p className="sessions-message">{t.offlineText(dates.timeBeforePeriod(updatedAt))}</p>}
       </div>
       {changed && (
         <section className="notice notice--error" aria-labelledby={changedId}>
@@ -207,6 +210,14 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
           person={person}
           photo={person.has_photo ? `/api/staff/sessions/${visit.id}/photo` : null}
           newPhoto={newPhotoId ? `/api/staff/people/${person.user_id}/new-photo?id=${newPhotoId}` : undefined}
+          photoAction={
+            !person.photo_pending && person.authorization.current && (
+              <button ref={flagButton} type="button" className="photo-flag" aria-disabled={!online || undefined} onClick={() => online && open('pending')}>
+                <Flag size={14} aria-hidden="true" />
+                {t.markPending}
+              </button>
+            )
+          }
           extra={
             emergency && (
               <>
@@ -247,7 +258,6 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
           </dl>
           {active && (
             <>
-              <p className="session-card__rule">{texts.activeSessions.closeRule}</p>
               <div className="session-card__actions">
                 {(['check-out', 'end-early', 'void'] as const).map((action, index) => (
                   <Button
@@ -283,21 +293,7 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
             </h2>
             <p className="photo-question__text">{t.pendingText}</p>
           </section>
-        ) : (
-          person.authorization.current && (
-            <section className="photo-question" aria-labelledby={pendingId}>
-              <div>
-                <h2 className="photo-question__title" id={pendingId} ref={pendingTitle} tabIndex={-1}>
-                  {t.photoQuestion}
-                </h2>
-                <p className="photo-question__text">{t.photoQuestionText}</p>
-              </div>
-              <Button className="button--danger" aria-disabled={!online || undefined} onClick={() => online && open('pending')}>
-                {t.markPending}
-              </Button>
-            </section>
-          )
-        )}
+        ) : null}
       </>
     )
   }

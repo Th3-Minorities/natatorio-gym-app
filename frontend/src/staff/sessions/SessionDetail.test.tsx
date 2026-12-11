@@ -50,7 +50,11 @@ describe('S-02 detail', () => {
     for (const action of [t.checkOut, t.endEarly, t.void]) {
       expect(within(session).getByRole('button', { name: action })).toBeInTheDocument()
     }
-    expect(screen.getByRole('button', { name: t.markPending })).toBeInTheDocument()
+    // Under the photo, in the identity card (Figma 4846:4664), not in a card of its own.
+    const flag = screen.getByRole('button', { name: t.markPending })
+    expect(within(screen.getByRole('region', { name })).getByRole('button', { name: t.markPending })).toBe(flag)
+    expect(flag.closest('.person-card__photo-column')).toContainElement(screen.getByRole('img', { name: t.photo }))
+    expect(within(session).queryByRole('button', { name: t.markPending })).not.toBeInTheDocument()
   })
 
   it.each([
@@ -151,7 +155,7 @@ describe('S-02 detail', () => {
       expect(within(dialog).getByRole('button', { name: t.approveConfirm })).not.toHaveClass('button--danger')
       fireEvent.click(within(dialog).getByRole('button', { name: t.approveConfirm }))
 
-      await waitFor(() => expect(screen.getByRole('heading', { name: t.photoQuestion })).toHaveFocus())
+      await waitFor(() => expect(screen.getByRole('button', { name: t.markPending })).toHaveFocus())
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: t.newPhotoTitle })).not.toBeInTheDocument()
       expect(callsTo(fetchMock, APPROVE)).toEqual([['POST', { new_photo_id: 'abc' }]])

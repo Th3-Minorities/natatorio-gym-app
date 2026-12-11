@@ -183,6 +183,14 @@ describe('the history of entries', () => {
     expect(screen.queryByText('Damián Ruiz Solís')).not.toBeInTheDocument()
   })
 
+  it('says there is no active term, and still lets the paper log be entered', async () => {
+    await openScreen({ '/api/staff/me': () => json({ ...lorena, active_term: null }) })
+
+    const banner = await screen.findByRole('region', { name: es.staffTeam.noTermTitle })
+    expect(within(banner).getByText(t.noTermText)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t.newEntry })).not.toHaveAttribute('aria-disabled')
+  })
+
   it('says there are no entries yet', async () => {
     await openScreen({ [LIST]: list([]) })
 

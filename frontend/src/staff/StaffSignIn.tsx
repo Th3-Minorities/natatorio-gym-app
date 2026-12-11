@@ -155,7 +155,6 @@ export function StaffSignIn({ onSignIn, startWith = null, navigate }: StaffSignI
           <h1 className="sign-in__title" id={titleId}>
             {t.title}
           </h1>
-          <p className="sign-in__description">{t.description}</p>
 
           {problem?.kind === 'timeout' && <Notice title={t.timeoutTitle}>{t.timeoutText}</Notice>}
           {problem?.kind === 'wrong' && <Notice tone="error" title={t.wrongTitle}>{t.wrongText}</Notice>}

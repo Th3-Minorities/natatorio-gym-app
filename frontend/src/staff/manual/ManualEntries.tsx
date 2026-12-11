@@ -143,7 +143,7 @@ export function ManualEntries({ shell }: { shell: ShellProps }) {
           reload()
         }} />
       )}
-      <TermStatus text={t.activeTerm} />
+      <TermStatus text={t.activeTerm} noTermText={t.noTermText} />
       {!online && load.status === 'ready' && <OfflineState online={online} detail={t.offlineLoadedText} />}
       {/* Always on the page, so the result is announced (WCAG 4.1.3). */}
       <div role="status">{done && <SavedCard text={done} />}</div>

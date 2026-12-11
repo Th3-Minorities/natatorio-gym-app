@@ -39,7 +39,7 @@ export const es = {
       verifyingTitle: 'Verificando tu enlace', verifyingIntro: 'Espera mientras confirmamos tu registro de atleta.',
       verifyingNotice: 'Verificación en curso', verifyingDetail: 'Todavía no se ha creado una cuenta ni vinculado tu registro.',
       verifying: 'Verificando…',
-      invalidTitle: 'Este enlace ya no es válido', expiredTitle: 'Tu enlace venció', expiredIntro: 'Pide un enlace nuevo para continuar.',
+      invalidTitle: 'Este enlace ya no es válido', expiredTitle: 'Tu enlace venció',
       expiredNotice: 'Este enlace ya no es válido', expiredDetail: 'Solicita otro enlace con tu número de estudiante.',
       newLink: 'Pedir otro enlace',
       usedTitle: 'Este enlace ya se usó', usedIntro: 'Si completaste tu registro, inicia sesión con tu cuenta.',
@@ -98,7 +98,7 @@ export const es = {
   },
   user: {
     brand: 'RUM', brandName: 'GIMNASIO DE PESAS', back: 'Volver',
-    signInTitle: 'Iniciar sesión', signIn: 'Iniciar sesión', description: 'Ingresa a tu cuenta para continuar.',
+    signInTitle: 'Iniciar sesión', signIn: 'Iniciar sesión',
     email: 'Correo electrónico', emailPlaceholder: 'nombre@ejemplo.com',
     password: 'Contraseña', passwordPlaceholder: 'Ingresa tu contraseña',
     showPassword: 'Mostrar contraseña', hidePassword: 'Ocultar contraseña',
@@ -110,7 +110,6 @@ export const es = {
     replacedTitle: 'Iniciaste sesión en otro dispositivo', replacedText: 'Vuelve a iniciar sesión para usar tu cuenta aquí.',
     offline: 'Sin conexión · Datos no actualizados', offlineForm: 'Conéctate para continuar. Se conservan los datos ingresados.',
     recover: 'Recuperar contraseña',
-    recoverDescription: 'Escribe el correo electrónico de tu cuenta para solicitar un enlace de recuperación.',
     send: 'Enviar enlace', sending: 'Enviando enlace…',
     recoverHint: 'Si existe una cuenta con ese correo, recibirás instrucciones para restablecer tu contraseña.',
     returnToSignIn: 'Volver a iniciar sesión', sendErrorTitle: 'No pudimos enviar la solicitud',
@@ -131,21 +130,21 @@ export const es = {
     currentAccess: (term: string) => `Acceso vigente · ${term}`, savedAccess: (term: string) => `Acceso guardado · ${term}`,
     accountTypes: { paid: 'Miembro', athlete: 'Atleta', manual: 'Acceso manual' },
     emergency: 'Contacto de emergencia', emergencyDetail: 'Revisa y actualiza tus datos',
-    contactIntro: 'Puedes consultar y editar tu contacto en cualquier momento.', loadingContact: 'Cargando tu contacto…',
+    loadingContact: 'Cargando tu contacto…',
     contactNameInvalid: 'Escribe un nombre válido.', contactPhoneInvalid: 'Escribe un teléfono válido.',
     contactStaff: 'El personal del gimnasio verá el contacto actualizado.', contactSaved: 'Contacto guardado', contactSavedDetail: 'El personal del gimnasio ya puede ver el contacto actualizado.', saveChanges: 'Guardar cambios',
     offlineContact: 'Conéctate para guardar. Los datos ingresados se conservan en esta pantalla.',
-    installApp: 'Instalar app', installAppDetail: 'Cómo instalar en tu teléfono',
-    privacyRow: 'Privacidad', privacyRowDetail: 'Consulta el aviso de privacidad', scrollForMore: 'Desliza para ver más',
+    installApp: 'Instalar app',
+    privacyRow: 'Privacidad', scrollForMore: 'Desliza para ver más',
     privacyAccountLanguage: 'Se muestra en el idioma de tu cuenta.', privacyOfflineCaption: 'Este aviso también está disponible sin conexión.',
     offlineBanner: 'Sin conexión', noSavedData: 'Sin datos guardados', noSavedDataDetail: 'Conéctate para cargar tu cuenta.',
     visits: 'Mis visitas', visitsDetail: 'Consulta tu historial',
-    visitsIntro: 'Tus visitas, de la más reciente a la más antigua.', loadingVisits: 'Cargando tus visitas…',
+    loadingVisits: 'Cargando tus visitas…',
     duration: (hours: number, minutes: number) => hours ? `${hours} h ${minutes} min` : `${minutes} min`,
-    noVisits: 'Todavía no tienes visitas', noVisitsText: 'Tus Check Ins aparecerán aquí cuando visites el gimnasio.', goToCheckIn: 'Ir a Check-in',
+    noVisits: 'Todavía no tienes visitas', goToCheckIn: 'Ir a Check-in',
     visitsError: 'No pudimos cargar tus visitas', visitsErrorText: 'Intenta de nuevo para consultar tu historial.',
     noLoadedHistory: 'No hay un historial cargado', noLoadedHistoryText: 'Conéctate para consultar tus visitas.',
-    settings: 'Ajustes', settingsDetail: 'Idioma, privacidad y acceso', iAmAthlete: 'Soy atleta',
+    settings: 'Ajustes', iAmAthlete: 'Soy atleta',
     returnToAccount: 'Volver a Mi cuenta',
     language: 'Idioma', spanish: 'Español', english: 'English',
     languageDetail: 'El idioma se guarda en tu cuenta y se aplica en todos tus dispositivos.',
@@ -167,7 +166,7 @@ export const es = {
     gym: 'Gimnasio', checkIn: 'Check-in', navigation: 'Navegación principal',
   },
   install: {
-    title: 'Instala la app', description: 'Accede al gimnasio desde tu pantalla de inicio.', appName: 'Gym RUM',
+    title: 'Instala la app', appName: 'Gym RUM',
     platform: 'Plataforma', iphone: 'iPhone', android: 'Android',
     safari: 'Abre esta página en Safari.', share: 'Toca Compartir.', shareDetail: 'Puede estar dentro del menú de página.',
     addHome: 'Selecciona Agregar a Inicio.', confirmAdd: 'Confirma con Agregar.', openAsApp: 'Si aparece “Abrir como app”, déjalo activado.',
@@ -204,7 +203,6 @@ export const es = {
       pending: 'Guardamos tu foto nueva. El personal la revisará en el mostrador.',
     },
     nothingTitle: 'No necesitas una foto nueva',
-    nothingText: 'Tu foto está al día.',
     toCheckIn: 'Ir a Check-in',
     failed: 'No pudimos guardar tu foto. Inténtalo de nuevo.',
     offline: 'Necesitas conexión para guardar tu foto.',
@@ -237,7 +235,6 @@ export const es = {
   },
   schedule: {
     title: 'Horarios',
-    description: 'El horario regular, los horarios especiales, los cierres y los periodos solo para atletas.',
     loadingTitle: 'Cargando horarios',
     loadingText: 'Un momento.',
     emptyTitle: 'No hay horarios publicados',
@@ -283,14 +280,11 @@ export const es = {
     loading: 'Revisando tu acceso',
     // U-07, Figma 4631:4458 and 4672:10003.
     unavailableTitle: 'Check In no disponible',
-    expiredPanel: 'Renueva tu autorización para volver a registrar entradas.',
-    nonePanel: 'Necesitas una autorización activa para registrar tu entrada.',
     expiredTitle: 'Tu autorización venció',
     expiredText: 'Renueva tu acceso para registrar tu entrada.',
     noneTitle: 'No tienes autorización activa',
     offlineTitle: 'No pudimos verificar tu acceso',
     activeTitle: 'Tu acceso está vigente',
-    activeText: 'Ya puedes registrar tu entrada.',
     goCheckIn: 'Ir a Check-in',
     numberPlaceholder: 'Escribe tu número de autorización',
     numberHelp: 'Puede incluir letras. Usa el número de tu recibo.',
@@ -308,7 +302,7 @@ export const es = {
     saving: 'Guardando',
     // U-06, Figma 4658:4972 and 4672:5581.
     athleteStepTitle: 'Soy atleta',
-    athleteStepText: 'Ingresa tu número de estudiante. El enlace llegará al correo institucional de tu registro.',
+    athleteStepText: 'El enlace llegará al correo institucional de tu registro.',
     studentPlaceholder: 'Escribe los 9 dígitos',
     studentHelp: 'Exactamente 9 dígitos.',
     send: 'Enviar enlace',
@@ -336,13 +330,13 @@ export const es = {
     },
   },
   checkIn: {
-    activeLead: 'Tu entrada está registrada', restoreCard: 'Restablece la conexión para validar tu tarjeta.',
+    restoreCard: 'Restablece la conexión para validar tu tarjeta.',
     invalidNow: 'No válida ahora', staleDuration: 'Duración · Sin actualizar', connectCard: 'Conéctate para mostrar una tarjeta vigente.',
     lastUpdate: (time: string) => `Última actualización: ${time}`,
     visitEnded: 'Tu visita ha terminado', sessionEnded: 'Sesión finalizada', totalDuration: 'Duración total',
     entry: 'Entrada', exit: 'Salida', continue: 'Continuar',
     endReasons: { checked_out: 'Tu salida fue registrada por el personal.', expired: 'La sesión se cerró automáticamente.', closed: 'La sesión terminó por cierre del gimnasio.' },
-    ready: '¿Listo para entrenar?', review: 'Revisa lo necesario para continuar', nextAccess: 'Consulta tu próximo acceso',
+    ready: '¿Listo para entrenar?', nextAccess: 'Consulta tu próximo acceso',
     confirmed: '¡Tu entrada quedó registrada!', member: 'Miembro', athlete: 'Atleta', student: 'Estudiante',
     registerTitle: 'Registra tu entrada', registerText: 'Confirma tu llegada al gimnasio.',
     hold: 'Mantén presionado para entrar', holding: 'Mantén presionado…', locationNote: 'Necesitaremos verificar tu ubicación.',
@@ -405,7 +399,6 @@ export const es = {
   // N-11, staff sign-in (Figma 4039:3721 and its states).
   signIn: {
     title: 'Iniciar sesión',
-    description: 'Accede con tu cuenta del equipo del gimnasio.',
     email: 'Correo electrónico',
     emailPlaceholder: 'nombre@ejemplo.com',
     password: 'Contraseña',
@@ -429,7 +422,6 @@ export const es = {
   // N-11 pages opened from an email link (#84): 4039:4170, 4039:4224, 4126:1316, 4126:1341 and 4039:4325.
   staffAccess: {
     forgotTitle: 'Recuperar contraseña',
-    forgotText: 'Escribe el correo de tu cuenta del equipo.',
     email: 'Correo electrónico',
     emailPlaceholder: 'nombre@ejemplo.com',
     sendLink: 'Enviar enlace',
@@ -451,10 +443,8 @@ export const es = {
       'Usa al menos 10 caracteres. Puedes usar una frase larga. Evita contraseñas conocidas o filtradas. Ambas contraseñas deben coincidir.',
     checking: 'Revisando el enlace…',
     expiredTitle: 'Enlace vencido o usado',
-    inviteExpiredText: 'Este enlace de invitación ya no se puede usar.',
     inviteExpiredHelp: 'Pide a un Administrador que te envíe una nueva invitación para crear tu contraseña.',
     // The reset email's link, expired or used (4424:1683). The invitation's has its own help text.
-    resetExpiredText: 'Este enlace para recuperar tu contraseña ya no se puede usar.',
     requestAnother: 'Solicitar otro enlace',
     // Not drawn in Figma: shown on N-11 after saving, since the note says "Al guardar, vuelve al acceso del equipo".
     savedTitle: 'Contraseña guardada',
@@ -466,6 +456,8 @@ export const es = {
     skipToContent: 'Saltar al contenido',
     brandCampus: 'RUM',
     brandName: 'Gimnasio de pesas',
+    // The collapsed menu shows the short name (Figma 4837:4317).
+    brandShort: 'GP',
     menu: 'Menú del dashboard',
     staffSection: 'Staff',
     generalSection: 'General',
@@ -492,7 +484,19 @@ export const es = {
       auditLog: 'Registro de auditoría',
     },
     roles: { staff: 'Staff', admin: 'Administrador' },
+    // "Mi cuenta" of Staff and Administrators, Figma 4828:21773 and 4822:2522, then 4828:21796 after the link (#208).
+    myAccount: {
+      title: 'Mi cuenta',
+      email: 'Correo electrónico',
+      close: 'Cerrar',
+      changePassword: 'Cambiar contraseña',
+      changePasswordHint: 'Recibirás un enlace en tu correo.',
+      sentText: (email: string) => `Te enviamos un enlace a ${email} para cambiar tu contraseña.`,
+    },
     signOut: 'Cerrar sesión',
+    // The button that collapses and expands the menu (Figma 4837:3830 and 4837:4317, layer names).
+    collapseMenu: 'Retraer menú',
+    expandMenu: 'Expandir menú',
     // Not drawn in Figma: the sign-out could not reach the server, so the person is still signed in.
     signOutFailedTitle: 'No se pudo cerrar sesión',
     signOutFailedText: 'Revisa la conexión e intenta de nuevo.',
@@ -508,7 +512,6 @@ export const es = {
     gymState: { open: 'Gimnasio abierto', closed: 'Gimnasio cerrado', athletes_only: 'Horario exclusivo para atletas' },
     // The list (Figma 121:3032) and its states (122:2957 to 122:3020, 4319:1662).
     search: 'Buscar por nombre',
-    searchHint: 'Escribe el nombre de la persona',
     count: (count: number) => `${count} ${count === 1 ? 'sesión activa' : 'sesiones activas'}`,
     today: (date: string) => `Hoy, ${date} · Horas de Puerto Rico`,
     tableTitle: 'Sesiones activas',
@@ -536,7 +539,6 @@ export const es = {
     // No match (Figma 122:3020).
     clearSearch: 'Limpiar búsqueda',
     checkOutTitle: (name: string) => `¿Marcar la salida de ${name}?`,
-    checkOutText: 'La sesión terminará con la hora actual de salida.',
     cancel: 'Cancelar',
     checkedInTitle: 'Check in registrado',
     checkedInText: (name: string) => `${name} ya aparece en sesiones activas.`,
@@ -547,7 +549,6 @@ export const es = {
   // S-02 "Persona y sesión" (Figma 121:3142 and its states, #26).
   sessionDetail: {
     title: 'Persona y sesión',
-    description: 'Comprueba la identidad y la autorización antes de actuar sobre la sesión.',
     photo: 'Foto de identificación',
     photoLoading: 'Cargando foto de identificación…',
     studentNumber: (number: string) => `Núm. estudiante: ${number}`,
@@ -573,8 +574,6 @@ export const es = {
     endEarly: 'Terminar antes',
     void: 'Anular',
     cancel: 'Cancelar',
-    photoQuestion: '¿La foto no corresponde a la persona?',
-    photoQuestionText: 'Marca la foto como pendiente para solicitar una nueva desde su teléfono.',
     markPending: 'Marcar foto pendiente',
     pendingTitle: 'Foto pendiente',
     pendingText: 'Debe subir una foto nueva desde su teléfono. No puede hacer Check In ni Check In asistido.',
@@ -630,18 +629,16 @@ export const es = {
   // S-03 "Buscar persona y Check in asistido" (Figma 4283:1011 and its states, #26).
   findPerson: {
     title: 'Buscar persona y Check in asistido',
-    description: 'Busca a la persona, compara su foto y confirma su entrada.',
     search: 'Nombre del socio o número de estudiante',
     submit: 'Buscar',
     // The button next to Buscar and Volver a buscar that opens S-05 (Figma 4288:1573, 4288:1695, 4288:1920, 4288:1105).
     viewRoster: 'Ver roster',
-    startTitle: 'Busca a la persona',
-    startText: 'Socios: busca por nombre. Atletas: usa el número de estudiante completo. Después de buscar podrás verificar su identidad.',
+    startText: 'Socios: busca por nombre. Atletas: usa el número de estudiante completo.',
     searchingTitle: 'Buscando persona',
     searchingText: 'Estamos consultando la cuenta, la autorización y la foto. Espera un momento.',
     notFoundTitle: 'No encontramos coincidencias',
     // Figma 4288:1105 adds the way to S-05.
-    notFoundText: 'Revisa el nombre o el número de estudiante e intenta otra vez. También puedes consultar el roster.',
+    notFoundText: 'Revisa el nombre o el número de estudiante.',
     failedTitle: 'No pudimos buscar a la persona',
     failedText: 'Ocurrió un error al consultar los datos. Inténtalo de nuevo.',
     offlineTitle: 'Sin conexión',
@@ -709,7 +706,6 @@ export const es = {
   // A-15, Figma 100:841 (#84).
   staffTeam: {
     title: 'Cuentas del staff',
-    description: 'Administra el acceso del equipo al gimnasio.',
     summary: (active: number, invited: number) =>
       `${active} ${active === 1 ? 'activa' : 'activas'} · ${invited} ${invited === 1 ? 'invitada' : 'invitadas'}`,
     tableTitle: 'Equipo del gimnasio',
@@ -721,10 +717,8 @@ export const es = {
     loadingText: 'Espera un momento mientras se consulta el equipo.',
     offlineText: 'Las acciones estarán disponibles al recuperar la conexión.',
     // Term chip and banner, Figma 100:841 and 100:1297.
-    termAccess: 'Acceso del equipo',
     noTermChip: 'Sin término activo',
     noTermTitle: 'No hay un término activo hoy',
-    noTermText: 'Configura las fechas en Términos. No se pueden crear autorizaciones nuevas.',
     // Invitar, Figma 100:1126, 100:1197 and 100:1231.
     invite: 'Invitar',
     inviteTitle: 'Invitar al equipo',
@@ -746,6 +740,8 @@ export const es = {
       `Enviamos una nueva invitación a ${email}. ${firstName} seguirá como Invitado hasta crear su contraseña.`,
     // Cambiar rol, Figma 4039:3226, 4039:3252 and 4039:3285.
     changeRole: 'Cambiar rol',
+    // Ver, your own row, Figma 100:841: opens Mi cuenta.
+    view: 'Ver',
     currentRole: (role: string) => `Rol actual: ${role}`,
     newRole: 'Nuevo rol',
     roleAudit: 'Este cambio quedará registrado en el registro de auditoría.',
@@ -795,7 +791,6 @@ export const es = {
     offlineText: 'Tus cambios siguen en el formulario. Podrás guardarlos cuando vuelva la conexión.',
     // Crear and Editar, Figma 101:1737 and 101:1793.
     createTitle: 'Crear término',
-    createText: 'Define un nombre y las fechas de inicio y fin.',
     editTitle: 'Editar término',
     name: 'Nombre del término',
     startsOn: 'Fecha de inicio',
@@ -819,9 +814,7 @@ export const es = {
   // A-05 "Roster de atletas", Figma 4007:1535, 4007:1918, 4007:2301 and the states in section 170:1373 (#21).
   roster: {
     title: 'Roster de atletas',
-    description: 'Gestiona atletas, sus datos y su acceso al gimnasio.',
-    continuous: 'Lista continua entre términos',
-    // Figma 101:1417: A-05 says this when no term is active. A-15 keeps staffTeam.noTermText.
+    // Figma 101:1417: A-05 says this when no term is active.
     noTermText: 'No se puede crear una autorización nueva. Revisa las fechas en Términos.',
     add: 'Añadir atleta',
     activeCount: (count: number) => `${count} ${count === 1 ? 'atleta activo' : 'atletas activos'}`,
@@ -852,7 +845,6 @@ export const es = {
     // Añadir, Figma 101:1084 and 101:1150. The title before a sport is typed is not drawn.
     addTitle: 'Añadir atleta',
     addingTitle: (sport: string) => `Añadiendo atletas de: ${sport}`,
-    addText: 'Guarda un atleta y continúa con el próximo sin cerrar el formulario.',
     savedNext: (name: string) => `${name} se guardó. Añade el próximo atleta.`,
     savedChip: 'Atleta guardado',
     sport: 'Deporte',
@@ -865,7 +857,6 @@ export const es = {
     close: 'Cerrar',
     // Editar, Figma 101:1314.
     editTitle: 'Editar atleta',
-    editText: (name: string) => `Actualiza los datos de ${name}.`,
     saveChanges: 'Guardar cambios',
     cancel: 'Cancelar',
     // Número repetido, Figma 101:1380. "Corregir número" is not drawn: the way back to the form.
@@ -901,7 +892,6 @@ export const es = {
     // Descargar roster, Figma 4039:2032 and 4039:2077 (E-140).
     download: 'Descargar roster',
     downloadTitle: 'Descargar roster',
-    downloadText: 'Elige el formato del roster completo.',
     format: 'Formato',
     word: 'Word (.docx)',
     pdf: 'PDF (.pdf)',
@@ -922,7 +912,6 @@ export const es = {
   // A-08 "Cuentas", Figma 107:1560 and the states in section 170:459 (#27).
   userAccounts: {
     title: 'Cuentas',
-    description: 'Busca una persona y administra sus autorizaciones por término.',
     termText: 'Término activo',
     // Figma 132:3719.
     noTermText: 'No se pueden crear autorizaciones nuevas. Revisa las fechas en Términos.',
@@ -992,7 +981,6 @@ export const es = {
   // A-09 "Liberar número de autorización", Figma 108:1782 and the states 108:1946, 108:1966, 132:3769, 132:3789 (#27).
   releaseNumber: {
     title: 'Liberar número de autorización',
-    description: 'Busca un número reclamado y confirma qué se eliminará.',
     back: '← Volver a Cuentas',
     intro:
       'Usa esta opción si alguien reclamó un número desde la cuenta equivocada. Al liberarlo, queda disponible para que lo reclame la persona correcta.',
@@ -1016,7 +1004,6 @@ export const es = {
     cancel: 'Cancelar',
     confirm: 'Liberar autorización',
     unclaimedTitle: 'Número sin reclamar',
-    unclaimedLead: 'Este número no está reclamado.',
     unclaimedText: 'No hay una autorización que liberar. Verifica el número o busca otro.',
     findAnother: 'Buscar otro número',
     released: 'Número liberado.',
@@ -1026,16 +1013,13 @@ export const es = {
   // 122:3222, 122:3280 and 122:3253 (#26). A search with no match uses roster.noMatch, as A-05 does.
   staffRoster: {
     title: 'Roster de atletas',
-    description: 'Consulta el roster y compara la foto de la persona antes del Check In asistido.',
     search: 'Buscar por nombre o número de estudiante',
     searchHint: 'Ej. Camila Rivera Santiago o 802612345',
     readOnly: 'Solo lectura',
     count: (count: number) => `Un solo roster · ${count} ${count === 1 ? 'atleta' : 'atletas'}`,
     columns: { name: 'Nombre', studentNumber: 'Núm. de estudiante', sport: 'Deporte', action: 'Acción' },
     checkIn: 'Check in',
-    registered: 'Entrada registrada',
     registeredAt: (time: string) => `Entrada: ${time}`,
-    footnote: 'Check in abre la verificación de foto, cuenta y autorización. La entrada se registra al confirmar.',
     loadingTitle: 'Cargando roster',
     loadingText: 'Cargando roster de atletas…',
     emptyTitle: 'Sin registros',
@@ -1126,10 +1110,7 @@ export const es = {
   },
   backups: {
     title: 'Respaldos',
-    description: 'Administra los respaldos de la base de datos y las fotos.',
     backUpNow: 'Respaldar ahora',
-    activeTerm: 'Término activo',
-    noTermText: 'No se pueden crear autorizaciones nuevas. Revisa las fechas en Términos.',
     lastBackup: 'Último respaldo · correcto',
     nextAutomatic: 'Próximo automático · cada 2 semanas',
     keptCount: (count: number, kept: number) => `${count} de ${kept} conservadas`,
@@ -1149,8 +1130,7 @@ export const es = {
     loadingTitle: 'Cargando…',
     loadingText: 'Espera un momento mientras se consultan los datos.',
     emptyTitle: 'Sin respaldo todavía',
-    emptyLead: 'Todavía no hay copias en el servidor.',
-    emptyText: (next: string) => `Próximo automático: ${next}. Puedes crear la primera copia ahora.`,
+    emptyText: (next: string) => `Próximo automático: ${next}.`,
     runningTitle: 'Respaldando',
     runningText: 'Creando una copia de la base de datos y las fotos…',
     running: 'Respaldando…',
@@ -1202,6 +1182,7 @@ export const es = {
   // A-17 "Entradas manuales" (#87): visits from the paper log after an outage (REQ-F-95, E-119, E-132, E-146).
   manualEntries: {
     activeTerm: 'Término activo',
+    noTermText: 'Puedes ingresar la hoja de papel igual.',
     title: 'Entradas manuales',
     description: 'Ingresa las visitas del registro en papel después de una caída de la app.',
     newEntry: 'Nueva entrada',
@@ -1271,7 +1252,6 @@ export const es = {
     title: 'Registro de auditoría',
     description: 'Consulta acciones del staff y los valores antes y después de cada cambio.',
     export: 'Exportar',
-    activeTerm: 'Término activo',
     from: 'Desde',
     to: 'Hasta',
     action: 'Acción',
@@ -1358,24 +1338,20 @@ export const es = {
   // C-03, C-04, A-11 and A-12 (#200). No Figma frame yet: the screens reuse the dashboard and User app parts.
   content: {
     noticesTitle: 'Avisos',
-    noticesLead: 'Lo que el gimnasio quiere que sepas.',
     noticesLoading: 'Cargando avisos…',
     noticesEmptyTitle: 'No hay avisos',
     noticesEmptyText: 'Cuando el gimnasio publique un aviso, aparecerá aquí.',
     since: (date: string) => `Desde el ${date}`,
     range: (from: string, until: string) => `Del ${from} al ${until}`,
     informationTitle: 'Información del gimnasio',
-    informationLead: 'Reglas, toalla, calzado y cómo comunicarte con el gimnasio.',
     informationLoading: 'Cargando información…',
     topics: { rules: 'Reglas', towel: 'Toalla', footwear: 'Calzado' },
     topicEmpty: 'Aún no hay información.',
     contactTitle: 'Contacto',
-    contactText: 'Llama al gimnasio si tienes dudas sobre tu acceso.',
     call: (number: string) => `Llamar al ${number}`,
     failed: 'No pudimos cargar la información.',
     stale: (time: string) => `Información sin actualizar · Último dato a las ${time}`,
     // A-11, the Administrator's notices editor.
-    noticesDescription: 'Publica avisos de mantenimiento y otros cambios para todas las cuentas.',
     createNotice: 'Crear aviso',
     columns: { text: 'Aviso', dates: 'Fechas', status: 'Estado', actions: 'Acciones' },
     status: { current: 'Visible', upcoming: 'Programado', past: 'Finalizado' },
@@ -1400,7 +1376,6 @@ export const es = {
     saved: 'Aviso guardado.',
     deleted: 'Aviso eliminado.',
     // A-12, the facility information, contact number and store link editor.
-    informationDescription: 'Edita las reglas, la toalla, el calzado y el contacto del gimnasio.',
     editTopic: (topic: string) => `Editar ${topic}`,
     topicTitle: (topic: string) => `Editar: ${topic}`,
     topicSaved: (topic: string) => `${topic}: guardado.`,

@@ -180,7 +180,7 @@ it('sends the link token, not a number, when the athlete creates the account', a
 
 it.each([
   ['athlete_link_expired', 'Tu enlace venció', ['Este enlace ya no es válido', 'Pedir otro enlace', 'Ayuda: 265-3866']],
-  ['athlete_link_invalid', 'Este enlace ya no es válido', ['Pide un enlace nuevo para continuar.', 'Pedir otro enlace', 'Ayuda: 265-3866']],
+  ['athlete_link_invalid', 'Este enlace ya no es válido', ['Pedir otro enlace', 'Ayuda: 265-3866']],
   ['athlete_link_used', 'Este enlace ya se usó', ['Si completaste tu registro, inicia sesión con tu cuenta.', 'Iniciar sesión', 'Volver al registro']],
   ['athlete_link_replaced', 'Usa tu enlace más reciente', ['Revisa tu correo institucional', 'Abre el mensaje más reciente para continuar.', 'Pedir otro enlace']],
 ])('shows the N05 screen for %s', async (code, title, texts) => {

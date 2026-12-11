@@ -24,20 +24,45 @@
   left: var(--spacing-8);
 }
 
-/* Sidebar */
+/* Sidebar: a floating card 16px from the window edges, 8px from the page (Figma 4837:3830). */
 .sidebar {
   position: sticky;
-  top: 0;
+  top: var(--spacing-16);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
   gap: var(--spacing-16);
   width: 256px;
-  height: 100vh;
+  height: calc(100vh - 2 * var(--spacing-16));
+  margin: var(--spacing-16) var(--spacing-8) var(--spacing-16) var(--spacing-16);
   overflow-y: auto;
   padding: var(--spacing-20);
+  border-radius: 20px;
   background: var(--hero);
   color: var(--primary-foreground);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar {
+    transition: width 150ms ease;
+  }
+}
+
+/* Collapse and expand: top right of the card, an icon rail item when collapsed. Plain colors in Figma. */
+.sidebar__toggle {
+  position: absolute;
+  top: 18px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: #285a2c;
+  color: #d8cd94;
+  cursor: pointer;
 }
 
 /* The page's green focus outline would not show on dark green (WCAG 1.4.11). */
@@ -80,6 +105,10 @@
 .brand--inline .brand__name {
   line-height: 30px;
   white-space: nowrap;
+}
+
+.brand__short {
+  display: none;
 }
 
 .brand__accent {
@@ -161,34 +190,259 @@
   color: var(--accent);
 }
 
+/* The signed-in person's card (Figma "Usuario", 4837:4057). */
 .person {
   display: flex;
-  flex-direction: column;
-  gap: var(--spacing-8);
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
   margin-top: auto;
+  padding: 10px;
+  border-radius: 12px;
+  background: #285a2c;
+}
+
+.person__initials {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--primary-foreground);
+  color: var(--hero);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.person__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+}
+
+.person__name,
+.person__role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .person__name {
-  margin: 0;
   font-size: 13px;
-  font-weight: var(--weight-medium);
-  line-height: 19px;
+  font-weight: 600;
 }
 
-.person__sign-out {
-  display: inline-flex;
+.person__role {
+  color: #d8cd94;
+  font-size: 12px;
+}
+
+/* Initials, name and role are one button that opens Mi cuenta (4847:4868). */
+.person__account {
+  display: flex;
+  flex: 1;
   align-items: center;
-  align-self: flex-start;
-  gap: var(--spacing-12);
-  padding: var(--spacing-8);
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
   border: 0;
-  border-radius: 8px;
   background: transparent;
+  color: inherit;
+  font-family: var(--font-sans);
+  line-height: normal;
+  text-align: left;
+  cursor: pointer;
+}
+
+.person:has(.person__account:hover, .person__account:focus-visible) {
+  box-shadow: inset 0 0 0 1px #d8cd94;
+}
+
+/* The hover and focus label, to the right of the card like the rail's labels. */
+.person__account-tip {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.person__account:hover .person__account-tip,
+.person__account:focus-visible .person__account-tip {
+  position: fixed;
+  left: 274px;
+  z-index: 10;
+  width: auto;
+  height: auto;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--foreground);
   color: var(--primary-foreground);
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+  line-height: 15px;
+  clip-path: none;
+}
+
+/* "Mi cuenta" (4828:21773, 4822:2522) and "Revisa tu correo" after the link (4828:21796). */
+.modal__body.my-account {
+  gap: var(--spacing-16);
+  line-height: normal;
+}
+
+.my-account .modal__title {
+  line-height: normal;
+}
+
+.my-account__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+}
+
+.my-account__initials {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.my-account__who {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-4);
+}
+
+.my-account__name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.my-account__role {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+}
+
+.my-account__role--admin {
+  background: #e4efe4;
+  color: var(--primary);
+}
+
+.my-account__role--staff {
+  background: var(--background);
+  color: var(--muted-foreground);
+}
+
+.my-account__email {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.my-account__email dt,
+.my-account__email dd {
+  margin: 0;
+}
+
+.my-account__email dt,
+.my-account__hint {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: var(--weight-normal);
+}
+
+.my-account__email dd {
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.my-account__password {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+  width: 100%;
+  padding: var(--spacing-12) 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--foreground);
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: var(--weight-medium);
-  line-height: 21px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.my-account__password:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.my-account__password-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.my-account__key {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+
+.my-account__chevron {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+.my-account__sent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.my-account__sent .modal__text {
+  line-height: 20px;
+}
+
+.my-account .modal__actions {
+  justify-content: flex-end;
+}
+
+.my-account__close {
+  min-width: 120px;
+}
+
+.person__sign-out {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #d8cd94;
   cursor: pointer;
 }
 
@@ -253,10 +507,12 @@
     flex-direction: column;
   }
 
-  .sidebar {
+  .sidebar,
+  .shell.shell--collapsed .sidebar {
     position: static;
     width: 100%;
     height: auto;
+    margin: 0;
     overflow-y: visible;
   }
 
@@ -288,4 +544,181 @@
 
 .nav__item--current .nav__icon {
   color: var(--hero);
+}
+
+.person__sign-out-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Collapsed menu: an icon rail (Figma "Riel", 4837:4545). */
+.shell--collapsed .sidebar {
+  align-items: center;
+  gap: var(--spacing-4);
+  width: 124px;
+  padding: var(--spacing-16) var(--spacing-12);
+}
+
+.shell--collapsed .brand {
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
+.shell--collapsed .brand__campus {
+  font-size: 10px;
+  line-height: normal;
+  letter-spacing: 0;
+}
+
+.shell--collapsed .brand__name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.shell--collapsed .brand__short {
+  display: block;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: normal;
+}
+
+.shell--collapsed .brand__accent {
+  width: 24px;
+}
+
+.shell--collapsed .sidebar__toggle {
+  position: static;
+  flex-shrink: 0;
+}
+
+/* 18px between groups, where the expanded menu has its group names. */
+.shell--collapsed .nav {
+  gap: 18px;
+  margin-top: 14px;
+}
+
+.shell--collapsed .nav,
+.shell--collapsed .nav__section,
+.shell--collapsed .nav__list {
+  align-items: center;
+}
+
+.shell--collapsed .nav__label {
+  display: none;
+}
+
+.shell--collapsed .nav__section--admin {
+  padding: 6px var(--spacing-4);
+  border-left: 2px solid #d8cd94;
+  border-radius: 10px;
+}
+
+.shell--collapsed .nav__section--admin::before {
+  display: none;
+}
+
+.shell--collapsed .nav__section--admin .nav__list {
+  gap: 2px;
+}
+
+.shell--collapsed .nav__item {
+  position: relative;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 10px;
+}
+
+.shell--collapsed .nav__item--link:not(.nav__item--current):hover {
+  background: #285a2c;
+}
+
+/* The page name stays the item's accessible name, and shows as a dark label on hover and keyboard focus.
+   Fixed with no top keeps it centred on its item while escaping the rail's scroll box. */
+.shell--collapsed .nav__text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.shell--collapsed .nav__item:hover .nav__text,
+.shell--collapsed .nav__item:focus-visible .nav__text,
+.shell--collapsed .person__sign-out:hover .person__sign-out-text,
+.shell--collapsed .person__sign-out:focus-visible .person__sign-out-text {
+  position: fixed;
+  left: 115px;
+  z-index: 10;
+  width: auto;
+  height: auto;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--foreground);
+  color: var(--primary-foreground);
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+  line-height: 15px;
+  clip-path: none;
+}
+
+.shell--collapsed .person:has(.person__account:hover, .person__account:focus-visible) {
+  box-shadow: none;
+}
+
+.shell--collapsed .person__account {
+  flex: none;
+}
+
+.shell--collapsed .person__account:hover .person__initials,
+.shell--collapsed .person__account:focus-visible .person__initials {
+  box-shadow: 0 0 0 2px #d8cd94;
+}
+
+.shell--collapsed .person__account:hover .person__account-tip,
+.shell--collapsed .person__account:focus-visible .person__account-tip {
+  left: 115px;
+}
+
+.shell--collapsed .person {
+  flex-direction: column;
+  gap: var(--spacing-4);
+  padding: 0;
+  background: transparent;
+}
+
+.shell--collapsed .person__initials {
+  width: 40px;
+  height: 40px;
+  font-size: 13px;
+}
+
+.shell--collapsed .person__text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Sign out stays one click away on the rail (team decision, 2026-12-11; not drawn in 4837:4317). */
+.shell--collapsed .person__sign-out {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.shell--collapsed .person__sign-out:hover {
+  background: #285a2c;
 }

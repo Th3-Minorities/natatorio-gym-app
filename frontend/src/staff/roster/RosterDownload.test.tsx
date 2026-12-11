@@ -60,7 +60,6 @@ describe('downloading the roster', () => {
     const { fetchMock, dialog } = await openDialog({
       '/api/staff/roster/download?format=docx': file('roster-atletas-2026-11-08.docx', 'application/octet-stream'),
     })
-    expect(within(dialog).getByText(t.downloadText)).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: t.word })).toHaveAttribute('aria-pressed', 'true')
     expect(within(dialog).getByRole('button', { name: t.pdf })).toHaveAttribute('aria-pressed', 'false')
     expect(within(dialog).getByText(t.wholeText)).toBeInTheDocument()

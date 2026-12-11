@@ -74,7 +74,7 @@ export function Access({ path, navigate, ended, reloadProfile }: {
   const access = load.state === 'ready' ? load.access : null
   return <UserPage header={false} current="check-in" offline={offline} className="registration registration--step access">
     {access?.status === 'active' ? <>
-      <h1 tabIndex={-1}>{t.activeTitle}</h1><p>{t.activeText}</p>
+      <h1 tabIndex={-1}>{t.activeTitle}</h1>
       <a className="button button--primary user-action" href="/check-in">{t.goCheckIn}</a>
     </>
       : access && path === '/access/athlete' ? <AthleteStep access={access} offline={offline} ended={ended} />
@@ -127,12 +127,12 @@ function Home({ access, unverified, offline, ended, navigate, reloadProfile }: {
   return <>
     <h1 tabIndex={-1}>{texts.user.checkIn}</h1>
     <div className="check-in-panel access-panel">
-      <div><h2>{t.unavailableTitle}</h2><p>{expired ? t.expiredPanel : t.nonePanel}</p></div>
+      <div><h2>{t.unavailableTitle}</h2></div>
       <div className="check-in-panel__art"><img src={weightBench} alt="" width="142.2" height="146.062" /></div>
     </div>
     {unverified ? <Reason title={t.offlineTitle} kind="none" />
       : <Reason title={expired ? t.expiredTitle : t.noneTitle} kind={expired ? 'expired' : 'none'}
-        text={expired ? t.expiredText : texts.registration.athlete.claimedDetail(access.contact_number)} />}
+        text={expired ? t.expiredText : undefined} />}
     <form className="registration-form" noValidate onSubmit={(event) => void lookup(event)}>
       <TextField label={texts.registration.unavailable.label} placeholder={t.numberPlaceholder} value={number} maxLength={20} autoComplete="off" required
         disabled={offline} error={fieldError || undefined} aria-describedby="access-number-help" onChange={(event) => { setNumber(event.target.value); setFieldError('') }} />

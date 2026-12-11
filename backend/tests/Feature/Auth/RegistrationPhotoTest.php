@@ -94,4 +94,28 @@ class RegistrationPhotoTest extends TestCase
             $this->assertSame('registration_photo_failed', $error->errorCode);
         }
     }
+
+    // Was path PR-45.
+    public function test_a_jpeg_rotated_by_its_exif_orientation_is_stored_upright(): void
+    {
+        $this->decoder();
+        Storage::fake('local');
+        // A phone photo stored 400 wide and 200 high, with the tag that says to turn it a quarter to the right.
+        $image = new \Imagick;
+        $image->newImage(400, 200, 'white', 'jpeg');
+        $jpeg = $image->getImageBlob();
+        $image->clear();
+        // Imagick does not write the tag, so add an EXIF block by hand: one entry, Orientation (0x0112) = 6.
+        $exif = "Exif\0\0MM\x00\x2a\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00\x06\x00\x00\x00\x00\x00\x00";
+        $jpeg = substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($exif) + 2).$exif.substr($jpeg, 2);
+        $file = UploadedFile::fake()->createWithContent('photo.jpg', $jpeg);
+
+        $path = app(RegistrationPhoto::class)->save($file);
+
+        $converted = new \Imagick;
+        $converted->readImageBlob(Storage::disk('local')->get($path));
+        $this->assertSame(200, $converted->getImageWidth());
+        $this->assertSame(400, $converted->getImageHeight());
+        $this->assertSame([], $converted->getImageProfiles('*', true));
+    }
 }

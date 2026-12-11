@@ -37,7 +37,7 @@ export function ScheduleView({ schedule, actions }: { schedule: Schedule; action
                 <div className="schedule-item__main">
                   <span className="schedule-item__day">{t.weekdays[slot.weekday]}</span>
                   <span>{format.timeRange(weeklyMoment(slot.start_time), weeklyMoment(slot.end_time))}</span>
-                  <span className="schedule-item__type">{t.types[slot.type]}</span>
+                  {slot.type !== 'regular_hours' && <span className="schedule-item__type">{t.types[slot.type]}</span>}
                   {slotText(slot, locale) && <span className="schedule-item__text">{slotText(slot, locale)}</span>}
                 </div>
                 {actions && <SlotButtons slot={slot} label={`${t.weekdays[slot.weekday]}, ${t.types[slot.type]}`} actions={actions} />}

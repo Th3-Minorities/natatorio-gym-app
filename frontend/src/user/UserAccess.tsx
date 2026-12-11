@@ -124,7 +124,7 @@ export function UserAccess({ mode, replaced, onSignedIn, navigate }: {
     : problem === 'replaced' ? [t.replacedTitle, t.replacedText]
     : problem === 'server' && mode === 'sign-in' ? [texts.signIn.wrongTitle, texts.errors.server_error]
     : problem === 'server' && mode === 'recover' ? [t.sendErrorTitle, t.sendErrorText] : null
-  const description = received ? t.receivedText : mode === 'sign-in' ? t.description : mode === 'recover' ? t.recoverDescription : t.newDescription
+  const description = received ? t.receivedText : mode === 'reset' ? t.newDescription : null
   const submitText = mode === 'sign-in' ? busy ? t.signing : t.signIn : mode === 'recover' ? busy ? t.sending : t.send : t.save
 
   // Figma 4099:2377 and 4099:2335 draw these two results without the form, in the compact layout.
@@ -140,7 +140,7 @@ export function UserAccess({ mode, replaced, onSignedIn, navigate }: {
     <h1 tabIndex={-1}>{title}</h1>
     {notice && <UserNotice title={notice[0]} danger={problem === 'server'}>{notice[1]}</UserNotice>}
     {validating ? <UserLoading detail={t.validating} /> : <>
-    <p className="user-description">{description}</p>
+    {description && <p className="user-description">{description}</p>}
     <form ref={form} onSubmit={submit} noValidate aria-busy={busy} data-mode={mode}>
       {mode !== 'reset' && <TextField label={t.email} type="email" placeholder={t.emailPlaceholder} autoComplete="username"
         maxLength={255} required value={email} error={fields.email} aria-invalid={problem === 'wrong' ? true : undefined}

@@ -102,5 +102,7 @@ export function useDateFormat() {
     timeRange: (start: DateInput, end: DateInput) => formatTimeRange(start, end, locale),
     dateRange: (start: DateInput, end: DateInput) => formatDateRange(start, end, locale),
     number: (value: number) => formatNumber(value, locale),
+    /** A time that ends a sentence: "2:04 a. m", so the sentence's own period does not make "a. m..". */
+    timeBeforePeriod: (value: DateInput) => formatTime(value, locale).replace(/\.$/, ''),
   }
 }

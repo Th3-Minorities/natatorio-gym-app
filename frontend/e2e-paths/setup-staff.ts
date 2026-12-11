@@ -9,7 +9,7 @@ import { unique } from './setup-sign-in.ts'
 
 const b64 = (text: string) => Buffer.from(text, 'utf8').toString('base64')
 const php = (text: string) => `base64_decode('${b64(text)}')`
-const DB = '\\Illuminate\\Support\\Facades\\DB'
+
 
 export const LONG_PASSWORD = 'una frase larga de prueba'
 
@@ -48,51 +48,12 @@ export function inviteLink(id: number): string {
   return `/staff/invitacion?token=${token}`
 }
 
-/** Moves the expiry of the account's invitation to `seconds` from now (negative: in the past). */
-export function setInviteExpiry(id: number, seconds: number) {
-  tinker(`\\App\\Models\\EmailLink::where('purpose', 'staff_invite')->where('staff_account_id', ${id})->update(['expires_at' => now()->addSeconds(${seconds})]);`)
-}
-
 /** A reset link with a token this test knows, made through the broker the app uses (no mail). */
 export function resetLink(email: string): string {
   const token = tinkerJson<string>(`
 $a = \\App\\Models\\StaffAccount::whereRaw('lower(email) = lower(?)', [${php(email)}])->firstOrFail();
 echo json_encode(\\Illuminate\\Support\\Facades\\Password::broker('staff_accounts')->createToken($a));`)
   return `/staff/restablecer?token=${token}&email=${encodeURIComponent(email)}`
-}
-
-/** Moves the reset token of the email back in time, so the link is `minutes` old. */
-export function ageStaffReset(email: string, minutes: number) {
-  tinker(`${DB}::table('staff_password_reset_tokens')->where('email', ${php(email)})->update(['created_at' => now()->subMinutes(${minutes})]);`)
-}
-
-/** Rewrites the idle time of every open sign-in of the account in the session table (sign_in_sessions), as if the last activity was `seconds` ago. Returns how many were changed. */
-export function idleStaffSession(id: number, seconds: number): number {
-  const changed = tinkerJson<number>(`
-$n = 0; $now = now()->getTimestamp();
-foreach (${DB}::table('sign_in_sessions')->where('last_activity', '>', $now - 10800)->get() as $row) {
-  $data = json_decode(base64_decode($row->payload), true);
-  if (! is_array($data)) continue;
-  $mine = false;
-  foreach ($data as $key => $value) { if (str_starts_with((string) $key, 'login_staff_') && (int) $value === ${id}) $mine = true; }
-  if (! $mine) continue;
-  $data['staff_last_activity_at'] = $now - ${seconds};
-  ${DB}::table('sign_in_sessions')->where('id', $row->id)->update(['payload' => base64_encode(json_encode($data))]);
-  $n++;
-}
-echo json_encode($n);`)
-  expect(changed, 'open staff sign-ins rewritten in the session table (sign_in_sessions)').toBeGreaterThan(0)
-  return changed
-}
-
-/** Clears the staff sign-in waits but keeps the failure counters and the lockout numbers (which make the next wait longer). */
-export function clearStaffLockWaits() {
-  tinker(`${DB}::table('cache')->where('key', 'like', '%staff-sign-in:locked_until:%')->delete();`)
-}
-
-/** Forgets the lockout numbers, as a day without lockouts does. */
-export function clearStaffLockouts() {
-  tinker(`${DB}::table('cache')->where('key', 'like', '%staff-sign-in:lockouts:%')->delete();`)
 }
 
 export type AuditRow = { action: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null; count: number }
@@ -107,19 +68,8 @@ echo json_encode(['action' => $last?->action, 'before' => $last?->before_values,
 
 export type StaffRow = { role: string; status: string; locale: string }
 
-export function staffRow(id: number): StaffRow {
-  return tinkerJson<StaffRow>(`$a = \\App\\Models\\StaffAccount::findOrFail(${id}); echo json_encode(['role' => $a->role, 'status' => $a->status(), 'locale' => $a->locale]);`)
-}
-
 export function staffCountByEmail(email: string): number {
   return tinkerJson<number>(`echo json_encode(\\App\\Models\\StaffAccount::whereRaw('lower(email) = lower(?)', [${php(email)}])->count());`)
-}
-
-/** True when the app container can reach the password leak service (the check behind "uncompromised"). */
-export function leakServiceReachable(): boolean {
-  return tinkerJson<boolean>(`
-try { $r = \\Illuminate\\Support\\Facades\\Http::timeout(8)->get('https://api.pwnedpasswords.com/range/21BD1'); echo json_encode($r->successful()); }
-catch (\\Throwable $e) { echo json_encode(false); }`)
 }
 
 /** Runs an artisan command in the app container. */

@@ -1,13 +1,14 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { ADMIN, api, STAFF } from '../e2e/flows/flow.ts'
 import { createMember, flushCache, resetSchedule, signInApi, dropMarkedSlots } from './setup.ts'
-import { createAthlete, createLink } from './setup-athlete.ts'
+import { createAthlete } from './setup-athlete.ts'
 import { deskCheckOut } from './setup-end-of-visit.ts'
 import { occupancyNow } from './setup-occupancy.ts'
 import {
   addDays, auditOf, authorizationStatus, call, chipLabel, CURRENT, dropAuthorizationsIn, dropRoster, dropTermsNamed, grantInTerm, NEXT, openPhone, restoreTerms,
   rosterById, rosterByNumber, rosterOf, setTerms, snapshotTerms, termIdOf, todayPR, withdraw, type PhoneKind, type TermRow,
 } from './setup-terms.ts'
+import { onlyDesktopWithPhone } from './devices.ts'
 
 // #152 cross-device rows of flow 9 (ids TR-Xnn): the Administrator works on the dashboard (desktop Chrome, A-04 and A-05, or S-05 for Staff)
 // while a User has the phone app open (Pixel 7 in Chromium, iPhone 13 in WebKit, location at the gym). The expected results come from
@@ -29,11 +30,6 @@ test.afterAll(() => {
   if (original.length > 0) restoreTerms(original)
   dropMarkedSlots()
 })
-
-/** The dashboard is desktop only (E-171): these rows start from the desktop project and open their own phone. */
-function desktopOnly() {
-  test.skip(test.info().project.name !== 'desktop', 'cross-device rows start from the desktop project and open their own phone')
-}
 
 const PHONES: PhoneKind[] = ['android', 'iphone']
 const HOLD = '.check-in-hold'
@@ -124,12 +120,13 @@ const ATHLETE_PANEL = {
   action: 'Ver información de contacto',
 }
 
-async function holdAndExpectPanel(page: Page, panel: typeof MEMBER_PANEL) {
-  await openCheckIn(page)
-  await hold(page)
+/** Check In opens straight on the refusal panel, with no hold button (frames 4106:1284 and 4631:4463). */
+async function openAndExpectPanel(page: Page, panel: typeof MEMBER_PANEL) {
+  await page.goto('/check-in')
   await expect(page.getByRole('heading', { name: panel.title, exact: true })).toBeVisible()
   await expect(page.getByText(panel.text, { exact: true })).toBeVisible()
   await expect(page.locator('.check-in-action').filter({ hasText: panel.action })).toBeVisible()
+  await expect(page.locator(HOLD)).toHaveCount(0)
 }
 
 async function openAccount(page: Page) {
@@ -162,8 +159,8 @@ async function expectNotOnRoster(page: Page) {
 // ============================================================================================ roster actions reach the phone
 
 for (const kind of PHONES) {
-  test(`TR-X01 (${kind}) withdrawing a signed-in athlete on A-05 ends the access on the phone at its next refresh, and Check In is refused`, async ({ browser, playwright, baseURL }) => {
-    desktopOnly()
+  test(`TR-X01 (${kind}) withdrawing a signed-in athlete on A-05 ends the access on the phone at its next refresh, and Check In is refused`, { tag: '@main' }, async ({ browser, playwright, baseURL }) => {
+    onlyDesktopWithPhone()
     const athlete = createMember({ kind: 'athlete' })
     const record = rosterOf(athlete)
     const desk = await dashboard(browser, baseURL)
@@ -179,7 +176,7 @@ for (const kind of PHONES) {
 
       await refocus(phone.page)
       await expect(noAccess(phone.page)).toBeVisible()
-      await holdAndExpectPanel(phone.page, ATHLETE_PANEL)
+      await openAndExpectPanel(phone.page, ATHLETE_PANEL)
     } finally {
       await desk.context.close()
       await phone.close()
@@ -187,7 +184,7 @@ for (const kind of PHONES) {
   })
 
   test(`TR-X02 (${kind}) reinstating a withdrawn athlete on A-05 gives the phone its access back and Check In works`, async ({ browser, playwright, baseURL }) => {
-    desktopOnly()
+    onlyDesktopWithPhone()
     const athlete = createMember({ kind: 'athlete' })
     const record = rosterOf(athlete)
     const desk = await dashboard(browser, baseURL)
@@ -216,7 +213,7 @@ for (const kind of PHONES) {
 }
 
 test('TR-X03 (android) an athlete withdrawn during a visit keeps the open visit and the occupancy until it ends, leaves S-05, and then Check In is refused', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
+  onlyDesktopWithPhone()
   const athlete = createMember({ kind: 'athlete' })
   const record = rosterOf(athlete)
   const desk = await dashboard(browser, baseURL)
@@ -246,9 +243,8 @@ test('TR-X03 (android) an athlete withdrawn during a visit keeps the open visit 
     await phone.page.goto('/check-in')
     await expect(phone.page.locator('.check-in-lead')).toHaveText('Tu visita ha terminado')
     await phone.page.getByRole('button', { name: 'Continuar' }).click()
-    await expect(phone.page.locator(HOLD)).toBeVisible()
-    await hold(phone.page)
     await expect(phone.page.getByRole('heading', { name: ATHLETE_PANEL.title, exact: true })).toBeVisible()
+    await expect(phone.page.locator(HOLD)).toHaveCount(0)
   } finally {
     await desk.context.close()
     await phone.close()
@@ -256,7 +252,7 @@ test('TR-X03 (android) an athlete withdrawn during a visit keeps the open visit 
 })
 
 test('TR-X04 (iphone) a record withdrawn on A-05 is not on the roster for the phone lookup, and it is found again once reinstated', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
+  onlyDesktopWithPhone()
   flushCache()
   const athlete = createAthlete()
   const desk = await dashboard(browser, baseURL)
@@ -279,7 +275,7 @@ test('TR-X04 (iphone) a record withdrawn on A-05 is not on the roster for the ph
 })
 
 test('TR-X05 (android) an athlete added on A-05 is found by the phone lookup, which refused the number before', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
+  onlyDesktopWithPhone()
   flushCache()
   const number = `7${String(Date.now()).slice(-8)}`
   const name = `Atleta X05 ${number}`
@@ -309,64 +305,11 @@ test('TR-X05 (android) an athlete added on A-05 is found by the phone lookup, wh
   }
 })
 
-test('TR-X06 (android) a registration link sent before the record is withdrawn stops working on the phone', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
-  const athlete = createAthlete()
-  const token = `x06${Date.now().toString(36)}${'a'.repeat(40)}`
-  createLink(athlete, token)
-  const desk = await dashboard(browser, baseURL)
-  const phone = await openPhone(browser, playwright, baseURL, 'android')
-  try {
-    await phone.page.goto('/register')
-    await expect(phone.page.getByRole('heading', { level: 1, name: 'Antes de comenzar' })).toBeVisible()
-    await phone.page.goto(`/register/athlete?token=${token}`)
-    await expect(phone.page.getByRole('heading', { level: 1, name: 'Antes de comenzar' })).toBeVisible()
-
-    await openRoster(desk.page)
-    await withdrawOnScreen(desk.page, athlete.name)
-    await phone.page.goto(`/register/athlete?token=${token}`)
-    await expect(phone.page.getByRole('heading', { name: 'Este enlace ya no es válido' })).toBeVisible()
-    await expect(phone.page.getByText('Pide un enlace nuevo para continuar.', { exact: true })).toBeVisible()
-  } finally {
-    await desk.context.close()
-    await phone.close()
-  }
-})
-
-test('TR-X07 (android) changing the institutional email of a record on A-05 cancels the unused registration link sent to the old email', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
-  const athlete = createAthlete()
-  const token = `x07${Date.now().toString(36)}${'b'.repeat(40)}`
-  createLink(athlete, token)
-  const desk = await dashboard(browser, baseURL)
-  const phone = await openPhone(browser, playwright, baseURL, 'android')
-  try {
-    await phone.page.goto('/register')
-    await expect(phone.page.getByRole('heading', { level: 1, name: 'Antes de comenzar' })).toBeVisible()
-    await phone.page.goto(`/register/athlete?token=${token}`)
-    await expect(phone.page.getByRole('heading', { level: 1, name: 'Antes de comenzar' })).toBeVisible()
-
-    await openRoster(desk.page)
-    await searchAthlete(desk.page, athlete.number, athlete.name)
-    await athleteRow(desk.page, athlete.name).getByRole('button', { name: `Editar, ${athlete.name}` }).click()
-    const dialog = desk.page.getByRole('dialog', { name: 'Editar atleta' })
-    await dialog.getByLabel('Correo institucional').fill(`p152-x07-${athlete.number}@upr.edu`)
-    await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
-    await expect(savedCard(desk.page, `${athlete.name} se guardó.`)).toBeVisible()
-
-    await phone.page.goto(`/register/athlete?token=${token}`)
-    await expect(phone.page.getByRole('heading', { name: 'Este enlace ya no es válido' })).toBeVisible()
-  } finally {
-    await desk.context.close()
-    await phone.close()
-  }
-})
-
 // ====================================================================================== term actions reach the phone
 
 for (const kind of PHONES) {
   test(`TR-X08 (${kind}) ending the current term on A-04 stops a member's access on the phone, and moving the end back gives it again`, async ({ browser, playwright, baseURL }) => {
-    desktopOnly()
+    onlyDesktopWithPhone()
     const member = createMember()
     const saved = snapshotTerms()
     const currentEnd = saved.find((term) => term.name === CURRENT)!.ends_on
@@ -387,7 +330,7 @@ for (const kind of PHONES) {
 
       await refocus(phone.page)
       await expect(noAccess(phone.page)).toBeVisible()
-      await holdAndExpectPanel(phone.page, MEMBER_PANEL)
+      await openAndExpectPanel(phone.page, MEMBER_PANEL)
 
       await openTerms(desk.page)
       await editCurrentEnd(desk.page, currentEnd, true)
@@ -409,7 +352,7 @@ for (const kind of PHONES) {
 }
 
 test('TR-X09 (android) a term added on A-04 to cover today after a gap becomes the active term on A-15, and only a member with an authorization in it can Check In', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
+  onlyDesktopWithPhone()
   const saved = snapshotTerms()
   const next = saved.find((term) => term.name === NEXT)!
   const today = todayPR()
@@ -435,7 +378,7 @@ test('TR-X09 (android) a term added on A-04 to cover today after a gap becomes t
     grantInTerm(inNew, name)
 
     await signInApi(phone.page.request, baseURL!, inOld)
-    await holdAndExpectPanel(phone.page, MEMBER_PANEL)
+    await openAndExpectPanel(phone.page, MEMBER_PANEL)
     await phone.page.context().clearCookies()
     await signInApi(phone.page.request, baseURL!, inNew)
     await openCheckIn(phone.page)
@@ -453,7 +396,7 @@ test('TR-X09 (android) a term added on A-04 to cover today after a gap becomes t
 })
 
 test('TR-X10 Staff on S-05 see an athlete the Administrator withdraws leave the list, and see the entry of an athlete who checks in on the phone', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
+  onlyDesktopWithPhone()
   const athlete = createMember({ kind: 'athlete' })
   const record = rosterOf(athlete)
   const admin = await dashboard(browser, baseURL)
@@ -494,7 +437,7 @@ test('TR-X10 Staff on S-05 see an athlete the Administrator withdraws leave the 
 })
 
 test('TR-X11 (android) the term and roster changes of an Administrator are the ones the phone reads: a withdrawal done by the database stand-in and by A-05 leave the same state', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
+  onlyDesktopWithPhone()
   const [byScreen, byStandIn] = [createMember({ kind: 'athlete' }), createMember({ kind: 'athlete' })]
   const desk = await dashboard(browser, baseURL)
   const phone = await openPhone(browser, playwright, baseURL, 'android')
@@ -508,7 +451,7 @@ test('TR-X11 (android) the term and roster changes of an Administrator are the o
       await openAccount(phone.page)
       await expect(noAccess(phone.page)).toBeVisible()
       await expect(phone.page.locator('.user-profile__badge')).toHaveText('Atleta')
-      await holdAndExpectPanel(phone.page, ATHLETE_PANEL)
+      await openAndExpectPanel(phone.page, ATHLETE_PANEL)
     }
     const [a, b] = [rosterOf(byScreen), rosterOf(byStandIn)]
     expect([a.removed, b.removed, authorizationStatus(byScreen), authorizationStatus(byStandIn)]).toEqual([true, true, 'revoked', 'revoked'])

@@ -47,7 +47,7 @@ function openStatistics(locale: 'es' | 'en' = 'es', role: 'staff' | 'admin' = 's
         retry: vi.fn(),
         reportError: vi.fn(),
       }}>
-        <StaffStatistics shell={{ account: { name: 'Demo', role }, onSignOut: vi.fn(), notice: null }} />
+        <StaffStatistics shell={{ account: { name: 'Demo', email: 'demo@example.edu', role }, onSignOut: vi.fn(), notice: null }} />
       </StaffSessionContext.Provider>
     </I18nProvider>,
   )
