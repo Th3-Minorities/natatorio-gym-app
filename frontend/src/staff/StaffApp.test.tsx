@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { en } from '../i18n/en'
 import { es } from '../i18n/es'
 import { StaffApp } from './StaffApp'
-import { isStaffPath } from './staffPath'
+import { isStaffPath, STAFF_STATISTICS_PATH } from './staffPath'
 
 // The staff part of the PWA at /staff: N-11 until someone signs in, then the dashboard shell (#16).
 
@@ -134,6 +134,27 @@ describe('signing in and out', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(es.dashboard.signOutFailedText)
     expect(screen.getByRole('alert')).toHaveClass('notice--error')
     expect(screen.getByRole('button', { name: es.dashboard.signOut })).toBeInTheDocument()
+  })
+})
+
+describe('the Statistics page', () => {
+  it.each(['admin', 'staff'])('opens Statistics from the menu as %s', async (role) => {
+    fakeApi({ '/api/staff/me': () => json({ ...lorena, role }) })
+    const previousPath = window.location.pathname
+    try {
+      render(<StaffApp />)
+      const label = es.dashboard.generalItems.statistics
+      const link = await screen.findByRole('link', { name: label })
+
+      expect(link).toHaveAttribute('href', STAFF_STATISTICS_PATH)
+      fireEvent.click(link)
+      const heading = await screen.findByRole('heading', { level: 1, name: label })
+      expect(window.location.pathname).toBe(STAFF_STATISTICS_PATH)
+      expect(screen.getByRole('link', { name: label, current: 'page' })).toBeInTheDocument()
+      expect(heading).toHaveFocus()
+    } finally {
+      window.history.replaceState({}, '', previousPath)
+    }
   })
 })
 
