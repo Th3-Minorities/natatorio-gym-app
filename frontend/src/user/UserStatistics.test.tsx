@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { en } from '../i18n/en'
-import { formatHour } from '../format/dateTime'
+import { formatHour, formatTime } from '../format/dateTime'
 import { es } from '../i18n/es'
 import { UserApp } from './UserApp'
 
@@ -13,7 +13,8 @@ const hour = (value: number, locale: 'es' | 'en' = 'es') => formatHour(value, lo
 // Thursday 10 December, at 9 a.m. With a top of 60: under 20 is Baja, 20 to 40 Moderada, over 40 Alta.
 const stats = {
   max: 60,
-  today: { date: '2026-12-10', closed: false, hours: [{ hour: 6, visits: 1 }, { hour: 7, visits: 3 }, { hour: 8, visits: 0 }, { hour: 9, visits: 0 }] },
+  updated_at: '2026-12-10T13:00:00Z',
+  today: { date: '2026-12-10', hour: 9, closed: false, hours: [{ hour: 6, visits: 1 }, { hour: 7, visits: 3 }, { hour: 8, visits: 0 }, { hour: 9, visits: 0 }] },
   pattern: {
     weeks: 4,
     days: [
@@ -32,6 +33,7 @@ let answer: () => Promise<Response>
 let profile: object
 
 beforeEach(() => {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
   profile = member
   answer = async () => new Response(JSON.stringify(stats))
   vi.stubGlobal('fetch', vi.fn((path: string) => {
@@ -43,6 +45,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
   vi.unstubAllGlobals()
   window.history.replaceState({}, '', '/')
 })
@@ -154,6 +158,54 @@ describe('C-05 for Users', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Lun' }))
     expect(screen.getByText(t.notEnoughDay)).toBeInTheDocument()
     expect(screen.queryByText(t.closed)).not.toBeInTheDocument()
+  })
+
+  it('marks no hour as running after closing, so the last hour can be the quietest', async () => {
+    answer = async () => new Response(JSON.stringify({
+      ...stats, today: { date: '2026-12-10', hour: 23, closed: false, hours: [{ hour: 20, visits: 2 }, { hour: 21, visits: 0 }] },
+    }))
+    await open()
+
+    const chart = await screen.findByRole('list', { name: t.todayChart })
+    expect(chart.querySelector('.is-now')).toBeNull()
+    expect(fact(t.quietHour)).toBe(hour(21))
+  })
+
+  it('says when the numbers were updated and asks again every minute', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await open()
+
+    expect(await screen.findByText(es.gym.updated(formatTime(stats.updated_at, 'es', true)))).toBeInTheDocument()
+    const asked = () => vi.mocked(fetch).mock.calls.filter(([path]) => String(path).endsWith('/user/statistics')).length
+    const before = asked()
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+    await waitFor(() => expect(asked()).toBe(before + 1))
+  })
+
+  it('keeps the last numbers with their time when the connection drops', async () => {
+    await open()
+    await screen.findByRole('region', { name: t.week })
+
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+    act(() => { window.dispatchEvent(new Event('offline')) })
+
+    expect(await screen.findByText(es.gym.stale(formatTime(stats.updated_at, 'es')))).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: t.today })).toBeInTheDocument()
+  })
+
+  it('shows the offline state when it opens with no connection', async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+    await open()
+
+    expect(await screen.findByRole('heading', { name: es.states.offlineTitle })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: t.today })).not.toBeInTheDocument()
+  })
+
+  it('says it is loading until the numbers arrive', async () => {
+    answer = () => new Promise(() => {})
+    await open()
+
+    expect(await screen.findByRole('heading', { name: t.loadingTitle })).toBeInTheDocument()
   })
 
   it('shows the error state with a retry', async () => {
