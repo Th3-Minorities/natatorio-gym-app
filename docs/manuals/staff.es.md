@@ -30,11 +30,12 @@ Si ves **Cuenta desactivada**, pide a un Administrador que revise tu acceso.
 
 ## El menú
 
-El menú de la izquierda tiene tres pantallas para el personal:
+El menú de la izquierda tiene cuatro pantallas para el personal:
 
 - **Sesiones activas:** quién está dentro ahora. Es la primera pantalla al entrar.
 - **Buscar persona:** para hacer el Check In de alguien que no tiene el teléfono.
 - **Roster de atletas:** la lista de atletas, solo para consultar.
+- **Entradas manuales:** para pasar a la app la hoja de papel después de una caída.
 
 Las opciones de **General** (Horarios, Avisos, Información, Estadísticas) todavía no abren.
 
@@ -127,8 +128,28 @@ Mientras la app no funcione, registra cada entrada a mano, como antes de la app:
    - la fecha,
    - la hora de entrada,
    - la hora de salida.
-3. Guarda las hojas y entrégalas a un Administrador cuando la app vuelva.
-
-Entrega las hojas a un Administrador, que las guarda.
+3. Guarda las hojas. Cuando la app vuelva, pásalas a la app (ver abajo) y después entrégalas a un Administrador, que las guarda.
 
 La app puede estar caída hasta una semana sin causar un problema serio. Si pasa más tiempo, el Administrador sigue la sección "Si algo falla" del [manual del Administrador](admin.es.md).
+
+### Pasar la hoja de papel a la app
+
+Cuando la app vuelva, copia cada línea de las hojas:
+
+1. Abre **Entradas manuales** en el menú y haz clic en **Nueva entrada**.
+2. Si la persona tiene cuenta en la app, escoge **Con cuenta**. Escribe su nombre o su número de estudiante y escógela de la lista.
+3. Para las personas sin cuenta, escoge **Sin cuenta** y anota solo cuántas entraron en ese bloque de horas, sin nombres.
+4. Llena la fecha y las horas, y haz clic en **Guardar**.
+
+Ten en cuenta:
+
+- Una persona con cuenta necesita un acceso activo ese día. Si la app dice que no lo tenía, anótala con **Sin cuenta**.
+- Una visita no puede solaparse con otra visita de la misma persona.
+- Cada entrada y cada anulación queda en el registro de auditoría con tu nombre.
+
+### Anular una entrada equivocada
+
+1. En **Entradas manuales**, busca la entrada y haz clic en **Anular**.
+2. Escribe el motivo, de al menos 10 caracteres, y haz clic en **Anular entrada**.
+
+La entrada sigue en la lista como anulada y deja de contar en las estadísticas. No se borra nada.
