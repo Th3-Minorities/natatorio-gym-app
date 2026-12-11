@@ -16,12 +16,22 @@
 //   docker compose exec app php artisan db:seed --class=LoadTestSeeder --force
 //   docker run --rm -i --network <compose project>_default -v $PWD/tests/load:/load -e BASE_URL=http://proxy \
 //     grafana/k6 run /load/race.js
-// After the run, both queries must return no rows:
-//   SELECT user_id, count(*) FROM facility_sessions WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'load-%')
-//     GROUP BY user_id HAVING count(*) <> 1
-//   SELECT m.authorization_number, count(a.id) FROM imported_memberships m LEFT JOIN authorizations a
-//     ON a.imported_membership_id = m.id WHERE m.authorization_number = 'PRUEBA1' GROUP BY 1 HAVING count(a.id) <> 1
+// After the run, sessions per user and claims of PRUEBA1 other than one (both must return no rows):
+//   docker compose exec db psql -U natatorio natatorio_gym -c "SELECT user_id, count(*) FROM facility_sessions
+//     WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'load-%') GROUP BY user_id HAVING count(*) <> 1"
+//   docker compose exec db psql -U natatorio natatorio_gym -c "SELECT m.authorization_number, count(a.id)
+//     FROM imported_memberships m LEFT JOIN authorizations a ON a.imported_membership_id = m.id
+//     WHERE m.authorization_number = 'PRUEBA1' GROUP BY 1 HAVING count(a.id) <> 1"
+// Accounts with the PRUEBA1 email (must be 1):
+//   docker compose exec db psql -U natatorio natatorio_gym -c "SELECT count(*) FROM users
+//     WHERE email = (SELECT email FROM imported_memberships WHERE authorization_number = 'PRUEBA1')"
+// Open visits in the database (must equal the occupancy after the run that teardown prints):
+//   docker compose exec db psql -U natatorio natatorio_gym -c "SELECT count(*) FROM facility_sessions
+//     WHERE status = 'active' AND ends_at > now()"
 // PRUEBA1 is an unclaimed order of the seeded data (FakeDataSeeder), so a second run needs a fresh seed.
+// Needs the gym open for members at run time (the LoadTestSeeder opens today; not Saturday 8-12, athletes only).
+// Run within 90 minutes of seeding: the seeded visit that is inside at the start expires 2 hours after it began (it began
+// 20 minutes before seeding), and teardown compares the occupancy with the count read in setup().
 
 import http from 'k6/http'
 import exec from 'k6/execution'

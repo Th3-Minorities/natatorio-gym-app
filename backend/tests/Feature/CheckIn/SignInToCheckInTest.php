@@ -42,6 +42,8 @@ class SignInToCheckInTest extends TestCase
         ]);
         $inside = ['latitude' => GymBoundary::GYM_LATITUDE_PLACEHOLDER, 'longitude' => GymBoundary::GYM_LONGITUDE_PLACEHOLDER, 'accuracy' => 5];
 
+        $this->fromThePwa()->getJson('/api/user/check-in')->assertUnauthorized();
+
         $signIn = $this->fromThePwa()->postJson('/api/user/sign-in', ['email' => 'ana@example.com', 'password' => 'password'])->assertOk();
 
         $this->browser($signIn)->getJson('/api/user/check-in')->assertOk()->assertJsonPath('session', null);

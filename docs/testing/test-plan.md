@@ -66,7 +66,7 @@ The proposal names a 60-minute visit. The team replaced it with check-out at the
 | Check-out at the desk | the visit ends at that moment | REQ-NF-40 | `CheckOutTest::staff_and_administrators_check_out_without_an_audit_entry`, `CheckOutTest::only_active_sessions_can_be_checked_out` | pass |
 | Automatic close after 2 hours | the visit ends at 2 hours, also before the scheduled task runs | REQ-NF-40 | `SessionCloseTest::the_scheduled_task_closes_exactly_due_sessions_and_is_idempotent`, `CheckInTest::a_session_past_its_two_hours_is_not_active_even_before_the_cleanup_task`, `CheckOutTest::exactly_two_hours_is_already_ended` | pass |
 | Two Check Ins at the same moment | one visit only | REQ-NF-42 | `CheckInConcurrencyTest::a_simultaneous_check_in_returns_the_session_that_won`, `ConcurrentInsertsTest::two_check_ins_of_the_same_user_at_the_same_time`, and through the server: `tests/load/race.js` (20 users, 10 Check Ins each at once, `results/race.txt`) | pass |
-| Sign in to visit created | a User signs in and Checks In through the real API | REQ-NF-41 | `SignInToCheckInTest::test_a_user_signs_in_and_checks_in_with_only_the_session_cookie`, `e2e/user-sign-in.spec.ts`, and the Check In flow in `e2e/flows/check-in.spec.ts` | pass |
+| Sign in to visit created | a User signs in and Checks In through the real API | REQ-NF-41 | `SignInToCheckInTest::a_user_signs_in_and_checks_in_with_only_the_session_cookie`, `e2e/user-sign-in.spec.ts`, and the Check In flow in `e2e/flows/check-in.spec.ts` | pass |
 
 ### Objective 3: occupancy
 
