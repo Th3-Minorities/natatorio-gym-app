@@ -1122,6 +1122,7 @@ export const en: Messages = {
     loadingTitle: 'Loading entries',
     loadingText: 'Looking for the paper log entries.',
     offlineText: 'You need a connection to see and save manual entries.',
+    offlineLoadedText: 'These are the entries that loaded before the connection was lost.',
     searching: 'Searching…',
     date: 'Date',
     type: 'Type',

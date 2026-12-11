@@ -231,6 +231,9 @@ describe('the history of entries', () => {
     goOffline()
 
     expect(await screen.findByText(es.states.offlineLead)).toBeInTheDocument()
+    // The list is still there, so the notice says what it is, and not that it cannot be seen.
+    expect(screen.getByText(t.offlineLoadedText)).toBeInTheDocument()
+    expect(screen.queryByText(t.offlineText)).not.toBeInTheDocument()
     expect(screen.getByText(mariela.name)).toBeInTheDocument()
     const add = screen.getByRole('button', { name: t.newEntry })
     expect(add).toHaveAttribute('aria-disabled', 'true')
@@ -321,6 +324,21 @@ describe('"Nueva entrada"', () => {
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual([])
   })
 
+  it('moves focus to the first refused field, so a screen reader reads the error', async () => {
+    await openScreen(saveRoutes(() => json({ entry: { id: 13, kind: 'person' } }, 201)))
+    const dialog = await openNewEntry()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
+    await waitFor(() => expect(within(dialog).getByLabelText(t.person)).toHaveFocus())
+
+    // Picking the person clears that error and leaves focus alone: only a refused save moves it.
+    await pickMariela(dialog)
+    expect(within(dialog).getByLabelText(t.entry)).not.toHaveFocus()
+    fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
+    await waitFor(() => expect(within(dialog).getByLabelText(t.entry)).toHaveFocus())
+    expect(within(dialog).getByLabelText(t.entry)).toHaveAccessibleDescription(t.errors.time)
+  })
+
   it('sends nothing when the exit is not after the entry', async () => {
     const fetchMock = await openScreen(saveRoutes(() => json({}, 201)))
     const dialog = await openNewEntry()
@@ -367,6 +385,7 @@ describe('"Nueva entrada"', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
 
     await waitFor(() => expect(within(dialog).getByLabelText(t.exit)).toHaveAccessibleDescription(t.errors.overlap))
+    expect(within(dialog).getByLabelText(t.exit)).toHaveFocus()
     expect(screen.getByRole('dialog', { name: t.newTitle })).toBeInTheDocument()
     expect(screen.queryByText(t.saved)).not.toBeInTheDocument()
   })
@@ -511,6 +530,20 @@ describe('"Anular"', () => {
 
     expect(within(dialog).getByText(t.errors.reason)).toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual([])
+  })
+
+  it('moves focus to the reason each time it is refused', async () => {
+    await openScreen()
+    const dialog = await openVoid(mariela.name)
+    const confirm = within(dialog).getByRole('button', { name: t.confirmVoid })
+
+    fireEvent.click(confirm)
+    await waitFor(() => expect(within(dialog).getByLabelText(t.reason)).toHaveFocus())
+    expect(within(dialog).getByLabelText(t.reason)).toHaveAccessibleDescription(t.errors.reason)
+
+    confirm.focus()
+    fireEvent.click(confirm)
+    await waitFor(() => expect(within(dialog).getByLabelText(t.reason)).toHaveFocus())
   })
 
   it('voids a visit with its reason and reloads the list', async () => {

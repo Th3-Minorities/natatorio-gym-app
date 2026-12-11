@@ -144,7 +144,7 @@ export function ManualEntries({ shell }: { shell: ShellProps }) {
         }} />
       )}
       <TermStatus text={t.activeTerm} />
-      {!online && load.status === 'ready' && <OfflineState online={online} detail={t.offlineText} />}
+      {!online && load.status === 'ready' && <OfflineState online={online} detail={t.offlineLoadedText} />}
       {/* Always on the page, so the result is announced (WCAG 4.1.3). */}
       <div role="status">{done && <SavedCard text={done} />}</div>
       {content()}
@@ -284,6 +284,19 @@ function NewEntryDialog({ onClose, onSaved }: { onClose: () => void; onSaved: ()
   const busy = useRef(false)
   const report = useEffectEvent((error: unknown) => session.reportError(error))
   const needle = search.trim()
+  const form = useRef<HTMLFormElement>(null)
+  // Counts the refused saves: only a refusal moves focus, not picking a person or changing the kind.
+  const [refusals, setRefusals] = useState(0)
+
+  // After a refusal, focus goes to the first field with a problem, so the person hears it (WCAG 3.3.1), as on A-10.
+  useEffect(() => {
+    if (refusals > 0) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+  }, [refusals])
+
+  function refuse(fields: Errors) {
+    setErrors(fields)
+    setRefusals((count) => count + 1)
+  }
 
   // S-03's person search, open to Staff and Administrators, a moment after the typing stops. A POST, since the
   // search can be a student number.
@@ -332,7 +345,8 @@ function NewEntryDialog({ onClose, onSaved }: { onClose: () => void; onSaved: ()
     event.preventDefault()
     if (busy.current || !online) return
     const found = check()
-    setErrors(found)
+    if (Object.keys(found).length > 0) refuse(found)
+    else setErrors({})
     setProblem(null)
     if (Object.keys(found).length > 0) return
     busy.current = true
@@ -356,8 +370,8 @@ function NewEntryDialog({ onClose, onSaved }: { onClose: () => void; onSaved: ()
 
   /** The server's refusal next to the field it is about, or as a notice. */
   function refused(error: ApiError) {
-    if (error.code === 'manual_entry_overlap') return setErrors({ end: t.errors.overlap })
-    if (error.code === 'manual_entry_no_authorization') return setErrors({ person: errorText(texts, error.code, error.status) })
+    if (error.code === 'manual_entry_overlap') return refuse({ end: t.errors.overlap })
+    if (error.code === 'manual_entry_no_authorization') return refuse({ person: errorText(texts, error.code, error.status) })
     const details = error.code === 'validation_failed' ? error.details ?? {} : {}
     const rule = (field: string) => details[field]?.[0]
     const fields: Errors = {}
@@ -367,13 +381,13 @@ function NewEntryDialog({ onClose, onSaved }: { onClose: () => void; onSaved: ()
     if (rule('date')) fields.date = t.errors.date
     if (rule('start')) fields.start = t.errors.time
     if (rule('user_id')) fields.person = t.errors.person
-    if (Object.keys(fields).length > 0) setErrors(fields)
+    if (Object.keys(fields).length > 0) refuse(fields)
     else setProblem(error)
   }
 
   return (
     <Modal labelledBy={titleId} onClose={() => !busy.current && onClose()}>
-      <form className="modal__body manual-dialog" noValidate onSubmit={(event) => void save(event)}>
+      <form ref={form} className="modal__body manual-dialog" noValidate onSubmit={(event) => void save(event)}>
         <h2 className="modal__title" id={titleId}>{t.newTitle}</h2>
         <p className="modal__text">{t.newText}</p>
         <ProblemNotice problem={problem} tone="error" />
@@ -465,20 +479,27 @@ function VoidDialog({ entry, description, onClose, onVoided }: {
   const online = useConnection()
   const titleId = useId()
   const [reason, setReason] = useState('')
-  const [error, setError] = useState('')
+  // A new object on each refusal, so pressing again with the same problem moves focus back to the reason.
+  const [error, setError] = useState<{ text: string } | null>(null)
   const [problem, setProblem] = useState<ApiError | null>(null)
   const [sending, setSending] = useState(false)
   const busy = useRef(false)
+  const form = useRef<HTMLFormElement>(null)
+
+  // A refused reason takes focus, so the person hears the error (WCAG 3.3.1).
+  useEffect(() => {
+    if (error) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+  }, [error])
 
   async function send(event: FormEvent) {
     event.preventDefault()
     if (busy.current || !online) return
     setProblem(null)
     if (reason.trim().length < 10) {
-      setError(t.errors.reason)
+      setError({ text: t.errors.reason })
       return
     }
-    setError('')
+    setError(null)
     busy.current = true
     setSending(true)
     try {
@@ -490,7 +511,7 @@ function VoidDialog({ entry, description, onClose, onVoided }: {
     } catch (caught) {
       session.reportError(caught)
       const apiError = caught instanceof ApiError ? caught : new ApiError('server_error', 500)
-      if (apiError.code === 'validation_failed') setError(t.errors.reason)
+      if (apiError.code === 'validation_failed') setError({ text: t.errors.reason })
       else setProblem(apiError)
     } finally {
       busy.current = false
@@ -500,11 +521,11 @@ function VoidDialog({ entry, description, onClose, onVoided }: {
 
   return (
     <Modal labelledBy={titleId} onClose={() => !busy.current && onClose()}>
-      <form className="modal__body" noValidate onSubmit={(event) => void send(event)}>
+      <form ref={form} className="modal__body" noValidate onSubmit={(event) => void send(event)}>
         <h2 className="modal__title" id={titleId}>{t.voidTitle}</h2>
         <p className="modal__text">{t.voidText(description)}</p>
         <ProblemNotice problem={problem} tone="error" />
-        <TextArea label={t.reason} rows={3} maxLength={1000} value={reason} error={error || undefined}
+        <TextArea label={t.reason} rows={3} maxLength={1000} value={reason} error={error?.text}
           onChange={(event) => setReason(event.target.value)} />
         <div className="modal__actions">
           <Button type="submit" aria-disabled={sending || !online || undefined}>{t.confirmVoid}</Button>

@@ -1208,6 +1208,7 @@ export const es = {
     loadingTitle: 'Cargando entradas',
     loadingText: 'Buscando las entradas del registro en papel.',
     offlineText: 'Necesitas conexión para ver y guardar entradas manuales.',
+    offlineLoadedText: 'Estas son las entradas que cargaron antes de perder la conexión.',
     searching: 'Buscando…',
     date: 'Fecha',
     type: 'Tipo',
