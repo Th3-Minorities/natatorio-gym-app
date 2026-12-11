@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -71,6 +72,25 @@ class FakeDataSeeder extends Seeder
         $this->signInData();
         $this->visits($paid, $athletes, $manual, $admin, $staff);
         $this->auditLog($admin, $staff);
+        $this->photos();
+    }
+
+    /** A drawn figure, not a real face, at every seeded photo path, so Staff can compare the photo right after a seed (#193). */
+    private function photos(): void
+    {
+        $draw = new \ImagickDraw;
+        $draw->setFillColor('#9a9a9a');
+        $draw->circle(150, 140, 150, 80);
+        $draw->ellipse(150, 400, 120, 130, 180, 360);
+        $image = new \Imagick;
+        $image->newImage(300, 400, '#e6e6e6');
+        $image->drawImage($draw);
+        $image->setImageFormat('jpeg');
+        $jpeg = $image->getImageBlob();
+
+        foreach (Authorization::query()->whereNotNull('photo_path')->pluck('photo_path') as $path) {
+            Storage::disk('local')->put($path, $jpeg);
+        }
     }
 
     private function content(): void
