@@ -183,31 +183,147 @@
   cursor: pointer;
 }
 
-/* "Mi cuenta" (4740:3951, 4740:1852): the name, then each label above its value. */
-.my-account__name {
-  margin: 0;
-  font-size: 14px;
-  font-weight: var(--weight-medium);
-  line-height: 21px;
+/* "Mi cuenta" (4828:21773, 4822:2522) and "Revisa tu correo" after the link (4828:21796). */
+.modal__body.my-account {
+  gap: var(--spacing-16);
+  line-height: normal;
 }
 
-.my-account__list {
+.my-account .modal__title {
+  line-height: normal;
+}
+
+.my-account__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+}
+
+.my-account__initials {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.my-account__who {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-12);
+  align-items: flex-start;
+  gap: var(--spacing-4);
+}
+
+.my-account__name {
   margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.my-account__role {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+}
+
+.my-account__role--admin {
+  background: #e4efe4;
+  color: var(--primary);
+}
+
+.my-account__role--staff {
+  background: var(--background);
   color: var(--muted-foreground);
+}
+
+.my-account__email {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.my-account__email dt,
+.my-account__email dd {
+  margin: 0;
+}
+
+.my-account__email dt,
+.my-account__hint {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: var(--weight-normal);
+}
+
+.my-account__email dd {
   font-size: 14px;
-  line-height: 21px;
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.my-account__password {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+  width: 100%;
+  padding: var(--spacing-12) 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  text-align: left;
+  cursor: pointer;
+}
+
+.my-account__password:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.my-account__password-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.my-account__key {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+
+.my-account__chevron {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+.my-account__sent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.my-account__sent .modal__text {
+  line-height: 20px;
+}
+
+.my-account .modal__actions {
+  justify-content: flex-end;
 }
 
 .my-account__close {
   min-width: 120px;
-}
-
-.my-account__list dt,
-.my-account__list dd {
-  margin: 0;
 }
 
 .person__sign-out {

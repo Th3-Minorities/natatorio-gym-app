@@ -466,8 +466,15 @@ export const es = {
       auditLog: 'Registro de auditoría',
     },
     roles: { staff: 'Staff', admin: 'Administrador' },
-    // "Mi cuenta" of Staff and Administrators, Figma 4740:3951 and 4740:1852 (#208).
-    myAccount: { title: 'Mi cuenta', email: 'Correo electrónico', role: 'Rol', close: 'Cerrar' },
+    // "Mi cuenta" of Staff and Administrators, Figma 4828:21773 and 4822:2522, then 4828:21796 after the link (#208).
+    myAccount: {
+      title: 'Mi cuenta',
+      email: 'Correo electrónico',
+      close: 'Cerrar',
+      changePassword: 'Cambiar contraseña',
+      changePasswordHint: 'Recibirás un enlace en tu correo.',
+      sentText: (email: string) => `Te enviamos un enlace a ${email} para cambiar tu contraseña.`,
+    },
     signOut: 'Cerrar sesión',
     // Not drawn in Figma: the sign-out could not reach the server, so the person is still signed in.
     signOutFailedTitle: 'No se pudo cerrar sesión',
