@@ -747,9 +747,12 @@ describe('N-08 from My account', () => {
     open('/account/privacy')
     const card = await screen.findByRole('alert')
     expect(card).toHaveTextContent('No pudimos mostrar el aviso')
-    expect(card).toHaveTextContent('Intenta de nuevo')
+    expect(card).toHaveTextContent(/^No pudimos mostrar el aviso\s*Intenta de nuevo\.$/)
+    expect(card).not.toHaveTextContent('registro')
     expect(screen.queryByRole('region', { name: 'Aviso de privacidad' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'Volver' })).toHaveAttribute('href', '/account')
+    const back = screen.getByRole('link', { name: 'Volver' })
+    expect(back).toHaveAttribute('href', '/account')
+    expect(back).toHaveClass('button--secondary', 'user-action--outline')
 
     failing = false
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))

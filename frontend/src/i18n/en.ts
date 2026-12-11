@@ -134,6 +134,7 @@ export const en: Messages = {
     installApp: 'Install app', installAppDetail: 'How to install on your phone',
     privacyRow: 'Privacy', privacyRowDetail: 'View the privacy notice', scrollForMore: 'Swipe to see more',
     privacyAccountLanguage: 'Shown in your account language.', privacyOfflineCaption: 'This notice is also available offline.',
+    privacyErrorDetail: 'Try again.',
     offlineBanner: 'No connection', noSavedData: 'No saved data', noSavedDataDetail: 'Connect to load your account.',
     visits: 'My visits', visitsDetail: 'View your visit history', settings: 'Settings', settingsDetail: 'Language, privacy and access',
     visitsIntro: 'Your visits, from newest to oldest.', loadingVisits: 'Loading your visits…',

@@ -5,7 +5,7 @@ import { Button, TextField } from '../components'
 import { useDateFormat } from '../format/dateTime'
 import { errorText, I18nProvider, useLocale, useMessages, type Locale } from '../i18n'
 import { PasswordField, UserLoading, UserNotice, UserPage } from './ui'
-import { PrivacyNoticeCard, PrivacyNoticeError } from './PrivacyNoticeCard'
+import { PrivacyNoticeCard } from './PrivacyNoticeCard'
 import type { Privacy } from './privacyNotice'
 import { useConnection } from './useConnection'
 import './registration.css'
@@ -464,8 +464,11 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
               if (locale !== accountLocale || path === '/privacy') { setLocale(accountLocale); setWaiver(null); navigate('/register') }
               else navigate('/welcome')
             }}>{u.back}</Button>
-          </> : failed ? <PrivacyNoticeError back="/welcome" onRetry={() => { setFailed(false); setPrivacy(null); void loadPrivacy() }} />
-            : <UserLoading detail={t.loading} />}
+          </> : failed ? <>
+            <UserNotice title={t.errorTitle} danger>{t.errorDetail}</UserNotice>
+            <Button className="user-action" onClick={() => { setFailed(false); setPrivacy(null); void loadPrivacy() }}>{u.retry}</Button>
+            <a href="/welcome" className="button button--secondary user-action">{u.back}</a>
+          </> : <UserLoading detail={t.loading} />}
         </> : <>
           <div className="registration-intro"><ShieldCheck className="registration-shield" aria-hidden="true" />
             <h1 tabIndex={-1}>{t.before}</h1><p>{t.privacyIntro}</p></div>
