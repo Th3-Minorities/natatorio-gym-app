@@ -445,6 +445,6 @@ These diagrams describe the backend, the database or the servers. The issue name
 | Users off campus (G-31) | none | Nothing to draw |
 | Photo pending: Staff approve the new photo (E-168) | U-02, S-02 | Draw the mark and the upload; the approve state on S-02 is drawn in the Final report |
 | End-of-term summary: decided, it is the period download with the term chosen (REQ-F-101, E-144) | C-05 | Draw the download button for Administrators |
-| Manual entry for a person with no account (REQ-F-95) | A-17 | Draw the error state |
+| Manual entry for a person with no account: decided, they are entered as a count for a time block, with no names (REQ-F-95, E-132) | A-17 | Draw the Without account form: date, start, end and number of visits |
 | One registration field (decided, E-153): exactly 9 digits is a student number, anything else is an Authorization Number. A 9-digit number not on the roster gets a message that the student number is only for athletes and points to the Authorization Number in the receipt email, with a picture of where it is | N-03 | Draw the one field and that message |
 | Backups panel: last backup, back up now, download, restore (E-198, E-199) | A-16 | Draw as decided |
