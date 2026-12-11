@@ -267,7 +267,7 @@ If the server is lost, set up a new one from the last copy downloaded from the B
    bash install.sh restore backup-2026-12-05-140000.tar.enc gimnasiopesas.uprm.edu
    ```
 
-   It asks for the copy's password first, so a wrong password stops it before anything is installed. Then it installs the app as in step 2 and loads the copy: the data, the photos and the staff accounts. Everyone signs in with the password they had when the copy was made. Nobody needs a new Administrator.
+   It asks for the copy's password first, so a wrong password stops it before anything is installed. Type it at that prompt, never as `BACKUP_PASSWORD=... bash install.sh`: a password in the command stays in the shell history. Then it installs the app as in step 2 and loads the copy: the data, the photos and the staff accounts. Everyone signs in with the password they had when the copy was made. Nobody needs a new Administrator.
 4. Fill in the store values as in step 4.
 
 It works only on a server with no accounts yet. On a server in use, restore a copy from the Backups screen.
