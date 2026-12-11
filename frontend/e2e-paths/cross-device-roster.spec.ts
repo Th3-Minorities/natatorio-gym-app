@@ -120,12 +120,13 @@ const ATHLETE_PANEL = {
   action: 'Ver información de contacto',
 }
 
-async function holdAndExpectPanel(page: Page, panel: typeof MEMBER_PANEL) {
-  await openCheckIn(page)
-  await hold(page)
+/** Check In opens straight on the refusal panel, with no hold button (frames 4106:1284 and 4631:4463). */
+async function openAndExpectPanel(page: Page, panel: typeof MEMBER_PANEL) {
+  await page.goto('/check-in')
   await expect(page.getByRole('heading', { name: panel.title, exact: true })).toBeVisible()
   await expect(page.getByText(panel.text, { exact: true })).toBeVisible()
   await expect(page.locator('.check-in-action').filter({ hasText: panel.action })).toBeVisible()
+  await expect(page.locator(HOLD)).toHaveCount(0)
 }
 
 async function openAccount(page: Page) {
@@ -175,7 +176,7 @@ for (const kind of PHONES) {
 
       await refocus(phone.page)
       await expect(noAccess(phone.page)).toBeVisible()
-      await holdAndExpectPanel(phone.page, ATHLETE_PANEL)
+      await openAndExpectPanel(phone.page, ATHLETE_PANEL)
     } finally {
       await desk.context.close()
       await phone.close()
@@ -242,9 +243,8 @@ test('TR-X03 (android) an athlete withdrawn during a visit keeps the open visit 
     await phone.page.goto('/check-in')
     await expect(phone.page.locator('.check-in-lead')).toHaveText('Tu visita ha terminado')
     await phone.page.getByRole('button', { name: 'Continuar' }).click()
-    await expect(phone.page.locator(HOLD)).toBeVisible()
-    await hold(phone.page)
     await expect(phone.page.getByRole('heading', { name: ATHLETE_PANEL.title, exact: true })).toBeVisible()
+    await expect(phone.page.locator(HOLD)).toHaveCount(0)
   } finally {
     await desk.context.close()
     await phone.close()
@@ -330,7 +330,7 @@ for (const kind of PHONES) {
 
       await refocus(phone.page)
       await expect(noAccess(phone.page)).toBeVisible()
-      await holdAndExpectPanel(phone.page, MEMBER_PANEL)
+      await openAndExpectPanel(phone.page, MEMBER_PANEL)
 
       await openTerms(desk.page)
       await editCurrentEnd(desk.page, currentEnd, true)
@@ -378,7 +378,7 @@ test('TR-X09 (android) a term added on A-04 to cover today after a gap becomes t
     grantInTerm(inNew, name)
 
     await signInApi(phone.page.request, baseURL!, inOld)
-    await holdAndExpectPanel(phone.page, MEMBER_PANEL)
+    await openAndExpectPanel(phone.page, MEMBER_PANEL)
     await phone.page.context().clearCookies()
     await signInApi(phone.page.request, baseURL!, inNew)
     await openCheckIn(phone.page)
@@ -451,7 +451,7 @@ test('TR-X11 (android) the term and roster changes of an Administrator are the o
       await openAccount(phone.page)
       await expect(noAccess(phone.page)).toBeVisible()
       await expect(phone.page.locator('.user-profile__badge')).toHaveText('Atleta')
-      await holdAndExpectPanel(phone.page, ATHLETE_PANEL)
+      await openAndExpectPanel(phone.page, ATHLETE_PANEL)
     }
     const [a, b] = [rosterOf(byScreen), rosterOf(byStandIn)]
     expect([a.removed, b.removed, authorizationStatus(byScreen), authorizationStatus(byStandIn)]).toEqual([true, true, 'revoked', 'revoked'])

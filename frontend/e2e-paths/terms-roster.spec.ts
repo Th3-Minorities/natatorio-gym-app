@@ -98,21 +98,6 @@ async function fresh(page: Page, baseURL: string | undefined, options: MemberOpt
   return member
 }
 
-async function hold(page: Page, ms = 1100) {
-  const button = page.locator(HOLD)
-  await button.scrollIntoViewIfNeeded()
-  const box = (await button.boundingBox())!
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-  await page.mouse.down()
-  await page.waitForTimeout(ms)
-  await page.mouse.up()
-}
-
-async function openCheckIn(page: Page) {
-  await page.goto('/check-in')
-  await expect(page.locator(HOLD)).toBeVisible()
-}
-
 const MEMBER_PANEL = { title: 'Tu acceso no está vigente', text: 'No encontramos una autorización vigente para registrar tu entrada.', action: 'Revisar mi acceso' }
 const ATHLETE_PANEL = {
   title: 'Tu acceso de atleta no está vigente',
@@ -126,11 +111,11 @@ async function expectPanel(page: Page, panel: typeof MEMBER_PANEL) {
   await expect(page.locator('.check-in-action').filter({ hasText: panel.action })).toBeVisible()
 }
 
-/** From a signed-in phone: Check In, hold, and the refusal panel for an access that is not current. */
-async function holdAndExpectPanel(page: Page, panel: typeof MEMBER_PANEL) {
-  await openCheckIn(page)
-  await hold(page)
+/** From a signed-in phone: Check In opens straight on the refusal panel, with no hold button (frames 4106:1284 and 4631:4463). */
+async function openAndExpectPanel(page: Page, panel: typeof MEMBER_PANEL) {
+  await page.goto('/check-in')
   await expectPanel(page, panel)
+  await expect(page.locator(HOLD)).toHaveCount(0)
 }
 
 const badge = (page: Page) => page.locator('.user-profile__badge')
@@ -196,7 +181,7 @@ test('TR-04 when the term has ended, the dashboard shows the notice and the phon
       await expect(noAccess(page)).toBeVisible()
       await expect(badge(page)).toHaveText('Miembro')
       await expect(page.getByText('Soy atleta', { exact: true })).toBeVisible()
-      await holdAndExpectPanel(page, MEMBER_PANEL)
+      await openAndExpectPanel(page, MEMBER_PANEL)
     } finally { await desk.context.close() }
   })
 })
@@ -213,7 +198,7 @@ test('TR-06 when a new term starts today the chip shows it and the phone member 
       await openAccount(page)
       await expect(noAccess(page)).toBeVisible()
       await expect(badge(page)).toHaveText('Miembro')
-      await holdAndExpectPanel(page, MEMBER_PANEL)
+      await openAndExpectPanel(page, MEMBER_PANEL)
     } finally { await desk.context.close() }
   })
 })
@@ -270,7 +255,7 @@ test('TR-15 an athlete withdrawn while signed in loses the access caption within
   await refocus(page)
   await expect(noAccess(page)).toBeVisible()
   await expect(badge(page)).toHaveText('Atleta')
-  await holdAndExpectPanel(page, ATHLETE_PANEL)
+  await openAndExpectPanel(page, ATHLETE_PANEL)
 })
 
 // ================================================================================================ A-04 Términos (screen)
