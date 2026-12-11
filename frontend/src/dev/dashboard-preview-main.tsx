@@ -27,7 +27,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <I18nProvider locale={lang}>
       <DashboardShell
-        account={{ name: 'Lorena Ortiz', role }}
+        account={{ name: 'Lorena Ortiz', email: 'lorena.ortiz@uprm.example.edu', role }}
         onSignOut={() => {}}
         title={texts.title}
         description={texts.description}

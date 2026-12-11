@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type ComponentProps
 import { ApiError, apiRequest } from '../../api/client'
 import { Button, ErrorState, LoadingState, OfflineState } from '../../components'
 import { DashboardShell } from '../../dashboard/DashboardShell'
+import { MyAccountDialog } from '../../dashboard/MyAccountDialog'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
@@ -30,7 +31,7 @@ type Banner =
   | { kind: 'roleChanged'; account: TeamAccount }
   | { kind: 'failed'; error: ApiError }
 
-type Dialog = { kind: 'role' | 'ownRole' | 'deactivate'; account: TeamAccount }
+type Dialog = { kind: 'role' | 'ownRole' | 'deactivate' | 'view'; account: TeamAccount }
 
 /** The shell's parts that do not depend on this screen: the account, sign-out, the menu and any notice. */
 export type ShellProps = Omit<ComponentProps<typeof DashboardShell>, 'children' | 'title' | 'description' | 'action'> & {
@@ -189,6 +190,7 @@ export function StaffTeam({ shell }: { shell: ShellProps }) {
       {inviting && (
         <InviteDialog onClose={() => setInviting(false)} onInvited={invited} onError={(error) => session.reportError(error)} />
       )}
+      {dialog?.kind === 'view' && <MyAccountDialog account={dialog.account} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'ownRole' && <OwnRoleDialog account={dialog.account} onClose={() => setDialog(null)} />}
       {(dialog?.kind === 'role' || dialog?.kind === 'deactivate') &&
         (() => {
@@ -349,7 +351,13 @@ export function StaffTeam({ shell }: { shell: ShellProps }) {
     const deactivate = rowAction(t.deactivate, () => open('deactivate', account), blocked)
     if (account.status === 'invited') return [rowAction(t.resend, () => void resend(account), busy, true), deactivate]
     // Your own row: no Desactivar, and Cambiar rol explains why it cannot change (4039:3285).
-    if (account.email === myEmail) return [rowAction(t.changeRole, () => open('ownRole', account), blocked, true)]
+    // Ver opens Mi cuenta, which needs no connection (100:841).
+    if (account.email === myEmail) {
+      return [
+        rowAction(t.changeRole, () => open('ownRole', account), blocked, true),
+        rowAction(t.view, () => setDialog({ kind: 'view', account }), false),
+      ]
+    }
     return [rowAction(t.changeRole, () => open('role', account), blocked, true), deactivate]
   }
 }
