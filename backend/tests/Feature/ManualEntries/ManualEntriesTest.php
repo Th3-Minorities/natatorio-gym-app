@@ -46,10 +46,14 @@ class ManualEntriesTest extends TestCase
         return $this->actingAs($this->admin, 'staff')->fromThePwa()->json($method, $uri, $data);
     }
 
-    private function paid(string $group = 'employee'): Authorization
+    /** Claimed at the start of the term unless a test says otherwise, so the paper days after it have the authorization. */
+    private function paid(string $group = 'employee', string $claimedAt = '2026-08-10 09:00:00'): Authorization
     {
-        return Authorization::factory()->paid(ImportedMembership::factory()->create(['member_group' => $group]))
+        $authorization = Authorization::factory()->paid(ImportedMembership::factory()->create(['member_group' => $group]))
             ->create(['user_id' => $this->user->id, 'academic_term_id' => $this->term->id]);
+        $authorization->forceFill(['created_at' => $claimedAt])->save();
+
+        return $authorization;
     }
 
     private function visit(array $data = []): TestResponse
@@ -97,7 +101,8 @@ class ManualEntriesTest extends TestCase
     public function test_an_athlete_visit_copies_the_sport(): void
     {
         Authorization::factory()->athlete(RosterRecord::factory()->create(['sport' => 'Voleibol']))
-            ->create(['user_id' => $this->user->id, 'academic_term_id' => $this->term->id]);
+            ->create(['user_id' => $this->user->id, 'academic_term_id' => $this->term->id])
+            ->forceFill(['created_at' => '2026-08-10 09:00:00'])->save();
 
         $id = $this->visit()->assertCreated()->json('entry.id');
 
@@ -125,6 +130,28 @@ class ManualEntriesTest extends TestCase
         $this->paid();
         $this->visit(['date' => '2026-08-09'])->assertStatus(409)->assertJsonPath('error.code', 'manual_entry_no_authorization');
         $this->assertSame(0, FacilitySession::query()->count());
+    }
+
+    public function test_a_visit_needs_an_authorization_that_already_existed_that_day(): void
+    {
+        $this->paid('employee', '2026-12-05 20:30:00');
+
+        $this->visit(['date' => '2026-12-02'])->assertStatus(409)->assertJsonPath('error.code', 'manual_entry_no_authorization');
+        $this->assertSame(0, FacilitySession::query()->count());
+
+        $this->visit(['date' => '2026-12-05'])->assertCreated();
+        $this->visit(['date' => '2026-12-06'])->assertCreated();
+    }
+
+    public function test_a_visit_longer_than_two_hours_is_stored_capped_so_it_blocks_all_of_its_time(): void
+    {
+        $this->paid();
+
+        $id = $this->visit(['start' => '08:00', 'end' => '11:00'])->assertCreated()->json('entry.id');
+
+        $session = FacilitySession::query()->findOrFail($id);
+        $this->assertSame('2026-12-08T10:00:00-04:00', $session->ended_at->toIso8601String());
+        $this->visit(['start' => '09:30', 'end' => '10:30'])->assertStatus(409)->assertJsonPath('error.code', 'manual_entry_overlap');
     }
 
     public function test_a_visit_that_overlaps_another_of_the_person_is_refused_until_that_one_is_voided(): void
