@@ -37,7 +37,8 @@ type PeriodStatistics = {
   start_date: string
   end_date: string
   visits: number
-  unique_people: number
+  /** Null when part of the period is older than 5 years: the daily totals do not count people across days (E-133). */
+  unique_people: number | null
   average_occupancy: number
   maximum_occupancy: number
   days: { date: string; visits: number; peak_occupancy: number }[]
@@ -466,7 +467,7 @@ function StatisticsContent({ data, updating }: { data: PeriodStatistics; updatin
         {metrics.map(({ label, value, featured }) => (
           <div className={`statistics-card statistics-metric${featured ? ' statistics-metric--featured' : ''}`} key={label}>
             <dt>{label}</dt>
-            <dd>{numberFormat.format(value)}</dd>
+            <dd>{value === null ? t.notAvailable : numberFormat.format(value)}</dd>
             {featured && (
               <svg className="statistics-metric__art" viewBox="0 0 74 70" aria-hidden="true" focusable="false">
                 {[12, 23, 35, 50, 65].map((height, index) => (
@@ -519,7 +520,9 @@ function StatisticsContent({ data, updating }: { data: PeriodStatistics; updatin
         </section>
       </div>
 
-      <p className="statistics-footer">{t.timeZone} · {t.averageBasis} {t.quietBasis}</p>
+      <p className="statistics-footer">
+        {t.timeZone} · {t.averageBasis} {t.quietBasis}{data.unique_people === null && ` ${t.oldTotals}`}
+      </p>
     </div>
   )
 }

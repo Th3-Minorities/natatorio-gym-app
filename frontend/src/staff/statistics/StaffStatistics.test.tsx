@@ -265,6 +265,15 @@ describe('StaffStatistics', () => {
     expect(screen.queryByText(es.errors.statistics_no_term)).not.toBeInTheDocument()
   })
 
+  it('says unique people are not available for dates from the daily totals', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ...weekly, unique_people: null }))))
+    openStatistics()
+    const t = es.statistics
+    expect(await screen.findByText(t.uniquePeople)).toBeInTheDocument()
+    expect(screen.getByText(t.uniquePeople).nextElementSibling).toHaveTextContent(t.notAvailable)
+    expect(screen.getByText(t.oldTotals, { exact: false })).toBeInTheDocument()
+  })
+
   it('lets only Administrators download the period on screen', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply()))
     openStatistics()

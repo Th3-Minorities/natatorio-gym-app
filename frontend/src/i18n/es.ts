@@ -952,6 +952,8 @@ export const es = {
     quietestDay: 'Día con menos visitas',
     noQuiet: 'Aún sin datos',
     quietBasis: 'Lo más tranquilo solo cuenta los días que ya terminaron con el gimnasio abierto.',
+    notAvailable: 'No disponible',
+    oldTotals: 'Las fechas de hace más de 5 años vienen de los totales diarios, que no cuentan personas únicas.',
     // Only Administrators download (REQ-F-101, E-141); the file has the period on screen (E-142).
     download: 'Descargar este período',
     downloadPdf: 'PDF',

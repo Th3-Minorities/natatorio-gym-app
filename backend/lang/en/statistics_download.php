@@ -79,6 +79,8 @@ return [
     'to' => 'To',
     'generated' => 'Generated',
     'average_basis' => 'Average occupancy includes elapsed hours in the period, even when the gym is closed.',
+    'not_available' => 'Not available',
+    'old_totals' => 'Dates more than 5 years ago come from the daily totals, which do not count unique people.',
     'quiet_basis' => 'The quietest hour and day count only days that ended with the gym open.',
     'sheets' => [
         'summary' => 'Summary', 'days' => 'By day', 'hours' => 'By hour', 'groups' => 'By membership type', 'sports' => 'By sport',

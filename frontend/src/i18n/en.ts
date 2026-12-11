@@ -878,6 +878,8 @@ export const en: Messages = {
     quietestDay: 'Quietest day',
     noQuiet: 'No data yet',
     quietBasis: 'The quietest hour and day count only days that ended with the gym open.',
+    notAvailable: 'Not available',
+    oldTotals: 'Dates more than 5 years ago come from the daily totals, which do not count unique people.',
     download: 'Download this period',
     downloadPdf: 'PDF',
     downloadExcel: 'Excel',

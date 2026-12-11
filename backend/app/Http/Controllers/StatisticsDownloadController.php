@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\StaffAccount;
-use App\Services\OpeningDays;
 use Carbon\CarbonImmutable;
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -31,10 +30,10 @@ class StatisticsDownloadController extends Controller
         'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     ];
 
-    public function __invoke(Request $request, StatisticsController $statistics, OpeningDays $openingDays): Response
+    public function __invoke(Request $request, StatisticsController $statistics): Response
     {
         $format = $request->validate(['format' => ['required', 'string', Rule::in(array_keys(self::TYPES))]])['format'];
-        $report = $this->report($statistics->statistics($request, $openingDays), $request->user('staff'));
+        $report = $this->report($statistics->statistics($request), $request->user('staff'));
         $content = $format === 'xlsx' ? $this->excel($report) : $this->pdf($report);
         $name = $report['texts']['file'].'-'.$report['data']['start_date'].'-'.$report['data']['end_date'].'.'.$format;
 
@@ -281,7 +280,7 @@ class StatisticsDownloadController extends Controller
             [],
         ];
         foreach ($report['metrics'] as $label => $value) {
-            $rows[] = [$label, $value];
+            $rows[] = [$label, $value ?? $texts['not_available']];
         }
         $rows[] = [];
         $headerRow = count($rows) + 1;

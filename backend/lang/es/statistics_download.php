@@ -79,6 +79,8 @@ return [
     'to' => 'Hasta',
     'generated' => 'Generado',
     'average_basis' => 'La ocupación promedio incluye las horas transcurridas del período, incluso cuando el gimnasio está cerrado.',
+    'not_available' => 'No disponible',
+    'old_totals' => 'Las fechas de hace más de 5 años vienen de los totales diarios, que no cuentan personas únicas.',
     'quiet_basis' => 'Lo más tranquilo solo cuenta los días que ya terminaron con el gimnasio abierto.',
     'sheets' => [
         'summary' => 'Resumen', 'days' => 'Por día', 'hours' => 'Por hora', 'groups' => 'Por tipo de miembro', 'sports' => 'Por deporte',

@@ -2,9 +2,9 @@
      value is escaped. The charts are SVG images that the controller draws; the footer is added on each page after the
      layout, in the controller. --}}
 @php
-    $number = fn ($value) => is_float($value) && floor($value) !== $value
+    $number = fn ($value) => $value === null ? $texts['not_available'] : (is_float($value) && floor($value) !== $value
         ? rtrim(rtrim(number_format($value, 2), '0'), '.')
-        : number_format($value);
+        : number_format($value));
     $percent = fn (int $value, int $total) => $total > 0 ? number_format($value / $total * 100, 1).'%' : '0%';
     $groupTotal = array_sum(array_column($groups, 'visits'));
     $sportTotal = array_sum(array_column($sports, 'visits'));
@@ -196,6 +196,9 @@
                 <li>{{ $texts['hour_basis'] }}</li>
                 <li>{{ $texts['average_basis'] }}</li>
                 <li>{{ $texts['quiet_basis'] }}</li>
+                @if ($data['unique_people'] === null)
+                    <li>{{ $texts['old_totals'] }}</li>
+                @endif
             </ol>
         </div>
     </div>

@@ -8,7 +8,6 @@ use App\Models\AcademicTerm;
 use App\Models\FacilitySession;
 use App\Models\ScheduleSlot;
 use App\Models\StaffAccount;
-use App\Services\OpeningDays;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -184,7 +183,7 @@ class StatisticsDownloadTest extends TestCase
     private function page(string $query): string
     {
         parse_str($query, $filters);
-        $data = app(StatisticsController::class)->statistics(Request::create('/', 'GET', $filters), app(OpeningDays::class));
+        $data = app(StatisticsController::class)->statistics(Request::create('/', 'GET', $filters));
 
         return view('statistics.download', app(StatisticsDownloadController::class)->report($data, $this->admin))->render();
     }
