@@ -68,22 +68,67 @@ class UserSignInThrottleTest extends TestCase
         $this->attempt(ip: '192.0.2.1', password: 'password')->assertStatus(429);
     }
 
-    public function test_ip_limit_follows_failures_across_accounts(): void
+    /** Fails from one IP with a different unknown email each time, so no account reaches its own limit. */
+    private function failAcrossEmails(int $times, string $ip = '198.51.100.1', int $from = 0): void
     {
-        for ($i = 0; $i < 10; $i++) {
-            $this->attempt("unknown{$i}@example.com");
+        for ($i = $from; $i < $from + $times; $i++) {
+            $this->attempt("unknown{$i}@example.com", $ip)->assertUnprocessable();
         }
-        $this->attempt(password: 'password')->assertStatus(429);
+    }
+
+    public function test_an_ip_may_fail_99_times_across_accounts_and_the_100th_empties_its_bucket(): void
+    {
+        $this->freezeTime();
+        $this->failAcrossEmails(99);
+        $this->attempt('unknown99@example.com')->assertUnprocessable();
+
+        // One failure earns back every 14.4 minutes: 864 seconds.
+        $this->attempt(password: 'password')->assertStatus(429)->assertHeader('Retry-After', '864');
         $this->attempt(ip: '192.0.2.1', password: 'password')->assertOk();
+    }
+
+    public function test_an_empty_ip_bucket_gives_one_attempt_back_after_864_seconds(): void
+    {
+        $this->freezeTime();
+        $this->failAcrossEmails(100);
+
+        $this->travel(863)->seconds();
+        $this->attempt(password: 'password')->assertStatus(429)->assertHeader('Retry-After', '1');
+
+        $this->travel(1)->seconds();
+        $this->attempt('unknown100@example.com')->assertUnprocessable();
+        $this->attempt(password: 'password')->assertStatus(429)->assertHeader('Retry-After', '864');
+    }
+
+    public function test_the_ip_bucket_refills_evenly_over_a_day(): void
+    {
+        $this->freezeTime();
+        $this->failAcrossEmails(100);
+        $this->travel(86400)->seconds();
+
+        $this->failAcrossEmails(100, from: 100);
+        $this->attempt(password: 'password')->assertStatus(429);
+    }
+
+    public function test_ten_failures_from_one_ip_across_accounts_no_longer_lock_it(): void
+    {
+        $this->failAcrossEmails(10);
+
+        $this->attempt(password: 'password')->assertOk();
     }
 
     public function test_a_success_clears_only_the_account_count(): void
     {
+        $this->freezeTime();
         for ($i = 0; $i < 9; $i++) {
             $this->attempt();
         }
         $this->attempt(password: 'password')->assertOk();
-        $this->attempt('unknown@example.com');
+
+        // The IP has 9 failures: 90 more make 99, a success gives nothing back, and one more empties it.
+        $this->failAcrossEmails(90, from: 0);
+        $this->attempt(password: 'password')->assertOk();
+        $this->failAcrossEmails(1, from: 90);
         $this->attempt(password: 'password')->assertStatus(429);
         $this->attempt(ip: '192.0.2.1', password: 'password')->assertOk();
     }
@@ -145,11 +190,10 @@ class UserSignInThrottleTest extends TestCase
         $this->attempt(password: 'a new long password')->assertOk();
     }
 
-    public function test_a_reset_works_while_the_account_is_locked_and_clears_the_wait_but_not_the_ip_count(): void
+    public function test_a_reset_works_while_the_account_is_locked_and_clears_the_wait(): void
     {
         Notification::fake();
         $this->mock(UncompromisedVerifier::class)->shouldReceive('verify')->andReturn(true);
-        User::factory()->create(['email' => 'other@example.com']);
         for ($i = 0; $i < 10; $i++) {
             $this->attempt();
         }
@@ -161,8 +205,20 @@ class UserSignInThrottleTest extends TestCase
         Notification::assertSentTimes(UserPasswordReset::class, 1);
         $this->resetPasswordOf('user@example.com');
 
+        // The account waits no more, from the IP of the failures too.
+        $this->attempt(password: 'a new long password')->assertOk();
+    }
+
+    public function test_a_password_reset_keeps_the_ip_count(): void
+    {
+        $this->mock(UncompromisedVerifier::class)->shouldReceive('verify')->andReturn(true);
+        $this->freezeTime();
+        $this->failAcrossEmails(100);
+
+        $this->resetPasswordOf('user@example.com');
+
+        $this->attempt(password: 'a new long password')->assertStatus(429);
         $this->attempt(password: 'a new long password', ip: '192.0.2.1')->assertOk();
-        $this->attempt('other@example.com', password: 'password')->assertStatus(429);
     }
 
     public function test_asking_for_a_reset_link_clears_nothing(): void

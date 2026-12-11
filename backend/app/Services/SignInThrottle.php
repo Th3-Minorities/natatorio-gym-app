@@ -7,8 +7,9 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
- * Failed sign-in counters per email and per IP (REQ-F-07). After 10 failures that email or IP
- * waits, and each new lockout waits longer. Counters live in the cache table and expire on
+ * Failed sign-in counters per email and per IP (REQ-F-07). After 10 failures in an hour that email
+ * waits, and each new lockout waits longer. An IP has a bucket of 100 failures that refills evenly over
+ * a day, like Auth0's Suspicious IP Throttling. Counters live in the cache table and expire on
  * their own, so nothing personal stays once the wait ends (E-91).
  *
  * Two more limits per account: after 100 failed sign-ins in a row the password stops working until a
@@ -28,6 +29,11 @@ class SignInThrottle
     /** The lockout number, which makes the next wait longer, is forgotten a day after the last one. */
     private const LOCKOUT_MEMORY = 86400;
 
+    /** Failures an IP may make, and the seconds it takes to earn one back: 100 in 24 hours, about one every 14.4 minutes. */
+    private const IP_CAPACITY = 100;
+
+    private const IP_REFILL_SECONDS = 86400;
+
     /** Failed sign-ins in a row after which only a password reset opens the account. */
     private const HARD_LIMIT = 100;
 
@@ -40,10 +46,10 @@ class SignInThrottle
     /** @param  string  $prefix  keeps staff and User counters apart, for example "staff-sign-in" */
     public function __construct(private string $prefix) {}
 
-    /** Refuses with 429 and Retry-After while the email or the IP waits. */
+    /** Refuses with 429 and Retry-After while the email waits or the IP has no failures left. */
     public function ensureNotLocked(string $email, ?string $ip): void
     {
-        $wait = max(array_map($this->secondsLeft(...), $this->subjects($email, $ip)));
+        $wait = max($this->secondsLeft($this->emailSubject($email)), $ip === null ? 0 : $this->ipSecondsLeft($ip));
 
         if ($wait > 0) {
             throw new ThrottleRequestsException(headers: ['Retry-After' => $wait]);
@@ -72,13 +78,16 @@ class SignInThrottle
         Cache::increment($inARow);
 
         $locked = [];
-        foreach ($this->subjects($email, $ip) as $subject) {
-            Cache::add($this->key('failures', $subject), 0, self::FAILURE_WINDOW);
+        $subject = $this->emailSubject($email);
+        Cache::add($this->key('failures', $subject), 0, self::FAILURE_WINDOW);
 
-            if (Cache::increment($this->key('failures', $subject)) >= self::MAX_FAILURES) {
-                $this->lock($subject);
-                $locked[] = strtok($subject, ':');
-            }
+        if (Cache::increment($this->key('failures', $subject)) >= self::MAX_FAILURES) {
+            $this->lock($subject);
+            $locked[] = 'email';
+        }
+
+        if ($ip !== null && $this->spendIpFailure($ip)) {
+            $locked[] = 'ip';
         }
 
         return $locked;
@@ -110,17 +119,40 @@ class SignInThrottle
         Cache::forget($this->key('failures', $subject));
     }
 
+    /**
+     * The bucket is kept as a debt in seconds: each failure adds one refill interval and every second pays one back.
+     * Integers keep the seconds to wait exact.
+     *
+     * @return bool true when this failure emptied the bucket
+     */
+    private function spendIpFailure(string $ip): bool
+    {
+        $step = self::IP_REFILL_SECONDS / self::IP_CAPACITY;
+        $debt = min(self::IP_REFILL_SECONDS, $this->ipDebt($ip) + $step);
+        // The entry goes away when the debt is paid, so nothing stays about an IP that stopped failing.
+        Cache::put($this->key('ip-bucket', "ip:{$ip}"), [$debt, now()->getTimestamp()], $debt);
+
+        return $debt > self::IP_REFILL_SECONDS - $step;
+    }
+
+    private function ipDebt(string $ip): int
+    {
+        [$debt, $at] = Cache::get($this->key('ip-bucket', "ip:{$ip}"), [0, 0]);
+
+        return max(0, $debt - (now()->getTimestamp() - $at));
+    }
+
+    /** Seconds until the IP has one failure to spend again. */
+    private function ipSecondsLeft(string $ip): int
+    {
+        return max(0, $this->ipDebt($ip) - (self::IP_REFILL_SECONDS - self::IP_REFILL_SECONDS / self::IP_CAPACITY));
+    }
+
     private function secondsLeft(string $subject): int
     {
         $until = Cache::get($this->key('locked_until', $subject));
 
         return $until === null ? 0 : max(0, (int) $until - now()->getTimestamp());
-    }
-
-    /** @return list<string> */
-    private function subjects(string $email, ?string $ip): array
-    {
-        return array_values(array_filter([$this->emailSubject($email), $ip === null ? null : "ip:{$ip}"]));
     }
 
     private function emailSubject(string $email): string

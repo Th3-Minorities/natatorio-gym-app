@@ -109,13 +109,50 @@ class StaffSignInThrottleTest extends TestCase
         $this->signIn('ana@example.com', 'password', '192.0.2.1')->assertOk();
     }
 
-    public function test_failures_are_counted_per_ip_across_accounts(): void
+    /** Fails from one IP with a different unknown email each time, so no account reaches its own limit. */
+    private function failAcrossEmails(int $times, string $ip = '203.0.113.7', int $from = 0): void
     {
-        $this->failTimes(5, 'luis@example.com');
-        $this->failTimes(5, 'nobody@example.com');
+        for ($i = $from; $i < $from + $times; $i++) {
+            $this->signIn("nobody{$i}@example.com", 'wrong-password', $ip)->assertStatus(422);
+        }
+    }
 
-        $this->signIn('ana@example.com', 'password')->assertStatus(429);
+    public function test_an_ip_may_fail_99_times_across_accounts_and_the_100th_empties_its_bucket(): void
+    {
+        $this->failAcrossEmails(99);
+        $this->signIn('nobody99@example.com', 'wrong-password')->assertStatus(422);
+
+        // One failure earns back every 14.4 minutes: 864 seconds.
+        $this->signIn('ana@example.com', 'password')->assertStatus(429)->assertHeader('Retry-After', '864');
         $this->signIn('ana@example.com', 'password', '192.0.2.1')->assertOk();
+    }
+
+    public function test_an_empty_ip_bucket_gives_one_attempt_back_after_864_seconds(): void
+    {
+        $this->failAcrossEmails(100);
+
+        $this->travel(863)->seconds();
+        $this->signIn('ana@example.com', 'password')->assertStatus(429)->assertHeader('Retry-After', '1');
+
+        $this->travel(1)->seconds();
+        $this->signIn('nobody100@example.com', 'wrong-password')->assertStatus(422);
+        $this->signIn('ana@example.com', 'password')->assertStatus(429)->assertHeader('Retry-After', '864');
+    }
+
+    public function test_the_ip_bucket_refills_evenly_over_a_day(): void
+    {
+        $this->failAcrossEmails(100);
+        $this->travel(86400)->seconds();
+
+        $this->failAcrossEmails(100, from: 100);
+        $this->signIn('ana@example.com', 'password')->assertStatus(429);
+    }
+
+    public function test_ten_failures_from_one_ip_across_accounts_no_longer_lock_it(): void
+    {
+        $this->failAcrossEmails(10);
+
+        $this->signIn('ana@example.com', 'password')->assertOk();
     }
 
     public function test_the_email_is_counted_whatever_its_case(): void
@@ -135,9 +172,22 @@ class StaffSignInThrottleTest extends TestCase
         $this->failTimes(9, 'luis@example.com', '192.0.2.1');
         $this->signIn('luis@example.com', 'password', '192.0.2.1')->assertOk();
 
-        // The first IP still has its 9 failures, so one more locks it.
-        $this->failTimes(1, 'ana@example.com');
+        // The first IP still has its 9 failures: 90 more make 99, a success gives nothing back, and one more empties it.
+        $this->failAcrossEmails(90);
+        $this->signIn('luis@example.com', 'password')->assertOk();
+        $this->failAcrossEmails(1, from: 90);
         $this->signIn('ana@example.com', 'password')->assertStatus(429);
+    }
+
+    public function test_a_password_reset_keeps_the_ip_count(): void
+    {
+        Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
+        $this->failAcrossEmails(100);
+
+        $this->resetPasswordOf('luis@example.com');
+
+        $this->signIn('luis@example.com', 'a new long password')->assertStatus(429);
+        $this->signIn('luis@example.com', 'a new long password', '192.0.2.1')->assertOk();
     }
 
     /** Fails the given number of times in a row, waiting out each lockout so the sign-ins keep reaching the password check. */
@@ -197,7 +247,7 @@ class StaffSignInThrottleTest extends TestCase
         $this->signIn('luis@example.com', 'a new long password')->assertOk();
     }
 
-    public function test_a_reset_works_while_the_account_is_locked_and_clears_the_wait_but_not_the_ip_count(): void
+    public function test_a_reset_works_while_the_account_is_locked_and_clears_the_wait(): void
     {
         Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
         $this->failTimes(10);
@@ -208,10 +258,8 @@ class StaffSignInThrottleTest extends TestCase
             ->assertOk()->assertExactJson(['status' => 'received']);
         $this->resetPasswordOf('luis@example.com');
 
-        // The account waits no more, and its next wait starts from one minute again.
-        $this->signIn('luis@example.com', 'a new long password', '192.0.2.1')->assertOk();
-        // The IP of the failures keeps its wait.
-        $this->signIn('ana@example.com', 'password')->assertStatus(429);
+        // The account waits no more, from the IP of the failures too, and its next wait starts from one minute again.
+        $this->signIn('luis@example.com', 'a new long password')->assertOk();
     }
 
     public function test_asking_for_a_reset_link_clears_nothing(): void
