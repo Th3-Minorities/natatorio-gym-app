@@ -37,7 +37,7 @@ test('an Administrator invites a person who signs in, recovers the password, cha
   await signIn(page, ADMIN.email, 'wrong-password')
   await expect(page.getByRole('alert')).toContainText('No pudimos iniciar sesión')
   await signIn(page, ADMIN.email, ADMIN.password)
-  await expect(page.getByText(`${ADMIN.name} · Administrador`)).toBeVisible()
+  await expect(page.getByRole('button', { name: `${ADMIN.name} · Administrador` })).toBeVisible()
   await signOut(page)
 
   // 2. Invite
@@ -59,7 +59,7 @@ test('an Administrator invites a person who signs in, recovers the password, cha
   await expect(page.getByRole('heading', { level: 1, name: 'Crear tu contraseña' })).toBeVisible()
   await setPassword(page, 'Crear contraseña', 'la primera frase larga del flujo')
   await signIn(page, email, 'la primera frase larga del flujo')
-  await expect(page.getByText(`${name} · Staff`)).toBeVisible()
+  await expect(page.getByRole('button', { name: `${name} · Staff` })).toBeVisible()
   await expect(page.getByText('Cuentas del staff')).toHaveCount(0)
   await signOut(page)
 
@@ -73,7 +73,7 @@ test('an Administrator invites a person who signs in, recovers the password, cha
   await expect(page.getByRole('heading', { level: 1, name: 'Restablecer contraseña' })).toBeVisible()
   await setPassword(page, 'Guardar contraseña', 'la segunda frase larga del flujo')
   await signIn(page, email, 'la segunda frase larga del flujo')
-  await expect(page.getByText(`${name} · Staff`)).toBeVisible()
+  await expect(page.getByRole('button', { name: `${name} · Staff` })).toBeVisible()
   await signOut(page)
 
   // 5. Change role to Administrator

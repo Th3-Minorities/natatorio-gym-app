@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { en } from '../i18n/en'
 import { es } from '../i18n/es'
@@ -93,7 +93,7 @@ describe('signing in and out', () => {
     fireEvent.change(screen.getByLabelText(es.signIn.password), { target: { value: 'password' } })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: es.signIn.submit })))
 
-    expect(await screen.findByText(`Lorena Ortiz · ${en.dashboard.roles.admin}`)).toBeInTheDocument()
+    expect(within((await screen.findByText('Lorena Ortiz')).closest('.person') as HTMLElement).getByText(en.dashboard.roles.admin)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: en.dashboard.signOut })).toBeInTheDocument()
   })
 
@@ -103,7 +103,7 @@ describe('signing in and out', () => {
 
     render(<StaffApp />)
 
-    expect(await screen.findByText(`Lorena Ortiz · ${es.dashboard.roles.admin}`)).toBeInTheDocument()
+    expect(within((await screen.findByText('Lorena Ortiz')).closest('.person') as HTMLElement).getByText(es.dashboard.roles.admin)).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: es.dashboard.menu })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { level: 1, name: es.activeSessions.title })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/staff')
