@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\ApiException;
 use App\Models\User;
+use App\Services\AuditLog;
 use App\Services\SignInThrottle;
 use App\Services\UserSessions;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +17,7 @@ use Illuminate\Support\Str;
 
 class UserSessionController extends Controller
 {
-    public function signIn(Request $request, UserSessions $sessions): JsonResponse
+    public function signIn(Request $request, UserSessions $sessions, AuditLog $log): JsonResponse
     {
         if (! $request->hasSession()) {
             throw new ApiException('session_expired', 419);
@@ -51,7 +52,12 @@ class UserSessionController extends Controller
 
         // Database-backed cache counters must survive the failed sign-in transaction.
         if ($user === null) {
-            $throttle->recordFailure($credentials['email'], $request->ip());
+            $locked = $throttle->recordFailure($credentials['email'], $request->ip());
+            $account = User::query()->whereRaw('lower(email) = lower(?)', [$credentials['email']])->first();
+            $log->recordSignInAttempt('user.sign_in_failed', $account);
+            if ($locked !== []) {
+                $log->recordSignInAttempt('user.sign_in_locked', $account, ['locked' => $locked]);
+            }
             throw new ApiException('user_credentials_invalid', 422);
         }
 

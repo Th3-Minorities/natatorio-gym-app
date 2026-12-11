@@ -36,15 +36,20 @@ class SignInThrottle
         }
     }
 
-    public function recordFailure(string $email, ?string $ip): void
+    /** @return list<string> what this failure locked: "email", "ip", both or none */
+    public function recordFailure(string $email, ?string $ip): array
     {
+        $locked = [];
         foreach ($this->subjects($email, $ip) as $subject) {
             Cache::add($this->key('failures', $subject), 0, self::FAILURE_WINDOW);
 
             if (Cache::increment($this->key('failures', $subject)) >= self::MAX_FAILURES) {
                 $this->lock($subject);
+                $locked[] = strtok($subject, ':');
             }
         }
+
+        return $locked;
     }
 
     /** A right password starts the email again from zero. The IP keeps its count. */

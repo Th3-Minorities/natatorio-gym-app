@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\AuditLogEntry;
 use App\Models\StaffAccount;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -52,6 +53,17 @@ class StaffSignInThrottleTest extends TestCase
             ->assertStatus(429)
             ->assertJsonPath('error.code', 'too_many_requests')
             ->assertHeader('Retry-After', '60');
+    }
+
+    public function test_the_lockout_is_written_to_the_audit_log(): void
+    {
+        $this->failTimes(10);
+
+        $this->assertSame(10, AuditLogEntry::query()->where('action', 'staff.sign_in_failed')->count());
+        $entry = AuditLogEntry::query()->where('action', 'staff.sign_in_locked')->sole();
+        $this->assertSame(['locked' => ['email', 'ip']], $entry->after_values);
+        $this->assertSame('staff_accounts', $entry->subject_table);
+        $this->assertSame('203.0.113.7', $entry->ip_address);
     }
 
     public function test_the_account_opens_again_when_the_wait_ends(): void

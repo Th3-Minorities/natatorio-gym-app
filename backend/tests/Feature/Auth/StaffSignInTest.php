@@ -64,17 +64,36 @@ class StaffSignInTest extends TestCase
         $this->assertNotSame($before, session()->getId());
     }
 
-    public function test_a_wrong_password_is_refused_and_not_logged(): void
+    public function test_a_wrong_password_is_refused_and_logged_without_the_password(): void
     {
-        StaffAccount::factory()->create(['email' => 'luis@example.com']);
+        $staff = StaffAccount::factory()->create(['email' => 'luis@example.com']);
 
         $this->fromThePwa()
+            ->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])
             ->postJson('/api/staff/sign-in', ['email' => 'luis@example.com', 'password' => 'wrong-password'])
             ->assertStatus(422)
             ->assertJsonPath('error.code', 'staff_credentials_invalid');
 
         $this->assertGuest('staff');
-        $this->assertSame(0, AuditLogEntry::query()->count());
+        $entry = AuditLogEntry::query()->sole();
+        $this->assertSame('staff.sign_in_failed', $entry->action);
+        $this->assertNull($entry->staff_account_id);
+        $this->assertSame('staff_accounts', $entry->subject_table);
+        $this->assertSame($staff->id, (int) $entry->subject_id);
+        $this->assertSame('203.0.113.7', $entry->ip_address);
+        $this->assertStringNotContainsString('wrong-password', json_encode($entry->toArray()));
+    }
+
+    public function test_a_failed_sign_in_with_an_unknown_email_is_logged_without_the_email(): void
+    {
+        $this->fromThePwa()
+            ->postJson('/api/staff/sign-in', ['email' => 'my-secret-password', 'password' => 'password'])
+            ->assertStatus(422);
+
+        $entry = AuditLogEntry::query()->sole();
+        $this->assertSame('staff.sign_in_failed', $entry->action);
+        $this->assertNull($entry->subject_id);
+        $this->assertStringNotContainsString('my-secret-password', json_encode($entry->toArray()));
     }
 
     public function test_an_unknown_email_gets_the_same_answer_as_a_wrong_password(): void

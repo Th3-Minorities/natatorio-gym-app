@@ -45,7 +45,11 @@ class StaffSessionController extends Controller
         $passwordMatches = Hash::check($credentials['password'], $account?->password ?? self::standInHash());
 
         if ($account?->password === null || ! $passwordMatches) {
-            $throttle->recordFailure($credentials['email'], $request->ip());
+            $locked = $throttle->recordFailure($credentials['email'], $request->ip());
+            $log->recordSignInAttempt('staff.sign_in_failed', $account);
+            if ($locked !== []) {
+                $log->recordSignInAttempt('staff.sign_in_locked', $account, ['locked' => $locked]);
+            }
 
             throw new ApiException('staff_credentials_invalid', 422);
         }
