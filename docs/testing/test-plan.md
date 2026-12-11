@@ -185,7 +185,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | AR-35 | passwords of 9 and 10 characters, a mismatch and 255 characters follow the rules | backend `AthleteRegistrationTest::the_final_step_checks_the_password_length_at_its_edges` |
 | AR-36 | photo rows: a taken or uploaded photo shows a preview and a photo error does not use up the link | browser full |
 | AR-37 | with the camera denied or missing only Subir foto is offered | browser full |
-| AR-38 | Crear cuenta names each missing field, the full waiver opens and phone formats follow the rules | removed, covered by backend `PaidRegistrationTest::server_rejects_invalid_inputs_before_creating_an_account` |
+| AR-38 | Crear cuenta names each missing field, the full waiver opens and phone formats follow the rules | removed, covered by backend `AthleteRegistrationTest::the_final_step_checks_the_waiver_and_the_emergency_contact`; unit `RegistrationSteps.test.tsx`: "shows the three Figma errors and focuses the checkbox when Crear cuenta is pressed with nothing filled" and "collects photo, waiver and contact, creates the account once, then opens install help that leads to Check In" |
 | AR-39 | a save error returns to the photo with the data kept and the second try creates the account | browser full |
 | AR-40 | a connection that drops during the save shows the save error and the link is not used until the retry works | browser full |
 | AR-41 | a link that expires while the form is open returns to Tu enlace venció and creates nothing | removed, covered by backend `AthleteRegistrationTest::the_final_step_checks_the_link_again_and_an_expired_link_creates_nothing` |
@@ -297,8 +297,8 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | TR-X03 | (android) an athlete withdrawn during a visit keeps the open visit and the occupancy until it ends, leaves S-05, and then Check In is refused | browser full |
 | TR-X04 | (iphone) a record withdrawn on A-05 is not on the roster for the phone lookup, and it is found again once reinstated | browser full |
 | TR-X05 | (android) an athlete added on A-05 is found by the phone lookup, which refused the number before | browser full |
-| TR-X06 | (android) a registration link sent before the record is withdrawn stops working on the phone | removed, covered by backend `AthleteRegistrationTest::each_link_state_has_its_own_code` |
-| TR-X07 | (android) changing the institutional email of a record on A-05 cancels the unused registration link sent to the old email | removed, covered by backend `RosterRecordsTest::a_new_email_cancels_the_open_links_sent_to_the_old_one` |
+| TR-X06 | (android) a registration link sent before the record is withdrawn stops working on the phone | removed, covered by backend `AthleteRegistrationTest::a_link_sent_before_the_record_is_withdrawn_stops_working` |
+| TR-X07 | (android) changing the institutional email of a record on A-05 cancels the unused registration link sent to the old email | removed, covered by backend `AthleteRegistrationTest::a_new_institutional_email_stops_the_unused_link_sent_to_the_old_one` and `RosterRecordsTest::a_new_email_cancels_the_open_links_sent_to_the_old_one` |
 | TR-X08 | (${kind}) ending the current term on A-04 stops a member's access on the phone, and moving the end back gives it again | browser full |
 | TR-X09 | (android) a term added on A-04 to cover today after a gap becomes the active term on A-15, and only a member with an authorization in it can Check In | browser full |
 | TR-X10 | Staff on S-05 see an athlete the Administrator withdraws leave the list, and see the entry of an athlete who checks in on the phone | browser full |
@@ -455,7 +455,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | PR-15 | an order paid at the start of the term is valid, one second earlier is not | backend `PaidRegistrationTest::an_order_paid_at_the_term_start_is_valid_and_one_second_earlier_is_not` |
 | PR-16 | an order is valid until the last day of the term and not the day after | backend `PaidRegistrationTest::an_order_is_valid_on_the_last_day_of_the_term_and_not_the_day_after` |
 | PR-17 | an order of a term that has not started gets the generic answer | backend `PaidRegistrationTest::an_order_of_a_term_that_has_not_started_gets_the_generic_answer` |
-| PR-18 | a number of 20 characters is looked up, one of 21 is a validation error | removed, covered by backend `PaidRegistrationTest::authorization_number_ignores_letter_case` |
+| PR-18 | a number of 20 characters is looked up, one of 21 is a validation error | removed, covered by backend `PaidRegistrationTest::a_number_of_20_characters_is_looked_up_and_one_of_21_is_a_validation_error` |
 | PR-19 | eight and ten digit numbers are looked up as authorization numbers | backend `PaidRegistrationTest::eight_digits_are_looked_up_as_an_authorization_number` |
 | PR-20 | an empty field sends nothing and hostile input is shown as text | browser full |
 | PR-21 | a number whose email already has an account asks to sign in and stays unclaimed | removed, covered by backend `PaidRegistrationTest::existing_payment_email_returns_renewal_without_claiming` |
@@ -477,7 +477,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | PR-37 | without a camera only Subir foto is offered | browser full |
 | PR-39 | JPEG and PNG photos are accepted | removed, covered by backend `RegistrationPhotoTest::png_becomes_a_private_jpeg_at_most_1200_pixels_and_512_kib_without_metadata` |
 | PR-40 | a photo of exactly 10 MB is accepted, one byte more is refused before sending | browser full |
-| PR-42 | a GIF, a PDF and a text file renamed .jpg are refused as a wrong format | removed, covered by backend `PaidRegistrationTest::a_photo_over_10_mb_or_with_wrong_contents_is_rejected_before_storage` |
+| PR-42 | a GIF, a PDF and a text file renamed .jpg are refused as a wrong format | removed, covered by backend `PaidRegistrationTest::a_gif_a_pdf_and_a_text_file_named_jpg_are_refused_as_a_wrong_format` |
 | PR-43 | an empty photo file is refused by the server | backend `PaidRegistrationTest::the_final_step_refuses_values_just_outside_the_rules` |
 | PR-44 | a corrupt image is refused and the number is still free for a good photo | removed, covered by backend `PaidRegistrationTest::corrupt_jpeg_content_fails_photo_processing_without_creating_registration_data`; backend `PaidRegistrationTest::photo_failure_leaves_number_free_and_retry_can_succeed` |
 | PR-45 | a large JPEG with EXIF is stored resized, light, upright and without EXIF | backend `RegistrationPhotoTest::a_jpeg_rotated_by_its_exif_orientation_is_stored_upright` |
@@ -494,7 +494,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | PR-56 | tapping Crear cuenta twice creates one account | browser full |
 | PR-57 | when someone else claims the number first the second person goes back to the number step | removed, covered by backend `PaidRegistrationConcurrencyTest::two_simultaneous_claims_create_exactly_one_account_and_keep_only_its_photo` |
 | PR-58 | an account created for the email meanwhile sends the person to the existing account screen | removed, covered by backend `PaidRegistrationTest::existing_payment_email_returns_renewal_without_claiming` |
-| PR-59 | a lost privacy acceptance returns to the privacy notice and creates nothing | removed, covered by backend `PaidRegistrationTest::privacy_must_be_shown_and_acknowledged_before_lookup` |
+| PR-59 | a lost privacy acceptance returns to the privacy notice and creates nothing | removed, covered by backend `PaidRegistrationTest::the_final_step_without_the_privacy_acceptance_is_refused_and_creates_nothing`; unit `RegistrationSteps.test.tsx`: "returns to the privacy step when the server says the privacy notice was not accepted" |
 | PR-60 | a rate limited save stays on the contact step with a wait time | browser full |
 | PR-61 | a retry after a lost save response ends at the install help with one account | removed, covered by unit `RegistrationSteps.test.tsx`: "treats a retry refused because the account already exists as success" |
 | PR-62 | the install help on iPhone lists the Safari steps and Continuar goes to Check In | browser main |
@@ -595,7 +595,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | SA-78 | saving a role change for an account deactivated meanwhile says it changed and refreshes the list | removed, covered by backend `StaffAccountChangesTest::only_active_accounts_change_role` |
 | SA-79 | deactivating asks first, then marks the row, tells the reader and writes the audit entry | browser full |
 | SA-80 | cancelling the deactivation, with the button and with Esc, changes nothing and returns focus | browser full |
-| SA-81 | a deactivation ends the open sign-in on the other computer with its own notice | removed, covered by backend `StaffAccountChangesTest::deactivating_keeps_the_account_and_ends_its_sign_in_at_once`; unit `StaffSignIn.test.tsx`: "says the account was deactivated when it was cut off while signed in" |
+| SA-81 | a deactivation ends the open sign-in on the other computer with its own notice | removed, covered by backend `StaffAccountChangesTest::deactivating_keeps_the_account_and_ends_its_sign_in_at_once`; unit `StaffApp.test.tsx`: "goes to N-11 with "Cuenta desactivada" when the account was deactivated" |
 | SA-82 | after Reactivar the old sign-in stays dead and a new sign-in works | removed, covered by backend `StaffAccountChangesTest::a_sign_in_made_before_a_deactivation_stays_ended_after_the_reactivation` |
 | SA-83 | deactivating an invited account withdraws the invitation, Reactivar brings it back | removed, covered by backend `StaffAccountChangesTest::an_invitation_can_be_withdrawn_by_deactivating`; backend `StaffAccountChangesTest::a_withdrawn_invitation_comes_back_as_invited` |
 | SA-84 | nobody deactivates their own account | removed, covered by backend `StaffAccountChangesTest::nobody_deactivates_their_own_account` |
@@ -635,7 +635,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | SS-25 | search characters % and _ are literal, not wildcards | removed, covered by backend `StaffSessionsListTest::search_wildcards_and_quotes_match_only_themselves` |
 | SS-26 | S-01 searches by name only: an athlete student number finds nothing | backend `StaffSessionsListTest::a_student_number_finds_nothing_because_the_search_is_by_name` |
 | SS-27 | boundary: a search of 255 characters is accepted and 256 is refused (422) | backend `StaffSessionsListTest::a_search_of_255_characters_is_accepted` |
-| SS-28 | ended visits never show: checked out, ended early, void and past the 2 hours | removed, covered by backend `StaffSessionsListTest::the_list_and_occupancy_agree` |
+| SS-28 | ended visits never show: checked out, ended early, void and past the 2 hours | removed, covered by backend `StaffSessionsListTest::the_list_shows_who_is_inside_in_check_in_order_with_their_type` |
 | SS-29 | a Check In made after the list opened appears at the next poll, and the count goes up, with no reload | browser full |
 | SS-30 | a visit ended at another desk leaves the list at the next poll | browser full |
 | SS-31 | no connection: the number is hidden with "Datos no actuales", and Marcar salida is disabled | browser full |
@@ -673,13 +673,13 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | SS-66 | an empty or all-space search does nothing | unit `FindPerson.test.tsx`: "sends nothing for an empty or all-space search" |
 | SS-67 | several people with the name: "Selecciona a la persona" with masked emails, and the choice opens that person | removed, covered by unit `FindPerson.test.tsx`: "lets Staff pick the right account when names repeat, by the masked email" |
 | SS-68 | boundary: 11 people match, the list shows the first 10 | removed, covered by backend `StaffAssistedCheckInTest::a_student_number_answers_with_ten_people_at_most` |
-| SS-69 | an athlete can also be found by name, in any letter case | removed, covered by backend `StaffAssistedCheckInTest::a_paid_member_is_found_by_part_of_the_name` |
+| SS-69 | an athlete can also be found by name, in any letter case | removed, covered by backend `StaffAssistedCheckInTest::an_athlete_is_also_found_by_name_in_any_letter_case` |
 | SS-70 | assisted Check In of a paid member: confirm, back on S-01 with the welcome and the highlighted row, logged as an exception | browser main |
 | SS-71 | assisted Check In of an athlete found by student number | removed, covered by unit `FindPerson.test.tsx`: "finds an athlete, checks the photo and records the entry after asking" |
 | SS-72 | Cancelar on the Check In question registers nothing | removed, covered by unit `FindPerson.test.tsx`: "closes the confirmation with Cancelar and records nothing" |
 | SS-73 | "La foto no coincide": the question, then the mark; no entry, the refusal shows and the confirm button is off | browser full |
 | SS-74..77 | a past term only, a term not started, a revoked authorization or no authorization: "Sin autorización vigente", no entry and a way back to the search | removed, covered by backend `StaffAssistedCheckInTest::the_same_rules_as_check_in_apply` |
-| SS-78 | no term photo: "Falta la foto del término" with the confirm button off | removed, covered by backend `StaffAssistedCheckInTest::the_same_rules_as_check_in_apply` |
+| SS-78 | no term photo: "Falta la foto del término" with the confirm button off | removed, covered by backend `StaffAssistedCheckInTest::the_same_rules_as_check_in_apply`; unit `FindPerson.test.tsx`: "draws only a disabled Confirmar Check in for no photo (4288:1207)" |
 | SS-79 | photo already pending: "Foto pendiente de actualizar" with the confirm button off | removed, covered by backend `StaffAssistedCheckInTest::the_same_rules_as_check_in_apply` |
 | SS-80 | a person already inside: "Ya tiene una sesión activa" with the time, a link to S-02, and no second visit | removed, covered by backend `StaffAssistedCheckInTest::a_second_visit_is_refused_and_names_the_open_one` |
 | SS-81 | the connection fails when the entry is confirmed: "No pudimos confirmar la entrada", and Actualizar datos checks again | removed, covered by unit `FindPerson.test.tsx`: "checks again for the entry from Actualizar datos when it could not be confirmed (4288:1329)" |
