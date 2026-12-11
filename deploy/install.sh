@@ -110,6 +110,11 @@ system() {
     dnf versionlock add "${DOCKER_PACKAGES[@]}" >/dev/null
     echo "Docker packages locked at: $(rpm -q "${DOCKER_PACKAGES[@]}" | tr '\n' ' ')"
 
+    # Security updates of the system install by themselves once a day (Docker keeps its locked version). A new kernel
+    # takes effect at the next reboot, which stays a decision for whoever runs the server.
+    dnf install -y dnf-automatic
+    sed -i -e 's/^upgrade_type *=.*/upgrade_type = security/' -e 's/^apply_updates *=.*/apply_updates = yes/' /etc/dnf/automatic.conf
+    systemctl enable --now dnf-automatic.timer
 
     # Containers get SELinux labels: each one sees only its own files and the folders shared with it (":z" in the compose files).
     local conf=/etc/docker/daemon.json
@@ -225,7 +230,8 @@ code_setup() {
 # The build downloads packages from several sites; one of them failing for a moment (pecl.php.net answered 504 once in
 # testing) should not stop the install, so the build gets a second try.
 build() {
-    dc build || { echo "The build failed. Trying once more in 30 seconds, in case a download failed."; sleep 30; dc build; }
+    # --pull: the base images come from the registry, not from an old local copy.
+    dc build --pull || { echo "The build failed. Trying once more in 30 seconds, in case a download failed."; sleep 30; dc build --pull; }
 }
 
 # Laravel's config, route, event and view caches, built from the code and .env of now. After a hand edit of backend/.env,
