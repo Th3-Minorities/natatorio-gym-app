@@ -84,6 +84,8 @@ Route::prefix('staff')->group(function () {
         Route::post('/sessions/{session}/check-out', CheckOutController::class)->whereNumber('session');
         // S-01's list of who is inside and each one's photo (#26, REQ-F-44, REQ-F-45).
         Route::get('/sessions', [ActiveSessionsController::class, 'index']);
+        // The search is a POST with the name in the body, so names stay out of the access logs.
+        Route::post('/sessions/search', [ActiveSessionsController::class, 'index']);
         Route::get('/sessions/{session}/photo', [ActiveSessionsController::class, 'photo'])->where('session', '[0-9]{1,18}');
         // S-02: the visit and the person, and the corrections on an active visit (REQ-F-48, REQ-NF-19).
         Route::get('/sessions/{session}', [ActiveSessionsController::class, 'show'])->where('session', '[0-9]{1,18}');
@@ -139,7 +141,8 @@ Route::prefix('staff')->group(function () {
     // A-08 User accounts (#27): find an account, grant or revoke an authorization by hand, delete the account when
     // asked; A-09: release a claimed Authorization Number.
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
-        Route::get('/users', [UserAccessController::class, 'index']);
+        // A POST with the email or name in the body, so it stays out of the access logs.
+        Route::post('/users/search', [UserAccessController::class, 'index']);
         Route::post('/users/{user}/authorizations', [UserAccessController::class, 'grant'])->where('user', '[0-9]{1,18}');
         Route::post('/claims/lookup', [UserAccessController::class, 'claim']);
         Route::delete('/authorizations/{authorization}', [UserAccessController::class, 'release'])->where('authorization', '[0-9]{1,18}');

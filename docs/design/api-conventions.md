@@ -20,6 +20,7 @@ Rules every backend route follows, so errors and routes look the same across fea
 - `/api` responses are never cached by the service worker (REQ-NF-26).
 - The Administrator's lookup of a claimed Authorization Number (A-09) is `POST /api/staff/claims/lookup` with `number` in the JSON body, like `POST /api/user/registration/lookup`, and not a `GET` with the number in the address: nginx logs full URLs and the browser keeps them in its history. Administrators only (`auth:staff`, `staff.active`, `role:admin`). A-08 hands the number to A-09 in the browser history entry, not in `/staff/cuentas/liberar`.
 - The same rule holds for the two searches that take a student number: S-03's search is `POST /api/staff/people/search` with `search` in the JSON body, and the roster list that S-05 and A-05 search is `POST /api/staff/roster/search` with `status` and `search` in the body. Neither has a `GET` form. Both are for Staff and Administrators. S-05 hands the student number to S-03 in the browser history entry, not in `/staff/buscar`.
+- Searches by name or email follow it too: S-01's search is `POST /api/staff/sessions/search` (`GET /api/staff/sessions` is the plain list and takes no search), and A-08's is `POST /api/staff/users/search`, both with `search` in the JSON body.
 
 ### Health check
 
