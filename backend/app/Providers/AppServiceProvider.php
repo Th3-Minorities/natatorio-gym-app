@@ -25,6 +25,26 @@ class AppServiceProvider extends ServiceProvider
     {
         GymBoundary::assertNearTheGym();
 
+        // Every /api request (API4). The app's own polling is under 10 a minute per screen (occupancy, S-01 list and
+        // Check In every 25 s, session checks and User statistics every 60 s, A-16 every 3 s only while a backup runs);
+        // the burst is S-01 opening with one photo request per person inside (40 by default), so a signed-in account
+        // gets 240 a minute. Guests only sign in, register or open a link, 2 to 5 requests each, but many phones can
+        // share one campus NAT address and the load test signs in 100 accounts from one host (tests/load), so a guest
+        // IP gets 300 a minute.
+        RateLimiter::for('api', function (Request $request) {
+            $account = $request->user('staff') ?? $request->user('web');
+
+            return $account
+                ? Limit::perMinute(240)->by($account::class.'|'.$account->getAuthIdentifier())
+                : Limit::perMinute(300)->by($request->ip());
+        });
+        // C-05 runs uncached queries over any range back to 2000 and the exports build whole files: one request per
+        // filter change or click is far below these.
+        RateLimiter::for('staff.statistics', fn (Request $request) => Limit::perMinute(30)
+            ->by('staff.statistics|'.$request->user('staff')?->getAuthIdentifier()));
+        RateLimiter::for('staff.export', fn (Request $request) => Limit::perMinute(10)
+            ->by('staff.export|'.$request->user('staff')?->getAuthIdentifier()));
+
         RateLimiter::for('user.check-in', fn (Request $request) => Limit::perMinute(10)->by('check-in|'.$request->user('web')?->id));
         // Each photo update runs Imagick on up to 10 MB.
         RateLimiter::for('user.photo-update', fn (Request $request) => Limit::perMinute(10)->by('photo-update|'.$request->user('web')?->id));
