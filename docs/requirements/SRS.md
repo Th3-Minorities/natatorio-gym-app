@@ -98,6 +98,7 @@
 | Team | 2026-12-11 | Team decision E-216 (`team.md`): in the statistics, paper log counts of people without an account add to the visits in the hour their time block starts, in the unclassified group, and not to distinct people or occupancy; the paper log switch starts on (REQ-F-61, REQ-F-95, E-216) | 0.32 |
 | Team | 2026-12-11 | Team decision E-142 changed (`team.md`): the statistics period is picked from a list, as the screen does, and the first version said buttons (REQ-F-61) | 0.33 |
 | Team | 2026-12-11 | Team decision E-218 (`team.md`): Staff, as well as Administrators, enter paper log entries after an outage and void a wrong one. REQ-F-95 also states the checks built in #87: an active authorization that day, no overlap with another visit, a void reason of at least 10 characters, and no entry or void on a day whose totals are already saved (REQ-F-95, REQ-NF-31, E-218) | 0.34 |
+| Team | 2026-12-11 | Team decision E-219 (`team.md`): Staff and Administrators see the email in full on the dashboard, in a person search and on A-09. Registration lookups still mask it (REQ-NF-19, E-219) | 0.34 |
 
 </details>
 
@@ -479,7 +480,7 @@ Attempt limits: REQ-F-07 (sign in), REQ-F-15 (athlete link requests), REQ-F-71 (
 
 | ID | Requirement | Proposal priority | Final priority | Status | Source |
 |---|---|---|---|---|---|
-| REQ-NF-19 | From the Staff dashboard, Staff shall be able to see a User's photo, authorization, waiver acceptance and emergency contact, and no other sensitive data. Staff and the Administrator see the student number in full on every screen they use; only emails are masked (REQ-F-70). | N/A | High | Clear | Proposal:466; Team decision (E-81) |
+| REQ-NF-19 | From the Staff dashboard, Staff shall be able to see a User's photo, authorization, waiver acceptance and emergency contact, and no other sensitive data. Staff and the Administrator see the student number in full on every screen they use. A person search also shows each match's email in full, to tell apart two people with the same name. | N/A | High | Clear | Proposal:466; Team decision (E-81, E-219) |
 | REQ-NF-20 | Photos shall be stored in private storage, reachable only through the backend according to role. | N/A | High | Clear | Proposal:466, 511 |
 | REQ-NF-21 | The system shall store only these personal data: account email, password, chosen language, the fields of REQ-F-29 and REQ-F-51, the term photo, the waiver and emergency contact (REQ-F-60), the audit log fields (REQ-NF-39), and the name, email, password and language of staff accounts (REQ-F-88). Attempt counters keyed by IP address and email are temporary and are discarded when the wait ends. | N/A | High | Clear | Proposal:466; Team decision (E-91) |
 | REQ-NF-23 | Developers shall be outside the gym roles and shall not have routine access to safety or emergency data in production. | N/A | High | Decided: the team keeps its SSH, sudo and VPN access after delivery, to maintain the server, and has no Administrator account in the app, so this requirement holds for access in the app (E-213). Pending: whether CTI finds team members with sudo on the VM acceptable (M-16). The two department secretaries look after the system after December (gym, G-01). The access process is answered: CTI gives a sudo account to the owner, who passes it on | Proposal:437, 509; Team decision (E-213) |
