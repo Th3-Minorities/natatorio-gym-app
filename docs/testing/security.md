@@ -1,18 +1,18 @@
 # Security testing
 
-The scans, attacks and package audits of the whole app, what each one found, and what we fixed. Issues #210 and #88. Run on 12/08/2026 (Puerto Rico time) on branch `210-security-scans`, starting from `main` at `4031af8`.
+The scans, attacks and package audits of the whole app, what each one found, and what we fixed. Issues #210 and #88. Run on 12/08/2026 (Puerto Rico time) on branch `210-security-scans`, starting from `main` at `4031af8`. The attacks on the local copy and the package audits ran again on 12/11/2026 on branch `88-security-scan`, from `main` at `f7bafd8`, to cover what was added after the first run: schedules and closures, notices, facility information, manual access grants, the audit log filters, and the people and roster searches moved to POST.
 
-The saved tool reports are in [evidence/security](evidence/security/). They predate the change of the people and roster searches to POST (2026-12-10), so they still show the old addresses `GET /api/staff/people?search=` and `GET /api/staff/roster?search=`; the current ones are `POST /api/staff/people/search` and `POST /api/staff/roster/search`.
+The saved tool reports are in [evidence/security](evidence/security/). The ZAP reports and [access-control.txt](evidence/security/access-control.txt) are from the second run; [sqlmap-summary.txt](evidence/security/sqlmap-summary.txt) has both runs, the first one with the old `GET` search addresses.
 
 ## What we tested, and where
 
 | Target | What ran | Why there |
 |---|---|---|
 | The production server | OWASP ZAP baseline scan (passive), testssl.sh, response headers with curl | It is live, so only checks that read answers and change nothing. The tools ran on the server itself |
-| A local copy of the app, seeded like CI (`php artisan db:seed --force`) | OWASP ZAP full scan (active, with the browser spider), an authenticated ZAP scan of the API, sqlmap, and the access checks below | Active attacks write data and send thousands of requests, so they never run against production |
+| A local copy of the app, seeded like CI (`php artisan db:seed --force`) | OWASP ZAP baseline and full scan (active, with the browser spider), an authenticated ZAP scan of the API, sqlmap, and the access checks below (`tests/security/access-check.py`) | Active attacks write data and send thousands of requests, so they never run against production |
 | The packages | `composer audit` and `npm audit --omit=dev` | Known holes in the libraries the app ships |
 
-Tool versions: OWASP ZAP 2.17.1 (`ghcr.io/zaproxy/zaproxy:stable`), testssl.sh 3.2, sqlmap from PyPI on Python 3.12, Composer 2.8.12, npm from Node 22.
+Tool versions, first run: OWASP ZAP 2.17.1 (`ghcr.io/zaproxy/zaproxy:stable`), testssl.sh 3.2, sqlmap from PyPI on Python 3.12, Composer 2.8.12, npm from Node 22. Second run: OWASP ZAP 2.17.1 (`zaproxy/zap-stable`), sqlmap 1.10.12.28 from its git repository on Python 3.12, npm 10.9.9 on Node 22.23.5.
 
 On the local copy the sign-in limits were switched off during the attacks (`CACHE_STORE=array` in `backend/.env`), so every payload reached the code instead of being stopped after a few tries. The limits themselves are tested by `StaffSignInThrottleTest` and `UserSignInThrottleTest`.
 
@@ -39,6 +39,9 @@ Sorted by severity. "Real issue" says whether it matters for this app.
 | 13 | Low | testssl.sh | Production | Grade B, capped by the certificate chain | No: the own certificate (see above) | The real certificate is live since 2026-12-09. Run testssl.sh again to confirm the grade |
 | 14 | Low | ZAP full scan, rule 90027 | Local, images and fonts in `/assets` | "Cookie Slack Detector": the answer is the same with or without some cookies | No: static files do not depend on cookies | Stays, for this reason |
 | 15 | Info | ZAP | Production and local | Modern web application, cacheable content, authentication and session requests found | No: descriptions, not problems | None |
+| 16 | Info | ZAP full scan (second run), rule 120000 ("Information in Browser localStorage") | Local, `/welcome` | The PWA keeps the chosen language (`user-locale=es`) in the browser | No: a language choice is not personal data | Stays, for this reason |
+| 17 | Info | ZAP full scan (second run), rule 10031 | Local, `/privacy%3Flang=es` | ZAP saw the value `es` from the address also in an HTML attribute and suggests trying script there | No: that address serves the same static `index.html` for every path, and its `lang="es"` is fixed in the file, not taken from the address | Stays, for this reason |
+| 18 | Low | ZAP API scan (second run), rule 2 | Local, `GET /api/staff/audit-log` and its export | "Private IP Disclosure": an answer holds the private address `10.77.160.1` | No: it is the address that made a staff action, which the audit log keeps on purpose (A09 below). The address is personal data: like every audit log entry it is kept 5 years (E-125), and only Administrators can see it (the audit log addresses answer 403 to the Staff role, see the access checks). On the local copy every request comes from the Docker network | Stays, for this reason |
 
 Not found by any tool: SQL injection, script injection (XSS), path traversal, server errors with details, debug pages, old TLS versions (only TLS 1.2 and 1.3, all ciphers with forward secrecy), and the known TLS attacks testssl.sh checks (Heartbleed, ROBOT, POODLE and others).
 
@@ -48,7 +51,7 @@ Production answers were taken before these fixes were deployed. The fixes went t
 
 ### SQL injection (sqlmap)
 
-sqlmap, level 3, risk 1 (no payloads that change data), against PostgreSQL. Result in [sqlmap-summary.txt](evidence/security/sqlmap-summary.txt): no parameter is injectable.
+sqlmap, level 3, risk 1 (no payloads that change data), against PostgreSQL. Result in [sqlmap-summary.txt](evidence/security/sqlmap-summary.txt): no parameter is injectable, in either run.
 
 | Address | Parameters tested |
 |---|---|
@@ -60,33 +63,40 @@ sqlmap, level 3, risk 1 (no payloads that change data), against PostgreSQL. Resu
 | `POST /api/user/sign-in` | `email`, `password` |
 | `POST /api/staff/password/validate` | `email`, `token` |
 | `POST /api/user/registration/athlete/validate` | `token` |
+| `GET /api/staff/users` (signed in, second run) | `search` |
+| `GET /api/staff/audit-log` (signed in, second run) | `action`, `account`, `from` |
+| `POST /api/staff/claims/lookup` (signed in, second run) | `number` |
 
-Each run also tried the session cookie, `Referer` and `User-Agent`. The `token` runs sent a base request the API answers with 422 (a well-formed token that matches no link), with a 2 second delay so the limit of 30 requests a minute did not answer 429: 268 and 270 requests, all answered 422. The paid registration lookup could not be reached: registration answers `registration_privacy_required` while the privacy notice is a draft. `UserInputsTest` covers its SQL and script inputs.
+Each run also tried the session cookie, `Referer` and `User-Agent`. The second run repeated the signed-in addresses with their current methods (the searches as POST) and checked before and after the runs that the session still answered 200, so every payload reached the code as a signed-in Administrator. In the first run, the `token` runs sent a base request the API answers with 422 (a well-formed token that matches no link), with a 2 second delay so the limit of 30 requests a minute did not answer 429: 268 and 270 requests, all answered 422. The paid registration lookup could not be reached: registration answers `registration_privacy_required` while the privacy notice is a draft. `UserInputsTest` covers its SQL and script inputs.
 
 ### Web scanner (ZAP)
 
-- Authenticated API scan: an Administrator and a User signed in on one session; ZAP sent 25 API requests (GET, POST, PATCH) and ran its active scan on every parameter. Report: [zap-api-local.md](evidence/security/zap-api-local.md). No high, medium or low finding other than #12. Sign-out, backups and account deletion were left out so the scan kept its session and the data.
-- Full scan of the PWA, not signed in, with the browser spider so it follows the React screens. Report: [zap-full-local.md](evidence/security/zap-full-local.md). ZAP found 87 endpoints; nothing high or medium, only findings 11, 12, 14 and 15. The count of rules that passed is shown in the scan's console output and is not in the report.
+- Authenticated API scan: an Administrator and a User signed in on one session; ZAP sent the API requests and ran its active scan on every parameter. First run: 25 requests (GET, POST, PATCH), no high, medium or low finding other than #12; sign-out, backups and account deletion were left out. Second run: 42 requests. They are the 33 GET addresses of the API other than the CSRF cookie one (an id in the address is 1; the searches, the audit log and its export carry filters, and the roster download asks for a PDF), plus 9 writes with a valid body: the people and roster searches, Check In, a new closure, a new notice, an access claim lookup, the emergency contact, the language and a renewal lookup. Left out: sign-in and sign-out, so the scan keeps its session; backup download and restore, because a restore replaces the database; account deletion and the other writes, which the access checks cover by role. 84% of the answers were 2xx, so the session held for the whole scan. No high or medium finding; low only #12 and #18. The plan is written by `tests/security/zap-api-plan.py`. Report: [zap-api-local.md](evidence/security/zap-api-local.md).
+- Full scan of the PWA, not signed in, with the browser spider so it follows the React screens. First run: 87 endpoints, nothing high or medium, only findings 11, 12, 14 and 15. Second run: 100 endpoints, 140 rules passed, nothing high or medium; findings 11, 12, 14 to 17. Report: [zap-full-local.md](evidence/security/zap-full-local.md); the rules that passed are in its console output, [zap-full-local-console.txt](evidence/security/zap-full-local-console.txt).
+- Baseline scan (passive) of the local copy, second run: 65 rules passed, nothing high or medium, only findings 11 and 15. Report: [zap-baseline-local.md](evidence/security/zap-baseline-local.md); console output with the rules that passed: [zap-baseline-local-console.txt](evidence/security/zap-baseline-local-console.txt).
 
 ### Access, sessions and other people's records
 
-Run with curl against the local copy. Every line matched what was expected: [access-control.txt](evidence/security/access-control.txt).
+The first run used curl on a hand-picked list of addresses. The second run uses `tests/security/access-check.py`, which reads Laravel's route list, so every protected address is tried, including ones added later. All 270 checks matched what was expected: [access-control.txt](evidence/security/access-control.txt). An address a role may use is only called with GET. The script's docstring lists what it changes on the copy: its own sign-ins, the last activity of the stored staff sessions, and one emergency contact it puts back.
 
 | Check | Expected | Got |
 |---|---|---|
-| 15 protected addresses with no session | 401 | 401 on all |
-| 11 Staff and Administrator addresses with a User session | 401 | 401 on all |
-| 4 User addresses with a Staff session | 401 | 401 on all |
-| Administrator addresses (accounts, terms, backups, roster download, change a role, restore a backup) with the Staff role | 403 | 403 on all |
-| The same addresses as an Administrator | 200 | 200 |
+| All 76 protected addresses (57 Staff, 19 User) with no session | 401 | 401 on all |
+| The 57 Staff and Administrator addresses with a User session | 401 | 401 on all |
+| The 19 User addresses with a Staff or an Administrator session | 401 | 401 on all |
+| The 38 Administrator-only addresses (accounts, terms, backups, roster changes, schedules, notices, access grants, audit log and others) with the Staff role | 403 | 403 on all |
+| The GET addresses each role may use | not 401 or 403 | 200, or 404 and 422 for a made-up id or a missing filter |
 | A POST without the CSRF token | 419 | 419 |
 | A signed-in cookie sent from another site | 401 | 401 |
 | The session id changes at sign-in, and the old id no longer works | changed, 401 | changed, 401 |
 | A Staff cookie reused after sign-out | 401 | 401 |
 | A User cookie reused after sign-out | 401 | 401 |
 | A User's first device after the same account signs in on a second one | 401 | 401 (`user_session_replaced`) |
+| An Administrator cookie reused after 20 minutes without activity (the script moves the session's last activity back 21 minutes) | 401 | 401 (`staff_session_expired`), and 401 again on the next try |
+| A User sends `user_id` or `id` of another person to `PUT /api/user/emergency-contact` | the other person's contact unchanged | unchanged |
+| A User adds `?user_id=` or `?id=` of another person to `/api/user/me`, `/api/user/photo` and `/api/user/visits` | the same answer as without it | the same answer (`updated_at` left out, it changes on every request) |
 
-Another person's record by changing an id: the User addresses take no id; each one answers for the signed-in person only (`/api/user/me`, `/api/user/photo`, `/api/user/check-in`). The addresses with an id (`/api/staff/sessions/{id}`, `/api/staff/people/{id}/photo`, `/api/staff/accounts/{id}/role`) are for Staff, who may see every person by design, and are checked by role above.
+Another person's record by changing an id: the User addresses take no id; each one answers for the signed-in person only (`/api/user/me`, `/api/user/photo`, `/api/user/check-in`), and an id added to the request is ignored (the last two rows above). The addresses with an id (`/api/staff/sessions/{id}`, `/api/staff/people/{id}/photo`, `/api/staff/accounts/{id}/role`) are for Staff, who may see every person by design, and are checked by role above.
 
 The session cookie is HttpOnly. On the local copy it is not Secure, because the local copy runs on plain HTTP; see the follow-ups for production.
 
@@ -97,8 +107,9 @@ The session cookie is HttpOnly. On the local copy it is not Secure, because the 
 | `composer audit` (backend) | 16 advisories, all in `laravel/framework` 13.40.0: 1 high, 14 medium, 1 low | none, with Laravel 13.46.0 ([composer-audit.txt](evidence/security/composer-audit.txt)) |
 | `npm audit --omit=dev` (what the PWA ships) | none | none |
 | `npm audit` (with the development tools) | none | none |
+| Second run, 12/11/2026, with the CI commands | | `composer audit`: none. `npm audit --omit=dev --audit-level=high`: none. `npm audit`: none |
 
-CI now runs both audits and fails on a high or critical advisory: `composer audit` in the backend workflow and `npm audit --omit=dev --audit-level=high` in the frontend workflow. Before the Laravel update, the backend check failed on this branch as expected. Medium and low advisories still show in the log without failing the build; we fix those by hand, as above.
+CI now runs both audits and fails on a high or critical advisory: `composer audit` in the backend workflow and `npm audit --omit=dev --audit-level=high` in the frontend workflow. Before the Laravel update, the backend check failed on this branch as expected. The frontend check was proven the same way on 12/11/2026: in a throwaway folder whose only package was `lodash` 4.17.15 (high advisories GHSA-35jh-r3h4-6jhm and GHSA-p6mc-m468-83gw), `npm audit --omit=dev --audit-level=high` ended with exit code 1, which fails the CI step. Medium and low advisories still show in the log without failing the build; we fix those by hand, as above.
 
 ## OWASP Top 10 (2025)
 
@@ -106,13 +117,13 @@ Each item, how to repeat the check, and the result. List: https://owasp.org/Top1
 
 | Item | How to repeat it | Result |
 |---|---|---|
-| A01 Broken Access Control | The access checks above; `RouteProtectionTest`, `StaffRolesTest`, `StaffGuardTest` | Pass: every role gets only its own addresses; no User address takes another person's id |
+| A01 Broken Access Control | The access checks above (`tests/security/access-check.py`); `RouteProtectionTest`, `StaffRolesTest`, `StaffGuardTest` | Pass: every role gets only its own addresses; no User address takes another person's id |
 | A02 Security Misconfiguration | ZAP baseline and testssl.sh against the server; `curl -I` on `/`, `/sw.js` and `/api/health` | Fixed in PR #229: headers, nginx version, CORS (findings 1, 4 to 9). HSTS in Caddy for new installs; production after its next update (finding 10). Errors show only a code, never a trace (`ApiErrorFormatTest`; production answers `{"error":{"code":"not_found"}}`) |
 | A03 Software Supply Chain Failures | `composer audit`, `npm audit --omit=dev` | Fixed: Laravel updated (findings 2 and 3). CI now fails on a high or critical advisory. Packages are pinned by `composer.lock` and `package-lock.json`, and the Docker images by version |
 | A04 Cryptographic Failures | testssl.sh against the server | Pass: TLS 1.2 and 1.3 only, forward secrecy on every cipher. Plain HTTP gets a 308 redirect to HTTPS. Passwords are stored with Laravel's bcrypt hash. Trusted Let's Encrypt certificate since 2026-12-09 |
 | A05 Injection | sqlmap and ZAP above; `StaffAccountInputsTest`, `UserInputsTest`, `StaffAccountInjectionTest` | Pass: no SQL or script injection found |
 | A06 Insecure Design | Read the limits in `AppServiceProvider` and `config/registration.php`; `StaffSignInThrottleTest`, `UserSignInThrottleTest` | Pass: sign-in, password reset, invitation, athlete link and Check In have per-minute limits, and registration has a global failure limit |
-| A07 Authentication Failures | The session checks above; `StaffSignInTest`, `UserSignInTest`, `StaffSessionTimeoutTest`, `UserSessionStorageTest` | Pass: new session id at sign-in, sessions end at sign-out, one active User session per account, Staff sessions end after two hours without activity and Administrator sessions after twenty minutes, new passwords are checked against known leaked passwords (`uncompromised()`) |
+| A07 Authentication Failures | The session checks above (`tests/security/access-check.py`, including an expired Administrator session); `StaffSignInTest`, `UserSignInTest`, `StaffSessionTimeoutTest`, `UserSessionStorageTest` | Pass: new session id at sign-in, sessions end at sign-out, one active User session per account, Staff sessions end after two hours without activity and Administrator sessions after twenty minutes, new passwords are checked against known leaked passwords (`uncompromised()`) |
 | A08 Software or Data Integrity Failures | Read `.github/workflows/` and the image tags in `docker-compose.yml` and the Dockerfiles | Pass: GitHub actions and Docker images are pinned by version tag; a downloaded backup is encrypted with the Administrator's password (`BackupsTest`) |
 | A09 Security Logging and Alerting Failures | `AuditLogTest` | Partly: staff actions go to an audit log with the client address, and an entry cannot be edited or deleted. Nobody is alerted on many failed sign-ins; see the follow-ups |
 | A10 Mishandling of Exceptional Conditions | `ApiErrorFormatTest`, `HealthCheckTest`; ZAP found no error with details | Pass: every API error has one format with a code and no internal detail |
@@ -136,6 +147,12 @@ sqlmap -u "http://localhost:8104/api/staff/people/search" --data='{"search":"ana
 X-XSRF-TOKEN: <token>
 Content-Type: application/json
 Accept: application/json"
+# Access, sessions and other people's records (local copy only; needs python3 and the seeded data)
+docker compose exec -T app php artisan route:list --path=api --json -v > routes.json
+python3 tests/security/access-check.py http://localhost:8104 routes.json <compose project name>
+# Authenticated scan of the API (local copy only)
+python3 tests/security/zap-api-plan.py http://localhost:8104 routes.json plan.yaml
+docker run --rm --network host -v "$PWD:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap.sh -cmd -autorun /zap/wrk/plan.yaml
 # Packages
 docker compose exec -T app composer audit
 cd frontend && npm audit --omit=dev
