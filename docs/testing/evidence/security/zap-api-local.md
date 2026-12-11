@@ -9,8 +9,8 @@ ZAP by [Checkmarx](https://checkmarx.com/).
 | --- | --- |
 | High | 0 |
 | Medium | 0 |
-| Low | 1 |
-| Informational | 3 |
+| Low | 2 |
+| Informational | 2 |
 
 
 
@@ -20,14 +20,17 @@ ZAP by [Checkmarx](https://checkmarx.com/).
 | Level | Reason | Site | Description | Statistic |
 | --- | --- | --- | --- | --- |
 | Low | Warning |  | ZAP warnings logged - see the zap.log file for details | 12    |
-| Info | Informational | http://localhost:8104 | Percentage of responses with status code 2xx | 63 % |
-| Info | Informational | http://localhost:8104 | Percentage of responses with status code 4xx | 36 % |
-| Info | Informational | http://localhost:8104 | Percentage of endpoints with content type application/json | 100 % |
-| Info | Informational | http://localhost:8104 | Percentage of endpoints with method GET | 56 % |
-| Info | Informational | http://localhost:8104 | Percentage of endpoints with method PATCH | 4 % |
-| Info | Informational | http://localhost:8104 | Percentage of endpoints with method POST | 40 % |
-| Info | Informational | http://localhost:8104 | Count of total endpoints | 25    |
-| Info | Informational | http://localhost:8104 | Percentage of slow responses | 34 % |
+| Info | Informational | http://localhost:8160 | Percentage of responses with status code 2xx | 84 % |
+| Info | Informational | http://localhost:8160 | Percentage of responses with status code 4xx | 15 % |
+| Info | Informational | http://localhost:8160 | Percentage of endpoints with content type application/json | 95 % |
+| Info | Informational | http://localhost:8160 | Percentage of endpoints with content type application/pdf | 2 % |
+| Info | Informational | http://localhost:8160 | Percentage of endpoints with content type text/csv | 2 % |
+| Info | Informational | http://localhost:8160 | Percentage of endpoints with method GET | 78 % |
+| Info | Informational | http://localhost:8160 | Percentage of endpoints with method PATCH | 2 % |
+| Info | Informational | http://localhost:8160 | Percentage of endpoints with method POST | 16 % |
+| Info | Informational | http://localhost:8160 | Percentage of endpoints with method PUT | 2 % |
+| Info | Informational | http://localhost:8160 | Count of total endpoints | 42    |
+| Info | Informational | http://localhost:8160 | Percentage of slow responses | 45 % |
 
 
 
@@ -40,8 +43,8 @@ ZAP by [Checkmarx](https://checkmarx.com/).
 | Name | Risk Level | Number of Instances |
 | --- | --- | --- |
 | Cookie No HttpOnly Flag | Low | Systemic |
-| Authentication Request Identified | Informational | 2 |
-| Session Management Response Identified | Informational | 23 |
+| Private IP Disclosure | Low | 2 |
+| Session Management Response Identified | Informational | 41 |
 | User Agent Fuzzer | Informational | Systemic |
 
 
@@ -61,36 +64,36 @@ ZAP by [Checkmarx](https://checkmarx.com/).
 
 A cookie has been set without the HttpOnly flag, which means that the cookie can be accessed by JavaScript. If a malicious script can be run on this page then the cookie will be accessible and can be transmitted to another site. If this is a session cookie then session hijacking may be possible.
 
-* URL: http://localhost:8104/api/privacy
-  * Node Name: `http://localhost:8104/api/privacy`
+* URL: http://localhost:8160/api/health
+  * Node Name: `http://localhost:8160/api/health`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `Set-Cookie: XSRF-TOKEN`
   * Other Info: ``
-* URL: http://localhost:8104/api/staff/me
-  * Node Name: `http://localhost:8104/api/staff/me`
+* URL: http://localhost:8160/api/privacy
+  * Node Name: `http://localhost:8160/api/privacy`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `Set-Cookie: XSRF-TOKEN`
   * Other Info: ``
-* URL: http://localhost:8104/api/staff/occupancy
-  * Node Name: `http://localhost:8104/api/staff/occupancy`
+* URL: http://localhost:8160/api/staff/accounts
+  * Node Name: `http://localhost:8160/api/staff/accounts`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `Set-Cookie: XSRF-TOKEN`
   * Other Info: ``
-* URL: http://localhost:8104/api/staff/people%3Fsearch=ana
-  * Node Name: `http://localhost:8104/api/staff/people (search)`
+* URL: http://localhost:8160/api/staff/audit-log/export%3Ffrom=2026-01-01&to=2026-12-31&action=staff.sign_in&account=1
+  * Node Name: `http://localhost:8160/api/staff/audit-log/export (account,action,from,to)`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `Set-Cookie: XSRF-TOKEN`
   * Other Info: ``
-* URL: http://localhost:8104/api/staff/people/1/photo
-  * Node Name: `http://localhost:8104/api/staff/people/1/photo`
+* URL: http://localhost:8160/api/staff/backups
+  * Node Name: `http://localhost:8160/api/staff/backups`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
@@ -117,50 +120,96 @@ Ensure that the HttpOnly flag is set for all cookies.
 
 #### Source ID: 3
 
-### [ Authentication Request Identified ](https://www.zaproxy.org/docs/alerts/10111/)
+### [ Private IP Disclosure ](https://www.zaproxy.org/docs/alerts/2/)
 
 
 
-##### Informational (High)
+##### Low (Medium)
 
 ### Description
 
-The given request has been identified as an authentication request. The 'Other Info' field contains a set of key=value lines which identify any relevant fields. If the request is in a context which has an Authentication Method set to "Auto-Detect" then this rule will change the authentication to match the request identified.
+A private IP (such as 10.x.x.x, 172.x.x.x, 192.168.x.x) or an Amazon EC2 private hostname (for example, ip-10-0-56-78) has been found in the HTTP response body. This information might be helpful for further attacks targeting internal systems.
 
-* URL: http://localhost:8104/api/staff/sign-in
-  * Node Name: `http://localhost:8104/api/staff/sign-in ()({email,password})`
-  * Method: `POST`
-  * Parameter: `email`
+* URL: http://localhost:8160/api/staff/audit-log%3Ffrom=2026-01-01&to=2026-12-31&action=staff.sign_in&account=1
+  * Node Name: `http://localhost:8160/api/staff/audit-log (account,action,from,to)`
+  * Method: `GET`
+  * Parameter: ``
   * Attack: ``
-  * Evidence: `password`
-  * Other Info: `userParam=email
-userValue=nobody@example.com
-passwordParam=password
-referer=http://localhost:8104/`
-* URL: http://localhost:8104/api/user/sign-in
-  * Node Name: `http://localhost:8104/api/user/sign-in ()({email,password})`
-  * Method: `POST`
-  * Parameter: `email`
+  * Evidence: `10.77.160.1`
+  * Other Info: `10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+`
+* URL: http://localhost:8160/api/staff/audit-log/export%3Ffrom=2026-01-01&to=2026-12-31&action=staff.sign_in&account=1
+  * Node Name: `http://localhost:8160/api/staff/audit-log/export (account,action,from,to)`
+  * Method: `GET`
+  * Parameter: ``
   * Attack: ``
-  * Evidence: `password`
-  * Other Info: `userParam=email
-userValue=nobody@example.com
-passwordParam=password
-referer=http://localhost:8104/`
+  * Evidence: `10.77.160.1`
+  * Other Info: `10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+`
 
 
 Instances: 2
 
 ### Solution
 
-This is an informational alert rather than a vulnerability and so there is nothing to fix.
+Remove the private IP address from the HTTP response body. For comments, use JSP/ASP/PHP comment instead of HTML/JavaScript comment which can be seen by client browsers.
 
 ### Reference
 
 
-* [ https://www.zaproxy.org/docs/desktop/addons/authentication-helper/auth-req-id/ ](https://www.zaproxy.org/docs/desktop/addons/authentication-helper/auth-req-id/)
+* [ https://datatracker.ietf.org/doc/html/rfc1918 ](https://datatracker.ietf.org/doc/html/rfc1918)
 
 
+#### CWE Id: [ 497 ](https://cwe.mitre.org/data/definitions/497.html)
+
+
+#### WASC Id: 13
 
 #### Source ID: 3
 
@@ -174,185 +223,329 @@ This is an informational alert rather than a vulnerability and so there is nothi
 
 The given response has been identified as containing a session management token. The 'Other Info' field contains a set of header tokens that can be used in the Header Based Session Management Method. If the request is in a context which has a Session Management Method set to "Auto-Detect" then this rule will change the session management to use the tokens identified.
 
-* URL: http://localhost:8104/api/health
-  * Node Name: `http://localhost:8104/api/health`
+* URL: http://localhost:8160/api/privacy
+  * Node Name: `http://localhost:8160/api/privacy`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/privacy
-  * Node Name: `http://localhost:8104/api/privacy`
+* URL: http://localhost:8160/api/staff/accounts
+  * Node Name: `http://localhost:8160/api/staff/accounts`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/staff/accounts
-  * Node Name: `http://localhost:8104/api/staff/accounts`
+* URL: http://localhost:8160/api/staff/audit-log%3Ffrom=2026-01-01&to=2026-12-31&action=staff.sign_in&account=1
+  * Node Name: `http://localhost:8160/api/staff/audit-log (account,action,from,to)`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/staff/me
-  * Node Name: `http://localhost:8104/api/staff/me`
+* URL: http://localhost:8160/api/staff/audit-log/export%3Ffrom=2026-01-01&to=2026-12-31&action=staff.sign_in&account=1
+  * Node Name: `http://localhost:8160/api/staff/audit-log/export (account,action,from,to)`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/staff/people%3Fsearch=ana
-  * Node Name: `http://localhost:8104/api/staff/people (search)`
+* URL: http://localhost:8160/api/staff/backups
+  * Node Name: `http://localhost:8160/api/staff/backups`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/staff/roster%3Fstatus=all&search=ana
-  * Node Name: `http://localhost:8104/api/staff/roster (search,status)`
+* URL: http://localhost:8160/api/staff/facility-information
+  * Node Name: `http://localhost:8160/api/staff/facility-information`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/staff/roster/download%3Fformat=csv
-  * Node Name: `http://localhost:8104/api/staff/roster/download (format)`
+* URL: http://localhost:8160/api/staff/gym-settings
+  * Node Name: `http://localhost:8160/api/staff/gym-settings`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/staff/sessions%3Fsearch=ana
-  * Node Name: `http://localhost:8104/api/staff/sessions (search)`
+* URL: http://localhost:8160/api/staff/me
+  * Node Name: `http://localhost:8160/api/staff/me`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/staff/sessions/1
-  * Node Name: `http://localhost:8104/api/staff/sessions/1`
+* URL: http://localhost:8160/api/staff/notices
+  * Node Name: `http://localhost:8160/api/staff/notices`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/staff/terms
-  * Node Name: `http://localhost:8104/api/staff/terms`
+* URL: http://localhost:8160/api/staff/notices/manage
+  * Node Name: `http://localhost:8160/api/staff/notices/manage`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/user/check-in
-  * Node Name: `http://localhost:8104/api/user/check-in`
+* URL: http://localhost:8160/api/staff/occupancy
+  * Node Name: `http://localhost:8160/api/staff/occupancy`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/user/me
-  * Node Name: `http://localhost:8104/api/user/me`
+* URL: http://localhost:8160/api/staff/people/1/new-photo
+  * Node Name: `http://localhost:8160/api/staff/people/1/new-photo`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/user/locale
-  * Node Name: `http://localhost:8104/api/user/locale ()({locale})`
+* URL: http://localhost:8160/api/staff/people/1/photo
+  * Node Name: `http://localhost:8160/api/staff/people/1/photo`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/staff/roster/download%3Fformat=pdf
+  * Node Name: `http://localhost:8160/api/staff/roster/download (format)`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/staff/schedule
+  * Node Name: `http://localhost:8160/api/staff/schedule`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/staff/sessions%3Fsearch=ana
+  * Node Name: `http://localhost:8160/api/staff/sessions (search)`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/staff/sessions/1
+  * Node Name: `http://localhost:8160/api/staff/sessions/1`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/staff/sessions/1/photo
+  * Node Name: `http://localhost:8160/api/staff/sessions/1/photo`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/staff/terms
+  * Node Name: `http://localhost:8160/api/staff/terms`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/staff/users%3Fsearch=ana
+  * Node Name: `http://localhost:8160/api/staff/users (search)`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/user/access
+  * Node Name: `http://localhost:8160/api/user/access`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/user/check-in
+  * Node Name: `http://localhost:8160/api/user/check-in`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/user/emergency-contact
+  * Node Name: `http://localhost:8160/api/user/emergency-contact`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/user/facility-information
+  * Node Name: `http://localhost:8160/api/user/facility-information`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/user/me
+  * Node Name: `http://localhost:8160/api/user/me`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/user/notices
+  * Node Name: `http://localhost:8160/api/user/notices`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/user/occupancy
+  * Node Name: `http://localhost:8160/api/user/occupancy`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/user/photo
+  * Node Name: `http://localhost:8160/api/user/photo`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/user/registration/privacy
+  * Node Name: `http://localhost:8160/api/user/registration/privacy`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/user/registration/waiver
+  * Node Name: `http://localhost:8160/api/user/registration/waiver`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/user/schedule
+  * Node Name: `http://localhost:8160/api/user/schedule`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/user/visits
+  * Node Name: `http://localhost:8160/api/user/visits`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/user/locale
+  * Node Name: `http://localhost:8160/api/user/locale ()({locale})`
   * Method: `PATCH`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/staff/accounts
-  * Node Name: `http://localhost:8104/api/staff/accounts ()({name,email,role})`
+* URL: http://localhost:8160/api/staff/check-in
+  * Node Name: `http://localhost:8160/api/staff/check-in ()({user_id})`
   * Method: `POST`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/staff/check-in
-  * Node Name: `http://localhost:8104/api/staff/check-in ()({user_id})`
+* URL: http://localhost:8160/api/staff/claims/lookup
+  * Node Name: `http://localhost:8160/api/staff/claims/lookup ()({number})`
   * Method: `POST`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/staff/invitation/validate
-  * Node Name: `http://localhost:8104/api/staff/invitation/validate ()({token})`
+* URL: http://localhost:8160/api/staff/notices
+  * Node Name: `http://localhost:8160/api/staff/notices ()({text_es,text_en,shown_from})`
   * Method: `POST`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/staff/password/validate
-  * Node Name: `http://localhost:8104/api/staff/password/validate ()({email,token})`
+* URL: http://localhost:8160/api/staff/people/search
+  * Node Name: `http://localhost:8160/api/staff/people/search ()({search})`
   * Method: `POST`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/staff/roster
-  * Node Name: `http://localhost:8104/api/staff/roster ()({name,sport,student_number,institutional_email})`
+* URL: http://localhost:8160/api/staff/roster/search
+  * Node Name: `http://localhost:8160/api/staff/roster/search ()({search,status})`
   * Method: `POST`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/staff/sign-in
-  * Node Name: `http://localhost:8104/api/staff/sign-in ()({email,password})`
+* URL: http://localhost:8160/api/staff/schedule
+  * Node Name: `http://localhost:8160/api/staff/schedule ()({type,starts_at,ends_at,text_es,text_en})`
   * Method: `POST`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/staff/terms
-  * Node Name: `http://localhost:8104/api/staff/terms ()({name,starts_on,ends_on})`
+* URL: http://localhost:8160/api/user/renewal/lookup
+  * Node Name: `http://localhost:8160/api/user/renewal/lookup ()({authorization_number})`
   * Method: `POST`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/user/check-in
-  * Node Name: `http://localhost:8104/api/user/check-in ()({latitude,longitude,accuracy})`
-  * Method: `POST`
-  * Parameter: `XSRF-TOKEN`
-  * Attack: ``
-  * Evidence: `XSRF-TOKEN`
-  * Other Info: `cookie:XSRF-TOKEN
-cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/user/password/validate
-  * Node Name: `http://localhost:8104/api/user/password/validate ()({email,token})`
-  * Method: `POST`
-  * Parameter: `XSRF-TOKEN`
-  * Attack: ``
-  * Evidence: `XSRF-TOKEN`
-  * Other Info: `cookie:XSRF-TOKEN
-cookie:natatorio-gym-session`
-* URL: http://localhost:8104/api/user/sign-in
-  * Node Name: `http://localhost:8104/api/user/sign-in ()({email,password})`
-  * Method: `POST`
+* URL: http://localhost:8160/api/user/emergency-contact
+  * Node Name: `http://localhost:8160/api/user/emergency-contact ()({emergency_contact_name,emergency_contact_phone})`
+  * Method: `PUT`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `XSRF-TOKEN`
@@ -360,7 +553,7 @@ cookie:natatorio-gym-session`
 cookie:natatorio-gym-session`
 
 
-Instances: 23
+Instances: 41
 
 ### Solution
 
@@ -385,22 +578,22 @@ This is an informational alert rather than a vulnerability and so there is nothi
 
 Check for differences in response based on fuzzed User Agent (eg. mobile sites, access as a Search Engine Crawler). Compares the response statuscode and the hashcode of the response body with the original response.
 
-* URL: http://localhost:8104/api/user/locale
-  * Node Name: `http://localhost:8104/api/user/locale ()({locale})`
+* URL: http://localhost:8160/api/user/locale
+  * Node Name: `http://localhost:8160/api/user/locale ()({locale})`
   * Method: `PATCH`
   * Parameter: `Header User-Agent`
   * Attack: `Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)`
   * Evidence: ``
   * Other Info: ``
-* URL: http://localhost:8104/api/staff/accounts
-  * Node Name: `http://localhost:8104/api/staff/accounts ()({name,email,role})`
+* URL: http://localhost:8160/api/staff/notices
+  * Node Name: `http://localhost:8160/api/staff/notices ()({text_es,text_en,shown_from})`
   * Method: `POST`
   * Parameter: `Header User-Agent`
   * Attack: `Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)`
   * Evidence: ``
   * Other Info: ``
-* URL: http://localhost:8104/api/staff/terms
-  * Node Name: `http://localhost:8104/api/staff/terms ()({name,starts_on,ends_on})`
+* URL: http://localhost:8160/api/staff/schedule
+  * Node Name: `http://localhost:8160/api/staff/schedule ()({type,starts_at,ends_at,text_es,text_en})`
   * Method: `POST`
   * Parameter: `Header User-Agent`
   * Attack: `Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)`

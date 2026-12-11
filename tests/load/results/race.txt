@@ -1,0 +1,52 @@
+tests/load/race.js, USERS=20, REPEATS=10, CLAIMS=10, on a fresh seed before each run (see machine.txt for the host).
+20 users each sent 10 Check Ins at once (200 requests), and 10 browsers claimed PRUEBA1 at once, both at the same instant.
+
+== run 1
+claim race: 422 422 422 422 422 422 201 422 422 422
+claim refused: {"error":{"code":"registration_number_unavailable","details":{"contact_number":["265-3866"]}}}
+occupancy: 3 before, 23 after 20 users
+
+  █ THRESHOLDS
+
+    checks
+    ✓ 'rate==1' rate=100.00%
+
+
+  █ TOTAL RESULTS
+
+    checks_total.......: 43      1.241731/s
+    checks_succeeded...: 100.00% 43 out of 43
+    checks_failed......: 0.00%   0 out of 43
+
+    ✓ signed in
+    ✓ 10 Check Ins at once: one 201, the rest 200 with the same session
+    ✓ 10 claims at once: one 201, the rest 200 or 422
+    ✓ occupancy rose by the users
+
+    HTTP
+    http_req_duration..............: avg=1.76s  min=34.55ms med=1.54s  p(90)=3.97s  p(95)=4.49s  p(99)=4.88s  max=4.95s
+      { expected_response:true }...: avg=1.71s  min=34.55ms med=1.43s  p(90)=3.89s  p(95)=4.38s  p(99)=4.88s  max=4.95s
+    http_req_failed................: 3.06%  9 out of 294
+    http_reqs......................: 294    8.489975/s
+
+The 9 failed requests are the 9 claims that lost (422).
+
+== run 2
+claim race: 422 422 422 422 422 422 422 422 422 201
+occupancy: 3 before, 23 after 20 users
+checks_succeeded...: 100.00% 43 out of 43
+http_req_duration..............: avg=2.09s  min=122.66µs med=1.97s  p(90)=4.61s p(95)=4.9s   p(99)=5.35s  max=5.45s
+
+== run 3
+claim race: 201 422 422 422 422 422 422 422 422 422
+occupancy: 3 before, 23 after 20 users
+checks_succeeded...: 100.00% 43 out of 43
+http_req_duration..............: avg=3.61s  min=28.73ms med=3.08s  p(90)=8.24s  p(95)=8.89s  p(99)=9.35s  max=9.39s
+
+== after each run, from the database
+sessions per user (the query in the header of race.js): (0 rows)
+claims of PRUEBA1 other than one: (0 rows)
+accounts with the PRUEBA1 email: 1
+
+The times have no threshold here: 210 requests reach 8 PHP-FPM workers in the same instant, and other worker stacks ran on
+the host (load average 13 to 15 before the runs), so most of each time is the wait in the queue.
