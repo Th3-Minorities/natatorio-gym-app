@@ -89,6 +89,18 @@ class StaffAssistedCheckInTest extends TestCase
             ->assertJsonPath('people.0.masked_email', 'p***n@example.com');
     }
 
+    // Was path SS-69.
+    public function test_an_athlete_is_also_found_by_name_in_any_letter_case(): void
+    {
+        $camila = $this->athlete();
+
+        foreach (['CAMILA RIVERA SANTIAGO', 'rivera santiago'] as $typed) {
+            $this->flushSession();
+            $this->send('POST', '/api/staff/people/search', ['search' => $typed])->assertOk()
+                ->assertJsonPath('people.*.user_id', [$camila->id])->assertJsonPath('people.0.type', 'athlete');
+        }
+    }
+
     /** @return list<string> the SQL of every query $run sends */
     private function queriesOf(callable $run): array
     {
@@ -235,6 +247,12 @@ class StaffAssistedCheckInTest extends TestCase
         $this->flushSession();
         $this->send('POST', '/api/staff/check-in', ['user_id' => $pending->id])->assertStatus(409)
             ->assertJsonPath('error.code', 'check_in_photo_pending');
+
+        // Was path SS-78: no photo for the current term.
+        $noPhoto = $this->person('Sin Foto', Authorization::factory()->paid()->create(['photo_path' => null]), 'f@example.com');
+        $this->flushSession();
+        $this->send('POST', '/api/staff/check-in', ['user_id' => $noPhoto->id])->assertStatus(409)
+            ->assertJsonPath('error.code', 'check_in_photo_required');
 
         $member = $this->person('Socio Pagado', Authorization::factory()->paid()->create(), 'm@example.com');
         $athletesOnly = ScheduleSlot::factory()->create(['type' => 'athletes_only', 'weekday' => now()->dayOfWeek, 'start_time' => '00:00', 'end_time' => '23:59:59']);
