@@ -157,7 +157,7 @@ describe('S-03 assisted Check In', () => {
       '/api/staff/sessions': () => json({ sessions: [] }),
     })
     render(<StaffApp />)
-    expect(await screen.findByRole('heading', { name: t.startTitle })).toBeInTheDocument()
+    expect(await screen.findByText(t.startText)).toBeInTheDocument()
 
     for (const text of ['', '    ']) {
       fireEvent.change(screen.getByLabelText(t.search), { target: { value: text } })
@@ -165,7 +165,7 @@ describe('S-03 assisted Check In', () => {
     }
 
     await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(screen.getByRole('heading', { name: t.startTitle })).toBeInTheDocument()
+    expect(screen.getByText(t.startText)).toBeInTheDocument()
     expect(callsTo(fetchMock, PEOPLE_PATH)).toEqual([])
   })
 
