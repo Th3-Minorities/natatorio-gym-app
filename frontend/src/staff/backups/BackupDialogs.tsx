@@ -6,7 +6,6 @@ import { fieldErrorText, useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
 import { save } from '../saveFile'
-import { TermChip } from '../team/TermStatus'
 import type { Backup } from './Backups'
 
 type DialogProps = {
@@ -60,7 +59,6 @@ export function DownloadDialog({ backup, onClose, onError }: DialogProps) {
   return (
     <Modal labelledBy={titleId} onClose={() => !busy && onClose()}>
       <form className="modal__body" noValidate onSubmit={(event) => void download(event)}>
-        <TermChip />
         <h2 className="modal__title" id={titleId}>
           {t.downloadTitle}
         </h2>
@@ -133,7 +131,6 @@ export function RestoreDialog({ backup, onClose, onError, onStarted }: DialogPro
   return (
     <Modal labelledBy={titleId} onClose={close}>
       <form className="modal__body" noValidate onSubmit={(event) => void restore(event)}>
-        <TermChip />
         <h2 className="modal__title" id={titleId}>
           {t.restoreTitle}
         </h2>

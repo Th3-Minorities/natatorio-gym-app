@@ -3,8 +3,9 @@ import { useLocale, useMessages } from '../../i18n'
 import { useStaffSession, type ActiveTerm } from '../useStaffSession'
 import './staffTeam.css'
 
-// The active term as the Administrator pages show it: a chip with the term and "Acceso del equipo", or the
+// The active term as the Administrator pages show it: a chip with the term and "Término activo", or the
 // "Sin término activo" banner (Figma 100:841 and 100:1297). It reads the term from the staff session.
+// Only Cuentas, Liberar número and Términos show the chip, where the term changes what the page shows (team, 2026-12-11).
 
 /** "Agosto - diciembre 2026": the months of the first and last day and their year. Two years: "Diciembre 2026 - mayo 2027". */
 function termLabel(term: ActiveTerm, locale: string): string {
@@ -19,10 +20,10 @@ function termLabel(term: ActiveTerm, locale: string): string {
 }
 
 /**
- * text: the words after the chip; A-15 says "Acceso del equipo", A-05 "Lista continua entre términos".
- * noTermText: the banner's text when no term is active; A-05 has its own (Figma 101:1417).
+ * text: the words after the chip; without it, only the no-term banner shows (A-05).
+ * noTermText: the banner's text when no term is active.
  */
-export function TermStatus({ text, noTermText }: { text?: string; noTermText?: string } = {}) {
+export function TermStatus({ text, noTermText }: { text?: string; noTermText: string }) {
   const texts = useMessages().staffTeam
   const locale = useLocale()
   const titleId = useId()
@@ -37,15 +38,16 @@ export function TermStatus({ text, noTermText }: { text?: string; noTermText?: s
         <h2 className="state__title" id={titleId}>
           {texts.noTermTitle}
         </h2>
-        <p className="state__detail">{noTermText ?? texts.noTermText}</p>
+        <p className="state__detail">{noTermText}</p>
       </section>
     )
   }
 
+  if (!text) return null
   return (
     <div className="team-term">
       <span className="team-chip team-chip--invited-outline">{termLabel(term, locale)}</span>
-      <span className="team-term__text">{text ?? texts.termAccess}</span>
+      <span className="team-term__text">{text}</span>
     </div>
   )
 }

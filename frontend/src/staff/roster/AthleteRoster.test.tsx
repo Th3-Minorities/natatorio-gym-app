@@ -88,7 +88,8 @@ describe('the roster screen', () => {
     }
     expect(within(rows[1]).getByRole('button', { name: `${t.edit}, Alina Mercado Cruz` })).toBeInTheDocument()
     expect(screen.getByText(t.activeCount(2))).toBeInTheDocument()
-    expect(screen.getByText(t.continuous)).toBeInTheDocument()
+    // The roster is the same across terms, so it has no term chip.
+    expect(screen.queryByText('Agosto - diciembre 2026')).not.toBeInTheDocument()
     expect(screen.getByText(t.noteTitle)).toBeInTheDocument()
   })
 
@@ -170,7 +171,6 @@ describe('the roster screen', () => {
 
     const banner = await screen.findByRole('region', { name: es.staffTeam.noTermTitle })
     expect(within(banner).getByText(t.noTermText)).toBeInTheDocument()
-    expect(within(banner).queryByText(es.staffTeam.noTermText)).not.toBeInTheDocument()
   })
 
   it('invites the first athlete when the roster is empty', async () => {
@@ -290,7 +290,7 @@ describe('adding and editing athletes', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: `${t.edit}, Alina Mercado Cruz` }))
     const dialog = screen.getByRole('dialog', { name: t.editTitle })
-    expect(within(dialog).getByText(t.editText('Alina Mercado Cruz'))).toBeInTheDocument()
+    expect(within(dialog).getByText('Alina Mercado Cruz')).toBeInTheDocument()
     expect(within(dialog).getByLabelText(t.studentNumber)).toHaveValue('802612346')
     fill(dialog, { sport: 'Natación' })
     fireEvent.click(within(dialog).getByRole('button', { name: t.saveChanges }))
@@ -298,7 +298,7 @@ describe('adding and editing athletes', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     const status = screen.getByRole('status')
     expect(within(status).getByText(t.saved('Alina Mercado Cruz'))).toBeInTheDocument()
-    expect(within(status).getByText('Agosto - diciembre 2026', { selector: '.team-chip' })).toBeInTheDocument()
+    expect(within(status).queryByText('Agosto - diciembre 2026')).not.toBeInTheDocument()
     expect(callsTo(fetchMock, '/api/staff/roster/1')).toEqual([
       ['PATCH', { name: alina.name, sport: 'Natación', student_number: alina.student_number, institutional_email: alina.institutional_email }],
     ])

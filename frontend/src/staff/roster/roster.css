@@ -16,6 +16,12 @@
   gap: var(--spacing-12);
 }
 
+/* Stays on the right when there is no term banner before it. */
+.roster-context > .roster-context__actions {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
 /* Search field 480 pixels wide, then the two filter buttons, all on one line (101:413). */
 .roster-tools {
   display: flex;
@@ -151,14 +157,6 @@
   color: var(--muted-foreground);
   font-size: 13px;
   line-height: 19px;
-}
-
-.roster-footnote {
-  margin: 0;
-  color: var(--muted-foreground);
-  font-size: 13px;
-  line-height: 19px;
-  text-align: right;
 }
 
 /* The wrapper only gives focus a place to look: it adds no box. */

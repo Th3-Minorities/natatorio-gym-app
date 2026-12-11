@@ -140,7 +140,7 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
   )
 
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description}>
+    <DashboardShell {...shellProps} title={t.title}>
       {notice}
       {editing && (
         <AthleteDialog
@@ -178,7 +178,7 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
         />
       )}
       <div className="roster-context">
-        <TermStatus text={t.continuous} noTermText={t.noTermText} />
+        <TermStatus noTermText={t.noTermText} />
         <div className="roster-context__actions">
           <Button
             variant="secondary"

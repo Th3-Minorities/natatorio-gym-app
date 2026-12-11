@@ -7,7 +7,6 @@ import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
 import { SavedCard } from '../SavedCard'
-import { TermStatus } from '../team/TermStatus'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
@@ -179,7 +178,7 @@ export function Backups({ shell }: { shell: ShellProps }) {
   const when = (iso: string) => `${format.date(iso)} · ${format.time(iso)}`
 
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description} action={action}>
+    <DashboardShell {...shellProps} title={t.title} action={action}>
       {notice}
       {downloading && <DownloadDialog backup={downloading} onClose={() => setDownloading(null)} onError={(error) => session.reportError(error)} />}
       {restoring && !restoring.started && (
@@ -193,7 +192,6 @@ export function Backups({ shell }: { shell: ShellProps }) {
           }}
         />
       )}
-      <TermStatus text={t.activeTerm} noTermText={t.noTermText} />
       <ProblemNotice problem={problem} tone="error" />
       {(!online || load.status === 'offline') && (
         <section className="state" role="status">
@@ -376,8 +374,7 @@ export function Backups({ shell }: { shell: ShellProps }) {
           !load.data.running && (
             <section className="state">
               <h2 className="state__title">{t.emptyTitle}</h2>
-              <p className="state__lead">{t.emptyLead}</p>
-              <p className="state__detail">{t.emptyText(`${format.date(nextAt)}, ${format.time(nextAt)}`)}</p>
+              <p className="state__detail">{t.emptyText(`${format.date(nextAt)}, ${format.timeBeforePeriod(nextAt)}`)}</p>
               <div className="state__action">
                 <Button className="state__button" aria-disabled={disabled} onClick={() => void backUpNow()}>
                   {t.backUpNow}

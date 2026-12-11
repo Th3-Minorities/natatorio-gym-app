@@ -90,7 +90,6 @@ describe('S-01 list', () => {
     fireEvent.click(await screen.findByRole('button', { name: `${t.checkOut}, Camila Rivera Santiago` }))
     const dialog = screen.getByRole('dialog', { name: t.confirmTitle })
     expect(within(dialog).getByText(t.checkOutTitle('Camila Rivera Santiago'))).toBeInTheDocument()
-    expect(within(dialog).getByText(t.checkOutText)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: t.confirmCheckOut }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

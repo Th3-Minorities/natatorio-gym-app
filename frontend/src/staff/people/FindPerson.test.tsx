@@ -35,7 +35,7 @@ async function search(text: string, routes: Parameters<typeof fakeApi>[0] = {}, 
     ...routes,
   })
   render(<StaffApp />)
-  expect(await screen.findByRole('heading', { name: t.startTitle })).toBeInTheDocument()
+  expect(await screen.findByText(t.startText)).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText(t.search), { target: { value: text } })
   fireEvent.click(screen.getByRole('button', { name: t.submit }))
   await waitFor(() => expect(screen.queryByText(t.searchingTitle)).not.toBeInTheDocument())
@@ -72,6 +72,8 @@ describe('S-03 assisted Check In', () => {
       const failed = screen.getByRole('heading', { name: 'No pudimos cargar la foto' }).closest<HTMLElement>('[role="status"]')!
       expect(failed).toHaveClass('state', 'find-photo-loading')
       expect(within(failed).getByText('Sin la foto de la cuenta no puedes verificar la identidad. Intenta cargarla de nuevo antes de confirmar la entrada.')).toHaveClass('state__detail')
+      // "Revisa la foto antes de continuar" would ask to check a photo that did not load.
+      expect(screen.queryByText(t.noSession)).not.toBeInTheDocument()
       expect(within(failed).getByRole('button', { name: t.confirm })).toHaveAttribute('aria-disabled', 'true')
       fireEvent.click(within(failed).getByRole('button', { name: t.confirm }))
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -235,7 +237,7 @@ describe('S-03 assisted Check In', () => {
 
     expect(screen.getByLabelText(t.search)).toHaveValue('')
     expect(screen.getByLabelText(t.search)).toHaveFocus()
-    expect(screen.getByRole('heading', { name: t.startTitle })).toBeInTheDocument()
+    expect(screen.getByText(t.startText)).toBeInTheDocument()
   })
 
   it('asks the same search again from Reintentar (4288:1135)', async () => {
@@ -267,7 +269,7 @@ describe('S-03 assisted Check In', () => {
 
     fireEvent.click(screen.getByRole('button', { name: t.backToSearch }))
 
-    expect(screen.getByRole('heading', { name: t.startTitle })).toBeInTheDocument()
+    expect(screen.getByText(t.startText)).toBeInTheDocument()
   })
 
   it.each([
@@ -356,15 +358,12 @@ describe('S-03 assisted Check In', () => {
 })
 
 describe('S-03 and the athlete roster (S-05)', () => {
-  it('has "Ver roster" next to Buscar and next to Volver a buscar', async () => {
+  it('has "Ver roster" once, next to Buscar, also when nothing matches', async () => {
     await search('Zoe', { [PEOPLE]: () => json({ people: [] }) })
 
     await screen.findByRole('heading', { name: t.notFoundTitle })
     expect(screen.getByText(t.notFoundText)).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: t.viewRoster })).toHaveLength(2)
-    for (const link of screen.getAllByRole('link', { name: t.viewRoster })) {
-      expect(link).toHaveAttribute('href', STAFF_ROSTER_VIEW_PATH)
-    }
+    expect(screen.getByRole('link', { name: t.viewRoster })).toHaveAttribute('href', STAFF_ROSTER_VIEW_PATH)
     expect(screen.getByRole('button', { name: t.backToSearch })).toBeInTheDocument()
   })
 
@@ -403,7 +402,7 @@ describe('S-03 and the athlete roster (S-05)', () => {
     const fetchMock = fakeApi({ '/api/staff/me': () => json(lorena) })
     render(<StaffApp />)
 
-    expect(await screen.findByRole('heading', { name: t.startTitle })).toBeInTheDocument()
+    expect(await screen.findByText(t.startText)).toBeInTheDocument()
     expect(screen.getByLabelText(t.search)).toHaveValue('')
     expect(callsTo(fetchMock, PEOPLE_PATH)).toEqual([])
   })
@@ -412,7 +411,7 @@ describe('S-03 and the athlete roster (S-05)', () => {
     const fetchMock = fakeApi({ '/api/staff/me': () => json(lorena) })
     render(<StaffApp />)
 
-    expect(await screen.findByRole('heading', { name: t.startTitle })).toBeInTheDocument()
+    expect(await screen.findByText(t.startText)).toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([path]) => String(path).startsWith('/api/staff/people'))).toHaveLength(0)
   })
 })

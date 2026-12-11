@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { LoadingState, Notice } from '../components'
-import { DashboardShell } from '../dashboard/DashboardShell'
 import { useMessages } from '../i18n'
 import { SignInLayout } from './SignInLayout'
 import { StaffSessionProvider } from './StaffSession'
@@ -79,7 +78,6 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
     information: STAFF_INFORMATION_PATH,
   }
   const visitId = sessionIdIn(path)
-  // A Staff account at an Administrator address sees the empty dashboard; the API refuses the list anyway.
   const admin = account.role === 'admin'
 
   async function signOut() {
@@ -124,11 +122,13 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
 
   if (path === STAFF_STATISTICS_PATH) return <StaffStatistics shell={shell} />
 
-  const { notice, ...shellProps } = shell
-  return (
-    // An address with no screen yet: no title and an empty main area.
-    <DashboardShell {...shellProps}>{notice}</DashboardShell>
-  )
+  // An address with no screen, or an Administrator address opened by a Staff account: back to S-01.
+  return <ToSessions navigate={navigate} />
+}
+
+function ToSessions({ navigate }: { navigate: Navigate }) {
+  useEffect(() => navigate(STAFF_PATH, { replace: true }), [navigate])
+  return null
 }
 
 function StaffScreens() {

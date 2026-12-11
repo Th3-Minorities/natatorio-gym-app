@@ -48,6 +48,7 @@ test('Check In refuses each problem and opens the Gym ID from inside the gym', a
   expect(again.status).toBe(200)
   expect(again.body.session.id).toBe(first.session.id)
   await page.reload()
-  await expect(page.getByText('Tu entrada está registrada', { exact: true })).toBeVisible()
+  await expect(page.getByText('Sesión activa', { exact: true })).toBeVisible()
+  await expect(page.locator('.check-in-lead')).toHaveCount(0)
   await expect(page.locator('.check-in-id__time')).toHaveText(entry!)
 })

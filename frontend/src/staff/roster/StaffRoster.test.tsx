@@ -45,7 +45,6 @@ describe('S-05 athlete roster, read only', () => {
     await openScreen()
 
     expect(await screen.findByText(camilaRow.name)).toBeInTheDocument()
-    expect(screen.getByText(t.description)).toBeInTheDocument()
     expect(screen.getByLabelText(t.search)).toHaveAttribute('placeholder', t.searchHint)
     expect(screen.getByText(t.readOnly)).toBeInTheDocument()
     expect(screen.getByText(t.count(2))).toBeInTheDocument()
@@ -58,11 +57,9 @@ describe('S-05 athlete roster, read only', () => {
     ])
     expect(within(table).getByText('802612345')).toBeInTheDocument()
     expect(within(table).getByText('Voleibol')).toBeInTheDocument()
-    expect(screen.getByText(t.footnote)).toBeInTheDocument()
-    // The search, the table and the note share one card.
+    // The search and the table share one card.
     const card = screen.getByLabelText(t.search).closest('.sessions-panel')!
     expect(card).toContainElement(table)
-    expect(card).toContainElement(screen.getByText(t.footnote))
     expect(document.body.textContent).not.toContain('@upr.edu')
   })
 
@@ -83,11 +80,10 @@ describe('S-05 athlete roster, read only', () => {
     expect(await screen.findByText(camilaRow.name)).toBeInTheDocument()
   })
 
-  it('shows "Entrada registrada" and the start time instead of the button for an athlete who is inside', async () => {
+  it('shows the start time instead of the button for an athlete who is inside', async () => {
     await openScreen({ [ROSTER]: roster([camilaRow, inside]) })
 
     const row = (await screen.findByText(inside.name)).closest('tr')!
-    expect(within(row).getByText(t.registered)).toBeInTheDocument()
     expect(within(row).getByText(/^Entrada: \d{1,2}:\d{2} [ap]\. m\.$/)).toBeInTheDocument()
     expect(within(row).queryByRole('link')).not.toBeInTheDocument()
     expect(within(screen.getByText(camilaRow.name).closest('tr')!).getByRole('link')).toBeInTheDocument()
