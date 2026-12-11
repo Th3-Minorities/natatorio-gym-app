@@ -6,3 +6,6 @@ template
 # Written by tests/security scripts; plan.yaml holds a live session cookie.
 routes.json
 plan.yaml
+
+# Exercise GIFs and data for the machine guide (#201). Too big for the repo.
+/media/
