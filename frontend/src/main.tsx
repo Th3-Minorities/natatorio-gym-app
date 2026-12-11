@@ -27,7 +27,9 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
-listenForInstall()
+// The manifest is the User app's: without it the staff dashboard is not offered as an app to install.
+if (isStaffPath(window.location.pathname)) document.querySelector('link[rel="manifest"]')?.remove()
+else listenForInstall()
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

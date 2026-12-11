@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { I18nProvider } from '../i18n'
-import { formatDate, formatDateTime, formatDayMonth, formatTime, useDateFormat } from './dateTime'
+import { formatDate, formatDateTime, formatDayMonth, formatHour, formatTime, useDateFormat } from './dateTime'
 
 // REQ-NF-38 (E-152): the short form of each language, as in the Figma wireframes.
 // REQ-NF-37: in Puerto Rico time. The API sends UTC (docs/design/api-conventions.md).
@@ -40,6 +40,16 @@ describe('formatDateTime', () => {
 
   it('refuses a value that is not a date, instead of showing "Invalid Date"', () => {
     expect(() => formatDateTime('not a date', 'es')).toThrow(RangeError)
+  })
+})
+
+describe('formatHour', () => {
+  it('writes an hour of the day in 12-hour form, midnight included', () => {
+    expect(formatHour(7, 'es')).toBe('7 a. m.')
+    expect(formatHour(19, 'es')).toBe('7 p. m.')
+    expect(formatHour(0, 'es')).toBe('12 a. m.')
+    expect(formatHour(24, 'en')).toBe('12 AM')
+    expect(formatHour(19, 'en')).toBe('7 PM')
   })
 })
 
