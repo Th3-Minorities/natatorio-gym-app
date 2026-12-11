@@ -137,7 +137,7 @@ describe('the terms screen', () => {
     const fetchMock = fakeApi({ '/api/staff/me': () => json({ ...lorena, role: 'staff' }) })
     render(<StaffApp />)
 
-    expect(await screen.findByText(lorena.name)).toBeInTheDocument()
+    expect(within((await screen.findByText(lorena.name)).closest('.person') as HTMLElement).getByText(es.dashboard.roles.staff)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 1, name: t.title })).not.toBeInTheDocument()
     expect(callsTo(fetchMock, '/api/staff/terms')).toEqual([])
   })

@@ -315,10 +315,12 @@
     flex-direction: column;
   }
 
-  .sidebar {
+  .sidebar,
+  .shell.shell--collapsed .sidebar {
     position: static;
     width: 100%;
     height: auto;
+    margin: 0;
     overflow-y: visible;
   }
 

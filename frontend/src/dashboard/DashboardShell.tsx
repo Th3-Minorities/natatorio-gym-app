@@ -167,6 +167,7 @@ export function DashboardShell({
     setCollapsed(!collapsed)
   }
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose
+  const navId = useId()
 
   return (
     <div className={collapsed ? 'shell shell--collapsed' : 'shell'}>
@@ -176,11 +177,15 @@ export function DashboardShell({
 
       <aside className="sidebar">
         <Brand />
-        <button type="button" className="sidebar__toggle" onClick={toggle} aria-label={collapsed ? texts.expandMenu : texts.collapseMenu}>
+        <button type="button" className="sidebar__toggle" onClick={toggle}
+          aria-label={collapsed ? texts.expandMenu : texts.collapseMenu}
+          aria-expanded={!collapsed}
+          aria-controls={navId}
+        >
           <ToggleIcon size={18} strokeWidth={1.5} aria-hidden="true" />
         </button>
 
-        <nav className="nav" aria-label={texts.menu}>
+        <nav className="nav" id={navId} aria-label={texts.menu}>
           <NavSection
             label={texts.staffSection}
             navigation={navigation}

@@ -23,7 +23,7 @@ afterEach(() => {
 
 async function row(name: string) {
   // The table's row, not the signed-in person's card in the menu.
-  return (await within(await screen.findByRole('table')).findByText(name)).closest('tr') as HTMLElement
+  return (await screen.findByText(name, { selector: 'tr *' })).closest('tr') as HTMLElement
 }
 
 describe('the actions on each row', () => {

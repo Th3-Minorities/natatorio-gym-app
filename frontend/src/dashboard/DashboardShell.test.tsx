@@ -80,7 +80,10 @@ describe('DashboardShell', () => {
     )
     const shell = document.querySelector('.shell')
 
-    fireEvent.click(screen.getByRole('button', { name: es.dashboard.collapseMenu }))
+    const toggle = screen.getByRole('button', { name: es.dashboard.collapseMenu })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveAttribute('aria-controls', screen.getByRole('navigation').id)
+    fireEvent.click(toggle)
 
     expect(shell).toHaveClass('shell--collapsed')
     expect(localStorage.getItem('dashboard-menu-collapsed')).toBe('1')
@@ -93,7 +96,9 @@ describe('DashboardShell', () => {
     )
     expect(document.querySelector('.shell')).toHaveClass('shell--collapsed')
 
-    fireEvent.click(screen.getByRole('button', { name: es.dashboard.expandMenu }))
+    const expand = screen.getByRole('button', { name: es.dashboard.expandMenu })
+    expect(expand).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(expand)
 
     expect(document.querySelector('.shell')).not.toHaveClass('shell--collapsed')
     expect(localStorage.getItem('dashboard-menu-collapsed')).toBe('0')
