@@ -9,6 +9,8 @@ import {
   LogOut,
   Megaphone,
   NotebookPen,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   ScrollText,
   Search,
@@ -79,7 +81,7 @@ function NavLink({ label, href, icon, navigation }: { label: string; href: strin
       }}
     >
       <NavIcon {...icon} />
-      {label}
+      <span className="nav__text">{label}</span>
     </a>
   )
 }
@@ -110,7 +112,7 @@ function NavSection({
             ) : (
               <span className="nav__item">
                 <NavIcon {...icon} />
-                {text}
+                <span className="nav__text">{text}</span>
               </span>
             )}
           </li>
@@ -118,6 +120,21 @@ function NavSection({
       </ul>
     </div>
   )
+}
+
+/** The menu stays as each browser left it (Figma 4837:3830 expanded, 4837:4317 collapsed). */
+const COLLAPSED_KEY = 'dashboard-menu-collapsed'
+
+function readCollapsed() {
+  try { return localStorage.getItem(COLLAPSED_KEY) === '1' } catch { return false }
+}
+
+function saveCollapsed(collapsed: boolean) {
+  try { localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '0') } catch { /* The choice still applies until the page reloads. */ }
+}
+
+function initials(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase()
 }
 
 type DashboardShellProps = {
@@ -146,18 +163,32 @@ export function DashboardShell({
   const staff = texts.staffItems
   const general = texts.generalItems
   const admin = texts.adminItems
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+  const toggle = () => {
+    saveCollapsed(!collapsed)
+    setCollapsed(!collapsed)
+  }
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose
+  const navId = useId()
   const [viewingAccount, setViewingAccount] = useState(false)
 
   return (
-    <div className="shell">
+    <div className={collapsed ? 'shell shell--collapsed' : 'shell'}>
       <a className="shell__skip" href="#dashboard-content">
         {texts.skipToContent}
       </a>
 
       <aside className="sidebar">
         <Brand />
+        <button type="button" className="sidebar__toggle" onClick={toggle}
+          aria-label={collapsed ? texts.expandMenu : texts.collapseMenu}
+          aria-expanded={!collapsed}
+          aria-controls={navId}
+        >
+          <ToggleIcon size={18} strokeWidth={1.5} aria-hidden="true" />
+        </button>
 
-        <nav className="nav" aria-label={texts.menu}>
+        <nav className="nav" id={navId} aria-label={texts.menu}>
           <NavSection
             label={texts.staffSection}
             navigation={navigation}
@@ -198,9 +229,10 @@ export function DashboardShell({
         </nav>
 
         <div className="person">
+          {/* Opens Mi cuenta (#208). Expanded: the initials, name and role (4847:4868); collapsed: the initials (4847:5028). */}
           <button
             type="button"
-            className="person__name"
+            className="person__account"
             aria-haspopup="dialog"
             onClick={(event) => {
               // Safari does not focus a clicked button, so the dialog could not give focus back to it.
@@ -208,11 +240,23 @@ export function DashboardShell({
               setViewingAccount(true)
             }}
           >
-            {account.name} · {texts.roles[account.role]}
+            {/* Named "Nombre · Rol" by its own text, as on main; no aria-label, so the name never hides what shows (WCAG 2.5.3). */}
+            <span className="person__initials" aria-hidden="true">
+              {initials(account.name)}
+            </span>
+            <span className="visually-hidden">{`${account.name} · ${texts.roles[account.role]}`}</span>
+            <span className="person__text" aria-hidden="true">
+              <span className="person__name">{account.name}</span>
+              <span className="person__role">{texts.roles[account.role]}</span>
+            </span>
+            <span className="person__account-tip" aria-hidden="true">
+              {collapsed ? `${account.name} · ${texts.myAccount.title}` : texts.myAccount.title}
+            </span>
           </button>
           <button type="button" className="person__sign-out" onClick={onSignOut}>
-            <LogOut size={18} strokeWidth={1.5} className="nav__icon" />
-            {texts.signOut}
+            <LogOut size={18} strokeWidth={1.5} aria-hidden="true" />
+            {/* The button's name; on the collapsed rail it also shows as the hover and focus label. */}
+            <span className="person__sign-out-text">{texts.signOut}</span>
           </button>
         </div>
       </aside>

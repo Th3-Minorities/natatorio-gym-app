@@ -59,10 +59,13 @@ describe('DashboardShell', () => {
     }
   })
 
-  it('shows who is signed in and their role', () => {
+  it('shows who is signed in, their initials and their role on the user card', () => {
     renderShell(admin)
 
-    expect(screen.getByText(`Lorena Ortiz · ${es.dashboard.roles.admin}`)).toBeInTheDocument()
+    const menu = screen.getByRole('complementary')
+    expect(within(menu).getByText('Lorena Ortiz')).toBeInTheDocument()
+    expect(within(menu).getByText('LO')).toBeInTheDocument()
+    expect(within(menu).getByText(es.dashboard.roles.admin)).toBeInTheDocument()
   })
 
   it.each([
@@ -163,12 +166,102 @@ describe('DashboardShell', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('signs out from the sidebar', () => {
+  it('signs out from the icon button on the user card', () => {
     const onSignOut = renderShell(staff)
 
     fireEvent.click(screen.getByRole('button', { name: es.dashboard.signOut }))
 
     expect(onSignOut).toHaveBeenCalledOnce()
+  })
+
+  it('collapses the menu to an icon rail and back, and remembers the choice in this browser', () => {
+    const { unmount } = render(
+      <DashboardShell account={admin} onSignOut={() => {}} title="Horarios">
+        <p>Contenido</p>
+      </DashboardShell>,
+    )
+    const shell = document.querySelector('.shell')
+
+    const toggle = screen.getByRole('button', { name: es.dashboard.collapseMenu })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveAttribute('aria-controls', screen.getByRole('navigation').id)
+    fireEvent.click(toggle)
+
+    expect(shell).toHaveClass('shell--collapsed')
+    expect(localStorage.getItem('dashboard-menu-collapsed')).toBe('1')
+    unmount()
+
+    render(
+      <DashboardShell account={admin} onSignOut={() => {}} title="Horarios">
+        <p>Contenido</p>
+      </DashboardShell>,
+    )
+    expect(document.querySelector('.shell')).toHaveClass('shell--collapsed')
+
+    const expand = screen.getByRole('button', { name: es.dashboard.expandMenu })
+    expect(expand).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(expand)
+
+    expect(document.querySelector('.shell')).not.toHaveClass('shell--collapsed')
+    expect(localStorage.getItem('dashboard-menu-collapsed')).toBe('0')
+  })
+
+  it('signs out from the collapsed icon rail too', () => {
+    localStorage.setItem('dashboard-menu-collapsed', '1')
+    const onSignOut = renderShell(admin)
+    expect(document.querySelector('.shell')).toHaveClass('shell--collapsed')
+
+    const signOut = screen.getByRole('button', { name: es.dashboard.signOut })
+    signOut.focus()
+    expect(signOut).toHaveFocus()
+    fireEvent.click(signOut)
+
+    expect(onSignOut).toHaveBeenCalledOnce()
+  })
+
+  it('keeps page names, current page, sections and the person as accessible names in the icon rail', () => {
+    localStorage.setItem('dashboard-menu-collapsed', '1')
+    render(
+      <DashboardShell
+        account={admin}
+        onSignOut={() => {}}
+        title="Horarios"
+        navigation={{
+          currentPath: '/schedules',
+          onNavigate: () => {},
+          activeSessions: '/',
+          findPerson: '/find',
+          athleteRoster: '/athletes',
+          staffAccounts: '/staff',
+          terms: '/terms',
+          roster: '/roster',
+          backups: '/backups',
+          accounts: '/accounts',
+          auditLog: '/audit',
+          schedules: '/schedules',
+          notices: '/notices',
+          information: '/information',
+          statistics: '/statistics',
+        }}
+      >
+        <p>Contenido</p>
+      </DashboardShell>,
+    )
+
+    const menu = screen.getByRole('navigation', { name: es.dashboard.menu })
+    expect(within(menu).getByRole('link', { name: es.dashboard.generalItems.schedules })).toHaveAttribute('aria-current', 'page')
+    // The hover and focus label is the item's own name, so it never repeats.
+    const backups = within(menu).getByRole('link', { name: es.dashboard.adminItems.backups })
+    expect(within(backups).getByText(es.dashboard.adminItems.backups)).toHaveClass('nav__text')
+    const statistics = within(menu).getByRole('link', { name: es.dashboard.generalItems.statistics })
+    expect(within(statistics).getByText(es.dashboard.generalItems.statistics)).toHaveClass('nav__text')
+    expect(within(menu).getByRole('list', { name: es.dashboard.adminSection })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: es.dashboard.skipToContent })).toBeInTheDocument()
+    expect(screen.getByText('Lorena Ortiz')).toBeInTheDocument()
+    // The initials open Mi cuenta, with the name and Mi cuenta as the hover and focus label (4847:5028).
+    expect(screen.getByText(`Lorena Ortiz · ${es.dashboard.myAccount.title}`)).toHaveClass('person__account-tip')
+    fireEvent.click(screen.getByRole('button', { name: `Lorena Ortiz · ${es.dashboard.roles.admin}` }))
+    expect(screen.getByRole('dialog', { name: es.dashboard.myAccount.title })).toBeInTheDocument()
   })
 
   it('puts the page title, description, action and content in the main area', () => {
@@ -206,6 +299,7 @@ describe('DashboardShell', () => {
 
     expect(screen.getByText(en.dashboard.staffItems.activeSessions)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: en.dashboard.signOut })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: en.dashboard.collapseMenu })).toBeInTheDocument()
   })
 
   it('shows the account name as text, never as HTML', () => {
