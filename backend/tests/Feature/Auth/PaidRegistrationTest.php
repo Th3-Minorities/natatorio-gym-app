@@ -728,4 +728,51 @@ class PaidRegistrationTest extends TestCase
             'PR-50 a phone with dashes' => ['emergency_contact_phone', '787-555-0100'],
         ];
     }
+
+    // Was path PR-18.
+    public function test_a_number_of_20_characters_is_looked_up_and_one_of_21_is_a_validation_error(): void
+    {
+        $member = $this->membership(['authorization_number' => str_repeat('A', 20)]);
+        $this->acknowledge();
+        $this->postJson('/api/user/registration/lookup', ['authorization_number' => str_repeat('A', 20)])
+            ->assertOk()->assertJsonPath('name', $member->name);
+        $this->postJson('/api/user/registration/lookup', ['authorization_number' => str_repeat('A', 21)])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'validation_failed');
+    }
+
+    // Was path PR-42.
+    public function test_a_gif_a_pdf_and_a_text_file_named_jpg_are_refused_as_a_wrong_format(): void
+    {
+        $this->membership();
+        $this->acknowledge();
+        $this->mock(RegistrationPhoto::class)->shouldNotReceive('save');
+        $contents = [
+            'gif' => base64_decode('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=='),
+            'pdf' => '%PDF-1.4 1 0 obj << /Type /Catalog >> endobj trailer << /Root 1 0 R >> %%EOF',
+            'text' => 'esto es solo texto',
+        ];
+        foreach ($contents as $kind => $bytes) {
+            $path = tempnam(sys_get_temp_dir(), 'registration-photo-');
+            try {
+                file_put_contents($path, $bytes);
+                $this->post('/api/user/registration/complete', [...$this->payload(), 'photo' => new UploadedFile($path, "$kind.jpg", 'image/jpeg', null, true)], ['Accept' => 'application/json'])
+                    ->assertUnprocessable()->assertJsonPath('error.details.photo', ['mimetypes']);
+            } finally {
+                unlink($path);
+            }
+        }
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    // Was path PR-59.
+    public function test_the_final_step_without_the_privacy_acceptance_is_refused_and_creates_nothing(): void
+    {
+        $this->membership();
+        $this->mock(RegistrationPhoto::class)->shouldNotReceive('save');
+        $this->post('/api/user/registration/complete', $this->payload(), ['Accept' => 'application/json'])
+            ->assertForbidden()->assertJsonPath('error.code', 'registration_privacy_required');
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('authorizations', 0);
+        $this->assertGuest();
+    }
 }
