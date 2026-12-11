@@ -231,6 +231,8 @@ class StaffSignInThrottleTest extends TestCase
     {
         $this->failInARow(90);
         $this->signIn('luis@example.com', 'password')->assertOk();
+        // A day later, so the IP bucket is full again and only the account count is tested.
+        $this->travel(24)->hours();
         $this->failInARow(90);
 
         $this->signIn('luis@example.com', 'password')->assertOk();
