@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Concerns\CallsTheApiFromThePwa;
 use Tests\TestCase;
@@ -444,5 +445,56 @@ class AthleteRegistrationTest extends TestCase
             $this->postJson('/api/user/registration/athlete/'.$route, ['token' => 'token'])
                 ->assertForbidden()->assertJsonPath('error.code', 'forbidden');
         }
+    }
+
+    // Was path AR-22. The 256 character token is refused as a bad shape in ::link_inputs_handle_sql_and_script_as_data_and_reject_bad_shapes.
+    public function test_a_token_of_255_characters_is_a_link_that_is_not_valid(): void
+    {
+        $this->record();
+        $this->postJson('/api/user/registration/athlete/validate', ['token' => str_repeat('a', 255)])
+            ->assertUnprocessable()->assertExactJson(['error' => ['code' => 'athlete_link_invalid']]);
+    }
+
+    // Was path AR-25.
+    public function test_a_link_works_one_minute_before_it_expires_and_not_one_second_after(): void
+    {
+        $this->freezeTime();
+        $this->link($this->record(), 'token', ['expires_at' => now()->addMinute()]);
+        $validate = fn () => $this->postJson('/api/user/registration/athlete/validate', ['token' => 'token']);
+
+        $validate()->assertOk();
+        $this->travel(61)->seconds();
+        $validate()->assertUnprocessable()->assertExactJson(['error' => ['code' => 'athlete_link_expired']]);
+    }
+
+    // Was path AR-35. A password that does not match is refused in the shared final-step tests of PaidRegistrationTest.
+    #[DataProvider('passwordEdges')]
+    public function test_the_final_step_checks_the_password_length_at_its_edges(string $password, bool $accepted): void
+    {
+        $this->record();
+        $this->term();
+        $this->acknowledge();
+        $token = $this->requestLink();
+        $accepted ? $this->savedPhoto() : $this->noPhoto();
+
+        $response = $this->post('/api/user/registration/athlete/complete', [...$this->payload($token), 'password' => $password, 'password_confirmation' => $password], ['Accept' => 'application/json']);
+
+        if ($accepted) {
+            $response->assertCreated();
+            $this->assertTrue(Hash::check($password, User::query()->sole()->password));
+        } else {
+            $response->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['password']]]);
+            $this->assertDatabaseCount('users', 0);
+        }
+    }
+
+    public static function passwordEdges(): array
+    {
+        return [
+            '9 characters' => ['abcdefghi', false],
+            '10 characters' => ['abcdefghij', true],
+            '255 characters' => [str_repeat('abcde', 51), true],
+            '256 characters' => [str_repeat('abcde', 51).'f', false],
+        ];
     }
 }

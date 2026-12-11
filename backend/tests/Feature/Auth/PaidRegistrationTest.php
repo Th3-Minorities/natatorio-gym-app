@@ -584,4 +584,148 @@ class PaidRegistrationTest extends TestCase
         $this->actingAs(User::factory()->create(), 'web');
         $this->postJson('/api/user/registration/complete', [])->assertForbidden();
     }
+
+    // Was paths AR-07 and PR-19.
+    public function test_eight_digits_are_looked_up_as_an_authorization_number(): void
+    {
+        $this->acknowledge();
+        $this->mock(MembershipStore::class)->shouldReceive('find')->once()->with('12345678')
+            ->andReturnUsing(fn () => $this->membership(['authorization_number' => '12345678']));
+        $this->postJson('/api/user/registration/lookup', ['authorization_number' => '12345678'])
+            ->assertOk()->assertJsonPath('state', 'ready');
+    }
+
+    // Was path AR-08.
+    public function test_a_letter_or_dashes_make_an_authorization_number_and_all_zeros_is_not_on_the_roster(): void
+    {
+        $this->rosterRecord();
+        $this->acknowledge();
+        Notification::fake();
+        foreach (['80212345a', '802-123-456'] as $number) {
+            $this->postJson('/api/user/registration/lookup', ['authorization_number' => $number])
+                ->assertUnprocessable()->assertJsonPath('error.code', 'registration_number_unavailable');
+        }
+        $this->postJson('/api/user/registration/lookup', ['authorization_number' => '000000000'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'student_not_on_roster');
+        Notification::assertNothingSent();
+    }
+
+    // Was path PR-10.
+    public function test_spaces_around_an_authorization_number_are_trimmed(): void
+    {
+        $member = $this->membership(['authorization_number' => 'AB12C3']);
+        $this->acknowledge();
+        $this->postJson('/api/user/registration/lookup', ['authorization_number' => ' ab12c3 '])
+            ->assertOk()->assertJsonPath('state', 'ready')->assertJsonPath('name', $member->name);
+    }
+
+    // Was path PR-14.
+    public function test_a_cancelled_order_gets_the_same_answer_as_an_unknown_number(): void
+    {
+        $this->membership(['order_status' => 'cancelled']);
+        $this->acknowledge();
+        $unknown = $this->postJson('/api/user/registration/lookup', ['authorization_number' => 'missing'])->assertUnprocessable()->json();
+        $this->assertSame($unknown, $this->postJson('/api/user/registration/lookup', ['authorization_number' => 'A'])->assertUnprocessable()->json());
+    }
+
+    // Was path PR-15.
+    public function test_an_order_paid_at_the_term_start_is_valid_and_one_second_earlier_is_not(): void
+    {
+        $this->freezeTime();
+        $term = AcademicTerm::factory()->create(['starts_on' => today()->subDays(5), 'ends_on' => today()->addMonth()]);
+        $start = $term->starts_on->copy()->startOfDay();
+        ImportedMembership::factory()->create(['academic_term_id' => $term->id, 'authorization_number' => 'ONTIME', 'paid_at' => $start]);
+        ImportedMembership::factory()->create(['academic_term_id' => $term->id, 'authorization_number' => 'EARLY', 'paid_at' => $start->copy()->subSecond()]);
+        $this->acknowledge();
+
+        $this->postJson('/api/user/registration/lookup', ['authorization_number' => 'ONTIME'])->assertOk()->assertJsonPath('state', 'ready');
+        $this->postJson('/api/user/registration/lookup', ['authorization_number' => 'EARLY'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'registration_number_unavailable');
+    }
+
+    // Was path PR-16.
+    public function test_an_order_is_valid_on_the_last_day_of_the_term_and_not_the_day_after(): void
+    {
+        $this->freezeTime();
+        $term = AcademicTerm::factory()->create(['starts_on' => today()->subMonth(), 'ends_on' => today()]);
+        ImportedMembership::factory()->create(['academic_term_id' => $term->id, 'authorization_number' => 'A', 'paid_at' => today()->subDays(3)]);
+        $this->acknowledge();
+        $this->postJson('/api/user/registration/lookup', ['authorization_number' => 'A'])->assertOk();
+
+        $term->update(['ends_on' => today()->subDay()]);
+        $this->postJson('/api/user/registration/lookup', ['authorization_number' => 'A'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'registration_number_unavailable');
+    }
+
+    // Was path PR-17.
+    public function test_an_order_of_a_term_that_has_not_started_gets_the_generic_answer(): void
+    {
+        $this->freezeTime();
+        $term = AcademicTerm::factory()->create(['starts_on' => today()->addDay(), 'ends_on' => today()->addMonths(4)]);
+        ImportedMembership::factory()->create(['academic_term_id' => $term->id, 'authorization_number' => 'NEXT', 'paid_at' => today()->addDay()]);
+        $this->acknowledge();
+        $unknown = $this->postJson('/api/user/registration/lookup', ['authorization_number' => 'missing'])->assertUnprocessable()->json();
+        $this->assertSame($unknown, $this->postJson('/api/user/registration/lookup', ['authorization_number' => 'NEXT'])->assertUnprocessable()->json());
+    }
+
+    #[DataProvider('refusedEdges')]
+    public function test_the_final_step_refuses_values_just_outside_the_rules(string $field, mixed $value): void
+    {
+        $this->membership();
+        $this->acknowledge();
+        $this->mock(RegistrationPhoto::class)->shouldNotReceive('save');
+        $extra = $field === 'password' ? ['password_confirmation' => $value] : [];
+        if ($value === 'empty file') {
+            // A real empty file, so the server reads its type from the contents and not from the name.
+            $path = tempnam(sys_get_temp_dir(), 'registration-photo-');
+            $value = new UploadedFile($path, 'a.jpg', 'image/jpeg', null, true);
+        }
+        $this->post('/api/user/registration/complete', [...$this->payload(), $field => $value, ...$extra], ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'validation_failed')
+            ->assertJsonStructure(['error' => ['details' => [$field]]]);
+        $this->assertDatabaseCount('users', 0);
+        if (isset($path)) {
+            unlink($path);
+        }
+    }
+
+    public static function refusedEdges(): array
+    {
+        return [
+            'PR-29 a password of 9 characters' => ['password', 'abcdefghi'],
+            'PR-32 a password of 5 emoji (10 UTF-16 units)' => ['password', '😀😀😀😀😀'],
+            'PR-43 an empty photo file' => ['photo', 'empty file'],
+            'PR-48 a contact name of only spaces' => ['emergency_contact_name', '   '],
+            'PR-49 a phone with 6 digits' => ['emergency_contact_phone', '555010'],
+            'PR-49 a phone with 6 digits and a dash, long enough in characters' => ['emergency_contact_phone', '555-010'],
+            'PR-49 a phone with no digits' => ['emergency_contact_phone', '((((((('],
+            'PR-50 a phone with letters' => ['emergency_contact_phone', 'abc-555-0100'],
+        ];
+    }
+
+    #[DataProvider('acceptedEdges')]
+    public function test_the_final_step_accepts_values_just_inside_the_rules(string $field, string $value): void
+    {
+        $this->membership();
+        $this->acknowledge();
+        $this->savedPhoto();
+        $extra = $field === 'password' ? ['password_confirmation' => $value] : [];
+        $this->post('/api/user/registration/complete', [...$this->payload(), $field => $value, ...$extra], ['Accept' => 'application/json'])
+            ->assertCreated();
+        $this->assertDatabaseCount('users', 1);
+    }
+
+    public static function acceptedEdges(): array
+    {
+        return [
+            'PR-29 a password of 10 characters' => ['password', 'abcdefghij'],
+            'PR-48 a contact name of 255 characters' => ['emergency_contact_name', str_repeat('n', 255)],
+            'PR-48 a contact name with accents' => ['emergency_contact_name', 'José Ñandú'],
+            'PR-49 a phone with 7 digits' => ['emergency_contact_phone', '5550100'],
+            'PR-50 a phone with a country code' => ['emergency_contact_phone', '+1 (787) 555-0100'],
+            'PR-50 a phone with spaces' => ['emergency_contact_phone', '787 555 0100'],
+            'PR-50 a phone with dots' => ['emergency_contact_phone', '787.555.0100'],
+            'PR-50 a phone with dashes' => ['emergency_contact_phone', '787-555-0100'],
+        ];
+    }
 }

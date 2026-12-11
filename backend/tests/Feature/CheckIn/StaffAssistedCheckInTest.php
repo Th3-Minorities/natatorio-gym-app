@@ -265,4 +265,30 @@ class StaffAssistedCheckInTest extends TestCase
         $this->fromThePwa()->getJson('/api/staff/people/1/photo')->assertUnauthorized();
         $this->fromThePwa()->postJson('/api/staff/check-in', ['user_id' => 1])->assertUnauthorized();
     }
+
+    // Was path SS-63.
+    public function test_eight_or_ten_digits_are_not_a_student_number_and_find_nobody(): void
+    {
+        $this->athlete();
+
+        foreach (['80261234', '8026123450'] as $number) {
+            $this->flushSession();
+            $this->send('POST', '/api/staff/people/search', ['search' => $number])->assertOk()->assertJsonPath('people', []);
+        }
+    }
+
+    // Was path SS-88.
+    public function test_after_a_check_out_the_desk_starts_a_second_visit_and_keeps_the_first(): void
+    {
+        $camila = $this->athlete();
+        $first = FacilitySession::factory()->athlete()->startedMinutesAgo(min(30, (int) today()->diffInMinutes(now())))->create(['user_id' => $camila->id]);
+        $this->send('POST', "/api/staff/sessions/{$first->id}/check-out")->assertOk();
+        $this->flushSession();
+
+        $second = $this->send('POST', '/api/staff/check-in', ['user_id' => $camila->id])->assertCreated()->json('session.id');
+
+        $this->assertNotSame($first->id, $second);
+        $this->assertSame('checked_out', $first->fresh()->status);
+        $this->assertSame(2, FacilitySession::query()->where('user_id', $camila->id)->count());
+    }
 }

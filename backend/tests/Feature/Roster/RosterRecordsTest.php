@@ -413,4 +413,12 @@ class RosterRecordsTest extends TestCase
         $this->asAdmin('PATCH', '/api/staff/roster/'.rawurlencode($text), self::ATHLETE)->assertNotFound();
         $this->assertSame(1, RosterRecord::query()->count());
     }
+
+    // Was path TR-N11. Ten digits, letters and dashes are refused in ::the_student_number_has_exactly_nine_digits.
+    public function test_a_student_number_of_eight_digits_is_refused(): void
+    {
+        $this->asAdmin('POST', '/api/staff/roster', [...self::ATHLETE, 'student_number' => '80261234'])
+            ->assertUnprocessable()->assertJsonPath('error.details.student_number', ['digits']);
+        $this->assertSame(0, RosterRecord::query()->count());
+    }
 }

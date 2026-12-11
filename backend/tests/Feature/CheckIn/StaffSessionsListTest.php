@@ -4,6 +4,7 @@ namespace Tests\Feature\CheckIn;
 
 use App\Models\Authorization;
 use App\Models\FacilitySession;
+use App\Models\RosterRecord;
 use App\Models\StaffAccount;
 use App\Models\User;
 use App\Models\WaiverAcceptance;
@@ -157,5 +158,34 @@ class StaffSessionsListTest extends TestCase
         $user = User::factory()->create(['current_session_id' => 'device']);
         $this->actingAs($user, 'web')->withSession(['user_session_id' => 'device'])->fromThePwa()
             ->getJson('/api/staff/sessions')->assertUnauthorized();
+    }
+
+    // Was path SS-24.
+    public function test_a_search_of_only_spaces_does_not_filter(): void
+    {
+        $this->visit('Camila Rivera', 30);
+        $this->visit('Luis Méndez', 10);
+
+        $this->asStaff('/api/staff/sessions?search='.urlencode('   '))->assertOk()->assertJsonCount(2, 'sessions');
+    }
+
+    // Was path SS-26.
+    public function test_a_student_number_finds_nothing_because_the_search_is_by_name(): void
+    {
+        $user = User::factory()->create();
+        WaiverAcceptance::factory()->create(['user_id' => $user->id, 'full_name' => 'Camila Rivera']);
+        $record = RosterRecord::factory()->create(['student_number' => '802123456']);
+        $authorization = Authorization::factory()->athlete($record)->create(['user_id' => $user->id]);
+        FacilitySession::factory()->athlete()->startedMinutesAgo(20)->create(['user_id' => $user->id, 'authorization_id' => $authorization->id]);
+
+        $this->asStaff('/api/staff/sessions?search=802123456')->assertOk()->assertJsonPath('sessions', []);
+    }
+
+    // Was path SS-27. The 256 character search is refused in ::the_search_is_checked.
+    public function test_a_search_of_255_characters_is_accepted(): void
+    {
+        $this->visit('Camila Rivera', 30);
+
+        $this->asStaff('/api/staff/sessions?search='.str_repeat('a', 255))->assertOk()->assertJsonPath('sessions', []);
     }
 }
