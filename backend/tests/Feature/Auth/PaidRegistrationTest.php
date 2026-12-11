@@ -775,4 +775,21 @@ class PaidRegistrationTest extends TestCase
         $this->assertDatabaseCount('authorizations', 0);
         $this->assertGuest();
     }
+
+    public function test_role_fields_sent_with_the_registration_give_no_staff_rights(): void
+    {
+        $this->membership();
+        $this->acknowledge();
+        $this->savedPhoto();
+        $payload = [...$this->payload(), 'role' => 'admin', 'is_admin' => true, 'staff' => true, 'guard' => 'staff', 'staff_account_id' => 1];
+
+        $response = $this->post('/api/user/registration/complete', $payload, ['Accept' => 'application/json'])->assertCreated();
+
+        $this->assertDatabaseCount('staff_accounts', 0);
+        $user = User::query()->sole();
+        $this->assertArrayNotHasKey('role', $user->getAttributes());
+        $this->assertArrayNotHasKey('is_admin', $user->getAttributes());
+        $this->keepingTheSessionOf($response)->getJson('/api/staff/me')->assertUnauthorized();
+        $this->keepingTheSessionOf($response)->getJson('/api/staff/backups')->assertUnauthorized();
+    }
 }
