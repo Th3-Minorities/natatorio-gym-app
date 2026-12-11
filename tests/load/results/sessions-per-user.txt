@@ -23,3 +23,13 @@
 ---------+-------
 (0 rows)
 
+
+== stress, #30 (results/stress-2.txt)
+ user_id | count 
+---------+-------
+(0 rows)
+
+== race, #30, runs 1 to 3 (results/race.txt), each
+ user_id | count 
+---------+-------
+(0 rows)
