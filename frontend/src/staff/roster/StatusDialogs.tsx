@@ -4,7 +4,6 @@ import { Button, Modal } from '../../components'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
-import { TermChip } from '../team/TermStatus'
 import type { Athlete } from './AthleteRoster'
 
 // "Retirar" (Figma 101:1221) and "Restituir" (101:1248, 101:1285, 101:1383) on A-05, #21. The backend revokes or
@@ -58,7 +57,6 @@ export function WithdrawDialog({ athlete, onClose, onDone, onError }: StatusDial
   return (
     <Modal labelledBy={titleId} onClose={() => !busy.current && onClose()}>
       <div className="modal__body">
-        <TermChip className="roster-modal-chip" />
         <h2 className="modal__title" id={titleId}>
           {t.withdrawTitle(athlete.name)}
         </h2>
@@ -128,7 +126,6 @@ export function ReinstateDialog({ athlete, onClose, onDone, onError }: StatusDia
     return (
       <Modal labelledBy={titleId} onClose={onClose}>
         <div className="modal__body">
-          <TermChip className="roster-modal-chip" />
           <h2 className="modal__title" id={titleId} ref={refusedRef} tabIndex={-1}>
             {t.refusedTitle}
           </h2>
@@ -148,7 +145,6 @@ export function ReinstateDialog({ athlete, onClose, onDone, onError }: StatusDia
   return (
     <Modal labelledBy={titleId} onClose={() => !busy.current && onClose()}>
       <form className="modal__body" noValidate onSubmit={reinstate}>
-        <TermChip className="roster-modal-chip" />
         {/* Live, because after a short reason sent with Enter focus stays in the field and nothing else announces the change. */}
         <h2 className="modal__title" id={titleId} aria-live="polite">
           {short ? t.shortTitle : t.reinstateTitle(athlete.name)}

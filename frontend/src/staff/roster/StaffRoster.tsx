@@ -130,7 +130,7 @@ export function StaffRoster({ shell }: { shell: ShellProps }) {
   const readOnly = <span className="team-chip team-chip--invited-outline">{t.readOnly}</span>
 
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description}>
+    <DashboardShell {...shellProps} title={t.title}>
       {notice}
       <div className="staff-roster-result" ref={result}>
         {content()}
@@ -210,7 +210,6 @@ export function StaffRoster({ shell }: { shell: ShellProps }) {
 
         {athletes.length === 0 ? <EmptyState lead={texts.roster.noMatch(load.search)} detail={texts.roster.noMatchText} /> : table(athletes)}
 
-        <p className="roster-footnote">{t.footnote}</p>
       </div>
     )
   }
@@ -279,12 +278,11 @@ export function StaffRoster({ shell }: { shell: ShellProps }) {
     )
   }
 
-  /** "Entrada registrada" with the time for an athlete who is inside (4265:2957); otherwise the Check in button. */
+  /** "Entrada" with the time for an athlete who is inside (4265:2957); otherwise the Check in button. */
   function action(athlete: StaffAthlete) {
     if (athlete.active_session) {
       return (
         <div className="roster-entry">
-          <span className="team-chip team-chip--active">{t.registered}</span>
           <span className="roster-entry__time">{t.registeredAt(dates.time(athlete.active_session.started_at))}</span>
         </div>
       )

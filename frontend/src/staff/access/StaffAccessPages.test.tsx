@@ -154,7 +154,6 @@ describe('Crear tu contraseña, from the invitation', () => {
     render(<StaffApp />)
 
     expect(await screen.findByRole('heading', { level: 1, name: a.expiredTitle })).toBeInTheDocument()
-    expect(screen.getByText(a.inviteExpiredText)).toBeInTheDocument()
     expect(screen.getByText(a.inviteExpiredHelp)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: a.backToSignIn })).toBeInTheDocument()
   })
@@ -253,7 +252,6 @@ describe('Restablecer contraseña, from the reset email', () => {
 
     const heading = await screen.findByRole('heading', { level: 1, name: a.expiredTitle })
     const card = heading.closest('section') as HTMLElement
-    expect(within(card).getByText(a.resetExpiredText)).toBeInTheDocument()
     expect(within(card).getByRole('link', { name: a.backToSignIn })).toBeInTheDocument()
 
     // 4424:1683: "Solicitar otro enlace" opens Recuperar contraseña without reloading.

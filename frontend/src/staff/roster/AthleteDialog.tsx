@@ -4,7 +4,6 @@ import { Button, Modal, TextField } from '../../components'
 import { fieldErrorText, useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
-import { TermChip } from '../team/TermStatus'
 import type { Athlete } from './AthleteRoster'
 
 // "Añadir atleta" with the quick form (Figma 101:1084, 101:1150), "Editar atleta" (101:1314), "Número repetido"
@@ -150,7 +149,6 @@ export function AthleteDialog({ athlete, onClose, onAdded, onEdited, onError }: 
     return (
       <Modal labelledBy={titleId} onClose={close}>
         <div className="modal__body">
-          <TermChip className="roster-modal-chip" />
           <h2 className="modal__title" id={titleId} ref={titleRef} tabIndex={-1}>
             {t.takenTitle}
           </h2>
@@ -195,14 +193,13 @@ export function AthleteDialog({ athlete, onClose, onAdded, onEdited, onError }: 
   return (
     <Modal labelledBy={titleId} onClose={close}>
       <form className="modal__body" noValidate onSubmit={save}>
-        <TermChip className="roster-modal-chip" />
         <h2 className="modal__title" id={titleId}>
           {title}
         </h2>
         {/* Says that the athlete was saved, inside the dialog, where focus stays (WCAG 4.1.3). */}
         <div role="status" className="roster-dialog-status">
           <p className="modal__text">
-            {athlete ? t.editText(athlete.name) : lastSaved ? t.savedNext(lastSaved) : t.addText}
+            {athlete ? athlete.name : lastSaved && t.savedNext(lastSaved)}
           </p>
           {lastSaved && <span className="team-chip team-chip--invited-outline roster-modal-chip">{t.savedChip}</span>}
         </div>

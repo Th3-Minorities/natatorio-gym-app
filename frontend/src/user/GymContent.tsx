@@ -13,8 +13,8 @@ import './gym.css'
 type Ended = (error: unknown) => boolean
 
 /** The shared frame: back to Gimnasio, the title, and the states every content screen has. */
-function ContentPage<T>({ title, lead, loadingText, path, ended, children }: {
-  title: string; lead: string; loadingText: string; path: string; ended: Ended; children: (data: T) => ReactNode
+function ContentPage<T>({ title, loadingText, path, ended, children }: {
+  title: string; loadingText: string; path: string; ended: Ended; children: (data: T) => ReactNode
 }) {
   const texts = useMessages()
   const t = texts.content
@@ -24,7 +24,6 @@ function ContentPage<T>({ title, lead, loadingText, path, ended, children }: {
 
   return <UserPage header={false} current="gym" offline={!online} className="gym gym-content">
     <AccountHeading title={title} back="/gym" backLabel={texts.user.back} />
-    <p>{lead}</p>
     {stale && loadedAt && <p className="gym-caption" role="status">{t.stale(dates.time(loadedAt))}</p>}
     {data !== null ? children(data)
       : status === 'loading' ? <UserLoading detail={loadingText} />
@@ -41,7 +40,7 @@ export function GymNotices({ ended }: { ended: Ended }) {
   const locale = useLocale()
   const dates = useDateFormat()
 
-  return <ContentPage<{ notices: Notice[] }> title={t.noticesTitle} lead={t.noticesLead} loadingText={t.noticesLoading}
+  return <ContentPage<{ notices: Notice[] }> title={t.noticesTitle} loadingText={t.noticesLoading}
     path="/user/notices" ended={ended}>
     {({ notices }) => notices.length === 0
       ? <section className="gym-content__card gym-content__card--empty"><h2>{t.noticesEmptyTitle}</h2><p>{t.noticesEmptyText}</p></section>
@@ -63,7 +62,7 @@ export function GymInformation({ ended }: { ended: Ended }) {
   const t = useMessages().content
   const locale = useLocale()
 
-  return <ContentPage<FacilityInformation> title={t.informationTitle} lead={t.informationLead} loadingText={t.informationLoading}
+  return <ContentPage<FacilityInformation> title={t.informationTitle} loadingText={t.informationLoading}
     path="/user/facility-information" ended={ended}>
     {({ topics, contact_number }) => <>
       {topics.map((topic) => <section key={topic.topic} className="gym-content__card gym-content__card--topic" aria-labelledby={`topic-${topic.topic}`}>
@@ -72,7 +71,6 @@ export function GymInformation({ ended }: { ended: Ended }) {
       </section>)}
       <section className="gym-content__card gym-content__card--contact" aria-labelledby="topic-contact">
         <h2 id="topic-contact"><Phone aria-hidden="true" />{t.contactTitle}</h2>
-        <p className="gym-content__text">{t.contactText}</p>
         <a className="button button--secondary gym-content__call" href={`tel:${contact_number.replace(/[^\d+]/g, '')}`}>{t.call(contact_number)}</a>
       </section>
     </>}

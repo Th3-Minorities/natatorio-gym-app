@@ -136,7 +136,6 @@ export function SessionsList({ navigate, onChange }: { navigate?: (path: string)
         <ConfirmDialog
           title={t.confirmTitle}
           question={t.checkOutTitle(checkingOut.name ?? '')}
-          text={t.checkOutText}
           confirm={t.confirmCheckOut}
           busy={busy}
           problem={<ProblemNotice problem={problem} tone="error" />}
@@ -172,7 +171,6 @@ export function SessionsList({ navigate, onChange }: { navigate?: (path: string)
               className="field__input"
               type="search"
               autoComplete="off"
-              placeholder={t.searchHint}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />

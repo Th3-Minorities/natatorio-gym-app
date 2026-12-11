@@ -175,7 +175,7 @@ export function TermDialog({ term, activeName, onClose, onSaved, onError }: Term
         <h2 className="modal__title" id={titleId}>
           {term ? t.editTitle : t.createTitle}
         </h2>
-        <p className="modal__text">{term ? term.name : t.createText}</p>
+        {term && <p className="modal__text">{term.name}</p>}
         {!online && (
           <section className="state">
             <h3 className="state__title">{texts.states.offlineTitle}</h3>

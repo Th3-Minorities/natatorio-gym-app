@@ -161,7 +161,7 @@ describe('U-01 Check In', () => {
     status = { ...idle, account_type: 'athlete', session }
     await open()
 
-    expect(await screen.findByText('Tu entrada está registrada', { selector: '.check-in-lead' })).toBeInTheDocument()
+    expect(await screen.findByText('Sesión activa', { selector: '.check-in-id__state span' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Tu acceso de atleta no está vigente' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Mantén presionado para entrar' })).not.toBeInTheDocument()
     expect(geolocation()).not.toHaveBeenCalled()
@@ -248,7 +248,7 @@ describe('U-01 Check In', () => {
     connected = true
     fireEvent.click(retry)
 
-    if (active) await screen.findByText('Tu entrada está registrada', { selector: '.check-in-lead' })
+    if (active) await screen.findByText('Sesión activa', { selector: '.check-in-id__state span' })
     else await screen.findByRole('button', { name: 'Mantén presionado para entrar' })
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/check-in'), expect.anything())
     expect(fetch).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: 'POST' }))
@@ -515,7 +515,7 @@ describe('U-01 Check In', () => {
   it('opens the confirmation without asking for location when a session is active (4199:3403)', async () => {
     status = { ...idle, account_type: 'athlete', session }
     await open()
-    expect(await screen.findByText('Tu entrada está registrada', { selector: '.check-in-lead' })).toBeInTheDocument()
+    expect(await screen.findByText('Sesión activa', { selector: '.check-in-id__state span' })).toBeInTheDocument()
     expect(document.querySelector('.check-in--confirmed.check-in--athlete')).not.toBeNull()
     expect(geolocation()).not.toHaveBeenCalled()
   })
@@ -535,7 +535,8 @@ describe('U-01 Check In', () => {
     hold()
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
     expect(screen.getByText(text)).toBeInTheDocument()
-    expect(screen.getByText('Revisa lo necesario para continuar')).toBeInTheDocument()
+    // The problem card says what is wrong, so no line above it repeats that something needs a look.
+    expect(document.querySelector('.check-in-lead')).toBeNull()
     expect(screen.getByText(action)).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(title)
     expect(screen.queryByRole('button', { name: 'Mantén presionado para entrar' })).toBeNull()
@@ -569,7 +570,8 @@ describe('U-01 Check In', () => {
     await screen.findByText('¿Listo para entrenar?')
     hold()
     expect(await screen.findByRole('heading', { name: 'Activa el permiso de ubicación' })).toBeInTheDocument()
-    expect(screen.getByText('Revisa lo necesario para continuar')).toBeInTheDocument()
+    // The problem card says what is wrong, so no line above it repeats that something needs a look.
+    expect(document.querySelector('.check-in-lead')).toBeNull()
     expect(screen.getByText('Activa el permiso de ubicación en los ajustes del navegador. Luego pulsa Reintentar para continuar con tu Check-in.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ver cómo activar ubicación' })).toBeInTheDocument()
@@ -668,7 +670,7 @@ describe('U-01 Check In', () => {
     status = { ...idle, session }
     geolocation().mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar conexión' }))
-    expect(await screen.findByText('Tu entrada está registrada', { selector: '.check-in-lead' })).toBeInTheDocument()
+    expect(await screen.findByText('Sesión activa', { selector: '.check-in-id__state span' })).toBeInTheDocument()
     expect(geolocation()).not.toHaveBeenCalled()
   })
 

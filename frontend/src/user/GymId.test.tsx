@@ -80,7 +80,8 @@ describe('Gym ID and ended visits', () => {
     unmount()
     render(<CheckIn profile={profile} reloadProfile={reloadProfile} ended={ended} />)
     await flush()
-    expect(screen.getByText('Tu entrada está registrada')).toBeInTheDocument()
+    expect(screen.getByText('Sesión activa', { selector: '.check-in-id__state span' })).toBeInTheDocument()
+    expect(screen.queryByText('¡Tu entrada quedó registrada!')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
@@ -88,16 +89,18 @@ describe('Gym ID and ended visits', () => {
     await registerVisit()
     status = { ...status, session: { ...session, id: 2 } }
     await act(async () => { await vi.advanceTimersByTimeAsync(25000) })
-    expect(screen.getByText('Tu entrada está registrada')).toBeInTheDocument()
+    expect(screen.getByText('Sesión activa', { selector: '.check-in-id__state span' })).toBeInTheDocument()
+    expect(screen.queryByText('¡Tu entrada quedó registrada!')).not.toBeInTheDocument()
     status = { ...status, session }
     await act(async () => { await vi.advanceTimersByTimeAsync(25000) })
-    expect(screen.getByText('Tu entrada está registrada')).toBeInTheDocument()
+    expect(screen.getByText('Sesión activa', { selector: '.check-in-id__state span' })).toBeInTheDocument()
+    expect(screen.queryByText('¡Tu entrada quedó registrada!')).not.toBeInTheDocument()
   })
 
   it('uses the server clock despite a wrong device clock, ticks once a second and freezes offline', async () => {
     render(<CheckIn profile={profile} reloadProfile={reloadProfile} ended={ended} />)
     await flush()
-    expect(screen.getByText('Tu entrada está registrada')).toBeInTheDocument()
+    expect(screen.getByText('Sesión activa', { selector: '.check-in-id__state span' })).toBeInTheDocument()
     expect(screen.getByText('00:25:24')).toBeInTheDocument()
     expect(document.querySelector('img[src="/api/user/photo"]')).toHaveAttribute('alt', '')
     await act(async () => { await vi.advanceTimersByTimeAsync(999) })

@@ -9,7 +9,6 @@ import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
 import { DeactivateDialog, OwnRoleDialog, RoleDialog } from './AccountDialogs'
 import { InviteDialog } from './InviteDialog'
-import { TermStatus } from './TermStatus'
 import './staffTeam.css'
 
 // A-15 "Cuentas del staff" (Figma 100:841, #84). Only Administrators reach it; the API checks the role too.
@@ -185,7 +184,7 @@ export function StaffTeam({ shell }: { shell: ShellProps }) {
   )
 
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description} action={action}>
+    <DashboardShell {...shellProps} title={t.title} action={action}>
       {notice}
       {inviting && (
         <InviteDialog onClose={() => setInviting(false)} onInvited={invited} onError={(error) => session.reportError(error)} />
@@ -210,7 +209,6 @@ export function StaffTeam({ shell }: { shell: ShellProps }) {
       <p className="visually-hidden" role="status">
         {announcement}
       </p>
-      <TermStatus />
       {banners()}
       {content()}
     </DashboardShell>

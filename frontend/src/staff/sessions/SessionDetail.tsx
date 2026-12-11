@@ -130,7 +130,7 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
   }
 
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description}>
+    <DashboardShell {...shellProps} title={t.title}>
       {notice}
       {dialog()}
       {/* One live region that stays on the page, so a new message is read out (WCAG 4.1.3). */}
@@ -247,7 +247,6 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
           </dl>
           {active && (
             <>
-              <p className="session-card__rule">{texts.activeSessions.closeRule}</p>
               <div className="session-card__actions">
                 {(['check-out', 'end-early', 'void'] as const).map((action, index) => (
                   <Button
@@ -290,7 +289,6 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
                 <h2 className="photo-question__title" id={pendingId} ref={pendingTitle} tabIndex={-1}>
                   {t.photoQuestion}
                 </h2>
-                <p className="photo-question__text">{t.photoQuestionText}</p>
               </div>
               <Button className="button--danger" aria-disabled={!online || undefined} onClick={() => online && open('pending')}>
                 {t.markPending}

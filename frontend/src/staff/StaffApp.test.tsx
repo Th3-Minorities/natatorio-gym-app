@@ -97,15 +97,16 @@ describe('signing in and out', () => {
     expect(screen.getByRole('button', { name: en.dashboard.signOut })).toBeInTheDocument()
   })
 
-  it('shows the shell with an empty main area when already signed in', async () => {
+  it('sends an address with no screen to Sesiones activas instead of an empty page', async () => {
+    window.history.pushState(null, '', '/staff/no-such-page')
     fakeApi({ '/api/staff/me': () => json(lorena) })
 
     render(<StaffApp />)
 
     expect(await screen.findByText(`Lorena Ortiz · ${es.dashboard.roles.admin}`)).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: es.dashboard.menu })).toBeInTheDocument()
-    // No screen exists yet for the main area (#26 builds S-01), but screen readers still get a page heading.
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(es.dashboard.brandName)
+    expect(await screen.findByRole('heading', { level: 1, name: es.activeSessions.title })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/staff')
     expect(screen.queryByRole('heading', { name: es.signIn.title })).not.toBeInTheDocument()
   })
 
@@ -130,9 +131,9 @@ describe('signing in and out', () => {
     const signOutButton = await screen.findByRole('button', { name: es.dashboard.signOut })
     await act(async () => fireEvent.click(signOutButton))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(es.dashboard.signOutFailedTitle)
-    expect(screen.getByRole('alert')).toHaveTextContent(es.dashboard.signOutFailedText)
-    expect(screen.getByRole('alert')).toHaveClass('notice--error')
+    const alert = (await screen.findByText(es.dashboard.signOutFailedTitle)).closest('[role="alert"]')
+    expect(alert).toHaveTextContent(es.dashboard.signOutFailedText)
+    expect(alert).toHaveClass('notice--error')
     expect(screen.getByRole('button', { name: es.dashboard.signOut })).toBeInTheDocument()
   })
 })

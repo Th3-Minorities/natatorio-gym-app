@@ -46,7 +46,7 @@ export function StaffSchedule({ shell, admin }: { shell: ShellProps; admin: bool
   )
 
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description} action={action || undefined}>
+    <DashboardShell {...shellProps} title={t.title} action={action || undefined}>
       {notice}
       {editing && (
         <ScheduleDialog slot={editing.slot} onClose={() => setEditing(null)} onError={(error) => session.reportError(error)}

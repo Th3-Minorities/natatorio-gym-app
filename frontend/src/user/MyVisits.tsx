@@ -49,11 +49,10 @@ export function MyVisits({ profile, ended }: { profile: UserProfile | null; ende
   const retry = () => { setFailed(false); setNetworkFailed(false); setSettled(false); setAttempt(attempt + 1) }
   let content
   if (loaded && loaded.visits.length === 0) content = <>
-    <UserNotice title={t.noVisits} icon={Calendar} informational>{t.noVisitsText}</UserNotice>
+    <UserNotice title={t.noVisits} icon={Calendar} informational />
     <a className="button button--primary user-action" href="/check-in">{t.goToCheckIn}</a>
   </>
   else if (loaded) content = <>
-    <p>{t.visitsIntro}</p>
     {offline && <p className="user-caption">{t.stale(dates.time(loaded.at))}</p>}
     {/* oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari with VoiceOver drops list semantics under list-style: none */}
     <ul className="user-visits__list" role="list">

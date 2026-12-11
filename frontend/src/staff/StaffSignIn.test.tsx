@@ -64,7 +64,6 @@ describe('N-11', () => {
     renderSignIn()
 
     expect(screen.getByRole('heading', { level: 1, name: t.title })).toBeInTheDocument()
-    expect(screen.getByText(t.description)).toBeInTheDocument()
     expect(screen.getByLabelText(t.email)).toHaveAttribute('type', 'email')
     expect(screen.getByLabelText(t.email)).toHaveAttribute('placeholder', t.emailPlaceholder)
     expect(screen.getByLabelText(t.password)).toHaveAttribute('type', 'password')
