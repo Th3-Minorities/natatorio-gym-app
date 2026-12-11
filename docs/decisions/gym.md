@@ -66,7 +66,7 @@ Also asked in cti.md: M-16 (who may have administrator access to the server).
 | Affects | REQ-NF-15 Serve about 150 people per day |
 | Feature | 6.2 Performance |
 | Why we ask | The proposal estimates 150 people per day. The busiest hour sets how many Check Ins at once we test. |
-| Answer | No count given. Of the people who pay, about 97% are students and a few are employees; athletes do not buy in the store. The team takes last term's paid count from the store and keeps about 150 people per day (REQ-NF-15) for the load test. |
+| Answer | No member count given. On how many people fit in the hour, the director said: "Si en una hora y 30 personas, si en ese momento que él se quisiera quedar no están las 30 personas, o sea que quisieran seguir corriendo y no están las 30, pues fine te puedes quedar" (Athletic Activities meeting, 2026-11-04). E-178 uses 40 only as the top of the occupancy bar; the official limit is to be confirmed with the director. Of the people who pay, about 97% are students and a few are employees; athletes do not buy in the store. The team takes last term's paid count from the store and keeps about 150 people per day (REQ-NF-15) for the load test. |
 | Answered by | Athletic Activities meeting and team |
 | Date | 2026-11-04 |
 

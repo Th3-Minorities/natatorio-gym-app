@@ -23,7 +23,7 @@ The [documentation guide](../README.md#for-developers-where-the-code-is) lists e
 
 ## Run the app on your computer
 
-Follow the [README](../../README.md#local-containers): "Local containers", then "First run, step by step" and "Frontend (React PWA)". In short, you install Docker Desktop and Node 22, start the containers and open <http://localhost:8080>.
+Follow the [README](../../README.md#local-containers): "Local containers", then "First run, step by step" and "Frontend (React PWA)". In short, you install Docker Engine (inside Ubuntu on WSL 2 on Windows, or directly on Linux) and Node 22, start the containers and open <http://localhost:8080>. Docker Desktop also works if you can use it for free; the README explains why we recommend Docker Engine.
 
 For test data, load the fake data:
 
@@ -79,6 +79,8 @@ The server runs what is on `main`. After the change is merged, on the server:
 bash ~/app/deploy/install.sh update
 ```
 
-It makes a backup, puts the app in maintenance, pulls the new code, runs the migrations and opens the app again. To go back to an older version, and what to do if a step fails, read "Update and roll back" in the [README](../../README.md#update-and-roll-back).
+It makes a backup, puts the app in maintenance, pulls the new code, runs the migrations and opens the app again. It keeps your own changes to the server settings and only updates the ones that still hold an old default, printing each change. To go back to an older version, and what to do if a step fails, read "Update and roll back" in the [README](../../README.md#update-and-roll-back).
+
+If the server is lost, `bash install.sh restore <copy> <domain>` sets up a new server from the last copy downloaded from the Backups screen, with its password. The steps are in "Restore on a new server" in the [README](../../README.md#restore-on-a-new-server).
 
 Tell the Administrators before you release: the app is in maintenance while the update runs.

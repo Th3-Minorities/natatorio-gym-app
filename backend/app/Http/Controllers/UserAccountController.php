@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\ApiException;
 use App\Models\Authorization;
+use App\Services\AuditLog;
 use App\Services\UserAccountDeletion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,7 +43,9 @@ class UserAccountController extends Controller
 
     public function delete(Request $request): Response
     {
-        app(UserAccountDeletion::class)->delete($request->user('web'));
+        // The entry names the account and nothing else, so a restore can delete it again without keeping its data.
+        $user = $request->user('web');
+        app(UserAccountDeletion::class)->delete($user, whileLocked: fn () => app(AuditLog::class)->recordSystem('user.delete', $user));
         Auth::guard('web')->logoutCurrentDevice();
         $request->session()->forget('user_session_id');
         $request->session()->regenerate(destroy: true);

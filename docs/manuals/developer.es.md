@@ -23,7 +23,7 @@ La [guía de la documentación](../README.md#for-developers-where-the-code-is) l
 
 ## Correr la app en tu computadora
 
-Sigue el [README](../../README.md#local-containers): "Local containers", luego "First run, step by step" y "Frontend (React PWA)". En resumen, instalas Docker Desktop y Node 22, levantas los contenedores y abres <http://localhost:8080>.
+Sigue el [README](../../README.md#local-containers): "Local containers", luego "First run, step by step" y "Frontend (React PWA)". En resumen, instalas Docker Engine (dentro de Ubuntu en WSL 2 en Windows, o directo en Linux) y Node 22, levantas los contenedores y abres <http://localhost:8080>. Docker Desktop también funciona si puedes usarlo gratis; el README explica por qué recomendamos Docker Engine.
 
 Para tener datos de prueba, carga los datos falsos:
 
@@ -79,6 +79,8 @@ El servidor corre lo que está en `main`. Después de unir el cambio, en el serv
 bash ~/app/deploy/install.sh update
 ```
 
-Hace un respaldo, pone la app en mantenimiento, baja el código nuevo, corre las migraciones y vuelve a abrir la app. Para volver a una versión anterior, y lo que hacer si un paso falla, lee "Update and roll back" en el [README](../../README.md#update-and-roll-back).
+Hace un respaldo, pone la app en mantenimiento, baja el código nuevo, corre las migraciones y vuelve a abrir la app. Guarda tus propios cambios a los ajustes del servidor y solo actualiza los que todavía tienen un valor viejo por defecto, y muestra cada cambio. Para volver a una versión anterior, y lo que hacer si un paso falla, lee "Update and roll back" en el [README](../../README.md#update-and-roll-back).
+
+Si se pierde el servidor, `bash install.sh restore <copia> <dominio>` monta un servidor nuevo con la última copia descargada de la pantalla de Respaldos, con su contraseña. Los pasos están en "Restore on a new server" en el [README](../../README.md#restore-on-a-new-server).
 
 Avisa a los Administradores antes de publicar: la app queda en mantenimiento mientras corre la actualización.
