@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\FacilitySession;
+use App\Models\ManualVisitCount;
 use App\Services\OpeningDays;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,8 +13,10 @@ use Illuminate\Support\Facades\Date;
 /**
  * C-05 for Users (E-208, #29): today's visits per hour and, for each day of the week, the average occupancy in
  * each opening hour over the last 4 weeks. Counts only, with no groups, sports or other periods. Voided sessions
- * and paper-log entries are left out, as in the staff statistics. A day the Administrator closed in Horarios is
- * not a quiet day: today says it is closed, and the pattern leaves that date out.
+ * are left out. Paper-log entries count as in the staff statistics (E-216): a person with an account like any
+ * visit, and a count of people without one only as visits in the hour its time block starts, never as people
+ * inside. A day the Administrator closed in Horarios is not a quiet day: today says it is closed, and the pattern
+ * leaves that date out.
  */
 class UserStatisticsController extends Controller
 {
@@ -32,8 +35,11 @@ class UserStatisticsController extends Controller
 
         return response()->json([
             'max' => config('check_in.occupancy_max'),
+            'updated_at' => $now->toIso8601String(),
             'today' => [
                 'date' => $today->toDateString(),
+                // The hour now, so the screen marks it as running only while today's hours reach it.
+                'hour' => $now->hour,
                 'closed' => $closedToday,
                 'hours' => $closedToday ? [] : $this->todayHours($today, $now, $opening[$today->dayOfWeekIso] ?? null),
             ],
@@ -57,6 +63,13 @@ class UserStatisticsController extends Controller
                 // Puerto Rico uses UTC-04:00 all year, so an hour is 3600 seconds after local midnight.
                 $hours[intdiv($entered - $startTime, 3600)]++;
             }
+        }
+        $counts = ManualVisitCount::query()
+            ->where('starts_at', '>=', $today->toIso8601String())
+            ->where('starts_at', '<', $now->toIso8601String())
+            ->get(['starts_at', 'visits']);
+        foreach ($counts as $count) {
+            $hours[intdiv($count->starts_at->getTimestamp() - $startTime, 3600)] += $count->visits;
         }
 
         $marks = array_keys(array_filter($hours));
@@ -85,8 +98,7 @@ class UserStatisticsController extends Controller
      */
     private function pattern(CarbonImmutable $today, array $opening, array $closed): array
     {
-        $first = FacilitySession::query()->where('status', '!=', 'void')
-            ->whereNull('entered_by_staff_account_id')->min('started_at');
+        $first = FacilitySession::query()->where('status', '!=', 'void')->min('started_at');
         $firstDay = $first === null ? $today : CarbonImmutable::parse($first)->setTimezone('America/Puerto_Rico')->startOfDay();
         $start = max($today->subWeeks(self::WEEKS), $firstDay);
         $weeks = min(self::WEEKS, intdiv((int) $firstDay->diffInDays($today), 7));
@@ -141,7 +153,6 @@ class UserStatisticsController extends Controller
         return FacilitySession::query()
             ->select(['started_at', 'ended_at', 'ends_at'])
             ->where('status', '!=', 'void')
-            ->whereNull('entered_by_staff_account_id')
             ->where('started_at', '<', $end->toIso8601String())
             ->where(function ($query) use ($start) {
                 $query->where('started_at', '>=', $start->toIso8601String())

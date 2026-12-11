@@ -3,6 +3,7 @@
 namespace Tests\Feature\CheckIn;
 
 use App\Models\FacilitySession;
+use App\Models\ManualVisitCount;
 use App\Models\ScheduleSlot;
 use App\Models\StaffAccount;
 use App\Models\User;
@@ -33,17 +34,25 @@ class UserStatisticsTest extends TestCase
         $this->visit('2026-12-10 07:00', 30);
         $this->visit('2026-12-10 07:50', 30);
         $this->visit('2026-12-10 07:10', 30, ['status' => 'void']);
+        // From the paper log: a person with an account, and four people without one from 8 to 9 (E-216).
         $this->visit('2026-12-10 07:20', 30, ['entered_by_staff_account_id' => $staff->id]);
+        ManualVisitCount::factory()->create([
+            'starts_at' => CarbonImmutable::parse('2026-12-10 08:00', 'America/Puerto_Rico'),
+            'ends_at' => CarbonImmutable::parse('2026-12-10 09:00', 'America/Puerto_Rico'),
+            'visits' => 4, 'entered_by_staff_account_id' => $staff->id,
+        ]);
 
-        // The visit from last night is not a Check In today; void and paper-log entries do not count.
+        // The visit from last night is not a Check In today, and a voided one never counts.
         $this->signIn()->getJson('/api/user/statistics')
             ->assertOk()
             ->assertJsonPath('max', config('check_in.occupancy_max'))
+            ->assertJsonPath('updated_at', '2026-12-10T09:30:00-04:00')
             ->assertJsonPath('today.date', '2026-12-10')
+            ->assertJsonPath('today.hour', 9)
             ->assertJsonPath('today.hours', [
                 ['hour' => 6, 'visits' => 1],
-                ['hour' => 7, 'visits' => 2],
-                ['hour' => 8, 'visits' => 0],
+                ['hour' => 7, 'visits' => 3],
+                ['hour' => 8, 'visits' => 4],
                 ['hour' => 9, 'visits' => 0],
             ])
             ->assertJsonMissingPath('member_visits')
@@ -58,6 +67,19 @@ class UserStatisticsTest extends TestCase
         $this->signIn()->getJson('/api/user/statistics')->assertOk()->assertJsonPath('today.hours', []);
     }
 
+    public function test_after_closing_today_ends_at_the_last_open_hour(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10T23:15:00-04:00'));
+        ScheduleSlot::factory()->create(['weekday' => 4, 'start_time' => '06:00', 'end_time' => '22:00']);
+        $this->visit('2026-12-10 21:10', 30);
+
+        // The last open hour is 9 p.m., and the hour now (11 p.m.) is past it, so no hour is still running.
+        $response = $this->signIn()->getJson('/api/user/statistics')->assertOk()
+            ->assertJsonPath('today.hour', 23)
+            ->assertJsonCount(16, 'today.hours');
+        $this->assertSame(['hour' => 21, 'visits' => 1], $response->json('today.hours.15'));
+    }
+
     public function test_the_pattern_averages_people_inside_per_hour_over_the_last_four_weeks(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-10T12:00:00-04:00'));
@@ -70,11 +92,17 @@ class UserStatisticsTest extends TestCase
         $this->visit('2026-11-30 10:30', 60);
         $this->visit('2026-12-07 10:00', 60);
         $this->visit('2026-12-07 10:00', 60, ['status' => 'void']);
+        // A paper-log entry for a person with an account is a person inside; a count without names is not (E-216).
         $this->visit('2026-12-07 10:00', 60, ['entered_by_staff_account_id' => $staff->id]);
+        ManualVisitCount::factory()->create([
+            'starts_at' => CarbonImmutable::parse('2026-12-07 10:00', 'America/Puerto_Rico'),
+            'ends_at' => CarbonImmutable::parse('2026-12-07 12:00', 'America/Puerto_Rico'),
+            'visits' => 5, 'entered_by_staff_account_id' => $staff->id,
+        ]);
         // Today is not part of the pattern.
         $this->visit('2026-12-10 08:00', 60);
 
-        // Monday 10:00 to 11:00: 30 + 30 + 60 minutes over 4 Mondays is 0.5 people. 11:00: 30 minutes, 0.125.
+        // Monday 10:00 to 11:00: 30 + 30 + 60 + 60 minutes over 4 Mondays is 0.75 people. 11:00: 30 minutes, 0.125.
         $response = $this->signIn()->getJson('/api/user/statistics')
             ->assertOk()
             ->assertJsonPath('pattern.weeks', 4)
@@ -83,7 +111,7 @@ class UserStatisticsTest extends TestCase
             ->assertJsonPath('pattern.days.0.enough', true)
             ->assertJsonCount(16, 'pattern.days.0.hours')
             ->assertJsonPath('pattern.days.0.hours.0', ['hour' => 6, 'average' => 0])
-            ->assertJsonPath('pattern.days.0.hours.4', ['hour' => 10, 'average' => 0.5])
+            ->assertJsonPath('pattern.days.0.hours.4', ['hour' => 10, 'average' => 0.8])
             ->assertJsonPath('pattern.days.0.hours.5', ['hour' => 11, 'average' => 0.1])
             ->assertJsonPath('pattern.days.6.weekday', 7);
         // Thursday and Sunday have no weekly hours and no visits in the window, so they show as closed.
