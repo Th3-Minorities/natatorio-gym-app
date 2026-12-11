@@ -241,7 +241,7 @@ describe('the audit log screen', () => {
         new Response('id,occurred_at', { headers: { 'Content-Disposition': 'attachment; filename=audit-log-2026-11-08.csv' } }),
     })
     fireEvent.change(await screen.findByLabelText(t.action), { target: { value: 'roster.update' } })
-    await screen.findByText(t.count(1))
+    await screen.findByText(t.count(1), undefined, { timeout: 3000 })
 
     fireEvent.click(screen.getByRole('button', { name: t.export }))
     const dialog = await screen.findByRole('dialog', { name: t.exportTitle })

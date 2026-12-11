@@ -7,6 +7,7 @@ use App\Models\Authorization;
 use App\Models\FacilitySession;
 use App\Models\StaffAccount;
 use App\Models\User;
+use App\Support\Answers;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -75,6 +76,7 @@ class CheckIns
                     'status' => 'active',
                     'assisted' => $assistedBy !== null,
                 ]);
+                Answers::changed(Answers::SESSIONS);
 
                 return [$session->fresh(), true];
             });

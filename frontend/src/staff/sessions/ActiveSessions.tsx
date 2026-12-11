@@ -1,13 +1,13 @@
 import { TriangleAlert, WifiOff } from 'lucide-react'
-import { useCallback, useEffect, useId, useRef } from 'react'
+import { useCallback, useId, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { DashboardShell } from '../../dashboard/DashboardShell'
 import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
-import { occupancyLevel, occupancyPercent, useOccupancy } from '../../occupancy/useOccupancy'
+import { type Occupancy, occupancyLevel, occupancyPercent } from '../../occupancy/useOccupancy'
+import { useConnection } from '../../user/useConnection'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
-import { useStaffSession } from '../useStaffSession'
 import '../team/staffTeam.css'
 import './activeSessions.css'
 import { SessionsList } from './SessionsList'
@@ -15,26 +15,28 @@ import { SessionsList } from './SessionsList'
 // S-01 "Sesiones activas" (Figma 121:2841), the dashboard home for Staff and Administrators (#26): the "Gimnasio
 // abierto" chip, the occupancy card and the list of who is inside.
 
-type OccupancyState = ReturnType<typeof useOccupancy>
+type OccupancyState = { data: Occupancy | null; problem: 'offline' | 'error' | null; online: boolean; offline: boolean; available: boolean }
 
 export function ActiveSessions({ shell }: { shell: ShellProps }) {
   const { notice, ...shellProps } = shell
   const texts = useMessages()
   const t = texts.activeSessions
   useDocumentTitle(t.title)
-  const session = useStaffSession()
-  // The session object changes with each sign-in check; a ref keeps the polling from starting over each time.
-  const report = useRef(session.reportError)
-  useEffect(() => {
-    report.current = session.reportError
-  })
-  // An ended sign-in goes back to N-11, so the card does not show that error.
-  const ended = useCallback((error: unknown) => {
-    report.current(error)
-    return error instanceof ApiError && error.status === 401
+  const online = useConnection()
+  // The chip and the card show the count that comes with the list (one request), so they never disagree.
+  const [count, setCount] = useState<Pick<OccupancyState, 'data' | 'problem'>>({ data: null, problem: null })
+  const counted = useCallback((data: Occupancy) => setCount({ data, problem: null }), [])
+  // An ended sign-in goes back to N-11 (the list reports it), so the card does not show that error.
+  const failed = useCallback((error: unknown) => {
+    if (error instanceof ApiError && error.status === 401) return
+    setCount((last) => ({ ...last, problem: error instanceof ApiError && error.code === 'offline' ? 'offline' : 'error' }))
   }, [])
-  // One request for the chip and the card, so they never disagree.
-  const occupancy = useOccupancy('/staff/occupancy', ended)
+  const occupancy: OccupancyState = {
+    ...count,
+    online,
+    offline: !online || count.problem === 'offline',
+    available: online && !count.problem && count.data !== null,
+  }
   const state = occupancy.available ? occupancy.data?.gym : undefined
 
   // Top right, where Figma draws it (121:3026), by the same schedule Check In uses. Hidden with the number when the
@@ -45,7 +47,7 @@ export function ActiveSessions({ shell }: { shell: ShellProps }) {
     <DashboardShell {...shellProps} title={t.title} description={t.description} action={chip || undefined}>
       {notice}
       <OccupancyCard occupancy={occupancy} />
-      <SessionsList navigate={shellProps.navigation?.onNavigate} onChange={occupancy.refresh} />
+      <SessionsList navigate={shellProps.navigation?.onNavigate} onOccupancy={counted} onFailure={failed} />
     </DashboardShell>
   )
 }

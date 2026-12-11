@@ -8,6 +8,7 @@ use App\Models\EmailLink;
 use App\Models\RosterRecord;
 use App\Models\StaffAccount;
 use App\Models\User;
+use App\Support\Answers;
 use App\Support\SafeCsv;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -273,6 +274,7 @@ class Backups
             DB::table('cache_locks')->delete();
             DB::table('users')->update(['remember_token' => null, 'current_session_id' => null]);
             Cache::flush();
+            Answers::store()->flush();
             // Also before migrate, so a failed migration never gives back access that was taken away after the copy.
             // All or none, so the lists saved in state.json always match what was changed.
             $redo = fn () => DB::transaction(fn () => [...$this->redoStaffChanges($name, $staffChanges), ...$this->redoUserChanges($name, $userChanges)]);

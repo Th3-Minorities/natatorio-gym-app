@@ -322,6 +322,33 @@ class CheckInTest extends TestCase
         $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated()->assertJsonPath('athletes_period.state', 'active');
     }
 
+    /** @return array<string, array{string, string}> */
+    public static function scheduleChanges(): array
+    {
+        return ['athletes-only period' => ['athletes_only', 'check_in_athletes_only'], 'closure' => ['closure', 'check_in_gym_closed']];
+    }
+
+    #[DataProvider('scheduleChanges')]
+    public function test_a_schedule_change_reaches_the_next_check_in_at_once(string $type, string $code): void
+    {
+        $this->authorize();
+        $this->open();
+        // This Check In reads the schedule, which is then kept for a while (App\Support\Answers).
+        $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated();
+        $this->flushSession();
+
+        $this->actingAs(StaffAccount::factory()->admin()->create(), 'staff')->fromThePwa()->postJson('/api/staff/schedule', [
+            'type' => $type, 'starts_at' => now()->subMinute()->toIso8601String(), 'ends_at' => now()->addHour()->toIso8601String(),
+            'text_es' => 'Cierre de prueba.',
+        ])->assertCreated();
+        $this->flushSession();
+
+        $member = User::factory()->create(['current_session_id' => 'other-device']);
+        Authorization::factory()->paid()->create(['user_id' => $member->id, 'academic_term_id' => $this->term()->id]);
+        $this->actingAs($member, 'web')->withSession(['user_session_id' => 'other-device'])->fromThePwa()
+            ->postJson('/api/user/check-in', self::INSIDE)->assertStatus(409)->assertJsonPath('error.code', $code);
+    }
+
     public function test_location_required(): void
     {
         $this->authorize();
