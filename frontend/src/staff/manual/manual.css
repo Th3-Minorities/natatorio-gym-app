@@ -1,0 +1,198 @@
+/* A-17 "Entradas manuales", layout A. The table, chips and row actions come from staffTeam.css. */
+
+.manual-sample {
+  margin: 0;
+  padding: var(--spacing-8) var(--spacing-12);
+  border: 1px dashed var(--border-input);
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.manual-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-16);
+  padding: var(--spacing-20);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.manual-history__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-12);
+}
+
+.manual-history__title {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.manual-history__count {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.manual-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 220px));
+  gap: var(--spacing-16);
+}
+
+.manual-table table {
+  min-width: 940px;
+}
+
+.manual-row__name,
+.manual-row__email,
+.manual-row__reason {
+  display: block;
+}
+
+.manual-row__email,
+.manual-row__reason {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.manual-row__reason {
+  max-width: 220px;
+  margin-top: var(--spacing-4);
+}
+
+/* A voided row stays in the list, quieter, so the trail is visible (E-146). */
+.manual-row--void td:not(:nth-child(5)) {
+  color: var(--muted-foreground);
+}
+
+.manual-row--void .manual-row__name {
+  text-decoration: line-through;
+}
+
+.manual-chip--recorded {
+  background: var(--user-sage-soft);
+  color: var(--hero);
+}
+
+.manual-chip--void {
+  border: 1px solid var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+/* "Con cuenta" and "Sin cuenta" share the width, like a two-part switch. */
+.manual-kind .choice__options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-8);
+}
+
+.manual-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+}
+
+/* Room for three matches; more scroll inside, so the dialog keeps its height. */
+.manual-results {
+  height: 158px;
+}
+
+.manual-people {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.manual-people li + li {
+  border-top: 1px solid var(--border);
+}
+
+.manual-person {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--spacing-8) var(--spacing-12);
+  border: 0;
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.manual-person:hover,
+.manual-person:focus-visible {
+  background: var(--background);
+}
+
+.manual-person:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.manual-person small,
+.manual-people__none,
+.manual-hint {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.manual-people__none,
+.manual-hint {
+  margin: 0;
+}
+
+.manual-picked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-8);
+  min-height: 44px;
+  padding: 0 var(--spacing-4) 0 var(--spacing-12);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  font-size: 14px;
+}
+
+.manual-times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-12);
+}
+
+.manual-table th {
+  color: var(--foreground);
+}
+
+/* Fecha, Tipo and Horario stay on one line; the name, the reason and "Entrada por" may wrap. */
+.manual-table td:nth-child(1),
+.manual-table td:nth-child(3),
+.manual-table td:nth-child(4) {
+  white-space: nowrap;
+}
+
+.manual-table td:nth-child(6) {
+  min-width: 140px;
+}

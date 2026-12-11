@@ -6,7 +6,7 @@ Rules every backend route follows, so errors and routes look the same across fea
 
 **On this page**
 
-[Routes](#1-routes) · [Errors](#2-error-format) · [Database](#3-database-work-laravel-defaults-versus-our-data-model) · [Commands](#4-commands) · [CI](#5-ci) · [Staff sign-in](#6-staff-sign-in-roles-and-the-audit-log) · [Staff accounts](#7-staff-accounts-invitations-and-password-reset) · [Check-out](#8-check-out-and-session-end)
+[Routes](#1-routes) · [Errors](#2-error-format) · [Database](#3-database-work-laravel-defaults-versus-our-data-model) · [Commands](#4-commands) · [CI](#5-ci) · [Staff sign-in](#6-staff-sign-in-roles-and-the-audit-log) · [Staff accounts](#7-staff-accounts-invitations-and-password-reset) · [Check-out](#8-check-out-and-session-end) · [Terms and roster](#9-academic-terms-and-athlete-roster) · [Manual entries](#10-manual-entries-from-the-paper-log)
 
 </nav>
 
@@ -401,3 +401,33 @@ The save reads `rows` again inside a lock on the roster table and counts them ag
 - PhpWord writes the Word file and Dompdf the PDF. Every value is escaped, and Dompdf loads nothing from outside the page and runs no code.
 - The PWA asks with `Accept: application/json`, so a refusal still comes back as an error code.
 - A download changes nothing, so it writes no audit entry.
+
+## 10. Manual entries from the paper log
+
+Set up in GitHub issue #87. Requirements: REQ-F-95, REQ-F-61, REQ-NF-39.
+
+### Manual entries
+
+Staff and Administrators call these routes (`auth:staff`, `staff.active`, `role:staff,admin`, E-218). A manual entry is either a visit of a person with an account, saved as a facility session with `entered_by_staff_account_id` set (data-model D18), or a count of visits by people without an account, saved in `manual_visit_counts` (E-132). There is no delete route: a wrong entry is voided (E-146).
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/staff/manual-entries` | | `200` with `entries`: the 200 newest of both kinds, the latest start first |
+| `POST /api/staff/manual-entries` | `kind` (`person` or `count`), `user_id` (only for `person`), `visits` (only for `count`, 1 to 500), `date` (`YYYY-MM-DD`), `start` and `end` (`HH:MM`, Puerto Rico time) | `201` with `entry`: `{"id", "kind"}` |
+| `POST /api/staff/manual-entries/visits/{id}/void` | `reason`, 10 to 1000 characters | `200` with `{"voided": true}` |
+| `POST /api/staff/manual-entries/counts/{id}/void` | `reason`, 10 to 1000 characters | `200` with `{"voided": true}` |
+
+Each entry is `{"id", "kind", "starts_at", "ends_at", "person", "visits", "status", "entered_by", "void_reason"}`. `person` is `{"name", "email"}` for a visit and `null` for a count. A deleted account has a `null` name and email, and its visit still counts (REQ-F-61). `visits` is set only for a count. `status` is `recorded` or `void`. `entered_by` is the name of the staff account that entered it, and `void_reason` comes from the audit log entry of the void.
+
+A visit takes the person's active authorization in the term that covers `date`, with its type, member group and sport, and gets `status` `checked_out`. A voided visit gets `status` `void`, and a voided count gets `voided_at`. Neither counts in any statistic.
+
+| Status | Code | When |
+|---|---|---|
+| 422 | `validation_failed` | A field breaks the rules above, for example `end: ["after"]` when the exit is not after the entry, `end: ["before_or_equal"]` when the exit is in the future, or `reason: ["min"]` |
+| 404 | `not_found` | The `user_id` has no account or the account is deleted, or the id to void is not a manual entry |
+| 409 | `manual_entry_no_authorization` | The person has no active authorization in a term that covers `date` |
+| 409 | `manual_entry_overlap` | The visit overlaps another visit of the same person. The one-visit-at-a-time constraint gives this answer |
+| 409 | `manual_entry_already_void` | The entry is already void, for example because someone else voided it first |
+| 409 | `manual_entry_day_saved` | The day is on or before the last day whose totals the 5-year cleanup saved (E-133). The cleanup never counts a saved day again, so the entry or the void would never reach the statistics. Applies to an add and to a void |
+
+The audit log gets `manual_entry.add`, with the times (and the number of visits for a count), and `manual_entry.void`, with the reason and the status before and after. Each entry names the staff account that did it (REQ-NF-39).

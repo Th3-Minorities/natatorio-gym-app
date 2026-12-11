@@ -254,7 +254,7 @@ describe('releasing a number (A-09)', () => {
     number: 'AX7K2P',
     term: 'Agosto - diciembre 2026',
     name: 'Alba Serrano Méndez',
-    masked_email: 'a***z@uprm.example.edu',
+    email: 'alba.serrano@uprm.example.edu',
     claimed_at: '2026-11-04T14:42:00Z',
     releasable: true,
   }
@@ -279,7 +279,7 @@ describe('releasing a number (A-09)', () => {
     expect(await screen.findByRole('heading', { name: r.claimedTitle })).toBeInTheDocument()
     expect(screen.getByLabelText(r.number)).toHaveValue('AX7K2P')
     expect(screen.getByText(r.account(claim.name))).toBeInTheDocument()
-    expect(screen.getByText(r.email(claim.masked_email), { exact: false })).toBeInTheDocument()
+    expect(screen.getByText(r.email(claim.email), { exact: false })).toBeInTheDocument()
     expect(screen.getByText(r.claimedAt('4 nov 2026, 10:42 a. m.'), { exact: false })).toBeInTheDocument()
     expect(screen.getByText(r.freeText('AX7K2P'))).toBeInTheDocument()
 

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Visits by people without an account, counted from the paper log for a time block (E-132). */
-#[Fillable(['starts_at', 'ends_at', 'visits', 'entered_by_staff_account_id'])]
+#[Fillable(['starts_at', 'ends_at', 'visits', 'entered_by_staff_account_id', 'voided_at'])]
 class ManualVisitCount extends Model
 {
     /** @use HasFactory<ManualVisitCountFactory> */
@@ -18,7 +18,7 @@ class ManualVisitCount extends Model
 
     protected function casts(): array
     {
-        return ['starts_at' => 'datetime', 'ends_at' => 'datetime'];
+        return ['starts_at' => 'datetime', 'ends_at' => 'datetime', 'voided_at' => 'datetime'];
     }
 
     /** @return BelongsTo<StaffAccount, $this> */
