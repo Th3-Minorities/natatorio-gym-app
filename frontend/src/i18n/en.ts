@@ -535,7 +535,6 @@ export const en: Messages = {
     endEarly: 'End early',
     void: 'Void',
     cancel: 'Cancel',
-    photoQuestion: 'Does the photo not match the person?',
     markPending: 'Mark photo pending',
     pendingTitle: 'Photo pending',
     pendingText: 'They must upload a new photo from their phone. They cannot Check In or get an assisted Check In.',

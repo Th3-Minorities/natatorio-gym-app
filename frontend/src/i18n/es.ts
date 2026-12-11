@@ -560,7 +560,6 @@ export const es = {
     endEarly: 'Terminar antes',
     void: 'Anular',
     cancel: 'Cancelar',
-    photoQuestion: '¿La foto no corresponde a la persona?',
     markPending: 'Marcar foto pendiente',
     pendingTitle: 'Foto pendiente',
     pendingText: 'Debe subir una foto nueva desde su teléfono. No puede hacer Check In ni Check In asistido.',
