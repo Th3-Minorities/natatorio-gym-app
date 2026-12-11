@@ -13,6 +13,7 @@ use App\Http\Controllers\EmergencyContactController;
 use App\Http\Controllers\FacilityInformationController;
 use App\Http\Controllers\GymSettingsController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\ManualEntryController;
 use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\OccupancyController;
 use App\Http\Controllers\PaidRegistrationController;
@@ -159,6 +160,15 @@ Route::prefix('staff')->group(function () {
         Route::post('/backups', [BackupController::class, 'store']);
         Route::post('/backups/{backup}/download', [BackupController::class, 'download'])->where('backup', Backups::NAME_PATTERN);
         Route::post('/backups/{backup}/restore', [BackupController::class, 'restore'])->where('backup', Backups::NAME_PATTERN);
+    });
+
+    // A-17 manual entries from the paper log (#87, REQ-F-95): Staff and Administrators enter and void them (E-218); a
+    // wrong entry is voided, never deleted (E-146).
+    Route::middleware(['auth:staff', 'staff.active', 'role:staff,admin'])->group(function () {
+        Route::get('/manual-entries', [ManualEntryController::class, 'index']);
+        Route::post('/manual-entries', [ManualEntryController::class, 'store']);
+        Route::post('/manual-entries/visits/{session}/void', [ManualEntryController::class, 'voidVisit'])->where('session', '[0-9]{1,18}');
+        Route::post('/manual-entries/counts/{count}/void', [ManualEntryController::class, 'voidCount'])->where('count', '[0-9]{1,18}');
     });
 
     // A-13 audit log (#69, REQ-NF-39): read and export only; no route edits or deletes an entry (E-108).

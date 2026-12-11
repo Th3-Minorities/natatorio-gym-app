@@ -41,6 +41,12 @@ class UserStatisticsTest extends TestCase
             'ends_at' => CarbonImmutable::parse('2026-12-10 09:00', 'America/Puerto_Rico'),
             'visits' => 4, 'entered_by_staff_account_id' => $staff->id,
         ]);
+        // A count typed wrong and voided does not count (E-146).
+        ManualVisitCount::factory()->create([
+            'starts_at' => CarbonImmutable::parse('2026-12-10 06:00', 'America/Puerto_Rico'),
+            'ends_at' => CarbonImmutable::parse('2026-12-10 07:00', 'America/Puerto_Rico'),
+            'visits' => 6, 'entered_by_staff_account_id' => $staff->id, 'voided_at' => now(),
+        ]);
 
         // The visit from last night is not a Check In today, and a voided one never counts.
         $this->signIn()->getJson('/api/user/statistics')

@@ -64,7 +64,7 @@ class UserStatisticsController extends Controller
                 $hours[intdiv($entered - $startTime, 3600)]++;
             }
         }
-        $counts = ManualVisitCount::query()
+        $counts = ManualVisitCount::query()->whereNull('voided_at')
             ->where('starts_at', '>=', $today->toIso8601String())
             ->where('starts_at', '<', $now->toIso8601String())
             ->get(['starts_at', 'visits']);
