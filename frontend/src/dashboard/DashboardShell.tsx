@@ -233,8 +233,10 @@ export function DashboardShell({
             <span className="person__name">{account.name}</span>
             <span className="person__role">{texts.roles[account.role]}</span>
           </p>
-          <button type="button" className="person__sign-out" onClick={onSignOut} aria-label={texts.signOut}>
+          <button type="button" className="person__sign-out" onClick={onSignOut}>
             <LogOut size={18} strokeWidth={1.5} aria-hidden="true" />
+            {/* The button's name; on the collapsed rail it also shows as the hover and focus label. */}
+            <span className="person__sign-out-text">{texts.signOut}</span>
           </button>
         </div>
       </aside>

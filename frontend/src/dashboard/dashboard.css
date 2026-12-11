@@ -241,9 +241,10 @@
 }
 
 .person__sign-out {
-  display: grid;
+  display: flex;
   flex-shrink: 0;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
   width: 30px;
   height: 30px;
   padding: 0;
@@ -354,6 +355,15 @@
   color: var(--hero);
 }
 
+.person__sign-out-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Collapsed menu: an icon rail (Figma "Riel", 4837:4545). */
 .shell--collapsed .sidebar {
   align-items: center;
@@ -454,7 +464,9 @@
 }
 
 .shell--collapsed .nav__item:hover .nav__text,
-.shell--collapsed .nav__item:focus-visible .nav__text {
+.shell--collapsed .nav__item:focus-visible .nav__text,
+.shell--collapsed .person__sign-out:hover .person__sign-out-text,
+.shell--collapsed .person__sign-out:focus-visible .person__sign-out-text {
   position: fixed;
   left: 115px;
   z-index: 10;
@@ -471,6 +483,8 @@
 }
 
 .shell--collapsed .person {
+  flex-direction: column;
+  gap: var(--spacing-4);
   padding: 0;
   background: transparent;
 }
@@ -489,6 +503,13 @@
   clip-path: inset(50%);
 }
 
+/* Sign out stays one click away on the rail (team decision, 2026-12-11; not drawn in 4837:4317). */
 .shell--collapsed .person__sign-out {
-  display: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.shell--collapsed .person__sign-out:hover {
+  background: #285a2c;
 }

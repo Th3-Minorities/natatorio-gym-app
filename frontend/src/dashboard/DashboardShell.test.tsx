@@ -65,9 +65,7 @@ describe('DashboardShell', () => {
   it('signs out from the icon button on the user card', () => {
     const onSignOut = renderShell(staff)
 
-    const signOut = screen.getByRole('button', { name: es.dashboard.signOut })
-    expect(signOut).not.toHaveTextContent(es.dashboard.signOut)
-    fireEvent.click(signOut)
+    fireEvent.click(screen.getByRole('button', { name: es.dashboard.signOut }))
 
     expect(onSignOut).toHaveBeenCalledOnce()
   })
@@ -102,6 +100,19 @@ describe('DashboardShell', () => {
 
     expect(document.querySelector('.shell')).not.toHaveClass('shell--collapsed')
     expect(localStorage.getItem('dashboard-menu-collapsed')).toBe('0')
+  })
+
+  it('signs out from the collapsed icon rail too', () => {
+    localStorage.setItem('dashboard-menu-collapsed', '1')
+    const onSignOut = renderShell(admin)
+    expect(document.querySelector('.shell')).toHaveClass('shell--collapsed')
+
+    const signOut = screen.getByRole('button', { name: es.dashboard.signOut })
+    signOut.focus()
+    expect(signOut).toHaveFocus()
+    fireEvent.click(signOut)
+
+    expect(onSignOut).toHaveBeenCalledOnce()
   })
 
   it('keeps page names, current page, sections and the person as accessible names in the icon rail', () => {
