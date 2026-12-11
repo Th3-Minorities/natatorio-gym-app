@@ -18,6 +18,10 @@
 //   all profiles: Check In and occupancy error rate under 1%, and every check passes (rate==1): REQ-NF-42 and REQ-NF-50,
 //     one session per User
 //
+// Results count only when the stack runs with the resources of the CTI VM, 4 vCPU and 7.7 GB (tests/load/vm-limits.yml,
+// which also says how to start it and where k6 runs), and with "php artisan optimize" as in production. Each result
+// file names its conditions in results/machine.txt.
+//
 // Run it from the repo root on a fresh local setup (PowerShell; the stack must be up). BASE_URL is required: the proxy
 // address as the k6 container sees it, http://proxy on the compose network below.
 //   docker compose exec app php artisan migrate:fresh --seed --force

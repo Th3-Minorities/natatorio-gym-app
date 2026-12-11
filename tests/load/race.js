@@ -11,6 +11,10 @@
 // below, the k6 default is 6 per host), and every virtual user waits for the same start instant before its batch. The
 // server then runs them on its PHP-FPM workers at the same time (docker/php/pool.conf).
 //
+// Results count only when the stack runs with the resources of the CTI VM, 4 vCPU and 7.7 GB (tests/load/vm-limits.yml,
+// which also says how to start it and where k6 runs), and with "php artisan optimize" as in production. Each result
+// file names its conditions in results/machine.txt.
+//
 // Run it from the repo root on a fresh seed (bash; the stack must be up):
 //   docker compose exec app php artisan migrate:fresh --seed --force
 //   docker compose exec app php artisan db:seed --class=LoadTestSeeder --force
