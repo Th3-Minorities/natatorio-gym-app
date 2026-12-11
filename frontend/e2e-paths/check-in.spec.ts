@@ -3,6 +3,7 @@ import { DENIED, fakeLocation, INSIDE, moveTo, OUTSIDE, signInUser } from '../e2
 import {
   addPeriod, countRequests, createMember, deleteSlot, dropMarkedSlots, endSlot, flushCache, resetSchedule, sessionCount, setPhotoPending, signInApi, type Member, type MemberOptions,
 } from './setup.ts'
+import { only } from './devices.ts'
 
 // #152 path tests for flow 4, Check In. One test per path (CI-01 to CI-83), each on its own fresh users.
 
@@ -13,13 +14,6 @@ test.beforeAll(() => {
   resetSchedule()
 })
 test.afterAll(() => dropMarkedSlots())
-
-const ABBREVIATION: Record<string, string> = { desktop: 'D', 'desktop-firefox': 'D', 'desktop-webkit': 'D', android: 'A', iphone: 'I' }
-/** Limits a row to the devices listed (D desktop, A Android, I iPhone). */
-function only(devices: string) {
-  const device = ABBREVIATION[test.info().project.name]
-  test.skip(!devices.includes(device), `this path runs on ${devices}`)
-}
 
 const UNAVAILABLE = 2 as typeof DENIED
 const TIMEOUT = 3 as typeof DENIED
@@ -78,7 +72,7 @@ const visibilityPoll = (page: Page) => page.evaluate(() => document.dispatchEven
 
 // ------------------------------------------------------------------------------------------ valid check ins
 
-test('CI-01 paid student inside the gym gets the Gym ID', async ({ page, baseURL }) => {
+test('CI-01 paid student inside the gym gets the Gym ID', { tag: '@main' }, async ({ page, baseURL }) => {
   only('AI')
   await begin(page, baseURL)
   await hold(page)
@@ -87,7 +81,7 @@ test('CI-01 paid student inside the gym gets the Gym ID', async ({ page, baseURL
   await expect(page.locator('.check-in-id__time').first()).toHaveText(/\d{1,2}:\d{2}/)
 })
 
-test('CI-02 athlete gets the Gym ID with the sport and no student line', async ({ page, baseURL }) => {
+test('CI-02 athlete gets the Gym ID with the sport and no student line', { tag: '@main' }, async ({ page, baseURL }) => {
   only('AI')
   await begin(page, baseURL, { kind: 'athlete', sport: 'Voleibol' })
   await hold(page)
@@ -99,7 +93,7 @@ test('CI-02 athlete gets the Gym ID with the sport and no student line', async (
 
 // ------------------------------------------------------------------------------------ location permission
 
-test('CI-16 denied location shows the permission screen and sends nothing', async ({ page, baseURL }) => {
+test('CI-16 denied location shows the permission screen and sends nothing', { tag: '@main' }, async ({ page, baseURL }) => {
   only('AI')
   await begin(page, baseURL, {}, DENIED)
   const posts = countRequests(page, 'POST', '/api/user/check-in')
@@ -187,7 +181,7 @@ test('CI-25 releasing at 900 ms cancels: no request, no refusal', async ({ page,
   await expect(page.locator('.check-in-message')).toHaveCount(0)
 })
 
-test('CI-26 holding 1100 ms sends one request and opens the Gym ID', async ({ page, baseURL }) => {
+test('CI-26 holding 1100 ms sends one request and opens the Gym ID', { tag: '@main' }, async ({ page, baseURL }) => {
   only('AI')
   await begin(page, baseURL)
   const posts = countRequests(page, 'POST', '/api/user/check-in')
@@ -274,7 +268,7 @@ const authorizationRefusal = async (page: Page) => {
   await expect(page.locator(HOLD)).toHaveCount(0)
 }
 
-test('CI-32 a paid member whose term ended is refused', async ({ page, baseURL }) => {
+test('CI-32 a paid member whose term ended is refused', { tag: '@main' }, async ({ page, baseURL }) => {
   only('AI')
   await begin(page, baseURL, { authorization: 'ended' }, INSIDE, false)
   await authorizationRefusal(page)

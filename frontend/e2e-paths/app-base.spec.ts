@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
   ANDROID_STEPS, IPHONE_STEPS, asInstalled, expectTab, expectTexts, firePrompt, goOffline, goOnline, heading, memberSignedIn,
-  only, promptCalls, tab, workerControls,
+  promptCalls, tab, workerControls,
 } from './setup-app-base.ts'
 import { createMember } from './setup.ts'
+import { only } from './devices.ts'
 
 // #152 path tests for flow 7, app base: install help, installed app, offline. One test per path (AB-01 to AB-35),
 // each on its own fresh member. The real install (Add to Home Screen, Chrome's dialog) only happens on a phone: AB-33 and AB-34 are manual.
@@ -14,7 +15,7 @@ const INSTALL_BUTTON = (page: Page) => page.getByRole('button', { name: 'Instala
 
 // ------------------------------------------------------------------------------------------------ install help
 
-test('AB-01 install help on Android opens the Android tab with the Chrome steps and no install button', async ({ page }) => {
+test('AB-01 install help on Android opens the Android tab with the Chrome steps and no install button', { tag: '@main' }, async ({ page }) => {
   only('A')
   await page.goto('/install')
   await expectTab(page, 'Android')
@@ -23,7 +24,7 @@ test('AB-01 install help on Android opens the Android tab with the Chrome steps 
   await expect(INSTALL_BUTTON(page)).toHaveCount(0)
 })
 
-test('AB-02 install help on iPhone opens the iPhone tab with the Safari steps and no install button', async ({ page }) => {
+test('AB-02 install help on iPhone opens the iPhone tab with the Safari steps and no install button', { tag: '@main' }, async ({ page }) => {
   only('I')
   await page.goto('/install')
   await expectTab(page, 'iPhone')
@@ -32,7 +33,7 @@ test('AB-02 install help on iPhone opens the iPhone tab with the Safari steps an
   await expect(INSTALL_BUTTON(page)).toHaveCount(0)
 })
 
-test('AB-05 an iPad that sends a Mac user agent opens the Android tab and can still read the Safari steps', async ({ browser, baseURL }) => {
+test('AB-05 an iPad that sends a Mac user agent opens the Android tab and can still read the Safari steps', { tag: '@main' }, async ({ browser, baseURL }) => {
   only('I')
   const context = await browser.newContext({
     baseURL,
@@ -104,7 +105,7 @@ test('AB-12 a prompt the browser refuses leaves no error, no button and the Chro
 
 // ------------------------------------------------------------------------------------------- the installed app
 
-test('AB-15 installed on iPhone right after registration, Continuar leads to Check In', async ({ page, baseURL }) => {
+test('AB-15 installed on iPhone right after registration, Continuar leads to Check In', { tag: '@main' }, async ({ page, baseURL }) => {
   only('I')
   await asInstalled(page)
   await memberSignedIn(page, baseURL)
@@ -132,7 +133,7 @@ test('AB-17 the device language English before sign in translates the install he
   await expect(page.getByRole('link', { name: 'Not now', exact: true })).toBeVisible()
 })
 
-test.describe('AB-18 manifest and icons', () => {
+test.describe('AB-18 manifest and icons', { tag: '@main' }, () => {
   test.use({ serviceWorkers: 'allow' })
   test('AB-18 the manifest, the icons and the worker are linked and served', async ({ page }) => {
     only('A')
@@ -209,7 +210,7 @@ test.describe('offline', () => {
     expect(paths.some((path) => path === '/api' || path.startsWith('/api/'))).toBe(false)
   })
 
-  test('AB-23 Welcome opens offline in its collapsed state', async ({ page, context }) => {
+  test('AB-23 Welcome opens offline in its collapsed state', { tag: '@main' }, async ({ page, context }) => {
     only('AI')
     await page.goto('/welcome')
     await workerControls(page)
@@ -395,7 +396,7 @@ test.describe('offline', () => {
     }
   })
 
-  test('AB-32 the same shell opens the dashboard sign in offline and blocks the button', async ({ page, context }) => {
+  test('AB-32 the same shell opens the dashboard sign in offline and blocks the button', { tag: '@main' }, async ({ page, context }) => {
     only('D')
     // Firefox does not apply context.setOffline to the requests the service worker sends: /api/staff/me reached the server (401, fromServiceWorker)
     // with navigator.onLine false, so the app has no failed call to show. Playwright limitation, see https://github.com/microsoft/playwright/issues/2311

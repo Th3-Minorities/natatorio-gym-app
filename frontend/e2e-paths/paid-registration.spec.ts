@@ -129,7 +129,7 @@ async function noHorizontalScroll(page: Page) {
 }
 
 test.describe('paid member registration paths', () => {
-  test('PR-01 a paid member registers from Welcome and reaches Check In', async ({ page }, info) => {
+  test('PR-01 a paid member registers from Welcome and reaches Check In', { tag: '@main' }, async ({ page }, info) => {
     onlyOn(info, A, I)
     const order = createOrder('PR')
     await page.goto('/welcome')
@@ -297,7 +297,7 @@ test.describe('paid member registration paths', () => {
     await expect(page).toHaveURL(/\/welcome$/)
   })
 
-  test('PR-13 an unknown number gets the same answer', async ({ page }, info) => {
+  test('PR-13 an unknown number gets the same answer', { tag: '@main' }, async ({ page }, info) => {
     onlyOn(info, A, I)
     flushLimiter()
     await openIdentify(page)
@@ -599,7 +599,7 @@ test.describe('paid member registration paths', () => {
     } finally { flushLimiter() }
   })
 
-  test('PR-62 the install help on iPhone lists the Safari steps and Continuar goes to Check In', async ({ page }, info) => {
+  test('PR-62 the install help on iPhone lists the Safari steps and Continuar goes to Check In', { tag: '@main' }, async ({ page }, info) => {
     onlyOn(info, I)
     await register(page)
     await expect(page.getByRole('heading', { level: 1, name: 'Instala la app' })).toBeVisible()

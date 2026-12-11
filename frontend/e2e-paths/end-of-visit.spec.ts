@@ -9,6 +9,7 @@ import {
   checkInApi, checkOutRaw, deskCheckOut, deskSignIn, minutesOfDay,
   moveVisitToPastTermEnd,
 } from './setup-end-of-visit.ts'
+import { only } from './devices.ts'
 
 // #152 path tests for flow 6, End of a visit. One test per built path (EV-01 to EV-47). The staff screen is
 // not built, so the desk is the API. The closure rows end other users' visits and sit at the end of the file.
@@ -20,13 +21,6 @@ test.beforeAll(() => {
   resetSchedule()
 })
 test.afterAll(() => dropMarkedSlots())
-
-const ABBREVIATION: Record<string, string> = { desktop: 'D', 'desktop-firefox': 'D', 'desktop-webkit': 'D', android: 'A', iphone: 'I' }
-/** Limits a row to the devices listed (D desktop, A Android, I iPhone). API rows run once, on desktop. */
-function only(devices: string) {
-  const device = ABBREVIATION[test.info().project.name]
-  test.skip(!devices.includes(device), `this path runs on ${devices}`)
-}
 
 const HOLD = '.check-in-hold'
 const READY = '¿Listo para entrenar?'
@@ -134,7 +128,7 @@ async function openVisitId(page: Page, baseURL: string | undefined): Promise<num
 
 // ------------------------------------------------------------------------------- desk check-out reaches the phone
 
-test('EV-01 a desk check-out ends the visit on the phone after a reload', async ({ page, baseURL, playwright }) => {
+test('EV-01 a desk check-out ends the visit on the phone after a reload', { tag: '@main' }, async ({ page, baseURL, playwright }) => {
   only('AI')
   const { id } = await startVisit(page, baseURL)
   await openCard(page)
@@ -221,7 +215,7 @@ test('EV-07 a phone that was closed and reopened shows the ended view', async ({
 
 // ------------------------------------------------------------------------------------------------ Continuar
 
-test('EV-10 Continuar returns to the ready screen with the hold button', async ({ page, baseURL, playwright }) => {
+test('EV-10 Continuar returns to the ready screen with the hold button', { tag: '@main' }, async ({ page, baseURL, playwright }) => {
   only('AI')
   await endedByDesk(page, baseURL, playwright.request)
   await continuar(page).click()

@@ -4,9 +4,10 @@ import { dropMarkedSlots, flushCache, resetSchedule } from './setup.ts'
 import { release, setOccupancy, ensurePhotoFile } from './setup-occupancy.ts'
 import { deskCheckOut } from './setup-end-of-visit.ts'
 import {
-  auditCount, createNamed, dropPhoto, deskPage, dialog, findBox, heading1, listTitle, memberInside, message, onlyDesktop,
+  auditCount, createNamed, dropPhoto, deskPage, dialog, findBox, heading1, listTitle, memberInside, message,
   pendingAt, POLL_WAIT, revokeAuthorization, rowOf, searchBox, staffCount, studentNumber, TIME, token, visit, visitsOf,
 } from './setup-sessions.ts'
+import { onlyDesktop } from './devices.ts'
 
 // #152 path tests for the Staff sessions and people screens: S-01 active sessions, S-02 person and session, S-03 find a person and
 // the assisted Check In (SS-01 to SS-92). Dashboard paths run on desktop Chrome only (E-171).
@@ -46,7 +47,7 @@ async function withOccupancy<T>(n: number, body: () => Promise<T>): Promise<T> {
 
 // ======================================================================================================== S-01
 
-test('SS-01 Staff lands on S-01 with the chip, the occupancy card, the search and the table', async ({ page, baseURL, playwright }) => {
+test('SS-01 Staff lands on S-01 with the chip, the occupancy card, the search and the table', { tag: '@main' }, async ({ page, baseURL, playwright }) => {
   const { member } = await memberInside(playwright.request, baseURL, {}, `Prueba SS01 ${token()}`)
   await deskPage(page, baseURL)
   await expect(page).toHaveURL(/\/staff$/)
@@ -170,7 +171,7 @@ test('SS-34 Marcar salida asks first; Cancelar closes the question and the visit
   expect(visit(id).status).toBe('active')
 })
 
-test('SS-35 confirming Marcar salida says so, removes the row, and records the visit as checked out by this Staff account', async ({ page, baseURL, playwright }) => {
+test('SS-35 confirming Marcar salida says so, removes the row, and records the visit as checked out by this Staff account', { tag: '@main' }, async ({ page, baseURL, playwright }) => {
   const { member, id } = await memberInside(playwright.request, baseURL, {}, `Prueba SS35 ${token()}`)
   await deskPage(page, baseURL)
   await rowOf(page, member.name).getByRole('button', { name: /^Marcar salida/ }).click()
@@ -343,7 +344,7 @@ test('SS-61 search by full name finds one paid member: the card, no session, and
   await expect(page.getByRole('button', { name: 'La foto no coincide' })).toBeVisible()
 })
 
-test('SS-70 assisted Check In of a paid member: confirm, back on S-01 with the welcome and the highlighted row, logged as an exception', async ({ page, baseURL }) => {
+test('SS-70 assisted Check In of a paid member: confirm, back on S-01 with the welcome and the highlighted row, logged as an exception', { tag: '@main' }, async ({ page, baseURL }) => {
   const member = createNamed(`Prueba SS70 ${token()}`)
   const before = auditCount('check_in.assisted')
   await openS03(page, baseURL)

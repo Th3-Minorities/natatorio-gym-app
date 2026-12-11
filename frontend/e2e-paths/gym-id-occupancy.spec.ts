@@ -6,6 +6,7 @@ import {
 import {
   createWaiverlessVisitor, dropUser, endUserVisit, ensurePhotoFile, release, setOccupancy,
 } from './setup-occupancy.ts'
+import { only } from './devices.ts'
 
 // #152 path tests for flow 5, Gym ID and occupancy. One test per built path (GI-01 to GI-58).
 // Occupancy is global: a test that needs an exact count makes it with setOccupancy() and gives the visits back in finally.
@@ -17,13 +18,6 @@ test.beforeAll(() => {
   resetSchedule()
 })
 test.afterAll(() => dropMarkedSlots())
-
-const ABBREVIATION: Record<string, string> = { desktop: 'D', 'desktop-firefox': 'D', 'desktop-webkit': 'D', android: 'A', iphone: 'I' }
-/** Limits a row to the devices listed (D desktop, A Android, I iPhone). */
-function only(devices: string) {
-  const device = ABBREVIATION[test.info().project.name]
-  test.skip(!devices.includes(device), `this path runs on ${devices}`)
-}
 
 const HOLD = '.check-in-hold'
 const READY = '¿Listo para entrenar?'
@@ -114,7 +108,7 @@ async function waitForServiceWorker(page: Page) {
 
 // ------------------------------------------------------------------------------------------------- the Gym ID
 
-test('GI-01 a student member sees the full Gym ID after Check In', async ({ page, baseURL }) => {
+test('GI-01 a student member sees the full Gym ID after Check In', { tag: '@main' }, async ({ page, baseURL }) => {
   only('AI')
   const member = await fresh(page, baseURL)
   await checkInByHold(page)
@@ -317,7 +311,7 @@ test('GI-25 a voided visit disappears from the phone', async ({ page, baseURL })
 
 // ----------------------------------------------------------------------------------------------------- Gimnasio
 
-test('GI-27 Gimnasio before the visit shows the count and the level', async ({ page, baseURL }) => {
+test('GI-27 Gimnasio before the visit shows the count and the level', { tag: '@main' }, async ({ page, baseURL }) => {
   only('AI')
   await withOccupancy(5, async () => {
     await fresh(page, baseURL)
@@ -331,7 +325,7 @@ test('GI-27 Gimnasio before the visit shows the count and the level', async ({ p
   })
 })
 
-test('GI-28 the count rises by one after a Check In', async ({ page, baseURL }) => {
+test('GI-28 the count rises by one after a Check In', { tag: '@main' }, async ({ page, baseURL }) => {
   only('AI')
   await withOccupancy(3, async () => {
     await fresh(page, baseURL)

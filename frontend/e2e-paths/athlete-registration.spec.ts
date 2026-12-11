@@ -163,7 +163,7 @@ async function filledForm(page: Page, path: string, options: { password?: string
 // ------------------------------------------------------------------------------------------------------------- the paths
 
 test.describe('athlete registration paths', () => {
-  test('AR-01 an athlete on the roster registers from Welcome through the emailed link and reaches Check In', async ({ page }, info) => {
+  test('AR-01 an athlete on the roster registers from Welcome through the emailed link and reaches Check In', { tag: '@main' }, async ({ page }, info) => {
     onlyOn(info, A, I)
     const athlete = createAthlete()
     await page.goto('/welcome')
@@ -195,7 +195,7 @@ test.describe('athlete registration paths', () => {
     await expect(page.getByText('Acceso vigente · Término actual')).toBeVisible()
   })
 
-  test('AR-04 a number not on the roster asks the person to check it and sends no email', async ({ page }, info) => {
+  test('AR-04 a number not on the roster asks the person to check it and sends no email', { tag: '@main' }, async ({ page }, info) => {
     onlyOn(info, A, I)
     flushCache()
     await openIdentify(page)

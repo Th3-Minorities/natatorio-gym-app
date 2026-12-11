@@ -2,9 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { flushCache, rawApi, resetSchedule, dropMarkedSlots, signInApi } from './setup.ts'
 import { release, setOccupancy, ensurePhotoFile } from './setup-occupancy.ts'
 import {
-  createNamed, deskPage, dialog, findBox, hold, listTitle, message, onlyDesktop, phoneFor, POLL_WAIT, rowOf, staffCount, token, visit,
+  createNamed, deskPage, dialog, findBox, hold, listTitle, message, phoneFor, POLL_WAIT, rowOf, staffCount, token, visit,
   visitsOf,
 } from './setup-sessions.ts'
+import { onlyDesktopWithPhone } from './devices.ts'
 
 // #152 cross-device path tests: the phone (Pixel 7 profile, second browser context, location faked at the gym) and the front desk
 // dashboard (desktop Chrome) on the same stack (SS-X-01 to SS-X-13).
@@ -20,7 +21,7 @@ test.beforeAll(() => {
 test.afterAll(() => {
   if (test.info().project.name === 'desktop') dropMarkedSlots()
 })
-test.beforeEach(() => onlyDesktop())
+test.beforeEach(() => onlyDesktopWithPhone())
 
 const lead = (page: Page) => page.locator('.check-in-lead')
 const gymCount = (page: Page) => page.locator('.gym-occupancy__count strong')
@@ -57,7 +58,7 @@ async function deskRow(page: Page, name: string) {
   await expect(rowOf(page, name)).toBeVisible({ timeout: POLL_WAIT })
 }
 
-test('SS-X-01 a Check In on the phone appears in S-01 at the next poll, and the count goes up on the desk and on the phone', async ({ page, browser, baseURL }) => {
+test('SS-X-01 a Check In on the phone appears in S-01 at the next poll, and the count goes up on the desk and on the phone', { tag: '@main' }, async ({ page, browser, baseURL }) => {
   await withOccupancy(3, async () => {
     const member = createNamed(`Prueba SSX01 ${token()}`)
     await deskPage(page, baseURL)

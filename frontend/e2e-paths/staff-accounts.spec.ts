@@ -9,6 +9,7 @@ import {
   resetLink, staffApi, staffCountByEmail, uniquePassword, waitForLink,
   type StaffPerson,
 } from './setup-staff.ts'
+import { only } from './devices.ts'
 
 // #152 path tests for flow 8, Staff accounts (the desktop dashboard). One test per built path (SA-01 to
 // SA-94; SA-95 is a note). Every test makes its own staff accounts: the seeded admin@example.com and staff@example.com are only
@@ -24,13 +25,6 @@ test.afterEach(({}, info) => {
   if (/^SA-(13|14|15|16|36|50|61) /.test(info.title)) flushCache()
 })
 test.afterAll(() => flushCache())
-
-const ABBREVIATION: Record<string, string> = { desktop: 'D', 'desktop-firefox': 'D', 'desktop-webkit': 'D', android: 'A', iphone: 'I' }
-/** Limits a row to the devices listed (D desktop, A Android, I iPhone). */
-function only(devicesListed: string) {
-  const device = ABBREVIATION[test.info().project.name]
-  test.skip(!devicesListed.includes(device), `this path runs on ${devicesListed}`)
-}
 
 const SEEDED_STAFF = { email: STAFF.email, password: STAFF.password, name: 'Recepción de prueba' }
 
@@ -163,7 +157,7 @@ const BASE = (baseURL: string | undefined) => baseURL!
 
 // ------------------------------------------------------------------------------------------ sign in (N-11)
 
-test('SA-01 the Administrator signs in, the button shows the busy text and keeps focus', async ({ page }) => {
+test('SA-01 the Administrator signs in, the button shows the busy text and keeps focus', { tag: '@main' }, async ({ page }) => {
   only('D')
   await page.route('**/api/staff/sign-in', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500))
@@ -193,7 +187,7 @@ test('SA-02 Staff sign in without the Administration items', async ({ page }) =>
   await expect(teamLink(page)).toHaveCount(0)
 })
 
-test('SA-03 a wrong password shows the notice and keeps what was typed', async ({ page }) => {
+test('SA-03 a wrong password shows the notice and keeps what was typed', { tag: '@main' }, async ({ page }) => {
   only('D')
   await attempt(page, ADMIN.email, 'wrong-password')
   await expectWrong(page)
@@ -519,7 +513,7 @@ test('SA-53 the list shows the title, summary, columns, chips and note, active f
   expect(chips).toEqual([...chips].sort((a, b) => a - b))
 })
 
-test('SA-54 inviting a Staff person shows the banner, the Invitado row and the mail', async ({ page }) => {
+test('SA-54 inviting a Staff person shows the banner, the Invitado row and the mail', { tag: '@main' }, async ({ page }) => {
   only('D')
   const admin = createStaff({ role: 'admin' })
   const token = unique()
@@ -576,7 +570,7 @@ test('SA-60 the invite dialog keeps focus inside, closes with Esc and gives focu
 
 // -------------------------------------------------------------------------------------- invitation link pages
 
-test('SA-62 the invitation page shows who is invited and creates the password', async ({ page }) => {
+test('SA-62 the invitation page shows who is invited and creates the password', { tag: '@main' }, async ({ page }) => {
   only('D')
   const invited = createStaff({ state: 'invited' })
   await page.goto(inviteLink(invited.id))
@@ -610,7 +604,7 @@ test('SA-69 each kind of row offers its own actions, named with the person', asy
   expect(await names(gone)).toEqual([`Reactivar, ${gone.name}`])
 })
 
-test('SA-70 changing Staff to Administrador shows the dialog, the banner, the row and the audit entry', async ({ page }) => {
+test('SA-70 changing Staff to Administrador shows the dialog, the banner, the row and the audit entry', { tag: '@main' }, async ({ page }) => {
   only('D')
   const admin = createStaff({ role: 'admin' })
   const target = createStaff()

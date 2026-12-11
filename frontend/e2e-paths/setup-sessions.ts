@@ -1,4 +1,4 @@
-import { devices, expect, test, type APIRequest, type Browser, type Page } from '@playwright/test'
+import { devices, expect, type APIRequest, type Browser, type Page } from '@playwright/test'
 import { ADMIN, fakeLocation, INSIDE, STAFF } from '../e2e/flows/flow.ts'
 import { createMember, signInApi, tinker, tinkerJson, type Member, type MemberOptions } from './setup.ts'
 import { checkInApi } from './setup-end-of-visit.ts'
@@ -6,11 +6,6 @@ import { staffSignInApi } from './setup-staff.ts'
 
 // Helpers of the Staff sessions and people path tests (staff-sessions.spec.ts, cross-device-sessions.spec.ts): S-01 active
 // sessions, S-02 person and session, S-03 find a person and the assisted Check In. Data is made through tinker on the test stack.
-
-/** The dashboard paths run once, on desktop Chrome (the front desk is desktop only, E-171). */
-export function onlyDesktop() {
-  test.skip(test.info().project.name !== 'desktop', 'the front desk dashboard is desktop only (E-171)')
-}
 
 const DB = '\\Illuminate\\Support\\Facades\\DB'
 

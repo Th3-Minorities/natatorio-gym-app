@@ -9,6 +9,7 @@ import {
   addBulkRoster, allRoster, auditOf, call, docxTexts, dropBulkRoster, freeNumber, pdfPages, rosterById, rosterByNumber, rosterCounts, rosterOf, termIdOf,
   addDays, chipLabel, CURRENT, dropRoster, dropTermsNamed, NEXT, restoreTerms, setTerms, snapshotTerms, todayPR, withdraw, type TermRow,
 } from './setup-terms.ts'
+import { only, onlyDesktop } from './devices.ts'
 
 // #152 path tests for flow 9, Terms and athlete roster. One test per path: TR-01 to TR-21 from the seed and
 // the phone, TR-Nxx for the Administrator and Staff screens A-04, A-05 and S-05. Phone and mixed rows live in
@@ -31,13 +32,6 @@ test.afterAll(() => {
   if (original.length > 0) restoreTerms(original)
   dropMarkedSlots()
 })
-
-const ABBREVIATION: Record<string, string> = { desktop: 'D', 'desktop-firefox': 'D', 'desktop-webkit': 'D', android: 'A', iphone: 'I' }
-/** Limits a row to the devices listed (D desktop, A Android, I iPhone, T terminal: run once, on desktop). */
-function only(devices: string) {
-  const device = ABBREVIATION[test.info().project.name]
-  test.skip(!devices.includes(device), `this path runs on ${devices}`)
-}
 
 const HOLD = '.check-in-hold'
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true })
@@ -281,11 +275,6 @@ test('TR-15 an athlete withdrawn while signed in loses the access caption within
 
 // ================================================================================================ A-04 Términos (screen)
 
-/** The new rows run on the desktop project only: the dashboard is desktop only (E-171). */
-function desktopOnly() {
-  test.skip(test.info().project.name !== 'desktop', 'the dashboard is desktop only (E-171): project desktop')
-}
-
 const farYear = (n: number) => 2200 + n
 const termDialog = (page: Page) => page.getByRole('dialog')
 const savedCard = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text })
@@ -327,8 +316,8 @@ function termAudit(name: string) {
   return auditOf('academic_terms', id!)
 }
 
-test('TR-N01 an Administrator adds a term on A-04: it appears as Próximo, a confirmation shows and one audit entry holds the dates', async ({ page, baseURL }) => {
-  desktopOnly()
+test('TR-N01 an Administrator adds a term on A-04: it appears as Próximo, a confirmation shows and one audit entry holds the dates', { tag: '@main' }, async ({ page, baseURL }) => {
+  onlyDesktop()
   const y = farYear(1)
   const name = `p152-n01-${unique()}`
   try {
@@ -343,7 +332,7 @@ test('TR-N01 an Administrator adds a term on A-04: it appears as Próximo, a con
 })
 
 test('TR-N09 with no term today A-04, A-05 and A-15 each show the Sin término activo notice with its reason', async ({ page, baseURL }) => {
-  desktopOnly()
+  onlyDesktop()
   await withTerms({ [CURRENT]: { ends_on: addDays(todayPR(), -1) } }, async () => {
     await openTerms(page, baseURL)
     const notice = page.getByRole('heading', { level: 2, name: 'No hay un término activo hoy' })
@@ -405,8 +394,8 @@ function dropByNumber(...numbers: string[]) {
   }
 }
 
-test('TR-N10 the quick form keeps the sport and empties the rest after each save, shows the sport large, and writes one audit entry per athlete', async ({ page, baseURL }) => {
-  desktopOnly()
+test('TR-N10 the quick form keeps the sport and empties the rest after each save, shows the sport large, and writes one audit entry per athlete', { tag: '@main' }, async ({ page, baseURL }) => {
+  onlyDesktop()
   const sport = `Voleibol ${unique()}`.slice(0, 50)
   const [first, second] = [freeNumber(), freeNumber()]
   try {
@@ -436,7 +425,7 @@ test('TR-N10 the quick form keeps the sport and empties the rest after each save
 })
 
 test('TR-N14 Staff see the roster read only on S-05: search by name and number, no email, no add, edit, remove or download, and 403 on every write', async ({ page, baseURL }) => {
-  desktopOnly()
+  onlyDesktop()
   const athlete = createMember({ kind: 'athlete' })
   const record = rosterOf(athlete)
   const withdrawnSeed = allRoster().find((row) => row.removed)!
@@ -485,8 +474,8 @@ test('TR-N14 Staff see the roster read only on S-05: search by name and number, 
   await expect(page.getByRole('button', { name: 'Añadir atleta' })).toHaveCount(0)
 })
 
-test('TR-N16 withdrawing a record with no account: confirm text, confirmation card, hidden from the default list and from Staff, shown with Retirado, one audit entry', async ({ page, baseURL, playwright }) => {
-  desktopOnly()
+test('TR-N16 withdrawing a record with no account: confirm text, confirmation card, hidden from the default list and from Staff, shown with Retirado, one audit entry', { tag: '@main' }, async ({ page, baseURL, playwright }) => {
+  onlyDesktop()
   const athlete = createAthlete()
   const staff = await playwright.request.newContext({ baseURL })
   try {
@@ -516,7 +505,7 @@ test('TR-N16 withdrawing a record with no account: confirm text, confirmation ca
 })
 
 test('TR-N33 A-05 and S-05 with no athletes say so, and a filter that hides every athlete says Sin resultados', async ({ page, baseURL }) => {
-  desktopOnly()
+  onlyDesktop()
   await staffIn(page, baseURL, ADMIN)
   await page.route(ROSTER_LIST, (route) => route.fulfill({ json: { athletes: [], active_count: 0, total_count: 0 } }))
   await page.goto('/staff/atletas')
@@ -563,7 +552,7 @@ function expectWordRows(texts: string[], rows: ReturnType<typeof allRoster>) {
 }
 
 test('TR-N24 a roster of about 100 athletes downloads complete in Word and in PDF, the PDF over several pages', async ({ page, baseURL }) => {
-  desktopOnly()
+  onlyDesktop()
   test.setTimeout(240_000)
   try {
     addBulkRoster(100)
@@ -596,7 +585,7 @@ const ROSTER_LIST = /\/api\/staff\/roster(\?.*)?$/
 const SERVER_ERROR = { status: 500, json: { error: { code: 'server_error' } } }
 
 test('TR-N27 A-04 without connection or on a server error offers Reintentar, and a form open when the connection drops keeps what was typed and cannot save until it is back', async ({ page, baseURL }) => {
-  desktopOnly()
+  onlyDesktop()
   const y = farYear(27)
   await staffIn(page, baseURL, ADMIN)
   await page.route('**/api/staff/terms', (route) => route.abort('failed'))
@@ -631,7 +620,7 @@ test('TR-N27 A-04 without connection or on a server error offers Reintentar, and
 })
 
 test('TR-N28 A-05 without connection or on a server error offers Reintentar, and a list on screen turns read only until the connection is back', async ({ page, baseURL }) => {
-  desktopOnly()
+  onlyDesktop()
   await staffIn(page, baseURL, ADMIN)
   await page.route(ROSTER_LIST, (route) => route.abort('failed'))
   await page.goto('/staff/atletas')
@@ -656,7 +645,7 @@ test('TR-N28 A-05 without connection or on a server error offers Reintentar, and
 })
 
 test('TR-N29 S-05 keeps the old rows marked as not current while offline, with the search and Check in disabled, and shows an error with Reintentar on a server error', async ({ page, baseURL }) => {
-  desktopOnly()
+  onlyDesktop()
   await staffIn(page, baseURL, STAFF)
   await page.route(ROSTER_LIST, (route) => route.fulfill(SERVER_ERROR))
   await page.goto('/staff/roster')

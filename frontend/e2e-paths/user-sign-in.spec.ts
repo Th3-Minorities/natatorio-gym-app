@@ -3,6 +3,7 @@ import { fakeLocation, holdToCheckIn, INSIDE, signInUser } from '../e2e/flows/fl
 import { lastEmailTo, linkIn } from '../e2e/mail.ts'
 import { countRequests, createMember, dropMarkedSlots, flushCache, resetSchedule, sessionCount, signInApi, tinkerJson } from './setup.ts'
 import { createUser, unique } from './setup-sign-in.ts'
+import { only } from './devices.ts'
 
 // #152 path tests for flow 3, User sign in. One test per path (SI-01 to SI-53; SI-54 is not built and
 // SI-55 is manual). Every test makes its own users: the seeded sin-autorizacion@example.com is never used because the flow
@@ -19,13 +20,6 @@ test.afterAll(() => {
   flushCache()
   dropMarkedSlots()
 })
-
-const ABBREVIATION: Record<string, string> = { desktop: 'D', 'desktop-firefox': 'D', 'desktop-webkit': 'D', android: 'A', iphone: 'I' }
-/** Limits a row to the devices listed (D desktop, A Android, I iPhone; E is Edge, not a project). */
-function only(devicesListed: string) {
-  const device = ABBREVIATION[test.info().project.name]
-  test.skip(!devicesListed.includes(device), `this path runs on ${devicesListed}`)
-}
 
 const SEEDED_USER = { email: process.env.E2E_USER_EMAIL ?? 'user@example.com', password: process.env.E2E_USER_PASSWORD ?? 'test-user-password-129' }
 
@@ -110,7 +104,7 @@ const serverError = { status: 500, contentType: 'application/json', body: JSON.s
 
 // ---------------------------------------------------------------------------------------------- valid sign in
 
-test('SI-01 a User signs in with the right password and reaches Check In with one tap', async ({ page }) => {
+test('SI-01 a User signs in with the right password and reaches Check In with one tap', { tag: '@main' }, async ({ page }) => {
   only('AI')
   // The seeded browser test User has no authorization and gets the no-access panel, so this row signs in a fresh member.
   const member = createMember()
@@ -148,7 +142,7 @@ test('SI-02 Mi cuenta shows the badge and access line of each account type', asy
 
 // -------------------------------------------------------------------------------------------- refused sign in
 
-test('SI-03 a wrong password shows the notice, keeps the email and stays on Sign in', async ({ page }) => {
+test('SI-03 a wrong password shows the notice, keeps the email and stays on Sign in', { tag: '@main' }, async ({ page }) => {
   only('AI')
   const user = createUser()
   await attempt(page, user.email, 'no-es-la-contraseña')
@@ -402,7 +396,7 @@ test('SI-35 the password toggle shows and hides the text', async ({ page }) => {
 
 // ---------------------------------------------------------------------------------------- forgotten password
 
-test('SI-36 a forgotten password is reset from the email link and the new password signs in', async ({ page }) => {
+test('SI-36 a forgotten password is reset from the email link and the new password signs in', { tag: '@main' }, async ({ page }) => {
   only('AI')
   const user = createUser()
   const newPassword = `una frase nueva ${unique()}`

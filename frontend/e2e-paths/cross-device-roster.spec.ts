@@ -8,6 +8,7 @@ import {
   addDays, auditOf, authorizationStatus, call, chipLabel, CURRENT, dropAuthorizationsIn, dropRoster, dropTermsNamed, grantInTerm, NEXT, openPhone, restoreTerms,
   rosterById, rosterByNumber, rosterOf, setTerms, snapshotTerms, termIdOf, todayPR, withdraw, type PhoneKind, type TermRow,
 } from './setup-terms.ts'
+import { onlyDesktopWithPhone } from './devices.ts'
 
 // #152 cross-device rows of flow 9 (ids TR-Xnn): the Administrator works on the dashboard (desktop Chrome, A-04 and A-05, or S-05 for Staff)
 // while a User has the phone app open (Pixel 7 in Chromium, iPhone 13 in WebKit, location at the gym). The expected results come from
@@ -29,11 +30,6 @@ test.afterAll(() => {
   if (original.length > 0) restoreTerms(original)
   dropMarkedSlots()
 })
-
-/** The dashboard is desktop only (E-171): these rows start from the desktop project and open their own phone. */
-function desktopOnly() {
-  test.skip(test.info().project.name !== 'desktop', 'cross-device rows start from the desktop project and open their own phone')
-}
 
 const PHONES: PhoneKind[] = ['android', 'iphone']
 const HOLD = '.check-in-hold'
@@ -162,8 +158,8 @@ async function expectNotOnRoster(page: Page) {
 // ============================================================================================ roster actions reach the phone
 
 for (const kind of PHONES) {
-  test(`TR-X01 (${kind}) withdrawing a signed-in athlete on A-05 ends the access on the phone at its next refresh, and Check In is refused`, async ({ browser, playwright, baseURL }) => {
-    desktopOnly()
+  test(`TR-X01 (${kind}) withdrawing a signed-in athlete on A-05 ends the access on the phone at its next refresh, and Check In is refused`, { tag: '@main' }, async ({ browser, playwright, baseURL }) => {
+    onlyDesktopWithPhone()
     const athlete = createMember({ kind: 'athlete' })
     const record = rosterOf(athlete)
     const desk = await dashboard(browser, baseURL)
@@ -187,7 +183,7 @@ for (const kind of PHONES) {
   })
 
   test(`TR-X02 (${kind}) reinstating a withdrawn athlete on A-05 gives the phone its access back and Check In works`, async ({ browser, playwright, baseURL }) => {
-    desktopOnly()
+    onlyDesktopWithPhone()
     const athlete = createMember({ kind: 'athlete' })
     const record = rosterOf(athlete)
     const desk = await dashboard(browser, baseURL)
@@ -216,7 +212,7 @@ for (const kind of PHONES) {
 }
 
 test('TR-X03 (android) an athlete withdrawn during a visit keeps the open visit and the occupancy until it ends, leaves S-05, and then Check In is refused', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
+  onlyDesktopWithPhone()
   const athlete = createMember({ kind: 'athlete' })
   const record = rosterOf(athlete)
   const desk = await dashboard(browser, baseURL)
@@ -256,7 +252,7 @@ test('TR-X03 (android) an athlete withdrawn during a visit keeps the open visit 
 })
 
 test('TR-X04 (iphone) a record withdrawn on A-05 is not on the roster for the phone lookup, and it is found again once reinstated', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
+  onlyDesktopWithPhone()
   flushCache()
   const athlete = createAthlete()
   const desk = await dashboard(browser, baseURL)
@@ -279,7 +275,7 @@ test('TR-X04 (iphone) a record withdrawn on A-05 is not on the roster for the ph
 })
 
 test('TR-X05 (android) an athlete added on A-05 is found by the phone lookup, which refused the number before', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
+  onlyDesktopWithPhone()
   flushCache()
   const number = `7${String(Date.now()).slice(-8)}`
   const name = `Atleta X05 ${number}`
@@ -313,7 +309,7 @@ test('TR-X05 (android) an athlete added on A-05 is found by the phone lookup, wh
 
 for (const kind of PHONES) {
   test(`TR-X08 (${kind}) ending the current term on A-04 stops a member's access on the phone, and moving the end back gives it again`, async ({ browser, playwright, baseURL }) => {
-    desktopOnly()
+    onlyDesktopWithPhone()
     const member = createMember()
     const saved = snapshotTerms()
     const currentEnd = saved.find((term) => term.name === CURRENT)!.ends_on
@@ -356,7 +352,7 @@ for (const kind of PHONES) {
 }
 
 test('TR-X09 (android) a term added on A-04 to cover today after a gap becomes the active term on A-15, and only a member with an authorization in it can Check In', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
+  onlyDesktopWithPhone()
   const saved = snapshotTerms()
   const next = saved.find((term) => term.name === NEXT)!
   const today = todayPR()
@@ -400,7 +396,7 @@ test('TR-X09 (android) a term added on A-04 to cover today after a gap becomes t
 })
 
 test('TR-X10 Staff on S-05 see an athlete the Administrator withdraws leave the list, and see the entry of an athlete who checks in on the phone', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
+  onlyDesktopWithPhone()
   const athlete = createMember({ kind: 'athlete' })
   const record = rosterOf(athlete)
   const admin = await dashboard(browser, baseURL)
@@ -441,7 +437,7 @@ test('TR-X10 Staff on S-05 see an athlete the Administrator withdraws leave the 
 })
 
 test('TR-X11 (android) the term and roster changes of an Administrator are the ones the phone reads: a withdrawal done by the database stand-in and by A-05 leave the same state', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
+  onlyDesktopWithPhone()
   const [byScreen, byStandIn] = [createMember({ kind: 'athlete' }), createMember({ kind: 'athlete' })]
   const desk = await dashboard(browser, baseURL)
   const phone = await openPhone(browser, playwright, baseURL, 'android')
