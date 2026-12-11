@@ -1,0 +1,55 @@
+tests/load/check-in.js PROFILE=stress, before: origin/main a9c3ba2 (OPcache as the php image sets it, no artisan optimize).
+Conditions: tests/load/vm-limits.yml on the Dell, see machine.txt.
+
+occupancy: 3 before, 103 after 100 users
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate==1' rate=100.00%
+
+    http_req_duration{name:check_in}
+    ✓ 'p(95)<3000' p(95)=94.29ms
+
+    http_req_failed{name:check_in}
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_req_failed{name:occupancy}
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 402     1.057601/s
+    checks_succeeded...: 100.00% 402 out of 402
+    checks_failed......: 0.00%   0 out of 402
+
+    ✓ signed in
+    ✓ round 1 creates a session
+    ✓ occupancy answers
+    ✓ round 2 returns the same session
+    ✓ occupancy rose by the users
+
+    HTTP
+    http_req_duration..............: avg=91.51ms min=114.04µs med=61.02ms p(90)=254.41ms p(95)=260.66ms p(99)=267.4ms  max=302.33ms
+      { expected_response:true }...: avg=91.51ms min=114.04µs med=61.02ms p(90)=254.41ms p(95)=260.66ms p(99)=267.4ms  max=302.33ms
+      { name:check_in }............: avg=70.15ms min=44.78ms  med=68.45ms p(90)=85.92ms  p(95)=94.29ms  p(99)=112.27ms max=139.75ms
+    http_req_failed................: 0.00%  0 out of 504
+      { name:check_in }............: 0.00%  0 out of 200
+      { name:occupancy }...........: 0.00%  0 out of 102
+    http_reqs......................: 504    1.325948/s
+
+    EXECUTION
+    iteration_duration.............: avg=3m35s   min=1m0s     med=3m35s   p(90)=5m38s    p(95)=5m54s    p(99)=6m6s     max=6m9s    
+    iterations.....................: 100    0.263085/s
+    vus............................: 1      min=0        max=100
+    vus_max........................: 100    min=100      max=100
+
+    NETWORK
+    data_received..................: 861 kB 2.3 kB/s
+    data_sent......................: 669 kB 1.8 kB/s
+
+
+
+

@@ -28,6 +28,17 @@ test('manifest and launcher icons are linked and served (REQ-F-66)', async ({ pa
   }
 })
 
+test('built files come compressed and cached for a year, with the security headers', async ({ page }) => {
+  await page.goto('/install')
+  const script = await page.locator('script[type="module"][src^="/assets/"]').getAttribute('src')
+  const headers = (await page.request.get(script!, { headers: { 'Accept-Encoding': 'gzip' } })).headers()
+  expect(headers['content-encoding']).toBe('gzip')
+  // Each name carries a hash of the file, so a name never gets other content.
+  expect(headers['cache-control']).toBe('public, max-age=31536000, immutable')
+  expect(headers['x-frame-options']).toBe('DENY')
+  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'")
+})
+
 test('the staff dashboard does not link the User app manifest, so the browser offers no install (#175)', async ({ page, browserName }) => {
   await page.goto('/staff')
   await expect(page.locator('#root')).not.toBeEmpty()

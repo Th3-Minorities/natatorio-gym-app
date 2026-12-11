@@ -18,4 +18,9 @@ if [ "${BOOTSTRAP_ENV:-}" = local ]; then
     php artisan migrate --force
 fi
 
+# Production: OPcache never checks the PHP files for changes (docker/php/app.ini).
+if [ "${BOOTSTRAP_ENV:-}" != local ]; then
+    export PHP_OPCACHE_VALIDATE_TIMESTAMPS=0
+fi
+
 exec docker-php-entrypoint "$@"

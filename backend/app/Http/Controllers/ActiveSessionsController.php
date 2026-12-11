@@ -8,6 +8,7 @@ use App\Models\FacilitySession;
 use App\Models\User;
 use App\Services\AuditLog;
 use App\Services\FacilitySessions;
+use App\Services\Occupancy;
 use App\Services\StaffPeople;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class ActiveSessionsController extends Controller
 {
     public function __construct(private FacilitySessions $sessions, private StaffPeople $people) {}
 
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, Occupancy $occupancy): JsonResponse
     {
         $input = $request->validate(['search' => ['sometimes', 'nullable', 'string', 'max:255']]);
         $sessions = $this->sessions->inside(now(), trim((string) ($input['search'] ?? '')));
@@ -36,6 +37,8 @@ class ActiveSessionsController extends Controller
                 'sport' => $session->sport,
                 'has_photo' => (bool) $session->getAttribute('has_photo'),
             ])->values()->all(),
+            // The count of the card above the list, so S-01 asks once for both. Never filtered by the search.
+            'occupancy' => $occupancy->now(),
         ]);
     }
 
