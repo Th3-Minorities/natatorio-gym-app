@@ -20,6 +20,7 @@ Manual test evidence for [issue #82](https://github.com/Th3-Minorities/natatorio
 | My account `/account` | Pass | Pass | Pass | Pass | Pass | N/A | Pass | Account links and all three tabs show focus. At 320 px a scripted test focuses Privacy and Settings and checks they sit above the bottom bar (RG-03). |
 | Settings `/account/settings` | Pass | Pass | Pass | Pass | Pass | N/A | Pass | Tab reaches language, sign-out, account deletion and navigation. |
 | Account privacy `/account/privacy` | Pass | Pass | Pass | Pass | Pass | N/A | N/A | Draft notice loads with a level-two heading. Back and the three tabs take visible focus. |
+| Account privacy, server error `/account/privacy` | Pending | Pending | Pending | Pending | Pending | N/A | N/A | Not checked yet (#145). The error card should be announced as an alert, and Reintentar and Volver should be reachable by keyboard. |
 | Delete account `/account/delete` | Pass | Pass | Pass | Pass | Pass | N/A | Pass | Enter opens the confirmation, which initially focuses Cancel. Escape restores focus to the opening button. |
 | Install help `/install` | Pass | Pass | Pass | Pass | Pass | N/A | N/A | ArrowLeft selects iPhone from Android, so only the selected tab is a Tab stop. The page is static help with no offline notice. |
 | Gym `/gym` | Pass | Pass | Pass | Pass | Pass | N/A | Pass | Occupancy loads and the three tabs take visible focus. Headings distinguish occupancy, the equipment guide and individual machines. |

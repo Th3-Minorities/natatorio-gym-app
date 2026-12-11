@@ -137,6 +137,7 @@ export const es = {
     installApp: 'Instalar app',
     privacyRow: 'Privacidad', scrollForMore: 'Desliza para ver más',
     privacyAccountLanguage: 'Se muestra en el idioma de tu cuenta.', privacyOfflineCaption: 'Este aviso también está disponible sin conexión.',
+    privacyErrorDetail: 'Intenta de nuevo.',
     offlineBanner: 'Sin conexión', noSavedData: 'Sin datos guardados', noSavedDataDetail: 'Conéctate para cargar tu cuenta.',
     visits: 'Mis visitas', visitsDetail: 'Consulta tu historial',
     loadingVisits: 'Cargando tus visitas…',
