@@ -576,8 +576,17 @@ restore() {
     count=$(dc exec -T app php artisan tinker --execute 'echo "\nCOUNT:".(App\Models\StaffAccount::count() + App\Models\User::count())."\n";' </dev/null | sed -n 's/^COUNT://p')
     [ "$count" = 0 ] || die "this server already has accounts. To go back to a copy on a server in use, use Restore on the Backups screen."
 
-    dc exec -T app sh -c "cat > /var/www/backups/$name.partial && mv /var/www/backups/$name.partial /var/www/backups/$name" < "$tmp/$name"
+    # The copy is stored encrypted with this server's APP_KEY, like every copy the app makes: the plain tar waits only
+    # while it is encrypted, then it is deleted (also when the encryption fails).
     local out
+    dc exec -T app sh -c "cat > /var/www/backups/$name.plain" < "$tmp/$name"
+    # shellcheck disable=SC2016 # PHP code, not shell.
+    out=$(dc exec -T app php artisan tinker --execute '$b = app(App\Services\Backups::class); $f = $b->folder()."/'"$name"'";
+        $o = fopen("$f.partial", "wb");
+        try { $b->writeEncrypted("$f.plain", config("app.key"), $o); } finally { fclose($o); }
+        rename("$f.partial", $f); echo "\nSTORED_OK\n";' </dev/null 2>&1) || true
+    dc exec -T app rm -f "/var/www/backups/$name.plain" "/var/www/backups/$name.partial" </dev/null
+    grep -qx 'STORED_OK' <<<"$out" || { printf '%s\n' "$out" >&2; die "the copy could not be stored encrypted in $BACKUP_DIR; nothing was restored"; }
     # The same restore as the Restore button: database, photos, sessions closed, then migrations for newer code.
     # shellcheck disable=SC2016 # PHP code, not shell.
     out=$(dc exec -T app php artisan tinker --execute '$b = app(App\Services\Backups::class); $b->start("restore", "'"$name"'");
