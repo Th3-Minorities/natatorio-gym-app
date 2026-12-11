@@ -110,6 +110,23 @@ class UserSignInThrottleTest extends TestCase
         $this->attempt(password: 'password')->assertStatus(429);
     }
 
+    public function test_a_failure_waits_for_the_ip_lock_and_still_answers_if_it_stays_taken(): void
+    {
+        // Real time on purpose: the wait for a lock is a sleep, and a frozen clock would never end it.
+        $lock = Cache::lock('user-sign-in:ip-bucket:ip:198.51.100.1:lock', 30);
+        $this->assertTrue($lock->get());
+
+        $started = microtime(true);
+        $this->attempt('unknown@example.com')->assertUnprocessable();
+        $this->assertGreaterThanOrEqual(1.5, microtime(true) - $started);
+
+        $lock->release();
+        $started = microtime(true);
+        $this->attempt('unknown2@example.com')->assertUnprocessable();
+        $this->assertLessThan(1.0, microtime(true) - $started);
+        $this->assertTrue($lock->get());
+    }
+
     public function test_ten_failures_from_one_ip_across_accounts_no_longer_lock_it(): void
     {
         $this->failAcrossEmails(10);

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
@@ -126,6 +127,17 @@ class SignInThrottle
      * @return bool true when this failure emptied the bucket
      */
     private function spendIpFailure(string $ip): bool
+    {
+        // One failure at a time per IP, so parallel requests cannot read the same debt and each add to it.
+        // If the lock stays taken for 2 seconds the failure is still counted, only without the lock.
+        try {
+            return Cache::lock($this->key('ip-bucket', "ip:{$ip}").':lock', 5)->block(2, fn () => $this->addIpFailure($ip));
+        } catch (LockTimeoutException) {
+            return $this->addIpFailure($ip);
+        }
+    }
+
+    private function addIpFailure(string $ip): bool
     {
         $step = self::IP_REFILL_SECONDS / self::IP_CAPACITY;
         $debt = min(self::IP_REFILL_SECONDS, $this->ipDebt($ip) + $step);
