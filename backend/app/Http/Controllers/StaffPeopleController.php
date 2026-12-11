@@ -34,9 +34,9 @@ class StaffPeopleController extends Controller
         $users = $this->people->search(trim($input['search']))->values();
 
         return response()->json([
-            // Two people can share a name: the masked email tells them apart (E-72, Figma 4288:1573).
+            // Two people can share a name: the email tells them apart. Staff see it in full (E-219, Figma 4288:1573).
             'people' => collect($this->people->people($users))
-                ->map(fn (array $person, int $index) => [...$person, 'masked_email' => StaffPeople::mask($users[$index]->email)])
+                ->map(fn (array $person, int $index) => [...$person, 'email' => $users[$index]->email])
                 ->all(),
         ]);
     }

@@ -24,7 +24,7 @@ type Claim = {
   number: string
   term: string
   name: string | null
-  masked_email: string | null
+  email: string | null
   claimed_at: string
   /** False for a revoked or expired authorization: its number stays claimed (team decision 2026-12-09). */
   releasable: boolean
@@ -227,9 +227,9 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
           </div>
           <h3 className="accounts-card__name">{t.account(claim.name ?? '')}</h3>
           <p className="release-details">
-            {claim.masked_email && (
+            {claim.email && (
               <>
-                {t.email(claim.masked_email)}
+                {t.email(claim.email)}
                 <br />
               </>
             )}

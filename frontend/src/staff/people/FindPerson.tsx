@@ -287,7 +287,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
             <ul className="find-select__list">
               {view.people.map((person) => (
                 <li key={person.user_id} className="find-select__item">
-                  <span>{[person.name, person.masked_email].filter(Boolean).join(' · ')}</span>
+                  <span>{[person.name, person.email].filter(Boolean).join(' · ')}</span>
                   <Button variant="secondary" aria-label={t.selectOne(person.name ?? '')} onClick={() => choose(person)}>
                     {t.select}
                   </Button>

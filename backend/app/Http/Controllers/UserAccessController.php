@@ -126,14 +126,13 @@ class UserAccessController extends Controller
         $input = $request->validate(['number' => ['required', 'string', 'max:20', 'alpha_num:ascii']]);
 
         $row = $this->claimed($input['number']) ?? throw new ApiException('number_not_claimed', 404);
-        $email = $row->user->email;
 
         return response()->json(['claim' => [
             'id' => $row->id,
             'number' => $row->importedMembership->authorization_number,
             'term' => $row->academicTerm->name,
             'name' => WaiverAcceptance::query()->where('user_id', $row->user_id)->value('full_name'),
-            'masked_email' => StaffPeople::mask($email),
+            'email' => $row->user->email,
             'claimed_at' => $row->created_at->toIso8601String(),
             // Only an active authorization of a term that has not ended is released (team decision 2026-12-09).
             'releasable' => $this->releasable($row),
