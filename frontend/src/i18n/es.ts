@@ -909,6 +909,8 @@ export const es = {
     downloaded: 'Se descargó el roster.',
     // Pegar roster, Figma 4850:5442, 4850:6265 and 4850:7088 (#207). The hint under "Pega las filas" joins the column names.
     paste: 'Pegar roster',
+    addSport: 'Añadir deporte',
+    addSportConfirm: 'Añadir',
     pasteRows: 'Pega las filas',
     pasteNew: 'Nuevos',
     pasteDifferent: 'Datos distintos',

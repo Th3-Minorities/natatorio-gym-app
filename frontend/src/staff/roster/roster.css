@@ -453,3 +453,13 @@
 .paste__save {
   width: 180px;
 }
+
+/* "Añadir deporte": the new sport's field with Añadir and Cancelar on its right. */
+.paste__new-sport {
+  display: flex;
+  gap: var(--spacing-8);
+}
+
+.paste__new-sport .field__input {
+  flex: 1;
+}

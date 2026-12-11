@@ -32,7 +32,7 @@ test('RP-01 pasting a sport adds the new athletes, updates the marked one, skips
     await page.getByRole('button', { name: 'Pegar roster', exact: true }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Pegar roster' })).toBeVisible()
 
-    await page.getByLabel('Deporte', { exact: true }).fill(sport)
+    await page.getByLabel('Deporte', { exact: true }).selectOption(sport)
     await page.getByLabel('Pega las filas').fill(rows(`p152-rp-${second}@gmail.com`))
     await expect(group(page, 'Con errores').getByText('El correo debe terminar en @upr.edu.')).toBeVisible()
     await expect(group(page, 'Repetidos').getByText('Filas 1 y 4')).toBeVisible()

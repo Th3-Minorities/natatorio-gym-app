@@ -10,6 +10,9 @@ import { useDocumentTitle } from '../useDocumentTitle'
 import type { ShellProps } from '../team/StaffTeam'
 import type { Athlete } from './AthleteRoster'
 
+// The list option that opens the field for a sport that is not on the roster yet.
+const ADD = '\u0000add'
+
 // A-05 "Pegar roster", concept 2 (Figma 4850:5442, 4850:6265, 4850:7088, #207): the pasted rows on the left, what
 // saving them would do on the right, grouped and updated as the text changes. Athletes whose data match are never shown.
 
@@ -64,6 +67,8 @@ export function RosterPaste({ shell, onBack, onSaved, onError }: RosterPasteProp
   const [sport, setSport] = useState('')
   const [text, setText] = useState('')
   const [sports, setSports] = useState<string[]>([])
+  // "Añadir deporte" turns the list into a text field until Añadir or Cancelar (approved design A, #207).
+  const [newSport, setNewSport] = useState<string | null>(null)
   // The review with the sport and text it was made for: until the newest one arrives, the older groups stay on screen.
   const [review, setReview] = useState<(Review & { sport: string; text: string }) | null>(null)
   const [problem, setProblem] = useState<ApiError | null>(null)
@@ -75,14 +80,23 @@ export function RosterPaste({ shell, onBack, onSaved, onError }: RosterPasteProp
   const [attempt, setAttempt] = useState(0)
   const busy = useRef(false)
   const sportId = useId()
-  const sportsId = useId()
   const rowsId = useId()
   const hintId = useId()
   const report = useEffectEvent((error: unknown) => onError(error))
+  const newSportField = useRef<HTMLInputElement>(null)
+  const adding = newSport !== null
+  useEffect(() => {
+    if (adding) newSportField.current?.focus()
+  }, [adding])
+  const chooseSport = (name: string) => {
+    setSport(name)
+    setNewSport(null)
+    setSaveProblem(null)
+  }
 
   useEffect(() => {
     document.querySelector<HTMLElement>('#dashboard-content h1')?.focus()
-    // The sports already on the roster, offered while typing; a new sport can still be typed.
+    // The sports already on the roster fill the list; "Añadir deporte" adds one that is not there yet.
     apiRequest<{ athletes: Athlete[] }>('/staff/roster/search', { method: 'POST', body: { status: 'all' } }).then(
       ({ athletes }) => setSports([...new Set(athletes.map((athlete) => athlete.sport))].sort()),
       () => {},
@@ -185,25 +199,48 @@ export function RosterPaste({ shell, onBack, onSaved, onError }: RosterPasteProp
             <label className="field__label" htmlFor={sportId}>
               {t.sport}
             </label>
-            <input
-              id={sportId}
-              className="field__input"
-              list={sportsId}
-              autoComplete="off"
-              maxLength={50}
-              value={sport}
-              onChange={(event) => {
-                setSport(event.target.value)
-                setSaveProblem(null)
-              }}
-            />
-            <datalist id={sportsId}>
-              {sports.map((name) => (
-                <option key={name} value={name}>
-                  {name}
+            {newSport === null ? (
+              <select
+                id={sportId}
+                className="field__input"
+                value={sport}
+                onChange={(event) => {
+                  if (event.target.value === ADD) setNewSport('')
+                  else chooseSport(event.target.value)
+                }}
+              >
+                <option value="" disabled hidden>
+                  {t.sport}
                 </option>
-              ))}
-            </datalist>
+                {[...new Set([...sports, sport].filter(Boolean))].sort().map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+                <option value={ADD}>+ {t.addSport}</option>
+              </select>
+            ) : (
+              <div className="paste__new-sport">
+                <input
+                  id={sportId}
+                  className="field__input"
+                  autoComplete="off"
+                  maxLength={50}
+                  ref={newSportField}
+                  value={newSport}
+                  onChange={(event) => setNewSport(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && newSport.trim() !== '') chooseSport(newSport.trim())
+                  }}
+                />
+                <Button disabled={newSport.trim() === ''} onClick={() => chooseSport(newSport.trim())}>
+                  {t.addSportConfirm}
+                </Button>
+                <Button variant="secondary" onClick={() => setNewSport(null)}>
+                  {t.cancel}
+                </Button>
+              </div>
+            )}
           </div>
           <div className="field paste__field">
             <label className="field__label" htmlFor={rowsId}>

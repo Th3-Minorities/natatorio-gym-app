@@ -843,6 +843,8 @@ export const en: Messages = {
     downloaded: 'The roster was downloaded.',
     // Pegar roster, Figma 4850:5442, 4850:6265 and 4850:7088 (#207). The hint under "Paste the rows" joins the column names.
     paste: 'Paste roster',
+    addSport: 'Add sport',
+    addSportConfirm: 'Add',
     pasteRows: 'Paste the rows',
     pasteNew: 'New',
     pasteDifferent: 'Different data',

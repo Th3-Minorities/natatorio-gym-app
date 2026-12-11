@@ -64,6 +64,7 @@ async function openPaste(routes: Parameters<typeof fakeApi>[0] = {}) {
   await screen.findByRole('heading', { level: 1, name: t.title })
   fireEvent.click(screen.getByRole('button', { name: t.paste }))
   await screen.findByRole('heading', { level: 1, name: t.paste })
+  await screen.findByRole('option', { name: 'Voleibol' })
   return fetchMock
 }
 
@@ -79,11 +80,30 @@ describe('pasting a roster', () => {
     await openPaste()
 
     expect(screen.getByLabelText(t.pasteRows)).toHaveAccessibleDescription('Nombre · Núm. estudiante · Correo institucional')
-    await waitFor(() => expect(document.querySelector('datalist option[value="Voleibol"]')).not.toBeNull())
+    expect(screen.getByRole('option', { name: `+ ${t.addSport}` })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.saveChanges })).toHaveAttribute('aria-disabled', 'true')
 
     fireEvent.click(screen.getByRole('button', { name: t.title }))
     expect(await screen.findByRole('heading', { level: 1, name: t.title })).toBeInTheDocument()
+  })
+
+  it('adds a sport that is not on the roster from the list, and Cancelar goes back to the list', async () => {
+    const fetchMock = await openPaste()
+
+    fireEvent.change(screen.getByLabelText(t.sport), { target: { value: '\u0000add' } })
+    fireEvent.click(screen.getByRole('button', { name: t.cancel }))
+    expect(screen.getByLabelText(t.sport).tagName).toBe('SELECT')
+
+    fireEvent.change(screen.getByLabelText(t.sport), { target: { value: '\u0000add' } })
+    expect(screen.getByRole('button', { name: t.addSportConfirm })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(t.sport), { target: { value: ' Tenis de mesa ' } })
+    fireEvent.click(screen.getByRole('button', { name: t.addSportConfirm }))
+
+    expect(screen.getByLabelText(t.sport)).toHaveValue('Tenis de mesa')
+    fireEvent.change(screen.getByLabelText(t.pasteRows), { target: { value: TEXT } })
+    await waitFor(() =>
+      expect(callsTo(fetchMock, '/api/staff/roster/paste/review')).toEqual([['POST', { sport: 'Tenis de mesa', rows: TEXT }]]),
+    )
   })
 
   it('groups the reviewed rows: new, different data with both values, repeated rows and rows with errors', async () => {
