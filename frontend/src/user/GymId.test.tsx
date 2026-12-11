@@ -370,6 +370,19 @@ describe('Gimnasio occupancy', () => {
     await flush()
     expect(screen.getByText('18')).toBeInTheDocument()
   })
+  // Was paths GI-32, GI-33, GI-34, GI-35 and GI-36: the edges of each level with the real maximum of 40.
+  it.each([
+    [13, 'Baja', 13 / 40 * 100], [14, 'Moderada', 14 / 40 * 100], [26, 'Moderada', 26 / 40 * 100],
+    [27, 'Alta', 27 / 40 * 100], [40, 'Alta', 100], [41, 'Alta', 100],
+  ])('shows %i of 40 as %s with the bar at the right width', async (count, level, percent) => {
+    occupancy = { count, max: 40, updated_at: '2026-11-07T17:07:24Z' }
+    render(<Gym ended={ended} />)
+    await flush()
+    expect(document.querySelector('.gym-occupancy__count strong')).toHaveTextContent(String(count))
+    expect(document.querySelector('.gym-occupancy__badge')).toHaveTextContent(level)
+    const bar = document.querySelector('.gym-occupancy__bar > div') as HTMLElement
+    expect(parseFloat(bar.style.width)).toBeCloseTo(percent)
+  })
   it('does not show a number or request occupancy when opened offline', async () => {
     connection(false)
     render(<Gym ended={ended} />)
