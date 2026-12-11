@@ -89,7 +89,9 @@ class FakeDataSeeder extends Seeder
         $jpeg = $image->getImageBlob();
 
         foreach (Authorization::query()->whereNotNull('photo_path')->pluck('photo_path') as $path) {
-            Storage::disk('local')->put($path, $jpeg);
+            if (! Storage::disk('local')->exists($path)) {
+                Storage::disk('local')->put($path, $jpeg);
+            }
         }
     }
 
