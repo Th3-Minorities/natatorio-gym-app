@@ -232,7 +232,7 @@ A test machine that the internet cannot reach gets no certificate from Let's Enc
 
 Mail settings live in `~/app/.env`: `MAIL_MAILER` (`smtp` or `log`), `MAIL_HOST` and `MAIL_PORT`. After a change, run the two commands of step 4 in `~/app`.
 
-HSTS starts at one day (`max-age=86400` in `~/edge/Caddyfile`), so a certificate problem in the first weeks does not lock browsers out for long. Once HTTPS has worked for a few weeks, change it to `max-age=31536000` (one year) and run `docker compose restart` in `~/edge`. A Caddyfile written by hand may have no such line: add `header Strict-Transport-Security "max-age=86400"` inside the site block, then run `docker compose restart` in `~/edge`.
+HSTS starts at one day (`max-age=86400` in `~/edge/Caddyfile`), so a certificate problem in the first weeks does not lock browsers out for long. Once HTTPS has worked for a few weeks, change it to `max-age=31536000` (one year) and run `docker compose restart` in `~/edge`. A Caddyfile written by hand may have no such line: add `header Strict-Transport-Security "max-age=86400"` inside the site block, then run `docker compose restart` in `~/edge`. The same for compression: if the update says the Caddyfile does not compress answers, add `encode zstd gzip` inside the site block.
 
 Docker versions: `system` locks the Docker packages, so `dnf update` never moves Docker to a new version on its own. To move to a newer one, on purpose:
 

@@ -73,6 +73,17 @@ class StaffSessionsListTest extends TestCase
             ->assertJsonCount(6, 'sessions.0');
     }
 
+    public function test_the_list_carries_the_occupancy_answer_also_when_searching(): void
+    {
+        $this->visit('Luis Méndez', 38);
+        $this->visit('Elena Santiago', 24);
+
+        $occupancy = $this->asStaff('/api/staff/occupancy')->assertOk()->json();
+        $this->assertSame(2, $occupancy['count']);
+        $this->assertSame($occupancy, $this->asStaff('/api/staff/sessions')->assertOk()->json('occupancy'));
+        $this->assertSame($occupancy, $this->asStaff('/api/staff/sessions?search=Luis')->assertOk()->json('occupancy'));
+    }
+
     public function test_the_list_and_occupancy_agree(): void
     {
         $this->visit('Ana Torres', 30);

@@ -66,7 +66,7 @@ describe('S-01 occupancy', () => {
     [27, gym.high, 27 / 40 * 100], [40, gym.high, 100], [41, gym.high, 100],
   ])('shows %i people inside as %s with the bar at the right width', async (count, level, percent) => {
     const list = Array.from({ length: count }, (_, i) => ({ id: i + 1, started_at: new Date().toISOString(), name: `Persona ${i + 1}`, type: 'student', sport: null, has_photo: true }))
-    openScreen({ [OCCUPANCY]: () => json({ ...occupancy, count }), '/api/staff/sessions': () => json({ sessions: list }) })
+    openScreen({ [OCCUPANCY]: () => json({ sessions: list, occupancy: { ...occupancy, count } }) })
 
     const card = await screen.findByRole('region', { name: t.inside })
     expect(await within(card).findByText(String(count))).toBeInTheDocument()

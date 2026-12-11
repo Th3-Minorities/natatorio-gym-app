@@ -5,8 +5,7 @@
 # they do on the VM. The machine needs at least 6 CPUs: run k6 on the others (docker run --cpuset-cpus 4-5 ...), so the
 # load generator does not take CPU from the server.
 # RAM: each service keeps its mem_limit from docker-compose.yml (app 1536m for the static pool of 8 PHP-FPM workers in
-# docker/php/pool.conf, db 1g, scheduler 256m, proxy 128m), about 2.9 GB together, inside the VM's 7.7 GB. The memory
-# reservations below give each service its limit up front, so the host cannot squeeze the stack below it.
+# docker/php/pool.conf, db 1g, scheduler 256m, proxy 128m), about 2.9 GB together, inside the VM's 7.7 GB.
 # Production mode for the app container (BOOTSTRAP_ENV=production): no development setup at start, and OPcache does not
 # check the PHP files for changes (docker/php/entrypoint.sh). Run "php artisan optimize" before the run, as
 # deploy/install.sh does, and "php artisan optimize:clear" after it.
