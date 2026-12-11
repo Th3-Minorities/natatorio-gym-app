@@ -1,6 +1,6 @@
 # Staff account and administration flows
 
-This document draws what staff accounts do: signing in as Staff or Administrator, the install command that creates the first Administrator, inviting and deactivating staff accounts, and each Administrator task (the WooCommerce store sync, academic terms, the athlete roster, manual authorizations, release of a claimed Authorization Number, account deletion, manual entries from the paper log, and backups). It marks every action that writes an audit log entry. Staff session screens are out of scope (Check In flows). Requirements come from `docs/requirements/SRS.md` v0.10 and the team decisions E-56 to E-128 in `docs/decisions/team.md`. The shared gym account, the PIN and the recovery code of E-56 to E-83 were replaced by personal staff accounts (E-114). Entity names follow the logical data model in `docs/design/data-model.md`.
+This document draws what staff accounts do: signing in as Staff or Administrator, the install command that creates the first Administrator, inviting and deactivating staff accounts, and each Administrator task (the WooCommerce store sync, academic terms, the athlete roster, manual authorizations, release of a claimed Authorization Number, account deletion and backups), and the manual entries from the paper log, which Staff enter too (E-218). It marks every action that writes an audit log entry. Staff session screens are out of scope (Check In flows). Requirements come from `docs/requirements/SRS.md` v0.10 and the team decisions E-56 to E-128 in `docs/decisions/team.md`. The shared gym account, the PIN and the recovery code of E-56 to E-83 were replaced by personal staff accounts (E-114). Entity names follow the logical data model in `docs/design/data-model.md`.
 
 Legend: nodes in red with the word **AUDIT** write one audit log entry (REQ-NF-39). "Proposed" marks a rule this design suggests and the team must confirm (see "Design decisions to confirm"). "Decided" marks a rule the team already chose. "To confirm" or "pending" marks an open item that nobody has decided yet.
 
@@ -339,7 +339,7 @@ Notes:
 flowchart TD
   L0["Administrator types the Authorization Number"] --> L1{"Claimed?"}
   L1 -->|"No"| L2["Nothing to release"]
-  L1 -->|"Yes"| L3["Show the account, masked email, claim time<br/>say that the account stays"]
+  L1 -->|"Yes"| L3["Show the account, email, claim time<br/>say that the account stays"]
   L3 --> L4{"Administrator confirms?"}
   L4 -->|"No"| L5["Nothing changes"]
   L4 -->|"Yes"| L6["Delete only that authorization<br/>and its term photo, record and file"]
@@ -487,7 +487,7 @@ Actions that write an audit log entry (REQ-NF-39):
 | Store sync run, and each authorization it revokes (E-127) | Administrator for Sync now; system for a scheduled run or a registration lookup | Section 6 |
 | Release of a claimed Authorization Number | Administrator | Section 13 |
 | Manual grant or revoke, with reason | Administrator | Section 12 |
-| Manual entry from the paper log (E-119), or a count of visits by people without an account (E-132); names who entered it | Administrator | Section 18 |
+| Manual entry from the paper log (E-119), or a count of visits by people without an account (E-132), and the void of a wrong one with its reason (E-146); names who did it | Staff or Administrator (E-218) | Section 18 |
 | Global lookup limit alert | System | Section 15 |
 | Account deletion on User request (Proposed, not in the list) | Administrator | Section 14 |
 | Staff account invited or deactivated (Proposed, not in the list) | Administrator | Section 4 |
@@ -502,26 +502,41 @@ Each entry holds the staff account, time, IP address, device and browser, and va
 
 ```mermaid
 flowchart TD
-  M0["App was down<br/>Staff used the paper log and checked payment by hand"] --> M1["App is back<br/>an Administrator opens Manual entries"]
+  M0["App was down<br/>Staff used the paper log and checked payment by hand"] --> M1["App is back<br/>Staff or an Administrator opens Manual entries"]
   M1 --> MA{"Does the person on the paper have an account?"}
-  MA -->|"Yes"| M2["Find the person<br/>type the entry time and the exit time from the paper"]
-  M2 --> M3{"Exit after entry, and no overlap<br/>with another session of this person?"}
+  MA -->|"Yes"| M2["Find the person<br/>type the date, the entry time and the exit time from the paper"]
+  M2 --> M3{"Exit after entry, not in the future,<br/>and the day's totals not saved yet?"}
   M3 -->|"No"| M4["Reject, say why"]
-  M3 -->|"Yes"| M5["Save a facility session with the paper times<br/>status checked out, marked as a manual entry"]
-  M5 --> M6["AUDIT: manual entry<br/>names the Administrator who entered it"]
+  M3 -->|"Yes"| M8{"Active authorization<br/>of that day's term?"}
+  M8 -->|"No"| M4
+  M8 -->|"Yes"| M9{"No overlap with another visit<br/>of this person?"}
+  M9 -->|"No"| M4
+  M9 -->|"Yes"| M5["Save a facility session with the paper times<br/>status checked out, marked as a manual entry"]
+  M5 --> M6["AUDIT: manual_entry.add<br/>names who entered it"]
   M5 --> M7["Counts in statistics<br/>reports can filter it out"]
-  MA -->|"No"| C1["Type the time block and the number of visits<br/>for example 3 visits on Tuesday from 2 to 4, no names"]
-  C1 --> C2{"At least one visit, and the block ends after it starts?"}
+  MA -->|"No"| C1["Type the date, the time block and the number of visits<br/>for example 3 visits on Tuesday from 2 to 4, no names"]
+  C1 --> C2{"At least one visit, the block ends after it starts,<br/>not in the future, and the day's totals not saved yet?"}
   C2 -->|"No"| M4
   C2 -->|"Yes"| C3["Save a manual visit count"]
-  C3 --> C4["AUDIT: manual entry<br/>names the Administrator who entered it"]
+  C3 --> C4["AUDIT: manual_entry.add<br/>names who entered it"]
   C3 --> C5["Counts in visit totals<br/>left out of distinct people"]
+  M5 -->|"entry was wrong"| V0["Staff or an Administrator presses Void<br/>and types a reason"]
+  C3 -->|"entry was wrong"| V0
+  V0 --> V1{"Reason of at least 10 characters,<br/>entry not void yet,<br/>and the day's totals not saved yet?"}
+  V1 -->|"No"| M4
+  V1 -->|"Yes"| V2["Mark it void<br/>a visit gets status void, a count gets voided_at"]
+  V2 --> V3["AUDIT: manual_entry.void<br/>names who voided it, keeps the reason"]
+  V2 --> V4["Stops counting in every statistic"]
 
   classDef audit fill:#fde2e1,stroke:#b42318,color:#000
-  class M6,C4 audit
+  class M6,C4,V3 audit
 ```
 
-**About this diagram:** this is REQ-F-95 (E-119). Up to one week down is acceptable (REQ-NF-31). Only Administrators enter manual entries, because desk staff change often. The row is a normal facility session with `entered_by_staff_account_id` set (data-model D18), so statistics keep working in one place. The overlap check is the exclusion constraint that guards the one-session rule. A person on the paper log with no account cannot get a manual entry, because a session belongs to a User. Such people are entered only as a count for a time block, with no names (E-132, REQ-F-95): a `manual_visit_counts` row, part of the visit totals and left out of distinct-people counts (REQ-F-61).
+**About this diagram:** this is REQ-F-95 (E-119). Up to one week down is acceptable (REQ-NF-31). Staff and Administrators both enter manual entries and void wrong ones (E-218). The Staff at the desk wrote the paper log, so they can enter it as soon as the app is back. Each add and each void writes an audit log entry with the name of who did it (REQ-NF-39). The row is a normal facility session with `entered_by_staff_account_id` set (data-model D18), so statistics keep working in one place. The visit takes the person's active authorization of that day's term. The overlap check is the exclusion constraint that guards the one-session rule. A person on the paper log with no account cannot get a manual entry, because a session belongs to a User. Such people are entered only as a count for a time block, with no names (E-132, REQ-F-95): a `manual_visit_counts` row, part of the visit totals and left out of distinct-people counts (REQ-F-61).
+
+- A wrong entry is voided and never deleted (E-146). A voided visit gets status `void` and a voided count gets `voided_at`. Neither counts in any statistic. The reason stays in the audit log entry, and the screen shows it next to the voided entry.
+- The app refuses an entry or a void on a day whose totals the 5-year cleanup already saved, because it never counts a saved day again (E-133, data-model D20).
+- Error codes ([API conventions](api-conventions.md)): `manual_entry_no_authorization`, `manual_entry_overlap`, `manual_entry_already_void` and `manual_entry_day_saved`, all 409. A void reason under 10 characters or an exit time in the future gets `validation_failed` (422).
 
 ### 19. Backups
 
@@ -687,6 +702,7 @@ Marked Decided when the team chose in the design review (October 2026) or earlie
 | E-119 | 18. Manual entries from the paper log; 17. Audit action table |
 | E-130 | 1. Staff account states (notes); 2. Backend check on every gym request (notes); D3; gaps 18, 19 |
 | E-132 | 18. Manual entries from the paper log (people without an account) |
+| E-146, E-218 | 18. Manual entries from the paper log (void; Staff and Administrators); 17. Audit action table |
 | E-139 | 10. Athlete roster (quick form) |
 | E-120 | 6. WooCommerce store sync (refunded orders, student or employee); 12. Manual grant and revoke (notes, refunds) |
 | E-198, E-199 | 19. Backups |

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { formatTime } from '../../format/dateTime'
 import { I18nProvider } from '../../i18n'
 import { en } from '../../i18n/en'
 import { es } from '../../i18n/es'
@@ -52,7 +53,15 @@ function openStatistics(locale: 'es' | 'en' = 'es', role: 'staff' | 'admin' = 's
   )
 }
 
+function setOnline(value: boolean) {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value })
+}
+
+beforeEach(() => setOnline(true))
+
 afterEach(() => {
+  setOnline(true)
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -84,9 +93,9 @@ describe('StaffStatistics', () => {
     expect(screen.getByText(t.uniquePeople).nextElementSibling).toHaveTextContent('75')
     expect(screen.getByText(t.maximumOccupancy, { selector: 'dt' }).nextElementSibling).toHaveTextContent('28')
     expect(screen.getByText(t.peakHour).nextElementSibling).toHaveTextContent(`8 a. m.${t.visits}: 17`)
-    expect(screen.getByText(t.busiestDay).nextElementSibling).toHaveTextContent(`jue, 10 dic${t.visits}: 32`)
+    expect(screen.getByText(t.busiestDay).nextElementSibling).toHaveTextContent(`10 dic 2026${t.visits}: 32`)
     expect(screen.getByText(t.quietestHour).nextElementSibling).toHaveTextContent(`12 p. m.${t.visits}: 0`)
-    expect(screen.getByText(t.quietestDay).nextElementSibling).toHaveTextContent(`sáb, 12 dic${t.visits}: 11`)
+    expect(screen.getByText(t.quietestDay).nextElementSibling).toHaveTextContent(`12 dic 2026${t.visits}: 11`)
     expect(within(screen.getByRole('table', { name: t.visitsByGroup })).getByText(t.studentMembers)).toBeInTheDocument()
     expect(within(screen.getByRole('table', { name: t.visitsBySport })).getByText('Voleibol')).toBeInTheDocument()
   })
@@ -160,7 +169,7 @@ describe('StaffStatistics', () => {
     const t = es.statistics
     expect(await screen.findByText(t.quietestHour)).toBeInTheDocument()
     expect(screen.getByText(t.quietestHour).nextElementSibling).toHaveTextContent(`12 p. m.${t.visits}: 1 · 2 ${t.tiedHours}`)
-    expect(screen.getByText(t.quietestDay).nextElementSibling).toHaveTextContent(`sáb, 12 dic${t.visits}: 0 · 2 ${t.tiedDays}`)
+    expect(screen.getByText(t.quietestDay).nextElementSibling).toHaveTextContent(`12 dic 2026${t.visits}: 0 · 2 ${t.tiedDays}`)
 
     fireEvent.change(screen.getByLabelText(t.periodLabel), { target: { value: 'day' } })
     expect(await screen.findAllByText(t.noQuiet)).toHaveLength(2)
@@ -251,13 +260,104 @@ describe('StaffStatistics', () => {
     const fetchMock = vi.fn(async () => reply())
     vi.stubGlobal('fetch', fetchMock)
     openStatistics()
+    const t = es.statistics
     await screen.findByText('122')
-    fireEvent.change(screen.getByLabelText(es.statistics.periodLabel), { target: { value: 'custom' } })
-    fireEvent.change(screen.getByLabelText(es.statistics.startDate), { target: { value: '2026-01-01' } })
-    fireEvent.change(screen.getByLabelText(es.statistics.endDate), { target: { value: '2026-02-01' } })
-    fireEvent.click(screen.getByRole('button', { name: es.statistics.applyRange }))
-    expect(fetchMock).toHaveBeenLastCalledWith(expect.stringMatching(/period=custom.*start_date=2026-01-01&end_date=2026-02-01/), expect.anything())
+    const asked = fetchMock.mock.calls.length
+
+    fireEvent.change(screen.getByLabelText(t.periodLabel), { target: { value: 'custom' } })
+    fireEvent.change(screen.getByLabelText(t.startDate), { target: { value: '2026-01-01' } })
+    fireEvent.change(screen.getByLabelText(t.endDate), { target: { value: '2026-02-01' } })
+    fireEvent.click(screen.getByLabelText(t.includePaper))
+    // Picking the period, the dates and the paper switch loads nothing, and the old figures do not show as loading.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(fetchMock).toHaveBeenCalledTimes(asked)
+    expect(screen.getByText(t.pickRange)).toBeInTheDocument()
+    expect(screen.getByText('122').closest('.statistics')).toHaveAttribute('aria-busy', 'false')
+
+    fireEvent.click(screen.getByRole('button', { name: t.applyRange }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(asked + 1))
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      expect.stringMatching(/period=custom.*start_date=2026-01-01&end_date=2026-02-01&paper=0$/), expect.anything())
+    await waitFor(() => expect(screen.queryByText(t.pickRange)).not.toBeInTheDocument())
+  })
+
+  it('writes every number and date the same way', async () => {
+    const big = {
+      ...weekly, visits: 12345, unique_people: 4321, average_occupancy: 1234.5,
+      days: weekly.days.map((day, i) => i === 3 ? { ...day, visits: 12345 } : day),
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(big))))
+    openStatistics()
+    const t = es.statistics
+    expect(await screen.findByText(t.visits, { selector: 'dt' })).toBeInTheDocument()
+    expect(screen.getByText(t.visits, { selector: 'dt' }).nextElementSibling).toHaveTextContent('12,345')
+    expect(screen.getByText(t.averageOccupancy).nextElementSibling).toHaveTextContent('1,234.5')
+    const chart = screen.getByRole('region', { name: t.visitsByDay })
+    expect(within(chart).getByText(`${t.mostVisits}: 12,345`)).toBeInTheDocument()
+    const table = within(chart).getByRole('table', { name: t.visitsByDay })
+    expect(within(table).getByText('10 dic 2026').nextElementSibling).toHaveTextContent('12,345')
+    expect(within(chart).getByRole('slider')).toHaveAttribute('aria-valuetext', '7 dic 2026: 16')
+    expect(screen.getByText('7 dic 2026 – 13 dic 2026')).toBeInTheDocument()
+  })
+
+  it('says when the figures were updated', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-12-10T13:30:00Z'))
+    vi.stubGlobal('fetch', vi.fn(async () => reply()))
+    openStatistics()
+    expect(await screen.findByText(es.statistics.updated(formatTime('2026-12-10T13:30:00Z', 'es')))).toBeInTheDocument()
+  })
+
+  it('keeps the figures without a connection, marked as not current, and loads again when it is back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-12-10T13:30:00Z'))
+    const fetchMock = vi.fn(async () => reply())
+    vi.stubGlobal('fetch', fetchMock)
+    openStatistics()
     await screen.findByText('122')
+    const time = formatTime('2026-12-10T13:30:00Z', 'es')
+
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    setOnline(false)
+    fireEvent(window, new Event('offline'))
+    expect(await screen.findByText(es.statistics.stale(time))).toBeInTheDocument()
+    expect(screen.getByText('122')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    vi.setSystemTime(new Date('2026-12-10T14:05:00Z'))
+    fetchMock.mockImplementation(async () => reply())
+    setOnline(true)
+    fireEvent(window, new Event('online'))
+    expect(await screen.findByText(es.statistics.updated(formatTime('2026-12-10T14:05:00Z', 'es')))).toBeInTheDocument()
+  })
+
+  it('shows the offline state when it opens without a connection', async () => {
+    setOnline(false)
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    vi.stubGlobal('fetch', fetchMock)
+    openStatistics()
+    expect(await screen.findByRole('heading', { name: es.states.offlineTitle })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: es.states.retry })).toBeDisabled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    fetchMock.mockImplementation(async () => reply())
+    setOnline(true)
+    fireEvent(window, new Event('online'))
+    expect(await screen.findByText('122')).toBeInTheDocument()
+  })
+
+  it('keeps the earlier figures and says so when a new period fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.includes('period=month')
+      ? new Response(JSON.stringify({ error: { code: 'server_error' } }), { status: 500, headers: { 'Content-Type': 'application/json' } })
+      : reply()))
+    openStatistics()
+    const t = es.statistics
+    await screen.findByText('122')
+    fireEvent.change(screen.getByLabelText(t.periodLabel), { target: { value: 'month' } })
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByText(t.previousPeriod)).toBeInTheDocument()
+    expect(screen.getByText('122')).toBeInTheDocument()
+    expect(screen.getByText(/^No actualizado/)).toBeInTheDocument()
   })
 
   it('asks for another date when it is between terms, without old figures or a retry', async () => {
@@ -387,7 +487,9 @@ describe('StaffStatistics', () => {
   })
 
   it('shows an error rather than fake totals and retries', async () => {
-    const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError('offline')).mockImplementation(async () => reply())
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 'server_error' } }), { status: 500, headers: { 'Content-Type': 'application/json' } }))
+      .mockImplementation(async () => reply())
     vi.stubGlobal('fetch', fetchMock)
     openStatistics()
     expect(await screen.findByRole('alert')).toBeInTheDocument()

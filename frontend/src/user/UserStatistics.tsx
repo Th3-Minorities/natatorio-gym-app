@@ -15,14 +15,18 @@ import './userStatistics.css'
 
 type Stats = {
   max: number
-  /** closed: the Administrator closed the gym today in Horarios. */
-  today: { date: string; closed: boolean; hours: { hour: number; visits: number }[] }
+  updated_at: string
+  /** closed: the Administrator closed the gym today in Horarios. hour: the hour now, 0 to 23. */
+  today: { date: string; hour: number; closed: boolean; hours: { hour: number; visits: number }[] }
   /** weekday: 1 is Monday, 7 is Sunday. enough: at least 2 open dates of that day in the window. */
   pattern: { weeks: number; days: { weekday: number; enough: boolean; hours: { hour: number; average: number }[] }[] }
 }
 
 /** Below 2 whole weeks the averages say little, so the pattern is not shown (E-208). */
 const MIN_WEEKS = 2
+
+/** Today keeps moving, so the screen asks again every minute while it is open and online. */
+const REFRESH_MS = 60_000
 
 function useUserStatistics(ended: (error: unknown) => boolean) {
   const online = useConnection()
@@ -48,6 +52,12 @@ function useUserStatistics(ended: (error: unknown) => boolean) {
       current = false
     }
   }, [online, ended, asked])
+
+  useEffect(() => {
+    if (!online) return
+    const timer = window.setInterval(() => setAsked((n) => n + 1), REFRESH_MS)
+    return () => window.clearInterval(timer)
+  }, [online])
 
   return {
     data, problem, online,
@@ -83,7 +93,8 @@ export function UserStatistics({ ended }: { ended: (error: unknown) => boolean }
   const occupancy = useOccupancy('/user/occupancy', ended)
   const [chosen, setChosen] = useState<number | null>(null)
 
-  const hourLabel = useDateFormat().hour
+  const dates = useDateFormat()
+  const hourLabel = dates.hour
   const hourList = (hours: number[]) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(hours.map(hourLabel))
   /** schedule.weekdays starts on Sunday; the pattern counts Monday as 1. */
   const dayName = (weekday: number) => weekdays[weekday % 7]
@@ -106,11 +117,12 @@ export function UserStatistics({ ended }: { ended: (error: unknown) => boolean }
   const weekday = chosen ?? todayWeekday
   const day = data.pattern.days.find((item) => item.weekday === weekday)
   const enough = data.pattern.weeks >= MIN_WEEKS
-  const nowHour = data.today.hours.at(-1)?.hour
+  // After closing, today's last hour has ended, so no hour is running.
+  const nowHour = data.today.hours.some(({ hour }) => hour === data.today.hour) ? data.today.hour : undefined
   const todayRows = data.today.hours.map(({ hour, visits }) => ({ hour, value: visits }))
   const peak = extreme(todayRows, 'max')
   // The current hour is still running, so it cannot be the quietest yet.
-  const quiet = extreme(todayRows.slice(0, -1), 'min')
+  const quiet = extreme(todayRows.filter(({ hour }) => hour !== nowHour), 'min')
   const weekTop = Math.max(0, ...data.pattern.days.flatMap((item) => item.hours.map((hour) => hour.average)))
   // Runs of hours at the same level, as "6 a. m. a 9 a. m.", for the text under the chart.
   const runs: Record<OccupancyLevel, string[]> = { low: [], moderate: [], high: [] }
@@ -128,6 +140,9 @@ export function UserStatistics({ ended }: { ended: (error: unknown) => boolean }
   return <UserPage header={false} current="gym" offline={offline} className="gym user-statistics">
     {heading}
     <p>{t.lead}</p>
+    <p className="gym-caption" role="status">
+      {offline || problem ? gym.stale(dates.time(data.updated_at)) : gym.updated(dates.time(data.updated_at, true))}
+    </p>
 
     <section className="user-statistics__card" aria-labelledby="statistics-today">
       <h2 id="statistics-today">{t.today}</h2>
