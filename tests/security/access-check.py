@@ -5,8 +5,14 @@ Run on the machine with the stack, after `php artisan db:seed --force`:
   python3 tests/security/access-check.py http://localhost:<APP_PORT> routes.json <project>
 
 Prints one line per check: what was sent | expected | got. The last line counts the mismatches.
-Requests to a route the role may use are sent only for GET, so the run changes no data other than its own sign-ins
-and one emergency contact it puts back. Never run it against production.
+Requests to a route the role may use are sent only for GET. What the run changes on the copy:
+- it signs in and out as admin@example.com, staff@example.com, user@example.com and sin-autorizacion@example.com,
+  which ends the earlier User sessions of those two User accounts (one device per User);
+- it moves the last activity of every stored staff session 21 minutes back, which signs out every Administrator
+  on the copy at their next request;
+- it overwrites user@example.com's emergency contact and puts it back as it was (or removes it again if the
+  attempt created one).
+Never run it against production.
 """
 
 import json
@@ -150,10 +156,24 @@ for field in ('user_id', 'id'):
           their_contact, theirs.send('GET', '/api/user/emergency-contact')[1])
 if my_status == 200:
     mine.send('PUT', '/api/user/emergency-contact', json.loads(my_contact))
-for path in (f'/api/user/me?user_id={their_id}', f'/api/user/photo?user_id={their_id}', f'/api/user/visits?user_id={their_id}'):
+elif mine.send('GET', '/api/user/emergency-contact')[0] == 200:
+    artisan("App\\Models\\WaiverAcceptance::where('user_id', App\\Models\\User::where('email', '%s')->value('id'))->delete();" % USER[1])
+check('User\'s own emergency contact after the run, as before it', f'{my_status} {my_contact}',
+      ' '.join(map(str, mine.send('GET', '/api/user/emergency-contact'))))
+# The same request with and without another person's id must get the same answer. updated_at is left out of the
+# comparison: the account row is written on every request, so it differs between any two calls.
+def answer(path):
     status, body = mine.send('GET', path)
-    check(f'User GET {path} answers for the signed-in person only', 'own data',
-          'own data' if status in (200, 404) and 'sin-autorizacion' not in body else f'{status} {body}')
+    try:
+        data = json.loads(body)
+        data.pop('updated_at', None) if isinstance(data, dict) else None
+        return status, data
+    except ValueError:
+        return status, body
+for path in ('/api/user/me', '/api/user/photo', '/api/user/visits'):
+    for field in ('user_id', 'id'):
+        check(f'User GET {path}?{field}={their_id} answers as {path}', 'same answer',
+              'same answer' if answer(f'{path}?{field}={their_id}') == answer(path) else 'different answer')
 
 print('\n'.join(lines))
 print(f'{len(lines)} checks, {failures} mismatches')

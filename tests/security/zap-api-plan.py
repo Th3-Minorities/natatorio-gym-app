@@ -1,14 +1,15 @@
 """Writes the plan for ZAP's authenticated scan of the API (#88), on a local copy seeded with `php artisan db:seed --force`.
 
 An Administrator and a User sign in on one session; the plan sends that session with every request, lists the API
-requests to seed the scan, and runs ZAP's active scan on them. Sign-in, sign-out, backups and account deletion are
-left out so the scan keeps its session and the data. Never run it against production.
+requests to seed the scan, and runs ZAP's active scan on them: every GET address of the API (an id in the address
+is 1), and the writes listed below with a valid body. Left out: sign-in and sign-out, so the scan keeps its session;
+backup download and restore, because a restore replaces the database; account deletion. Never run it against production.
 
   docker compose -p <project> exec -T app php artisan route:list --path=api --json -v > routes.json
   python3 tests/security/zap-api-plan.py http://localhost:<APP_PORT> routes.json plan.yaml
   docker run --rm --network host -v "$PWD:/zap/wrk:rw" zaproxy/zap-stable zap.sh -cmd -autorun /zap/wrk/plan.yaml
 """
-import json, sys, urllib.parse, urllib.request
+import json, re, sys, urllib.parse, urllib.request
 from http.cookiejar import CookieJar
 B = sys.argv[1]; routes = json.load(open(sys.argv[2])); out = sys.argv[3]
 jar = CookieJar(); op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
@@ -23,19 +24,18 @@ assert send('POST', '/api/staff/sign-in', {'email': 'admin@example.com', 'passwo
 assert send('POST', '/api/user/sign-in', {'email': 'user@example.com', 'password': 'test-user-password-129'}) == 200
 assert send('GET', '/api/staff/me') == 200 and send('GET', '/api/user/me') == 200
 cookie = '; '.join(f'{c.name}={c.value}' for c in jar)
-skip = ('sign-out', 'sign-in', 'backups', 'account', 'users/{user}', 'authorizations/{authorization}', 'roster/download', 'audit-log/export')
 reqs = []
 for r in routes:
-    m = r['method'].split('|')[0]; u = r['uri']
-    if m == 'GET' and '{' not in u and not any(s in u for s in skip):
-        reqs.append({'url': f'{B}/{u}', 'method': 'GET'})
-q = {'api/staff/sessions': '?search=ana', 'api/staff/users': '?search=ana',
-     'api/staff/audit-log': '?from=2026-01-01&to=2026-12-31&action=staff.sign_in&account=1'}
+    if r['method'].split('|')[0] == 'GET' and r['uri'] != 'api/sanctum/csrf-cookie':
+        reqs.append({'url': f"{B}/{re.sub(r'{[^}]+}', '1', r['uri'])}", 'method': 'GET'})
+filters = '?from=2026-01-01&to=2026-12-31&action=staff.sign_in&account=1'
+q = {'api/staff/sessions': '?search=ana', 'api/staff/users': '?search=ana', 'api/staff/audit-log': filters,
+     'api/staff/audit-log/export': filters, 'api/staff/roster/download': '?format=pdf'}
 for r in reqs:
     for k, v in q.items():
         if r['url'] == f'{B}/{k}': r['url'] += v
 posts = [('POST', 'api/staff/people/search', {'search': 'ana'}), ('POST', 'api/staff/roster/search', {'search': 'a', 'status': 'active'}),
-         ('POST', 'api/staff/check-in', {'user_id': 1}), ('GET', 'api/staff/sessions/1', None),
+         ('POST', 'api/staff/check-in', {'user_id': 1}),
          ('POST', 'api/staff/schedule', {'type': 'closure', 'starts_at': '2027-01-10 08:00', 'ends_at': '2027-01-10 10:00', 'text_es': 'Cerrado', 'text_en': 'Closed'}),
          ('POST', 'api/staff/notices', {'text_es': 'Aviso', 'text_en': 'Notice', 'shown_from': '2027-01-10'}),
          ('POST', 'api/staff/claims/lookup', {'number': 'A123'}),
@@ -47,7 +47,7 @@ for m, u, b in posts:
     reqs.append(d)
 hdr = lambda n, v: {'description': n, 'matchType': 'REQ_HEADER', 'matchString': n, 'matchRegex': False, 'replacementString': v}
 plan = {'env': {'contexts': [{'name': 'api', 'urls': [B + '/api'], 'includePaths': [B + '/api/.*'],
-                              'excludePaths': [B + '/api/(staff|user)/sign-(in|out).*', B + '/api/staff/backups.*', B + '/api/user/account.*']}],
+                              'excludePaths': [B + '/api/(staff|user)/sign-(in|out).*', B + '/api/staff/backups/.*', B + '/api/user/account.*']}],
                 'parameters': {'failOnError': True, 'progressToStdout': True}},
         'jobs': [{'type': 'replacer', 'rules': [hdr('Cookie', cookie), hdr('X-XSRF-TOKEN', tok()), hdr('Referer', B + '/'),
                                                  hdr('Accept', 'application/json'), hdr('Content-Type', 'application/json')]},

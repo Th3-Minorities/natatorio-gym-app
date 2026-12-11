@@ -20,7 +20,7 @@ Staff role PATCH /api/staff/accounts/1/role | 403 | 403 {"error":{"code":"forbid
 no session GET /api/staff/audit-log | 401 | 401 {"error":{"code":"unauthenticated"}}
 User session GET /api/staff/audit-log | 401 | 401 {"error":{"code":"unauthenticated"}}
 Staff role GET /api/staff/audit-log | 403 | 403 {"error":{"code":"forbidden"}}
-Administrator GET /api/staff/audit-log | not 401 or 403 | 200 {"total":19,"entries":[{"id":19,"occurred_at":"2026-12-11T06:30:51.000000Z","acc
+Administrator GET /api/staff/audit-log | not 401 or 403 | 200 {"total":1385,"entries":[{"id":1385,"occurred_at":"2026-12-11T07:15:22.000000Z",
 no session GET /api/staff/audit-log/export | 401 | 401 {"error":{"code":"unauthenticated"}}
 User session GET /api/staff/audit-log/export | 401 | 401 {"error":{"code":"unauthenticated"}}
 Staff role GET /api/staff/audit-log/export | 403 | 403 {"error":{"code":"forbidden"}}
@@ -34,7 +34,7 @@ Staff role POST /api/staff/authorizations/1/revoke | 403 | 403 {"error":{"code":
 no session GET /api/staff/backups | 401 | 401 {"error":{"code":"unauthenticated"}}
 User session GET /api/staff/backups | 401 | 401 {"error":{"code":"unauthenticated"}}
 Staff role GET /api/staff/backups | 403 | 403 {"error":{"code":"forbidden"}}
-Administrator GET /api/staff/backups | not 401 or 403 | 200 {"running":false,"running_kind":null,"running_name":null,"backups":[],"kept":2,"
+Administrator GET /api/staff/backups | not 401 or 403 | 200 {"running":false,"running_kind":null,"running_name":null,"backups":[{"name":"bac
 no session POST /api/staff/backups | 401 | 401 {"error":{"code":"unauthenticated"}}
 User session POST /api/staff/backups | 401 | 401 {"error":{"code":"unauthenticated"}}
 Staff role POST /api/staff/backups | 403 | 403 {"error":{"code":"forbidden"}}
@@ -77,7 +77,7 @@ Staff role POST /api/staff/notices | 403 | 403 {"error":{"code":"forbidden"}}
 no session GET /api/staff/notices/manage | 401 | 401 {"error":{"code":"unauthenticated"}}
 User session GET /api/staff/notices/manage | 401 | 401 {"error":{"code":"unauthenticated"}}
 Staff role GET /api/staff/notices/manage | 403 | 403 {"error":{"code":"forbidden"}}
-Administrator GET /api/staff/notices/manage | not 401 or 403 | 200 {"notices":[{"id":2,"text_es":"Omnis tenetur ratione nulla veritatis eligendi al
+Administrator GET /api/staff/notices/manage | not 401 or 403 | 200 {"notices":[{"id":661,"text_es":"Aviso","text_en":"Notice \/ case when cast(pg_s
 no session PATCH /api/staff/notices/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
 User session PATCH /api/staff/notices/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
 Staff role PATCH /api/staff/notices/1 | 403 | 403 {"error":{"code":"forbidden"}}
@@ -86,8 +86,8 @@ User session DELETE /api/staff/notices/1 | 401 | 401 {"error":{"code":"unauthent
 Staff role DELETE /api/staff/notices/1 | 403 | 403 {"error":{"code":"forbidden"}}
 no session GET /api/staff/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
 User session GET /api/staff/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
-Staff role GET /api/staff/occupancy | not 401 or 403 | 200 {"count":3,"max":40,"updated_at":"2026-12-11T06:30:53.233102Z","gym":"closed"}
-Administrator GET /api/staff/occupancy | not 401 or 403 | 200 {"count":3,"max":40,"updated_at":"2026-12-11T06:30:53.265276Z","gym":"closed"}
+Staff role GET /api/staff/occupancy | not 401 or 403 | 200 {"count":3,"max":40,"updated_at":"2026-12-11T07:15:26.061042Z","gym":"closed"}
+Administrator GET /api/staff/occupancy | not 401 or 403 | 200 {"count":3,"max":40,"updated_at":"2026-12-11T07:15:26.133206Z","gym":"closed"}
 no session POST /api/staff/people/search | 401 | 401 {"error":{"code":"unauthenticated"}}
 User session POST /api/staff/people/search | 401 | 401 {"error":{"code":"unauthenticated"}}
 no session GET /api/staff/people/1/new-photo | 401 | 401 {"error":{"code":"unauthenticated"}}
@@ -128,8 +128,8 @@ User session POST /api/staff/roster/1/withdraw | 401 | 401 {"error":{"code":"una
 Staff role POST /api/staff/roster/1/withdraw | 403 | 403 {"error":{"code":"forbidden"}}
 no session GET /api/staff/schedule | 401 | 401 {"error":{"code":"unauthenticated"}}
 User session GET /api/staff/schedule | 401 | 401 {"error":{"code":"unauthenticated"}}
-Staff role GET /api/staff/schedule | not 401 or 403 | 200 {"state":"closed","updated_at":"2026-12-11T06:30:54.422551Z","weekly":[{"id":1,"
-Administrator GET /api/staff/schedule | not 401 or 403 | 200 {"state":"closed","updated_at":"2026-12-11T06:30:54.454562Z","weekly":[{"id":1,"
+Staff role GET /api/staff/schedule | not 401 or 403 | 200 {"state":"closed","updated_at":"2026-12-11T07:15:27.698197Z","weekly":[{"id":1,"
+Administrator GET /api/staff/schedule | not 401 or 403 | 200 {"state":"closed","updated_at":"2026-12-11T07:15:27.922260Z","weekly":[{"id":1,"
 no session POST /api/staff/schedule | 401 | 401 {"error":{"code":"unauthenticated"}}
 User session POST /api/staff/schedule | 401 | 401 {"error":{"code":"unauthenticated"}}
 Staff role POST /api/staff/schedule | 403 | 403 {"error":{"code":"forbidden"}}
@@ -221,7 +221,7 @@ User session GET /api/user/notices | not 401 or 403 | 200 {"notices":[{"text_es"
 no session GET /api/user/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
 Staff role GET /api/user/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
 Administrator GET /api/user/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
-User session GET /api/user/occupancy | not 401 or 403 | 200 {"count":3,"max":40,"updated_at":"2026-12-11T06:30:57.080144Z","gym":"closed"}
+User session GET /api/user/occupancy | not 401 or 403 | 200 {"count":3,"max":40,"updated_at":"2026-12-11T07:15:31.420278Z","gym":"closed"}
 no session GET /api/user/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
 Staff role GET /api/user/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
 Administrator GET /api/user/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
@@ -238,7 +238,7 @@ Administrator POST /api/user/renewal/lookup | 401 | 401 {"error":{"code":"unauth
 no session GET /api/user/schedule | 401 | 401 {"error":{"code":"unauthenticated"}}
 Staff role GET /api/user/schedule | 401 | 401 {"error":{"code":"unauthenticated"}}
 Administrator GET /api/user/schedule | 401 | 401 {"error":{"code":"unauthenticated"}}
-User session GET /api/user/schedule | not 401 or 403 | 200 {"state":"closed","updated_at":"2026-12-11T06:30:57.535186Z","weekly":[{"id":1,"
+User session GET /api/user/schedule | not 401 or 403 | 200 {"state":"closed","updated_at":"2026-12-11T07:15:32.094580Z","weekly":[{"id":1,"
 no session POST /api/user/sign-out | 401 | 401 {"error":{"code":"unauthenticated"}}
 Staff role POST /api/user/sign-out | 401 | 401 {"error":{"code":"unauthenticated"}}
 Administrator POST /api/user/sign-out | 401 | 401 {"error":{"code":"unauthenticated"}}
@@ -261,7 +261,11 @@ Signed-out user cookie reused GET /api/user/me | 401 | 401 {"error":{"code":"una
 Other User reads their own emergency contact | 200 | 200
 User PUT /api/user/emergency-contact with user_id=15 (another person), then that person's contact | {"emergency_contact_name":"Joel Garica Tercero","emergency_contact_phone":"787-555-0574"} | {"emergency_contact_name":"Joel Garica Tercero","emergency_contact_phone":"787-555-0574"}
 User PUT /api/user/emergency-contact with id=15 (another person), then that person's contact | {"emergency_contact_name":"Joel Garica Tercero","emergency_contact_phone":"787-555-0574"} | {"emergency_contact_name":"Joel Garica Tercero","emergency_contact_phone":"787-555-0574"}
-User GET /api/user/me?user_id=15 answers for the signed-in person only | own data | own data
-User GET /api/user/photo?user_id=15 answers for the signed-in person only | own data | own data
-User GET /api/user/visits?user_id=15 answers for the signed-in person only | own data | own data
-266 checks, 0 mismatches
+User's own emergency contact after the run, as before it | 404 {"error":{"code":"not_found"}} | 404 {"error":{"code":"not_found"}}
+User GET /api/user/me?user_id=15 answers as /api/user/me | same answer | same answer
+User GET /api/user/me?id=15 answers as /api/user/me | same answer | same answer
+User GET /api/user/photo?user_id=15 answers as /api/user/photo | same answer | same answer
+User GET /api/user/photo?id=15 answers as /api/user/photo | same answer | same answer
+User GET /api/user/visits?user_id=15 answers as /api/user/visits | same answer | same answer
+User GET /api/user/visits?id=15 answers as /api/user/visits | same answer | same answer
+270 checks, 0 mismatches

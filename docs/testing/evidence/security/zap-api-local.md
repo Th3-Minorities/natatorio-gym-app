@@ -20,15 +20,17 @@ ZAP by [Checkmarx](https://checkmarx.com/).
 | Level | Reason | Site | Description | Statistic |
 | --- | --- | --- | --- | --- |
 | Low | Warning |  | ZAP warnings logged - see the zap.log file for details | 12    |
-| Info | Informational | http://localhost:8160 | Percentage of responses with status code 2xx | 89 % |
-| Info | Informational | http://localhost:8160 | Percentage of responses with status code 4xx | 10 % |
-| Info | Informational | http://localhost:8160 | Percentage of endpoints with content type application/json | 97 % |
-| Info | Informational | http://localhost:8160 | Percentage of endpoints with method GET | 75 % |
+| Info | Informational | http://localhost:8160 | Percentage of responses with status code 2xx | 84 % |
+| Info | Informational | http://localhost:8160 | Percentage of responses with status code 4xx | 15 % |
+| Info | Informational | http://localhost:8160 | Percentage of endpoints with content type application/json | 95 % |
+| Info | Informational | http://localhost:8160 | Percentage of endpoints with content type application/pdf | 2 % |
+| Info | Informational | http://localhost:8160 | Percentage of endpoints with content type text/csv | 2 % |
+| Info | Informational | http://localhost:8160 | Percentage of endpoints with method GET | 78 % |
 | Info | Informational | http://localhost:8160 | Percentage of endpoints with method PATCH | 2 % |
-| Info | Informational | http://localhost:8160 | Percentage of endpoints with method POST | 19 % |
+| Info | Informational | http://localhost:8160 | Percentage of endpoints with method POST | 16 % |
 | Info | Informational | http://localhost:8160 | Percentage of endpoints with method PUT | 2 % |
-| Info | Informational | http://localhost:8160 | Count of total endpoints | 36    |
-| Info | Informational | http://localhost:8160 | Percentage of slow responses | 59 % |
+| Info | Informational | http://localhost:8160 | Count of total endpoints | 42    |
+| Info | Informational | http://localhost:8160 | Percentage of slow responses | 45 % |
 
 
 
@@ -41,8 +43,8 @@ ZAP by [Checkmarx](https://checkmarx.com/).
 | Name | Risk Level | Number of Instances |
 | --- | --- | --- |
 | Cookie No HttpOnly Flag | Low | Systemic |
-| Private IP Disclosure | Low | 1 |
-| Session Management Response Identified | Informational | 36 |
+| Private IP Disclosure | Low | 2 |
+| Session Management Response Identified | Informational | 41 |
 | User Agent Fuzzer | Informational | Systemic |
 
 
@@ -76,22 +78,22 @@ A cookie has been set without the HttpOnly flag, which means that the cookie can
   * Attack: ``
   * Evidence: `Set-Cookie: XSRF-TOKEN`
   * Other Info: ``
-* URL: http://localhost:8160/api/sanctum/csrf-cookie
-  * Node Name: `http://localhost:8160/api/sanctum/csrf-cookie`
+* URL: http://localhost:8160/api/staff/accounts
+  * Node Name: `http://localhost:8160/api/staff/accounts`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `Set-Cookie: XSRF-TOKEN`
   * Other Info: ``
-* URL: http://localhost:8160/api/staff/facility-information
-  * Node Name: `http://localhost:8160/api/staff/facility-information`
+* URL: http://localhost:8160/api/staff/audit-log/export%3Ffrom=2026-01-01&to=2026-12-31&action=staff.sign_in&account=1
+  * Node Name: `http://localhost:8160/api/staff/audit-log/export (account,action,from,to)`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
   * Evidence: `Set-Cookie: XSRF-TOKEN`
   * Other Info: ``
-* URL: http://localhost:8160/api/staff/gym-settings
-  * Node Name: `http://localhost:8160/api/staff/gym-settings`
+* URL: http://localhost:8160/api/staff/backups
+  * Node Name: `http://localhost:8160/api/staff/backups`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
@@ -148,10 +150,51 @@ A private IP (such as 10.x.x.x, 172.x.x.x, 192.168.x.x) or an Amazon EC2 private
 10.77.160.1
 10.77.160.1
 10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+`
+* URL: http://localhost:8160/api/staff/audit-log/export%3Ffrom=2026-01-01&to=2026-12-31&action=staff.sign_in&account=1
+  * Node Name: `http://localhost:8160/api/staff/audit-log/export (account,action,from,to)`
+  * Method: `GET`
+  * Parameter: ``
+  * Attack: ``
+  * Evidence: `10.77.160.1`
+  * Other Info: `10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
+10.77.160.1
 `
 
 
-Instances: 1
+Instances: 2
 
 ### Solution
 
@@ -180,14 +223,6 @@ Remove the private IP address from the HTTP response body. For comments, use JSP
 
 The given response has been identified as containing a session management token. The 'Other Info' field contains a set of header tokens that can be used in the Header Based Session Management Method. If the request is in a context which has a Session Management Method set to "Auto-Detect" then this rule will change the session management to use the tokens identified.
 
-* URL: http://localhost:8160/api/health
-  * Node Name: `http://localhost:8160/api/health`
-  * Method: `GET`
-  * Parameter: `XSRF-TOKEN`
-  * Attack: ``
-  * Evidence: `XSRF-TOKEN`
-  * Other Info: `cookie:XSRF-TOKEN
-cookie:natatorio-gym-session`
 * URL: http://localhost:8160/api/privacy
   * Node Name: `http://localhost:8160/api/privacy`
   * Method: `GET`
@@ -196,8 +231,8 @@ cookie:natatorio-gym-session`
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
-* URL: http://localhost:8160/api/sanctum/csrf-cookie
-  * Node Name: `http://localhost:8160/api/sanctum/csrf-cookie`
+* URL: http://localhost:8160/api/staff/accounts
+  * Node Name: `http://localhost:8160/api/staff/accounts`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
@@ -206,6 +241,22 @@ cookie:natatorio-gym-session`
 cookie:natatorio-gym-session`
 * URL: http://localhost:8160/api/staff/audit-log%3Ffrom=2026-01-01&to=2026-12-31&action=staff.sign_in&account=1
   * Node Name: `http://localhost:8160/api/staff/audit-log (account,action,from,to)`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/staff/audit-log/export%3Ffrom=2026-01-01&to=2026-12-31&action=staff.sign_in&account=1
+  * Node Name: `http://localhost:8160/api/staff/audit-log/export (account,action,from,to)`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/staff/backups
+  * Node Name: `http://localhost:8160/api/staff/backups`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
@@ -260,6 +311,30 @@ cookie:natatorio-gym-session`
   * Evidence: `XSRF-TOKEN`
   * Other Info: `cookie:XSRF-TOKEN
 cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/staff/people/1/new-photo
+  * Node Name: `http://localhost:8160/api/staff/people/1/new-photo`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/staff/people/1/photo
+  * Node Name: `http://localhost:8160/api/staff/people/1/photo`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/staff/roster/download%3Fformat=pdf
+  * Node Name: `http://localhost:8160/api/staff/roster/download (format)`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
 * URL: http://localhost:8160/api/staff/schedule
   * Node Name: `http://localhost:8160/api/staff/schedule`
   * Method: `GET`
@@ -278,6 +353,14 @@ cookie:natatorio-gym-session`
 cookie:natatorio-gym-session`
 * URL: http://localhost:8160/api/staff/sessions/1
   * Node Name: `http://localhost:8160/api/staff/sessions/1`
+  * Method: `GET`
+  * Parameter: `XSRF-TOKEN`
+  * Attack: ``
+  * Evidence: `XSRF-TOKEN`
+  * Other Info: `cookie:XSRF-TOKEN
+cookie:natatorio-gym-session`
+* URL: http://localhost:8160/api/staff/sessions/1/photo
+  * Node Name: `http://localhost:8160/api/staff/sessions/1/photo`
   * Method: `GET`
   * Parameter: `XSRF-TOKEN`
   * Attack: ``
@@ -470,7 +553,7 @@ cookie:natatorio-gym-session`
 cookie:natatorio-gym-session`
 
 
-Instances: 36
+Instances: 41
 
 ### Solution
 
