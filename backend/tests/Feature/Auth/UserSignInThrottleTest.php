@@ -4,6 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Models\AuditLogEntry;
 use App\Models\User;
+use App\Notifications\UserPasswordReset;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Support\Facades\Cache;
@@ -157,7 +158,7 @@ class UserSignInThrottleTest extends TestCase
         $this->fromThePwa()->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])
             ->postJson('/api/user/password/email', ['email' => 'user@example.com'])
             ->assertOk()->assertExactJson(['status' => 'received']);
-        Notification::assertSentTimes(\App\Notifications\UserPasswordReset::class, 1);
+        Notification::assertSentTimes(UserPasswordReset::class, 1);
         $this->resetPasswordOf('user@example.com');
 
         $this->attempt(password: 'a new long password', ip: '192.0.2.1')->assertOk();

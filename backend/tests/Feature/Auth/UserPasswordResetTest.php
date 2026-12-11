@@ -214,7 +214,12 @@ class UserPasswordResetTest extends TestCase
     {
         $this->freezeTime();
         $user = User::factory()->create(['email' => 'user@example.com']);
-        $ask = fn (string $email) => $this->fromThePwa()->postJson('/api/user/password/email', ['email' => $email]);
+        $ask = function (string $email) {
+            $response = $this->fromThePwa()->postJson('/api/user/password/email', ['email' => $email]);
+            $this->forgetEarlierMailJobs();
+
+            return $response;
+        };
 
         // The broker lets one mail through a minute, so spacing the requests by 61 seconds tests the hourly cap alone.
         for ($i = 0; $i < 5; $i++) {
@@ -239,6 +244,7 @@ class UserPasswordResetTest extends TestCase
         foreach (['user@example.com', 'nobody@example.com'] as $email) {
             for ($i = 0; $i < 7; $i++) {
                 $response = $this->fromThePwa()->postJson('/api/user/password/email', ['email' => $email]);
+                $this->forgetEarlierMailJobs();
                 $answers[$email][] = [$response->getStatusCode(), $response->getContent()];
                 $this->travel(61)->seconds();
             }
@@ -247,5 +253,14 @@ class UserPasswordResetTest extends TestCase
         $this->assertSame($answers['user@example.com'], $answers['nobody@example.com']);
         $this->assertSame([200, '{"status":"received"}'], $answers['nobody@example.com'][6]);
         Notification::assertSentTimes(UserPasswordReset::class, 5);
+    }
+
+    /**
+     * The test app keeps every after-the-response job and runs all of them again at each request's end, which
+     * production never does (one process per request). Forgetting them keeps each request's mail count honest.
+     */
+    private function forgetEarlierMailJobs(): void
+    {
+        (fn () => $this->terminatingCallbacks = [])->call($this->app);
     }
 }
