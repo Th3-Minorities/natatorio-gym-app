@@ -13,6 +13,10 @@ services:
     restart: always
     mem_limit: 128m
     logging: *logging
+    security_opt: [no-new-privileges:true]
+    # nginx writes only its pid, cache and temporary files.
+    read_only: true
+    tmpfs: [/run, /var/cache/nginx, /tmp]
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:80"
     volumes:
@@ -38,9 +42,11 @@ services:
     # is for Caddy, the system and the file cache. The measured use under load is far lower (tests/load/results/machine.txt).
     mem_limit: 1536m
     logging: *logging
+    security_opt: [no-new-privileges:true]
     # Same user as the web requests, so no command run with "docker compose exec" creates files as root.
-    # For the rare command that needs root: docker compose exec -u root app ...
+    # No capabilities. For the rare command that needs root: docker compose exec --privileged -u root app ...
     user: www-data
+    cap_drop: [ALL]
     working_dir: /var/www/html
     volumes:
       # ":z" on the folders and files from the repository: the SELinux label containers may share, so the server
@@ -84,14 +90,16 @@ services:
     image: natatorio-gym-app-php:local
     # Same build as app, so the scheduler also builds and starts without the app service.
     build: ./docker/php
-    # Same user as app (see above).
+    # Same user and capabilities as app (see above).
     user: www-data
+    cap_drop: [ALL]
     working_dir: /var/www/html
     # Waits for the packages, including when CI installs them after starting the stack.
     # Started again if it ever stops, for example if it starts in the moment Composer is still writing.
     restart: always
     mem_limit: 256m
     logging: *logging
+    security_opt: [no-new-privileges:true]
     # Passes SIGTERM on, so "docker compose down" does not wait 10 seconds for the kill.
     init: true
     command: ["sh", "-c", "until [ -f vendor/autoload.php ]; do sleep 2; done; exec php artisan schedule:work"]
@@ -123,6 +131,10 @@ services:
     restart: always
     mem_limit: 1g
     logging: *logging
+    security_opt: [no-new-privileges:true]
+    # Postgres writes only to its data volume, its socket folder and temporary files.
+    read_only: true
+    tmpfs: [/var/run/postgresql, /tmp]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-natatorio_gym}
       POSTGRES_USER: ${POSTGRES_USER:-natatorio}
@@ -145,6 +157,7 @@ services:
     restart: always
     mem_limit: 128m
     logging: *logging
+    security_opt: [no-new-privileges:true]
     command: ["--webroot", "/mailpit/"]
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8025/mailpit/"]

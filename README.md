@@ -65,12 +65,12 @@ docker compose --profile development down --volumes
 
 The API is in `backend/`. You do not install PHP or Composer on your computer: they run inside the `app` container. Run every command below from the repository root while the stack is up.
 
-Commands in the `app` container run as the `www-data` user, the same user that answers web requests. That way no command creates a file the API cannot write, such as a log file. If a command ever needs root, add `-u root`: `docker compose exec -u root app ...`.
+Commands in the `app` container run as the `www-data` user, the same user that answers web requests. That way no command creates a file the API cannot write, such as a log file. If a command ever needs root, add `--privileged -u root` (the container drops every capability, and `--privileged` gives them back to that one command): `docker compose exec --privileged -u root app ...`.
 
 - **Your setup is older than this rule** (you ran the commands below before as root): give the files back to `www-data` once, with the stack up:
 
   ```powershell
-  docker compose exec -u root app chown -R www-data:www-data .
+  docker compose exec --privileged -u root app chown -R www-data:www-data .
   ```
 
 - **Docker Engine on Linux or WSL** (not Docker Desktop): the repository folder belongs to your user, so `www-data` cannot write to it. Run this once, from the repository root, before step 1 (the clone steps in "Local containers" already do it):

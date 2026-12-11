@@ -110,6 +110,7 @@ system() {
     dnf versionlock add "${DOCKER_PACKAGES[@]}" >/dev/null
     echo "Docker packages locked at: $(rpm -q "${DOCKER_PACKAGES[@]}" | tr '\n' ' ')"
 
+
     # Containers get SELinux labels: each one sees only its own files and the folders shared with it (":z" in the compose files).
     local conf=/etc/docker/daemon.json
     mkdir -p /etc/docker
@@ -212,9 +213,10 @@ EOF
 }
 
 # Packages, then the folders PHP writes to (folders only: the tracked files inside keep their owner).
-# As root in a throwaway container, because the code belongs to the user.
+# As root in a throwaway container, because the code belongs to the user. The app service drops every capability, so
+# this container gets back only the ones root needs to write and chown the user's files.
 code_setup() {
-    dc run --rm --no-deps -u root app sh -c "composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
+    dc run --rm --no-deps -u root --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER app sh -c "composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
         && chown -R www-data:www-data vendor /var/www/backups && chmod 700 /var/www/backups \
         && find storage bootstrap/cache -type d -exec chown www-data:www-data {} + \
         && chown www-data:www-data .env && chmod 600 .env" </dev/null
