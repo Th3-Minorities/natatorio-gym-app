@@ -150,9 +150,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
       </a>
       <p className="release-intro">{t.intro}</p>
       <TermStatus text={texts.userAccounts.termText} noTermText={texts.userAccounts.noTermText} />
-      <div className="team-live" role="status">
-        {released && <SavedCard text={t.released} term />}
-      </div>
+      {released && <SavedCard text={t.released} term onClose={() => setReleased(false)} />}
       <form className="release-search" noValidate onSubmit={search}>
         <div className="field">
           <label className="field__label" htmlFor={numberId}>
