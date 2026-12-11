@@ -497,4 +497,74 @@ class AthleteRegistrationTest extends TestCase
             '256 characters' => [str_repeat('abcde', 51).'f', false],
         ];
     }
+
+    /** One request on the dashboard as an Administrator, then the next request is a visitor again. */
+    private function asAdmin(string $method, string $uri, array $data = []): void
+    {
+        $this->actingAs(StaffAccount::factory()->admin()->create(), 'staff')->json($method, $uri, $data)->assertOk();
+        $this->app['auth']->forgetGuards();
+    }
+
+    // Was path TR-X06.
+    public function test_a_link_sent_before_the_record_is_withdrawn_stops_working(): void
+    {
+        $record = $this->record();
+        $this->link($record, 'token');
+        $this->postJson('/api/user/registration/athlete/validate', ['token' => 'token'])->assertOk();
+
+        $this->asAdmin('POST', "/api/staff/roster/{$record->id}/withdraw");
+
+        $this->postJson('/api/user/registration/athlete/validate', ['token' => 'token'])
+            ->assertUnprocessable()->assertExactJson(['error' => ['code' => 'athlete_link_invalid']]);
+    }
+
+    // Was path TR-X07.
+    public function test_a_new_institutional_email_stops_the_unused_link_sent_to_the_old_one(): void
+    {
+        config(['registration.institutional_email_domain' => 'upr.edu']);
+        $record = $this->record();
+        $this->link($record, 'token');
+        $this->postJson('/api/user/registration/athlete/validate', ['token' => 'token'])->assertOk();
+
+        $this->asAdmin('PATCH', "/api/staff/roster/{$record->id}", [
+            'name' => $record->name, 'sport' => $record->sport, 'student_number' => $record->student_number, 'institutional_email' => 'marta.nueva@upr.edu',
+        ]);
+
+        $this->postJson('/api/user/registration/athlete/validate', ['token' => 'token'])
+            ->assertUnprocessable()->assertExactJson(['error' => ['code' => 'athlete_link_invalid']]);
+    }
+
+    // Was path AR-38. The screen side (the three errors, the full waiver and back with the box still checked) is in RegistrationSteps.test.tsx.
+    #[DataProvider('contactEdges')]
+    public function test_the_final_step_checks_the_waiver_and_the_emergency_contact(string $field, mixed $value, bool $accepted): void
+    {
+        $this->record();
+        $this->term();
+        $this->acknowledge();
+        $token = $this->requestLink();
+        $accepted ? $this->savedPhoto() : $this->noPhoto();
+
+        $response = $this->post('/api/user/registration/athlete/complete', [...$this->payload($token), $field => $value], ['Accept' => 'application/json']);
+
+        if ($accepted) {
+            $response->assertCreated();
+        } else {
+            $response->assertUnprocessable()->assertJsonStructure(['error' => ['details' => [$field]]]);
+            $this->assertDatabaseCount('users', 0);
+        }
+    }
+
+    public static function contactEdges(): array
+    {
+        return [
+            'waiver not accepted' => ['waiver_accepted', false, false],
+            'no contact name' => ['emergency_contact_name', '', false],
+            'no phone' => ['emergency_contact_phone', '', false],
+            'a phone with 6 digits' => ['emergency_contact_phone', '555010', false],
+            'a phone with letters' => ['emergency_contact_phone', 'abc-555-0100', false],
+            'a phone of 31 characters' => ['emergency_contact_phone', str_repeat('7', 31), false],
+            'a phone with 7 digits' => ['emergency_contact_phone', '5550100', true],
+            'a phone of 30 characters' => ['emergency_contact_phone', str_repeat('7', 30), true],
+        ];
+    }
 }

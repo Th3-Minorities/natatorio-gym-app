@@ -186,6 +186,9 @@ describe('when the sign-in ends by itself', () => {
     await act(() => vi.advanceTimersByTimeAsync(60_000))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(es.signIn.deactivatedTitle)
+    // Was path SA-81: the open dashboard is gone and only the sign in shows.
+    expect(screen.getByRole('heading', { level: 1, name: es.signIn.title })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: es.dashboard.signOut })).not.toBeInTheDocument()
   })
 })
 

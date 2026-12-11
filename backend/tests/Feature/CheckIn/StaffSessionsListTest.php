@@ -56,8 +56,9 @@ class StaffSessionsListTest extends TestCase
         $elena->update(['authorization_type' => 'paid', 'member_group' => 'employee']);
         $javier = $this->visit('Javier Ortiz', 11);
 
-        // Not inside: checked out, past the 2 hours, void.
+        // Not inside (was path SS-28): checked out, ended early, past the 2 hours, void.
         FacilitySession::factory()->startedMinutesAgo(50)->checkedOut(20)->create();
+        FacilitySession::factory()->startedMinutesAgo(40)->endedEarly(10)->create();
         FacilitySession::factory()->startedMinutesAgo(130)->create();
         FacilitySession::factory()->startedMinutesAgo(5)->create(['status' => 'void', 'ended_at' => now()]);
 
