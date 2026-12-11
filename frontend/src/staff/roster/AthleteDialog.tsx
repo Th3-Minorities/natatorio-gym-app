@@ -198,9 +198,7 @@ export function AthleteDialog({ athlete, onClose, onAdded, onEdited, onError }: 
         </h2>
         {/* Says that the athlete was saved, inside the dialog, where focus stays (WCAG 4.1.3). */}
         <div role="status" className="roster-dialog-status">
-          <p className="modal__text">
-            {athlete ? athlete.name : lastSaved && t.savedNext(lastSaved)}
-          </p>
+          {(athlete || lastSaved) && <p className="modal__text">{athlete ? athlete.name : t.savedNext(lastSaved!)}</p>}
           {lastSaved && <span className="team-chip team-chip--invited-outline roster-modal-chip">{t.savedChip}</span>}
         </div>
         {!online && (
