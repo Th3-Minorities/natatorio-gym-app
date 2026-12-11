@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '../i18n'
 import { en } from '../i18n/en'
@@ -104,7 +104,8 @@ describe('DashboardShell', () => {
     const dialog = await screen.findByRole('dialog', { name: es.staffAccess.checkEmailTitle })
     expect(within(dialog).getByText(es.dashboard.myAccount.sentText(staff.email))).toBeInTheDocument()
     expect(within(dialog).getByText(es.staffAccess.checkSpam)).toBeInTheDocument()
-    expect(within(dialog).getByRole('heading', { name: es.staffAccess.checkEmailTitle })).toHaveFocus()
+    // The title takes focus in an effect after the confirmation renders.
+    await waitFor(() => expect(within(dialog).getByRole('heading', { name: es.staffAccess.checkEmailTitle })).toHaveFocus())
 
     fireEvent.click(within(dialog).getByRole('button', { name: es.dashboard.myAccount.close }))
     expect(screen.queryByRole('dialog')).toBeNull()
