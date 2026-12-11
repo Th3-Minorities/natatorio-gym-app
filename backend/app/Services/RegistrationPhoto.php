@@ -31,10 +31,11 @@ class RegistrationPhoto
     public static function releaseOlder(int $userId, int $keepAuthorizationId): array
     {
         $older = Authorization::query()->where('user_id', $userId)->whereKeyNot($keepAuthorizationId)
-            ->whereNotNull('photo_path')->lockForUpdate()->get(['id', 'photo_path']);
-        $paths = $older->pluck('photo_path')->unique()->values()->all();
+            ->where(fn ($query) => $query->whereNotNull('photo_path')->orWhereNotNull('new_photo_path'))
+            ->lockForUpdate()->get(['id', 'photo_path', 'new_photo_path']);
+        $paths = Authorization::photoPaths($older);
         if ($paths !== []) {
-            Authorization::query()->whereIn('id', $older->pluck('id'))->update(['photo_path' => null]);
+            Authorization::query()->whereKey($older->modelKeys())->update(['photo_path' => null, 'new_photo_path' => null]);
             DB::table('pending_photo_deletions')->insert(array_map(fn ($path) => ['path' => $path], $paths));
         }
 

@@ -16,7 +16,7 @@ services:
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:80"
     volumes:
-      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro,z
     depends_on:
       app:
         condition: service_healthy
@@ -31,14 +31,21 @@ services:
     image: natatorio-gym-app-php:local
     build: ./docker/php
     restart: always
-    mem_limit: 1g
+    # 8 PHP-FPM workers x 128M memory_limit = 1024M is the PHP worst case, plus 512M of margin for the master, shared code
+    # and Imagick (capped per photo at 64M memory and 128M map, RegistrationPhoto.php). Past the limit, the container's OOM
+    # killer stops one worker, not the VM (docker/php/pool.conf).
+    # Budget on the 7.7 GB CTI VM: app 1536m + db 1g + scheduler 256m + proxy 128m = about 2.9 GB of limits at most. The rest
+    # is for Caddy, the system and the file cache. The measured use under load is far lower (tests/load/results/machine.txt).
+    mem_limit: 1536m
     logging: *logging
     # Same user as the web requests, so no command run with "docker compose exec" creates files as root.
     # For the rare command that needs root: docker compose exec -u root app ...
     user: www-data
     working_dir: /var/www/html
     volumes:
-      - ./backend:/var/www/html
+      # ":z" on the folders and files from the repository: the SELinux label containers may share, so the server
+      # can run with SELinux enforcing. Where SELinux is off (Windows, macOS, Ubuntu) it changes nothing.
+      - ./backend:/var/www/html:z
       - private_photos:/var/www/private
     environment:
       # Local setup runs before PHP-FPM. Production must set APP_ENV=production.
@@ -89,7 +96,7 @@ services:
     init: true
     command: ["sh", "-c", "until [ -f vendor/autoload.php ]; do sleep 2; done; exec php artisan schedule:work"]
     volumes:
-      - ./backend:/var/www/html
+      - ./backend:/var/www/html:z
       - private_photos:/var/www/private
     environment:
       DB_CONNECTION: pgsql
@@ -122,8 +129,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-change-me}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./docker/postgres/01-btree-gist.sql:/docker-entrypoint-initdb.d/01-btree-gist.sql:ro
-      - ./docker/postgres/02-test-database.sh:/docker-entrypoint-initdb.d/02-test-database.sh:ro
+      - ./docker/postgres/01-btree-gist.sql:/docker-entrypoint-initdb.d/01-btree-gist.sql:ro,z
+      - ./docker/postgres/02-test-database.sh:/docker-entrypoint-initdb.d/02-test-database.sh:ro,z
     healthcheck:
       # Over TCP on purpose: while the first-start init scripts run, the temporary server listens only on a socket.
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]

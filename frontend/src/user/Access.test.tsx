@@ -168,7 +168,7 @@ describe('Mi cuenta without an authorization', () => {
 
 describe('the Soy atleta link page', () => {
   beforeEach(() => {
-    routes['/user/athlete-link/validate'] = () => json({ name: 'Daniel Rivera', account_email: 'd***l@gmail.com' })
+    routes['/user/athlete-link/validate'] = () => json({ account_email: 'd***l@gmail.com' })
   })
 
   it('names the account that receives the access, asks only for the photo and offers Continue to it', async () => {

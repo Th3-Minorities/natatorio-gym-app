@@ -142,7 +142,7 @@ Keep the password somewhere safe and apart from the file. It is needed to restor
 
 ### Restore a copy
 
-Restoring replaces **everything** saved after that copy. Do it only if the data was damaged or deleted by mistake.
+Restoring replaces **everything** saved after that copy. Do it only if the data was damaged or deleted by mistake. It does not give back what was removed on purpose after that copy: an account a person deleted stays deleted, an access an Administrator revoked stays revoked, an athlete withdrawn from the roster stays withdrawn, an authorization number that was released stays released, and data past its 5-year keep period is deleted again.
 
 1. On the copy's row, click **Restore**.
 2. Type `RESTAURAR`.
@@ -157,6 +157,8 @@ When it finishes:
 ## Schedules
 
 The Administrator loads the gym's hours in **Schedules**, in the menu: the weekly hours, closures and special hours. Without hours, the app shows the gym as closed.
+
+In January the gym opens to everyone. In the app, that only means loading the regular weekly hours in **Schedules**.
 
 ## Audit log
 
