@@ -137,6 +137,7 @@ describe('DashboardShell', () => {
           schedules: '/schedules',
           notices: '/notices',
           information: '/information',
+          statistics: '/statistics',
         }}
       >
         <p>Contenido</p>
@@ -148,6 +149,8 @@ describe('DashboardShell', () => {
     // The hover and focus label is the item's own name, so it never repeats.
     const backups = within(menu).getByRole('link', { name: es.dashboard.adminItems.backups })
     expect(within(backups).getByText(es.dashboard.adminItems.backups)).toHaveClass('nav__text')
+    const statistics = within(menu).getByRole('link', { name: es.dashboard.generalItems.statistics })
+    expect(within(statistics).getByText(es.dashboard.generalItems.statistics)).toHaveClass('nav__text')
     expect(within(menu).getByRole('list', { name: es.dashboard.adminSection })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: es.dashboard.skipToContent })).toBeInTheDocument()
     expect(screen.getByText('Lorena Ortiz')).toBeInTheDocument()
