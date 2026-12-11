@@ -118,4 +118,30 @@ class RegistrationPhotoTest extends TestCase
         $this->assertSame(400, $converted->getImageHeight());
         $this->assertSame([], $converted->getImageProfiles('*', true));
     }
+
+    public function test_imagemagick_refuses_every_format_but_jpeg_png_and_heic(): void
+    {
+        $this->decoder();
+        // Read like RegistrationPhoto reads an upload: a file path, the format found from the content.
+        $files = [
+            'GIF' => base64_decode('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=='),
+            'SVG' => '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1"/></svg>',
+            // MVG has no signature, so only a "mvg:" prefix reaches it; it must be refused too.
+            'MVG' => "push graphic-context\nviewbox 0 0 1 1\npop graphic-context",
+        ];
+        foreach ($files as $format => $bytes) {
+            $path = tempnam(sys_get_temp_dir(), 'policy-');
+            file_put_contents($path, $bytes);
+            $image = new \Imagick;
+            try {
+                $image->readImage($format === 'MVG' ? "mvg:{$path}" : "{$path}[0]");
+                $this->fail("ImageMagick read the {$format} file.");
+            } catch (\ImagickException $error) {
+                $this->assertStringContainsString("security policy `{$format}'", $error->getMessage());
+            } finally {
+                $image->clear();
+                unlink($path);
+            }
+        }
+    }
 }
