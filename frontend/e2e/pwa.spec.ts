@@ -20,7 +20,11 @@ test('manifest and launcher icons are linked and served (REQ-F-66)', async ({ pa
   expect((await page.request.get('/sw.js')).headers()['cache-control']).toBe('no-cache')
   // The main page too, at every address the app answers, so an installed app never reuses an old one (#175).
   for (const path of ['/', '/index.html', '/account', '/staff']) {
-    expect((await page.request.get(path)).headers()['cache-control'], path).toBe('no-cache')
+    const headers = (await page.request.get(path)).headers()
+    expect(headers['cache-control'], path).toBe('no-cache')
+    // The new location must keep the server's security headers.
+    expect(headers['x-frame-options'], path).toBe('DENY')
+    expect(headers['content-security-policy'], path).toContain("frame-ancestors 'none'")
   }
 })
 
