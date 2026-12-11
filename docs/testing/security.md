@@ -100,6 +100,19 @@ Another person's record by changing an id: the User addresses take no id; each o
 
 The session cookie is HttpOnly. On the local copy it is not Secure, because the local copy runs on plain HTTP; see the follow-ups for production.
 
+## Brute-force policy
+
+Written down because ASVS 6.1.1 asks for it. The code is `SignInThrottle`, used by staff and User sign-in alike; the counters live in the cache table, keyed by a hash of the email.
+
+- **Per email:** 10 failed sign-ins within an hour lock that email. The wait is 1 minute, then 5, then 15, then 1 hour for every later lockout. The lockout count is forgotten a day after the last one. A right password starts the count again.
+- **Per IP address:** the same rule and the same waits, with 10 failures per hour from one address, whatever the emails. A right password does not clear it.
+- **Hard ceiling:** after 100 failed sign-ins in a row on one account, with no right password in between and whatever the time between them, the password stops being accepted until a password reset. The refusal is the same answer as a wrong password (422, `staff_credentials_invalid` or `user_credentials_invalid`), so it shows no new text. NIST SP 800-63B-4, section 3.2.2, sets 100 as the most failed attempts allowed on one account.
+- **Password reset:** asking for a link works while the account is locked, and so does using it, because neither goes through the lockout check (OWASP Authentication Cheat Sheet: a lockout must not stop the owner from resetting the password). A finished reset (link used and new password saved) clears that email's failures, wait, lockout count and hard ceiling. Asking for a link clears nothing. The IP counters stay.
+- **Reset emails:** at most 5 requests per email and hour, counted by a hash of the email, so an unknown email counts the same. This is on top of the broker's one email per minute. Past the cap no email is sent and the answer is the normal one (200, `{"status":"received"}`), so it does not say whether the account exists.
+- **Client address:** the counters use the IP the app sees. Caddy passes the client address in `X-Forwarded-For`, and the app trusts it only from the proxy's address set in `TRUSTED_PROXIES` (`deploy/install.sh` writes the Docker network gateway there).
+
+Tests: `StaffSignInThrottleTest`, `UserSignInThrottleTest`, `StaffPasswordResetTest`, `UserPasswordResetTest`.
+
 ## Package audits
 
 | Audit | Before | After |
@@ -123,7 +136,7 @@ Each item, how to repeat the check, and the result. List: https://owasp.org/Top1
 | A04 Cryptographic Failures | testssl.sh against the server | Pass: TLS 1.2 and 1.3 only, forward secrecy on every cipher. Plain HTTP gets a 308 redirect to HTTPS. Passwords are stored with Laravel's bcrypt hash. Trusted Let's Encrypt certificate since 2026-12-09 |
 | A05 Injection | sqlmap and ZAP above; `StaffAccountInputsTest`, `UserInputsTest`, `StaffAccountInjectionTest` | Pass: no SQL or script injection found |
 | A06 Insecure Design | Read the limits in `AppServiceProvider` and `config/registration.php`; `StaffSignInThrottleTest`, `UserSignInThrottleTest` | Pass: sign-in, password reset, invitation, athlete link and Check In have per-minute limits, and registration has a global failure limit |
-| A07 Authentication Failures | The session checks above (`tests/security/access-check.py`, including an expired Administrator session); `StaffSignInTest`, `UserSignInTest`, `StaffSessionTimeoutTest`, `UserSessionStorageTest` | Pass: new session id at sign-in, sessions end at sign-out, one active User session per account, Staff sessions end after two hours without activity and Administrator sessions after twenty minutes, new passwords are checked against known leaked passwords (`uncompromised()`) |
+| A07 Authentication Failures | The session checks above (`tests/security/access-check.py`, including an expired Administrator session); `StaffSignInTest`, `UserSignInTest`, `StaffSessionTimeoutTest`, `UserSessionStorageTest` | Pass: new session id at sign-in, sessions end at sign-out, one active User session per account, Staff sessions end after two hours without activity and Administrator sessions after twenty minutes, new passwords are checked against known leaked passwords (`uncompromised()`). Brute-force limits: see the policy above |
 | A08 Software or Data Integrity Failures | Read `.github/workflows/` and the image tags in `docker-compose.yml` and the Dockerfiles | Pass: GitHub actions and Docker images are pinned by version tag; a downloaded backup is encrypted with the Administrator's password, and the copies kept on the server are encrypted with the app key, so a copy read off the disk is useless without it (`BackupsTest`). CI also scans the whole git history for leaked secrets with gitleaks (`.github/workflows/secrets.yml`) |
 | A09 Security Logging and Alerting Failures | `AuditLogTest` | Partly: staff actions go to an audit log with the client address, and an entry cannot be edited or deleted. Failed sign-ins and lockouts, of Staff and Users, are in the audit log too. Caddy keeps an access log of every request, rotated, for 90 days at most; the tokens and emails of the links in emails and the Referer header are removed from it. Nobody is alerted on many failed sign-ins; see the follow-ups |
 | A10 Mishandling of Exceptional Conditions | `ApiErrorFormatTest`, `HealthCheckTest`; ZAP found no error with details | Pass: every API error has one format with a code and no internal detail |
