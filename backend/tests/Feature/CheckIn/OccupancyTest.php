@@ -90,4 +90,35 @@ class OccupancyTest extends TestCase
         $this->signIn();
         $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('max', 60);
     }
+
+    // Was path GI-30.
+    public function test_an_athlete_visit_counts_like_a_member_visit(): void
+    {
+        $this->signIn();
+        FacilitySession::factory()->startedMinutesAgo(10)->create();
+        FacilitySession::factory()->startedMinutesAgo(10)->athlete()->create();
+
+        $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 2);
+    }
+
+    // Was path GI-38.
+    public function test_a_visit_one_second_before_the_two_hours_is_still_counted(): void
+    {
+        $this->signIn();
+        $this->freezeTime();
+        $startedAt = now()->subHours(2)->addSecond();
+        FacilitySession::factory()->create(['started_at' => $startedAt, 'ends_at' => $startedAt->copy()->addHours(2)]);
+
+        $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 1);
+    }
+
+    // Was path GI-56.
+    public function test_two_people_who_start_at_the_same_moment_both_count(): void
+    {
+        $this->signIn();
+        $this->freezeTime();
+        FacilitySession::factory()->count(2)->create(['started_at' => now(), 'ends_at' => now()->addHours(2)]);
+
+        $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 2);
+    }
 }

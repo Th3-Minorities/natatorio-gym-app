@@ -156,4 +156,19 @@ class StaffInviteAcceptTest extends TestCase
         $this->fromThePwa()->postJson('/api/staff/invitation/validate', ['token' => self::TOKEN])
             ->assertTooManyRequests();
     }
+
+    // Was path SA-64.
+    public function test_a_link_with_a_minute_left_works_and_a_second_after_expiry_does_not(): void
+    {
+        $this->freezeTime();
+        $this->link->update(['expires_at' => now()->addMinute()]);
+        $validate = fn () => $this->fromThePwa()->postJson('/api/staff/invitation/validate', ['token' => self::TOKEN]);
+
+        $validate()->assertOk();
+        $this->travel(61)->seconds();
+        $validate()->assertUnprocessable()->assertExactJson(['error' => ['code' => 'staff_invite_link_invalid']]);
+        $this->travel(-61)->seconds();
+        $this->accept()->assertNoContent();
+        $this->assertTrue(Hash::check(self::PASSWORD, $this->account->fresh()->password));
+    }
 }

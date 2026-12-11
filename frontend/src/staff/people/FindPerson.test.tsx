@@ -148,6 +148,27 @@ describe('S-03 assisted Check In', () => {
     expect(await screen.findByRole('heading', { name: 'Luis Méndez Rivera' })).toBeInTheDocument()
   })
 
+  // Was path SS-66.
+  it('sends nothing for an empty or all-space search', async () => {
+    const fetchMock = fakeApi({
+      '/api/staff/me': () => json(lorena),
+      [PEOPLE]: () => json({ people: [camila] }),
+      '/api/staff/occupancy': () => json({ count: 1, max: 40, updated_at: new Date().toISOString(), gym: 'open' }),
+      '/api/staff/sessions': () => json({ sessions: [] }),
+    })
+    render(<StaffApp />)
+    expect(await screen.findByRole('heading', { name: t.startTitle })).toBeInTheDocument()
+
+    for (const text of ['', '    ']) {
+      fireEvent.change(screen.getByLabelText(t.search), { target: { value: text } })
+      fireEvent.click(screen.getByRole('button', { name: t.submit }))
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByRole('heading', { name: t.startTitle })).toBeInTheDocument()
+    expect(callsTo(fetchMock, PEOPLE_PATH)).toEqual([])
+  })
+
   it('says when nobody matches', async () => {
     await search('Zoe', { [PEOPLE]: () => json({ people: [] }) })
 

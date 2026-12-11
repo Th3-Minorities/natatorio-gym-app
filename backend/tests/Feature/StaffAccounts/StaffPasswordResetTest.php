@@ -208,4 +208,61 @@ class StaffPasswordResetTest extends TestCase
             $this->fromThePwa()->postJson('/api/staff/password/'.$route, [])->assertTooManyRequests();
         }
     }
+
+    // Was path SA-35.
+    public function test_a_second_request_within_a_minute_sends_no_mail_and_after_the_minute_it_does(): void
+    {
+        $this->freezeTime();
+        $ask = fn () => $this->fromThePwa()->postJson('/api/staff/password/email', ['email' => $this->account->email])
+            ->assertOk()->assertExactJson(['status' => 'received']);
+
+        $ask();
+        $this->travel(59)->seconds();
+        $ask();
+        Notification::assertSentTimes(StaffPasswordReset::class, 1);
+
+        $this->travel(2)->seconds();
+        $ask();
+        Notification::assertSentTimes(StaffPasswordReset::class, 2);
+    }
+
+    // Was path SA-39. The link at 61 minutes is refused in ::an_expired_link_is_refused.
+    public function test_the_link_still_works_at_59_minutes(): void
+    {
+        $this->freezeTime();
+        $token = $this->token();
+        $this->travel(59)->minutes();
+
+        $this->reset($token)->assertNoContent();
+        $this->assertTrue(Hash::check(self::NEW_PASSWORD, $this->account->fresh()->password));
+    }
+
+    // Was path SA-40.
+    public function test_a_new_request_makes_the_older_link_invalid(): void
+    {
+        $this->freezeTime();
+        $older = $this->token();
+        $this->travel(61)->seconds();
+        $this->fromThePwa()->postJson('/api/staff/password/email', ['email' => $this->account->email])->assertOk();
+        $newer = Notification::sent($this->account, StaffPasswordReset::class)->sole()->token;
+
+        $this->reset($older)->assertUnprocessable()->assertJsonPath('error.code', 'staff_reset_link_invalid');
+        $this->reset($newer)->assertNoContent();
+    }
+
+    // Was paths SA-42 and SA-45. The 9 character password is the edge the shorter one in ::the_inputs_are_checked_on_the_server does not reach.
+    public function test_the_new_password_is_checked_at_its_length_edges(): void
+    {
+        $this->mock(UncompromisedVerifier::class)->shouldReceive('verify')->andReturn(true);
+        $token = $this->token();
+
+        $this->reset($token, ['password' => 'abcdefghi', 'password_confirmation' => 'abcdefghi'])
+            ->assertUnprocessable()->assertJsonPath('error.details.password', ['password']);
+        $this->reset($token, ['password' => 'abcdefghij', 'password_confirmation' => 'abcdefghij'])->assertNoContent();
+        $this->assertTrue(Hash::check('abcdefghij', $this->account->fresh()->password));
+
+        $long = str_repeat('abcde', 51);
+        $this->reset($this->token(), ['password' => $long, 'password_confirmation' => $long])->assertNoContent();
+        $this->fromThePwa()->postJson('/api/staff/sign-in', ['email' => $this->account->email, 'password' => $long])->assertOk();
+    }
 }

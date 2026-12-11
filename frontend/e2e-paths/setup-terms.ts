@@ -20,8 +20,6 @@ export type TermRow = { name: string; starts_on: string; ends_on: string }
 
 export const CURRENT = 'Término actual'
 export const NEXT = 'Próximo término'
-export const PAST = 'Término pasado'
-
 // -------------------------------------------------------------------------------------------------------- dates
 
 /** Today's date in Puerto Rico (the app time zone), as YYYY-MM-DD. */
@@ -75,20 +73,6 @@ echo json_encode(array_values(array_map(fn ($c) => $c['name'], $pending)));`)
 /** Gives the terms back their dates, whatever order the shift left them in. */
 export const restoreTerms = (rows: TermRow[]) => setTerms(rows)
 
-/** Renames a term. A name longer than the column fails in the database. */
-export function renameTerm(from: string, to: string): string {
-  return tinkerJson<string>(`
-try { ${Term}::where('name', '${from}')->firstOrFail()->update(['name' => '${to}']); echo json_encode('saved'); }
-catch (${QueryException} $e) { echo json_encode((string) ($e->errorInfo[0] ?? $e->getCode())); }`)
-}
-
-/** Inserts a term; answers 'saved' or the SQLSTATE of the refusal (23P01 overlap, 23514 start after end). */
-export function insertTerm(name: string, startsOn: string, endsOn: string): { state: string; id: number | null } {
-  return tinkerJson<{ state: string; id: number | null }>(`
-try { $t = ${Term}::create(['name' => '${name}', 'starts_on' => '${startsOn}', 'ends_on' => '${endsOn}']); echo json_encode(['state' => 'saved', 'id' => $t->id]); }
-catch (${QueryException} $e) { echo json_encode(['state' => (string) ($e->errorInfo[0] ?? $e->getCode()), 'id' => null]); }`)
-}
-
 /** The app never deletes a term; a test removes the throwaway ones it made. */
 export function dropTermsNamed(prefix: string) {
   tinker(`\\Illuminate\\Support\\Facades\\DB::table('academic_terms')->where('name', 'like', '${prefix}%')->delete();`)
@@ -96,20 +80,8 @@ export function dropTermsNamed(prefix: string) {
 
 // ------------------------------------------------------------------------------------------------------ roster
 
-/** Inserts a roster record with a student number; answers 'saved' or the SQLSTATE (23505 unique, 22001 too long). */
-export function insertRoster(number: string): { state: string; id: number | null } {
-  return tinkerJson<{ state: string; id: number | null }>(`
-try { $r = ${Roster}::factory()->create(['student_number' => '${number}']); echo json_encode(['state' => 'saved', 'id' => $r->id]); }
-catch (${QueryException} $e) { echo json_encode(['state' => (string) ($e->errorInfo[0] ?? $e->getCode()), 'id' => null]); }`)
-}
-
 export function dropRoster(id: number) {
   tinker(`${Roster}::where('id', ${id})->delete();`)
-}
-
-/** The student number of a removed record of the seed. */
-export function removedSeedNumber(): string {
-  return tinkerJson<string>(`echo json_encode(${Roster}::whereNotNull('removed_at')->orderBy('id')->value('student_number'));`)
 }
 
 /** What the dashboard's Retirar button will do (REQ-F-49): the record is removed and the authorization revoked. */
@@ -126,27 +98,6 @@ export function reinstate(member: Pick<Member, 'id'>) {
 $a = ${Authorization}::where('user_id', ${member.id})->firstOrFail();
 ${Roster}::where('id', $a->roster_record_id)->update(['removed_at' => null]);
 $a->update(['status' => 'active', 'reason' => null]);`)
-}
-
-/** Gives the athlete a second active authorization in the same term (the term's one active authorization is taken). */
-export function addSecondAuthorization(member: Pick<Member, 'id'>) {
-  tinker(`
-$first = ${Authorization}::where('user_id', ${member.id})->firstOrFail();
-${Authorization}::factory()->manual()->create(['user_id' => ${member.id}, 'academic_term_id' => $first->academic_term_id, 'status' => 'active', 'photo_path' => 'photos/p152.jpg']);`)
-}
-
-/** Tries to set the member's revoked authorization back to active; answers 'saved' or the SQLSTATE. */
-export function tryReactivate(member: Pick<Member, 'id'>): string {
-  return tinkerJson<string>(`
-try { ${Authorization}::where('user_id', ${member.id})->where('status', 'revoked')->firstOrFail()->update(['status' => 'active']); echo json_encode('saved'); }
-catch (${QueryException} $e) { echo json_encode((string) ($e->errorInfo[0] ?? $e->getCode())); }`)
-}
-
-/** Starts the member's visit last night at 11:30 p. m., Puerto Rico time (inside a term that ended yesterday). */
-export function startVisitLastNight(member: Pick<Member, 'id'>) {
-  tinker(`
-$x = today()->subDay()->setTime(23, 30);
-\\Illuminate\\Support\\Facades\\DB::table('facility_sessions')->where('user_id', ${member.id})->where('status', 'active')->update(['started_at' => $x, 'ends_at' => $x->copy()->addHours(2)]);`)
 }
 
 // ------------------------------------------------------------------------------------- A-04 and A-05 (built screens)
@@ -218,11 +169,6 @@ export function dropBulkRoster() {
   tinker(`${Roster}::where('institutional_email', 'like', 'p152-bulk-%')->delete();`)
 }
 
-/** Removes the throwaway records a test added by name prefix. */
-export function dropRosterNamed(prefix: string) {
-  tinker(`${Roster}::where('name', 'like', '${prefix}%')->delete();`)
-}
-
 /** Gives the member an active manual authorization in the named term (the member keeps any other authorization). */
 export function grantInTerm(member: Pick<Member, 'id'>, termName: string) {
   tinker(`
@@ -237,13 +183,13 @@ export function dropAuthorizationsIn(termName: string) {
 
 // -------------------------------------------------------------------------------------------------- a phone, for X rows
 
-
 export type PhoneKind = 'android' | 'iphone'
 export type Phone = { context: BrowserContext; page: Page; close: () => Promise<void> }
 
 /** A phone next to the dashboard: Pixel 7 in Chromium, or iPhone 13 in WebKit, with the location at the gym. */
 export async function openPhone(browser: Browser, playwright: Playwright, baseURL: string | undefined, kind: PhoneKind): Promise<Phone> {
-  const owner = kind === 'iphone' ? await playwright.webkit.launch() : browser
+  // The iPhone gets its own WebKit, without the Edge channel of the desktop-edge project.
+  const owner = kind === 'iphone' ? await playwright.webkit.launch({ channel: undefined }) : browser
   const context = await owner.newContext({ ...playwright.devices[kind === 'iphone' ? 'iPhone 13' : 'Pixel 7'], baseURL, serviceWorkers: 'block' })
   const page = await context.newPage()
   await fakeLocation(page, INSIDE)
@@ -251,7 +197,6 @@ export async function openPhone(browser: Browser, playwright: Playwright, baseUR
 }
 
 // ------------------------------------------------------------------------------------------------ calls and files
-
 
 /** Any-method JSON call with the request's own cookies (XSRF header, Referer), answering status and body whatever they are. */
 export async function call(request: APIRequestContext, method: 'get' | 'post' | 'patch' | 'delete', path: string, baseURL: string, data?: object) {
@@ -308,17 +253,3 @@ export function pdfPages(path: string): string[] {
   return pages
 }
 
-/** An athlete authorization of the member's roster record in the named term, so a withdrawal has two to revoke. */
-export function addAthleteAuthorization(member: Pick<Member, 'id'>, termName: string) {
-  tinker(`
-$first = ${Authorization}::where('user_id', ${member.id})->firstOrFail();
-$term = ${Term}::where('name', '${termName}')->firstOrFail();
-${Authorization}::factory()->athlete(${Roster}::findOrFail($first->roster_record_id))->create(['user_id' => ${member.id}, 'academic_term_id' => $term->id, 'status' => 'active', 'photo_path' => 'photos/p152.jpg']);`)
-}
-
-/** Status and reason of every authorization of the member, newest term first, as [term name, status, reason]. */
-export function authorizationsOf(member: Pick<Member, 'id'>): [string, string, string | null][] {
-  return tinkerJson<[string, string, string | null][]>(`
-echo json_encode(${Authorization}::where('user_id', ${member.id})->with('academicTerm')->get()->sortByDesc(fn ($a) => $a->academicTerm->starts_on)
-  ->map(fn ($a) => [$a->academicTerm->name, $a->status, $a->reason])->values()->all());`)
-}

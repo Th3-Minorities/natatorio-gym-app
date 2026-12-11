@@ -121,4 +121,23 @@ class RosterDownloadTest extends TestCase
         $this->actingAs($this->admin, 'staff')->fromThePwa()->getJson('/api/staff/roster/download')
             ->assertStatus(422)->assertJsonPath('error.details.format', ['required']);
     }
+
+    // Was path TR-N24, except the page count: a 100 row PDF layout goes past the 128 MB memory limit in a full suite run.
+    public function test_a_roster_of_about_100_athletes_is_complete_in_the_word_file_and_the_pdf_page(): void
+    {
+        for ($i = 1; $i <= 100; $i++) {
+            RosterRecord::factory()->create(['name' => sprintf('Atleta %03d', $i), 'student_number' => sprintf('80270%04d', $i)]);
+        }
+
+        $xml = $this->wordXml($this->download('docx')->assertOk());
+        $html = view('roster.download', app(RosterDownloadController::class)->pageData($this->admin))->render();
+        for ($i = 1; $i <= 100; $i++) {
+            $this->assertStringContainsString(sprintf('80270%04d', $i), $xml);
+            $this->assertStringContainsString(sprintf('Atleta %03d', $i), $html);
+        }
+        foreach (['Alina Mercado Cruz', 'Darel Colón Vega'] as $name) {
+            $this->assertStringContainsString($name, $xml);
+            $this->assertStringContainsString($name, $html);
+        }
+    }
 }
