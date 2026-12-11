@@ -253,7 +253,7 @@ test.describe('athlete registration paths', () => {
     await expect(page.getByText('Si pagaste una membresía, usa el número de autorización de tu recibo.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ver ejemplo del recibo' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Corregir número' })).toBeVisible()
-    expect(await mailsTo(page.request, 'ar900000000@upr.example')).toHaveLength(0)
+    expect(await mailsTo(page.request, 'ar900000000@upr.edu')).toHaveLength(0)
   })
 
   test('AR-05 a number removed from the roster gets the same answer as one not on it', async ({ page }, info) => {

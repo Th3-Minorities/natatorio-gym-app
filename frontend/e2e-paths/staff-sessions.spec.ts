@@ -79,10 +79,10 @@ test('SS-02 an Administrator lands on the same S-01 with the Administrator items
 test('SS-03 signed out: every sessions and people route answers 401 and the screens show the sign-in', async ({ page, playwright, baseURL }) => {
   const anonymous = await playwright.request.newContext({ baseURL })
   try {
-    for (const path of ['/api/staff/sessions', '/api/staff/sessions/1', '/api/staff/sessions/1/photo', '/api/staff/people?search=ana', '/api/staff/people/1/photo', '/api/staff/occupancy']) {
+    for (const path of ['/api/staff/sessions', '/api/staff/sessions/1', '/api/staff/sessions/1/photo', '/api/staff/people/1/photo', '/api/staff/occupancy']) {
       expect((await rawApi(anonymous, 'get', path, baseURL!)).status, `GET ${path}`).toBe(401)
     }
-    for (const path of ['/api/staff/sessions/1/check-out', '/api/staff/sessions/1/end-early', '/api/staff/sessions/1/void', '/api/staff/people/1/photo-pending', '/api/staff/check-in']) {
+    for (const path of ['/api/staff/sessions/1/check-out', '/api/staff/sessions/1/end-early', '/api/staff/sessions/1/void', '/api/staff/people/1/photo-pending', '/api/staff/people/search', '/api/staff/check-in']) {
       expect((await rawApi(anonymous, 'post', path, baseURL!, { user_id: 1 })).status, `POST ${path}`).toBe(401)
     }
   } finally { await anonymous.dispose() }
@@ -97,7 +97,7 @@ test('SS-04 a User (phone) account is refused on every staff sessions and people
   try {
     await signInApi(phone, baseURL!, MEMBER)
     expect((await rawApi(phone, 'get', '/api/staff/sessions', baseURL!)).status).toBe(401)
-    expect((await rawApi(phone, 'get', '/api/staff/people?search=ana', baseURL!)).status).toBe(401)
+    expect((await rawApi(phone, 'post', '/api/staff/people/search', baseURL!, { search: 'ana' })).status).toBe(401)
     expect((await rawApi(phone, 'post', '/api/staff/check-in', baseURL!, { user_id: 1 })).status).toBe(401)
     expect((await rawApi(phone, 'post', '/api/staff/sessions/1/check-out', baseURL!)).status).toBe(401)
   } finally { await phone.dispose() }
@@ -431,7 +431,7 @@ test('SS-42 Staff see only what REQ-NF-19 allows: the API sends no email, no pho
   const desk = await deskApi(playwright.request, baseURL)
   try {
     const detail = await rawApi(desk, 'get', `/api/staff/sessions/${id}`, baseURL!)
-    const found = await rawApi(desk, 'get', `/api/staff/people?search=${encodeURIComponent(member.name)}`, baseURL!)
+    const found = await rawApi(desk, 'post', '/api/staff/people/search', baseURL!, { search: member.name })
     const text = JSON.stringify([detail.body, found.body])
     expect(text).not.toContain(member.email)
     expect(Object.keys(detail.body.person).sort()).toEqual(['active_session', 'authorization', 'emergency_contact', 'has_photo', 'name', 'photo_pending', 'sport', 'student_number', 'type', 'user_id', 'waiver'])
@@ -701,7 +701,7 @@ test('SS-65 no match: the message, "Volver a buscar" empties the box, and "Ver r
 test('SS-66 an empty or all-space search does nothing', async ({ page, baseURL }) => {
   await openS03(page, baseURL)
   let sent = 0
-  page.on('request', (request) => { if (request.url().includes('/api/staff/people?')) sent += 1 })
+  page.on('request', (request) => { if (request.url().includes('/api/staff/people/search')) sent += 1 })
   await search(page, '')
   await search(page, '    ')
   await page.waitForTimeout(500)
@@ -886,15 +886,22 @@ test('SS-83 no connection on S-03: searching says "Sin conexión" and the confir
   await context.setOffline(false)
 })
 
-test('SS-84 coming from S-05 with ?numero=: the box is filled and the search runs once', async ({ page, baseURL }) => {
+test('SS-84 coming from S-05: the box is filled and the search runs once, with the number in no address', async ({ page, baseURL }) => {
   const member = createNamed(`Prueba SS84 ${token()}`, { kind: 'athlete' })
   const number = studentNumber(member)
+  await deskPage(page, baseURL, 'staff', '/staff/roster')
+  await page.getByLabel('Buscar por nombre o número de estudiante').fill(number)
+  const link = page.getByRole('row', { name: new RegExp(number) }).getByRole('link', { name: /^Check in,/ })
+  await expect(link).toHaveAttribute('href', '/staff/buscar')
   let sent = 0
-  page.on('request', (request) => { if (request.url().includes('/api/staff/people?')) sent += 1 })
-  await deskPage(page, baseURL, 'staff', `/staff/buscar?numero=${number}`)
+  const urls: string[] = []
+  page.on('request', (request) => { urls.push(request.url()); if (request.url().includes('/api/staff/people/search')) sent += 1 })
+  await link.click()
   await expect(findBox(page)).toHaveValue(number)
   await expect(personName(page)).toHaveText(member.name)
   expect(sent).toBe(1)
+  expect(new URL(page.url()).search).toBe('')
+  expect(urls.filter((url) => url.includes(number))).toEqual([])
 })
 
 test('SS-85 the search itself fails: "No pudimos buscar a la persona" with Reintentar', async ({ page, baseURL }) => {
@@ -929,7 +936,7 @@ test('SS-87 the assisted Check In API refuses a missing or unknown person (422, 
     expect((await rawApi(desk, 'post', '/api/staff/check-in', baseURL!, { user_id: 999999999 })).status).toBe(404)
     expect((await rawApi(desk, 'post', '/api/staff/check-in', baseURL!, { user_id: none.id })).body.error.code).toBe('check_in_no_authorization')
     expect((await rawApi(desk, 'post', `/api/staff/people/${none.id}/photo-pending`, baseURL!)).status).toBe(409)
-    expect((await rawApi(desk, 'get', '/api/staff/people', baseURL!)).status).toBe(422)
+    expect((await rawApi(desk, 'post', '/api/staff/people/search', baseURL!)).status).toBe(422)
   } finally { await desk.dispose() }
 })
 

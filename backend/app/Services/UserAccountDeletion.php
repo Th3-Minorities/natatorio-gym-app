@@ -18,7 +18,20 @@ class UserAccountDeletion
     /** $whileLocked runs inside the same transaction once the account is anonymized, for an Administrator's audit entry. */
     public function delete(User $user, ?CarbonInterface $inactiveSince = null, ?Closure $whileLocked = null): void
     {
-        $photos = DB::transaction(function () use ($user, $inactiveSince, $whileLocked) {
+        $this->deleteFiles($this->anonymize($user, $inactiveSince, $whileLocked));
+    }
+
+    /**
+     * Everything in delete() except the photo files: the data is erased and the photo paths are queued in
+     * pending_photo_deletions, and the caller deletes the files once its transaction has committed. $ignoreActiveAccess
+     * is for a restore, which deletes again an account its copy still has with active access: the person asked for the
+     * deletion after the copy.
+     *
+     * @return list<string> the photo paths queued
+     */
+    public function anonymize(User $user, ?CarbonInterface $inactiveSince = null, ?Closure $whileLocked = null, bool $ignoreActiveAccess = false): array
+    {
+        return DB::transaction(function () use ($user, $inactiveSince, $whileLocked, $ignoreActiveAccess) {
             $user = User::query()->lockForUpdate()->findOrFail($user->id);
             if ($user->deleted_at !== null) {
                 return [];
@@ -31,10 +44,10 @@ class UserAccountDeletion
                 return [];
             }
             $authorizations = Authorization::query()->where('user_id', $user->id)->lockForUpdate()->get();
-            if ($inactiveSince === null && $user->activeAuthorizations()->exists()) {
+            if ($inactiveSince === null && ! $ignoreActiveAccess && $user->activeAuthorizations()->exists()) {
                 throw new ApiException('user_authorization_active', 409);
             }
-            $photos = $authorizations->pluck('photo_path')->merge($authorizations->pluck('new_photo_path'))->filter()->unique()->values()->all();
+            $photos = Authorization::photoPaths($authorizations);
             if ($photos !== []) {
                 DB::table('pending_photo_deletions')->insert(array_map(fn ($path) => ['path' => $path], $photos));
             }
@@ -53,7 +66,11 @@ class UserAccountDeletion
 
             return $photos;
         });
+    }
 
+    /** @param  list<string>  $photos */
+    private function deleteFiles(array $photos): void
+    {
         // Files are removed only once their database references have been committed.
         if ($photos !== []) {
             try {

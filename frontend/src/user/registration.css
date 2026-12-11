@@ -87,7 +87,6 @@
 .registration-saved { margin: 0; font-weight: var(--weight-medium); color: var(--hero); }
 /* U-02 "Actualiza tu foto" (Figma 4668:9228): one 12 px gap, the account and term cards, the two photo actions side by side. */
 .photo-update .user-content { gap: var(--spacing-12); }
-.photo-update .user-content > [role="status"]:empty { margin-top: calc(-1 * var(--spacing-12)); }
 .photo-update .user-content h1 { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); font-weight: var(--user-weight-bold); color: var(--hero); }
 .photo-update-account { display: flex; align-items: center; gap: var(--spacing-12); height: 60px; padding: var(--spacing-4) var(--spacing-12); }
 .photo-update-account .user-avatar { width: 52px; height: 52px; margin-top: 0; background: var(--user-sage-soft); }
@@ -98,3 +97,19 @@
 .photo-update-term .photo-update-term__name { font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--weight-medium); color: var(--foreground); }
 .photo-update .registration-caption { font-size: var(--user-label-size); line-height: var(--spacing-20); color: var(--muted-foreground); }
 .photo-update-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-12); }
+/* #24: U-07, U-08, U-06 and the link page (Figma 4631:4458, 4643:4618, 4658:4972, 4816:15052). */
+.registration-photo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-12); }
+.access .access-panel h2 { margin: 0; font-size: var(--spacing-20); line-height: 26px; font-weight: var(--user-weight-semibold); color: var(--hero); }
+.access .access-panel p { color: var(--hero); font-size: var(--user-label-size); line-height: var(--spacing-20); }
+.access-reason, .access-found { display: flex; flex-direction: column; gap: var(--spacing-4); padding: var(--spacing-8) 14px; border-radius: var(--spacing-16); }
+.access-reason p, .access-found p { font-size: var(--spacing-12); line-height: 18px; color: var(--foreground); }
+.access-reason .access-reason__title { font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--user-weight-semibold); color: var(--hero); }
+.access-reason--expired { border: var(--user-border-width) solid var(--check-in-gold); background: var(--check-in-gold-soft); }
+.access-reason--none { background: var(--check-in-danger-soft); }
+.access-found { gap: var(--spacing-8); padding: var(--spacing-12); background: var(--user-sage-soft); }
+.access-found p { font-size: var(--user-body-size); line-height: var(--user-body-line); color: var(--muted-foreground); }
+.access-found .access-found__title { font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--weight-medium); color: var(--foreground); }
+.access .access-label { margin: 0; font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--weight-medium); color: var(--foreground); }
+.registration.access .user-content { gap: var(--spacing-12); }
+/* An empty live region stays for screen readers but adds no gap. */
+.photo-update .user-content > [role="status"]:empty, .registration.access .user-content > [role="status"]:empty, .registration-form > [role="status"]:empty { margin-top: calc(-1 * var(--spacing-12)); }

@@ -3,7 +3,11 @@
 namespace App\Services;
 
 use App\Exceptions\ApiException;
+use App\Models\Authorization;
+use App\Models\EmailLink;
+use App\Models\RosterRecord;
 use App\Models\StaffAccount;
+use App\Models\User;
 use App\Support\SafeCsv;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -122,7 +126,7 @@ class Backups
         @unlink($this->folder().'/running');
     }
 
-    /** @return array{failed_backup_at?: string|null, last_restore?: array{name: string, ok: bool, at: string, audit_csv: string|null, staff_deactivated: list<string>, staff_password_reset: list<string>}|null} */
+    /** @return array{failed_backup_at?: string|null, last_restore?: array{name: string, ok: bool, at: string, audit_csv: string|null, staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>, staff_role_given?: list<string>, users_deleted?: list<int>, authorizations_revoked?: list<int>, athletes_withdrawn?: list<int>, authorizations_released?: list<int>, prune_ok?: bool|null}|null} */
     public function state(): array
     {
         $file = $this->folder().'/state.json';
@@ -137,13 +141,18 @@ class Backups
 
     /**
      * $auditCsv: the file with the audit entries made after the copy, so it can be found (see exportAuditAfter).
-     * $staff: the emails of the accounts deactivated again and of those that need a new password (redoStaffChanges).
+     * $redone: the emails of the accounts deactivated again, of those that need a new password and of those that lost the
+     * Administrator role again and of those that got it again (redoStaffChanges). $redone also has the ids of the User
+     * accounts deleted again, of the authorizations revoked again, of the athletes withdrawn again and of the
+     * authorizations released again (redoUserChanges): ids only, a deleted account has no name.
+     * $pruneOk: false when the restore worked but the five-year cleanup after it failed (pruneAgain), so the result
+     * does not say the restore failed. null when the restore failed: the cleanup did not run.
      *
-     * @param  array{staff_deactivated: list<string>, staff_password_reset: list<string>}  $staff
+     * @param  array<string, list<string>|list<int>>  $redone
      */
-    private function recordRestore(string $name, bool $ok, ?string $auditCsv, array $staff): void
+    private function recordRestore(string $name, bool $ok, ?string $auditCsv, array $redone, ?bool $pruneOk): void
     {
-        $this->saveState(['last_restore' => ['name' => $name, 'ok' => $ok, 'at' => Carbon::now()->toISOString(), 'audit_csv' => $auditCsv, ...$staff]]);
+        $this->saveState(['last_restore' => ['name' => $name, 'ok' => $ok, 'prune_ok' => $pruneOk, 'at' => Carbon::now()->toISOString(), 'audit_csv' => $auditCsv, ...$redone]]);
     }
 
     /** The next automatic backup: 14 days after the day of the last one, at 2:00, and never in the past. */
@@ -223,10 +232,16 @@ class Backups
      * to a CSV in the backup folder (exportAuditAfter), because the restore brings the audit log back to the copy's
      * state like every other table. pg_restore runs in one transaction, so a failed restore leaves the database as it
      * was. Nobody stays signed in: the restored sessions, member remember tokens and cache are emptied right after pg_restore, so after a break-in the attacker's
-     * session does not come back with the copy. Staff deactivations and password resets made after the copy are
-     * redone (redoStaffChanges). The result, with the CSV's name and those accounts, is saved in state.json.
+     * session does not come back with the copy. Staff deactivations, password resets and Administrator roles given or taken away
+     * after the copy are redone (redoStaffChanges). So are the User account deletions, the authorizations revoked, the
+     * athletes withdrawn from the roster and the authorization numbers released after the copy, and the five-year cleanup
+     * runs again at the end (redoUserChanges, pruneAgain), so a restore never gives back data a person asked to delete or
+     * access that was taken away. If that redo fails it migrates and tries once more. The result, with the CSV's name and those accounts, is saved in state.json. When only
+     * that last cleanup fails, the restore is done: the result says ok with prune_ok false, and this returns false.
+     *
+     * @return bool whether the five-year cleanup after the restore worked
      */
-    public function restore(string $name): void
+    public function restore(string $name): bool
     {
         $path = $this->path($name);
         $stamp = Carbon::now()->format('Y-m-d-His');
@@ -238,12 +253,14 @@ class Backups
         File::ensureDirectoryExists($incoming);
 
         $auditCsv = null;
-        $staff = ['staff_deactivated' => [], 'staff_password_reset' => []];
+        $redone = ['staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => [], 'staff_role_given' => [],
+            'users_deleted' => [], 'authorizations_revoked' => [], 'athletes_withdrawn' => [], 'authorizations_released' => []];
         $wasDown = app()->isDownForMaintenance();
         Artisan::call('down');
         try {
             $auditCsv = $this->exportAuditAfter($name, $stamp);
             $staffChanges = $this->staffChangesAfter($name);
+            $userChanges = $this->userChangesAfter($name);
             $this->run(['tar', '--extract', "--file={$path}", "--directory={$work}", 'database.dump']);
             $this->run(['tar', '--extract', "--file={$path}", "--directory={$incoming}", 'photos']);
             File::ensureDirectoryExists("{$incoming}/photos");
@@ -257,17 +274,34 @@ class Backups
             DB::table('users')->update(['remember_token' => null, 'current_session_id' => null]);
             Cache::flush();
             // Also before migrate, so a failed migration never gives back access that was taken away after the copy.
-            // All or none, so the emails saved in state.json always match what was changed.
-            $staff = DB::transaction(fn () => $this->redoStaffChanges($name, $staffChanges));
-            // The copy may come from before a migration that has run since.
-            if (Artisan::call('migrate', ['--force' => true]) !== 0) {
-                throw new RuntimeException('The migrations failed after the restore: '.Artisan::output());
+            // All or none, so the lists saved in state.json always match what was changed.
+            $redo = fn () => DB::transaction(fn () => [...$this->redoStaffChanges($name, $staffChanges), ...$this->redoUserChanges($name, $userChanges)]);
+            try {
+                $redone = $redo();
+            } catch (Throwable $e) {
+                // The copy may come from before a migration that the redo needs: migrate, then try once more.
+                try {
+                    $this->migrateAfterRestore();
+                } catch (Throwable $migration) {
+                    report($migration);
+                    throw $e;
+                }
+                $redone = $redo();
             }
+            // The copy may come from before a migration that has run since.
+            $this->migrateAfterRestore();
 
             $this->swapPhotos($root, $incoming, $stamp);
-            $this->recordRestore($name, true, $auditCsv, $staff);
+            // The photos of the deleted accounts are in the copy's folder, so their files go now that it is in place.
+            app(UserPhotoCleanup::class)->deletePending();
+            // The database and the photos are restored by now, so a failed cleanup does not make the restore a failure.
+            [$pruned, $pruneOk] = $this->pruneAgain($name);
+            $redone['users_deleted'] = [...$redone['users_deleted'], ...$pruned];
+            $this->recordRestore($name, true, $auditCsv, $redone, $pruneOk);
+
+            return $pruneOk;
         } catch (Throwable $e) {
-            $this->recordRestore($name, false, $auditCsv, $staff);
+            $this->recordRestore($name, false, $auditCsv, $redone, null);
             throw $e;
         } finally {
             File::deleteDirectory($work);
@@ -275,6 +309,13 @@ class Backups
             if (! $wasDown) {
                 Artisan::call('up');
             }
+        }
+    }
+
+    private function migrateAfterRestore(): void
+    {
+        if (Artisan::call('migrate', ['--force' => true]) !== 0) {
+            throw new RuntimeException('The migrations failed after the restore: '.Artisan::output());
         }
     }
 
@@ -313,22 +354,27 @@ class Backups
     }
 
     /**
-     * The staff accounts deactivated (and not reactivated since) and those whose password was reset after the copy,
-     * read from the audit log before the restore replaces it (#218).
+     * The staff accounts deactivated (and not reactivated since), those whose password was reset or whose invitation was
+     * accepted, and the last role each account was given after the copy, read from the audit log before the restore
+     * replaces it (#218, #231).
      *
-     * @return array{deactivated: array<int, string>, password_reset: list<int>} deactivated: account id => when
+     * @return array{deactivated: array<int, string>, password_reset: list<int>, invite_accepted: list<int>, role: array<int, string>} deactivated: account id => when; role: account id => role
      */
     private function staffChangesAfter(string $name): array
     {
-        $changes = ['deactivated' => [], 'password_reset' => []];
+        $changes = ['deactivated' => [], 'password_reset' => [], 'invite_accepted' => [], 'role' => []];
         $entries = DB::table('audit_log_entries')->where('subject_table', 'staff_accounts')
-            ->whereIn('action', ['staff.deactivate', 'staff.reactivate', 'staff.password_reset'])
+            ->whereIn('action', ['staff.deactivate', 'staff.reactivate', 'staff.password_reset', 'staff.role_change', 'staff.invite_accept'])
             ->where('occurred_at', '>', $this->copyTime($name)->toIso8601String())->orderBy('id')->get();
         foreach ($entries as $entry) {
             if ($entry->action === 'staff.deactivate') {
                 $changes['deactivated'][$entry->subject_id] = $entry->occurred_at;
             } elseif ($entry->action === 'staff.reactivate') {
                 unset($changes['deactivated'][$entry->subject_id]);
+            } elseif ($entry->action === 'staff.invite_accept') {
+                $changes['invite_accepted'][] = $entry->subject_id;
+            } elseif ($entry->action === 'staff.role_change') {
+                $changes['role'][$entry->subject_id] = json_decode((string) $entry->after_values, true)['role'] ?? null;
             } else {
                 $changes['password_reset'][] = $entry->subject_id;
             }
@@ -343,22 +389,40 @@ class Backups
      * password is not known: the account gets a random one, so the old password stops working and the person asks
      * for a new reset link. An account the copy already has deactivated, but on an earlier date than the last
      * deactivation, gets that later date without a new entry, so the retention period (E-200) counts from the last
-     * one. Returns the emails of the accounts changed.
+     * one. An Administrator is not deactivated again when no other active Administrator would be left. The last role an
+     * account was given after the copy is given again: an account promoted after the copy is promoted again, and one
+     * demoted is demoted again unless no other active Administrator would be left, so the restore never leaves the app
+     * without an active Administrator. An invitation accepted after the copy is closed: its old link stops working and the account gets a random
+     * password, so the person asks for a new one, as after a reset. Returns the emails of the accounts changed.
      *
-     * @param  array{deactivated: array<int, string>, password_reset: list<int>}  $changes
-     * @return array{staff_deactivated: list<string>, staff_password_reset: list<string>}
+     * @param  array{deactivated: array<int, string>, password_reset: list<int>, invite_accepted: list<int>, role: array<int, string>}  $changes
+     * @return array{staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>, staff_role_given: list<string>}
      */
     private function redoStaffChanges(string $name, array $changes): array
     {
         $log = app(AuditLog::class);
         $reason = "Restored from {$name}";
-        $done = ['staff_deactivated' => [], 'staff_password_reset' => []];
+        $done = ['staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => [], 'staff_role_given' => []];
+        // The order is promotions, deactivations, demotions. Promotions go first so the two guards below see the
+        // Administrators given after the copy; deactivations go before demotions so a demotion sees who is deactivated
+        // again. Each step checks the roles as they are by then, so none can take the last active Administrator.
+        foreach ($changes['role'] as $id => $role) {
+            $account = StaffAccount::query()->whereKey($id)->where('role', 'staff')->first();
+            if ($role === 'admin' && $account !== null) {
+                $account->forceFill(['role' => 'admin'])->save();
+                $log->recordSystem('staff.role_change', $account, ['role' => 'staff'], ['role' => 'admin'], $reason);
+                $done['staff_role_given'][] = $account->email;
+            }
+        }
         foreach ($changes['deactivated'] as $id => $at) {
             $account = StaffAccount::query()->whereKey($id)->first();
             if ($account === null) {
                 continue;
             }
             if ($account->deactivated_at === null) {
+                if ($account->role === 'admin' && ! $this->otherActiveAdministrator($id)) {
+                    continue;
+                }
                 $before = $account->status();
                 $account->forceFill(['deactivated_at' => $at])->save();
                 $log->recordSystem('staff.deactivate', $account, ['status' => $before], ['status' => $account->status()], $reason);
@@ -367,7 +431,24 @@ class Backups
                 $account->forceFill(['deactivated_at' => $at])->save();
             }
         }
-        foreach (array_unique($changes['password_reset']) as $id) {
+        foreach ($changes['role'] as $id => $role) {
+            $account = StaffAccount::query()->whereKey($id)->where('role', 'admin')->first();
+            if ($role === 'staff' && $account !== null && $this->otherActiveAdministrator($id)) {
+                $account->forceFill(['role' => 'staff'])->save();
+                $log->recordSystem('staff.role_change', $account, ['role' => 'admin'], ['role' => 'staff'], $reason);
+                $done['staff_role_removed'][] = $account->email;
+            }
+        }
+        foreach (array_unique($changes['invite_accepted']) as $id) {
+            $account = StaffAccount::query()->whereKey($id)->whereNull('password')->first();
+            if ($account !== null) {
+                EmailLink::query()->where('purpose', 'staff_invite')->where('staff_account_id', $id)->whereNull('used_at')->delete();
+                $account->forceFill(['password' => Str::random(64)])->save();
+                $log->recordSystem('staff.password_invalidate', $account, reason: $reason);
+                $done['staff_password_reset'][] = $account->email;
+            }
+        }
+        foreach (array_diff(array_unique($changes['password_reset']), $changes['invite_accepted']) as $id) {
             $account = StaffAccount::query()->whereKey($id)->whereNotNull('password')->first();
             if ($account !== null) {
                 $account->forceFill(['password' => Str::random(64)])->save();
@@ -377,6 +458,135 @@ class Backups
         }
 
         return $done;
+    }
+
+    /** Whether an Administrator other than this account is active and has a password. */
+    private function otherActiveAdministrator(int $id): bool
+    {
+        return StaffAccount::query()->where('role', 'admin')->whereNull('deactivated_at')->whereNotNull('password')->whereKeyNot($id)->exists();
+    }
+
+    /**
+     * The User accounts deleted, the authorizations an Administrator revoked, the athletes withdrawn from the roster (and
+     * not reinstated since) and the authorization numbers released after the copy, read from the audit log before the
+     * restore replaces it (#246). Both the person's own deletion and an Administrator's are logged, with no data in the
+     * entry.
+     *
+     * @return array{users_deleted: list<int>, authorizations_revoked: array<int, string|null>, athletes_withdrawn: list<int>, authorizations_released: list<int>} authorizations_revoked: id => reason
+     */
+    private function userChangesAfter(string $name): array
+    {
+        $changes = ['users_deleted' => [], 'authorizations_revoked' => [], 'athletes_withdrawn' => [], 'authorizations_released' => []];
+        $entries = DB::table('audit_log_entries')
+            ->whereIn('action', ['user.delete', 'authorization.revoke', 'roster.withdraw', 'roster.reinstate', 'authorization.release'])
+            ->where('occurred_at', '>', $this->copyTime($name)->toIso8601String())->orderBy('id')->get();
+        foreach ($entries as $entry) {
+            if ($entry->action === 'user.delete' && $entry->subject_table === 'users') {
+                $changes['users_deleted'][] = (int) $entry->subject_id;
+            } elseif ($entry->action === 'authorization.revoke' && $entry->subject_table === 'authorizations') {
+                // The reason an Administrator typed is in the values. The reason column of a redo's own entry says "Restored from", and a second restore of the same copy reads that entry.
+                $changes['authorizations_revoked'][$entry->subject_id] = json_decode((string) $entry->after_values, true)['reason'] ?? $entry->reason;
+            } elseif ($entry->action === 'roster.withdraw' && $entry->subject_table === 'roster_records') {
+                $changes['athletes_withdrawn'][] = (int) $entry->subject_id;
+            } elseif ($entry->action === 'roster.reinstate' && $entry->subject_table === 'roster_records') {
+                // Reinstated since: the last of the two decides, so the athlete is not withdrawn again.
+                $changes['athletes_withdrawn'] = array_diff($changes['athletes_withdrawn'], [(int) $entry->subject_id]);
+            } elseif ($entry->action === 'authorization.release' && $entry->subject_table === 'authorizations') {
+                $changes['authorizations_released'][] = (int) $entry->subject_id;
+            }
+        }
+        foreach (['users_deleted', 'athletes_withdrawn', 'authorizations_released'] as $key) {
+            $changes[$key] = array_values(array_unique($changes[$key]));
+        }
+
+        return $changes;
+    }
+
+    /**
+     * Deletes again the User accounts deleted after the copy, with their data and with the same code as a deletion
+     * (UserAccountDeletion), even when the copy still has active access for them: the privacy notice promises the data
+     * is gone. Then revokes again, with its reason, each authorization revoked after the copy, unless the deletion of its
+     * account took it already; withdraws again each athlete withdrawn from the roster, with the code of a withdrawal
+     * (RosterWithdrawal); and releases again each authorization number released, with the code of a release
+     * (AuthorizationRelease), which deletes the authorization and queues its photos. An account, athlete or authorization
+     * the copy does not have is skipped, and so is an athlete the copy already has withdrawn. Each change writes a system
+     * audit entry. The photo files are deleted by the caller once the copy's photos are in place. Returns the ids changed.
+     *
+     * @param  array{users_deleted: list<int>, authorizations_revoked: array<int, string|null>, athletes_withdrawn: list<int>, authorizations_released: list<int>}  $changes
+     * @return array{users_deleted: list<int>, authorizations_revoked: list<int>, athletes_withdrawn: list<int>, authorizations_released: list<int>}
+     */
+    private function redoUserChanges(string $name, array $changes): array
+    {
+        $log = app(AuditLog::class);
+        $reason = "Restored from {$name}";
+        $done = ['users_deleted' => [], 'authorizations_revoked' => [], 'athletes_withdrawn' => [], 'authorizations_released' => []];
+        foreach ($changes['users_deleted'] as $id) {
+            $user = User::query()->whereKey($id)->whereNull('deleted_at')->first();
+            if ($user === null) {
+                continue;
+            }
+            app(UserAccountDeletion::class)->anonymize($user, whileLocked: fn () => $log->recordSystem('user.delete', $user, reason: $reason), ignoreActiveAccess: true);
+            $done['users_deleted'][] = $id;
+        }
+        foreach ($changes['authorizations_revoked'] as $id => $why) {
+            $authorization = Authorization::query()->whereKey($id)->where('status', 'active')->first();
+            if ($authorization === null) {
+                continue;
+            }
+            $before = ['status' => 'active', 'reason' => $authorization->reason];
+            $authorization->forceFill(['status' => 'revoked', 'reason' => $why])->save();
+            $log->recordSystem('authorization.revoke', $authorization, $before, ['status' => 'revoked', 'reason' => $why], $reason);
+            $done['authorizations_revoked'][] = (int) $id;
+        }
+        foreach ($changes['athletes_withdrawn'] as $id) {
+            $athlete = RosterRecord::query()->whereKey($id)->whereNull('removed_at')->first();
+            if ($athlete === null) {
+                continue;
+            }
+            app(RosterWithdrawal::class)->withdraw($athlete, fn (array $before, array $after) => $log->recordSystem('roster.withdraw', $athlete, $before, $after, $reason));
+            $done['athletes_withdrawn'][] = $id;
+        }
+        foreach ($changes['authorizations_released'] as $id) {
+            $authorization = Authorization::query()->whereKey($id)->where('type', 'paid')->where('status', 'active')->first();
+            if ($authorization === null) {
+                continue;
+            }
+            // The photo paths are queued; the caller deletes the files after the copy's photos are in place.
+            app(AuthorizationRelease::class)->release($authorization, fn (Authorization $row, array $before) => $log->recordSystem('authorization.release', $row, $before, reason: $reason));
+            $done['authorizations_released'][] = $id;
+        }
+
+        return $done;
+    }
+
+    /**
+     * Runs the five-year cleanup again, so data deleted for its age after the copy does not come back, and returns the ids
+     * of the accounts it deleted, each with a system audit entry like the ones redoUserChanges writes, and whether it
+     * finished. A failure is reported and does not stop the restore, which has worked by now; the accounts it deleted
+     * before failing still get their entries.
+     *
+     * @return array{0: list<int>, 1: bool}
+     */
+    private function pruneAgain(string $name): array
+    {
+        $alive = User::query()->whereNull('deleted_at')->pluck('id')->all();
+        try {
+            if (Artisan::call('data:prune') !== 0) {
+                throw new RuntimeException('The cleanup of old data failed after the restore: '.Artisan::output());
+            }
+            $ok = true;
+        } catch (Throwable $e) {
+            report($e);
+            $ok = false;
+        }
+        $log = app(AuditLog::class);
+        $deleted = [];
+        foreach (User::query()->whereIn('id', $alive)->whereNotNull('deleted_at')->orderBy('id')->get() as $user) {
+            $log->recordSystem('user.delete', $user, reason: "Restored from {$name}");
+            $deleted[] = $user->id;
+        }
+
+        return [$deleted, $ok];
     }
 
     /**

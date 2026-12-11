@@ -33,3 +33,19 @@
 .gym-machine > div { min-width: 0; overflow-wrap: anywhere; }
 .gym-machine h3 { margin: 0; color: var(--hero); font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--user-weight-semibold); }
 .gym-machine p { font-size: var(--spacing-12); line-height: var(--user-caption-line); }
+/* C-03 and C-04 on the phone (Figma 4816:21468, 4816:21513, 4816:21940): each notice and topic in a bordered card. */
+.gym-content .user-account-heading { gap: var(--spacing-12); }
+.gym-content .user-account-heading + p { margin-bottom: var(--spacing-4); }
+.gym-content__list { display: flex; flex-direction: column; gap: var(--spacing-8); margin: 0; padding: 0; list-style: none; }
+.gym-content__card { display: flex; align-items: flex-start; gap: var(--spacing-12); padding: var(--spacing-16); border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-20); background: var(--surface); overflow-wrap: anywhere; }
+.gym-content__card > svg { width: var(--spacing-24); height: var(--spacing-24); flex: none; color: var(--hero); }
+.gym-content__card > div { display: flex; flex-direction: column; gap: var(--spacing-4); flex: 1; min-width: 0; }
+.gym-content__card--empty { flex-direction: column; gap: var(--user-space-6); }
+.gym-content__card--topic, .gym-content__card--contact { flex-direction: column; gap: var(--spacing-4); padding: var(--user-notice-padding) var(--spacing-16); }
+.gym-content__card--contact { gap: var(--spacing-8); }
+.gym .gym-content__card h2 { display: flex; align-items: center; gap: var(--spacing-8); color: var(--hero); font-size: var(--spacing-16); line-height: normal; font-weight: var(--user-weight-semibold); }
+.gym-content__card h2 svg { width: var(--spacing-20); height: var(--spacing-20); flex: none; }
+.gym .gym-content__card p { font-size: var(--user-label-size); line-height: normal; }
+.gym .gym-content__card .gym-content__text { color: var(--foreground); }
+.gym .gym-content__list .gym-content__text { font-size: var(--user-body-size); }
+.gym-content .user-content .gym-content__call { width: 100%; height: var(--spacing-32); border-color: var(--border); }

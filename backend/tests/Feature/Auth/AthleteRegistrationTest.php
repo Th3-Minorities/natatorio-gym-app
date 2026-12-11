@@ -216,6 +216,8 @@ class AthleteRegistrationTest extends TestCase
 
     public function test_one_link_every_5_minutes_and_5_a_day_per_student_number(): void
     {
+        // A second that ticks during a request would shift Retry-After by one.
+        $this->freezeTime();
         $this->record();
         $this->acknowledge();
         Notification::fake();
@@ -276,7 +278,7 @@ class AthleteRegistrationTest extends TestCase
         $this->link($record, 'used', ['used_at' => now()]);
         $this->link($record, 'replaced');
         $this->link($record, 'newest');
-        $removed = $this->record(['student_number' => '802000003', 'removed_at' => now()]);
+        $removed = $this->record(['student_number' => '802000003', 'institutional_email' => 'marta.ruiz.removed@upr.edu', 'removed_at' => now()]);
         $this->link($removed, 'removed');
         $validate = fn (string $token) => $this->postJson('/api/user/registration/athlete/validate', ['token' => $token]);
         $validate('unknown')->assertUnprocessable()->assertExactJson(['error' => ['code' => 'athlete_link_invalid']]);

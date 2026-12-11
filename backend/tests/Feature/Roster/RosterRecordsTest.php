@@ -10,6 +10,7 @@ use App\Models\RosterRecord;
 use App\Models\StaffAccount;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CallsTheApiFromThePwa;
@@ -31,6 +32,7 @@ class RosterRecordsTest extends TestCase
     {
         parent::setUp();
         $this->admin = StaffAccount::factory()->admin()->create();
+        config(['registration.institutional_email_domain' => 'upr.edu']);
     }
 
     private function as(StaffAccount $account, string $method, string $uri, array $data = []): TestResponse
@@ -56,7 +58,7 @@ class RosterRecordsTest extends TestCase
         $darel = $this->athlete(['name' => 'Darel Colón Vega', 'removed_at' => now()]);
         $amaya = $this->athlete(['name' => 'Amaya Lugo Rivera']);
 
-        $this->asAdmin('GET', '/api/staff/roster?status=all')->assertOk()
+        $this->asAdmin('POST', '/api/staff/roster/search', ['status' => 'all'])->assertOk()
             ->assertJsonPath('active_count', 2)
             ->assertJsonPath('total_count', 3)
             ->assertJsonPath('athletes.*.id', [$alina->id, $amaya->id, $darel->id])
@@ -69,10 +71,10 @@ class RosterRecordsTest extends TestCase
         $active = $this->athlete();
         $withdrawn = $this->athlete(['removed_at' => now()]);
 
-        $this->asAdmin('GET', '/api/staff/roster')->assertJsonPath('athletes.*.id', [$active->id]);
-        $this->asAdmin('GET', '/api/staff/roster?status=withdrawn')->assertJsonPath('athletes.*.id', [$withdrawn->id])
+        $this->asAdmin('POST', '/api/staff/roster/search')->assertJsonPath('athletes.*.id', [$active->id]);
+        $this->asAdmin('POST', '/api/staff/roster/search', ['status' => 'withdrawn'])->assertJsonPath('athletes.*.id', [$withdrawn->id])
             ->assertJsonPath('active_count', 1)->assertJsonPath('total_count', 2);
-        $this->asAdmin('GET', '/api/staff/roster?status=other')->assertUnprocessable()
+        $this->asAdmin('POST', '/api/staff/roster/search', ['status' => 'other'])->assertUnprocessable()
             ->assertJsonPath('error.details.status', ['in']);
     }
 
@@ -81,9 +83,16 @@ class RosterRecordsTest extends TestCase
         $alina = $this->athlete(self::ATHLETE);
         $this->athlete(['name' => 'Jairo Pagán Vélez', 'student_number' => '802523481']);
 
-        $this->asAdmin('GET', '/api/staff/roster?search=MERCADO')->assertJsonPath('athletes.*.id', [$alina->id]);
-        $this->asAdmin('GET', '/api/staff/roster?search=8026123')->assertJsonPath('athletes.*.id', [$alina->id]);
-        $this->asAdmin('GET', '/api/staff/roster?search='.urlencode('  alina  '))->assertJsonPath('athletes.*.id', [$alina->id]);
+        $this->asAdmin('POST', '/api/staff/roster/search', ['search' => 'MERCADO'])->assertJsonPath('athletes.*.id', [$alina->id]);
+        $this->asAdmin('POST', '/api/staff/roster/search', ['search' => '8026123'])->assertJsonPath('athletes.*.id', [$alina->id]);
+        $this->asAdmin('POST', '/api/staff/roster/search', ['search' => '  alina  '])->assertJsonPath('athletes.*.id', [$alina->id]);
+    }
+
+    public function test_a_student_number_in_the_address_is_not_a_search(): void
+    {
+        $this->athlete(self::ATHLETE);
+
+        $this->asAdmin('GET', '/api/staff/roster?search=8026123')->assertStatus(405);
     }
 
     /** % and _ are searched as text, not as SQL wildcards. */
@@ -91,8 +100,8 @@ class RosterRecordsTest extends TestCase
     {
         $this->athlete(self::ATHLETE);
 
-        $this->asAdmin('GET', '/api/staff/roster?search=%25')->assertJsonPath('athletes', []);
-        $this->asAdmin('GET', '/api/staff/roster?search=_')->assertJsonPath('athletes', []);
+        $this->asAdmin('POST', '/api/staff/roster/search', ['search' => '%'])->assertJsonPath('athletes', []);
+        $this->asAdmin('POST', '/api/staff/roster/search', ['search' => '_'])->assertJsonPath('athletes', []);
     }
 
     /** Staff read the roster without the withdrawn athletes (E-59), and the count stays the same. */
@@ -102,9 +111,9 @@ class RosterRecordsTest extends TestCase
         $active = $this->athlete();
         $this->athlete(['removed_at' => now()]);
 
-        $this->as($staff, 'GET', '/api/staff/roster?status=all')->assertOk()
+        $this->as($staff, 'POST', '/api/staff/roster/search', ['status' => 'all'])->assertOk()
             ->assertJsonPath('athletes.*.id', [$active->id])->assertJsonPath('active_count', 1)->assertJsonPath('total_count', 1);
-        $this->as($staff, 'GET', '/api/staff/roster?status=withdrawn')->assertJsonPath('athletes.*.id', [$active->id]);
+        $this->as($staff, 'POST', '/api/staff/roster/search', ['status' => 'withdrawn'])->assertJsonPath('athletes.*.id', [$active->id]);
     }
 
     // Add
@@ -148,6 +157,79 @@ class RosterRecordsTest extends TestCase
             ->assertJsonPath('error.details.institutional_email', ['email']);
 
         $this->assertSame(0, RosterRecord::query()->count());
+    }
+
+    /** The email of a roster athlete is institutional, on the form as in the paste (E-196). */
+    public function test_the_email_must_be_institutional(): void
+    {
+        foreach (['alina.mercado@gmail.com', 'alina.mercado@upr.edu.example', 'alina.mercado@xupr.edu'] as $email) {
+            $this->asAdmin('POST', '/api/staff/roster', [...self::ATHLETE, 'institutional_email' => $email])
+                ->assertUnprocessable()->assertJsonPath('error.code', 'validation_failed')
+                ->assertJsonPath('error.details.institutional_email', ['ends_with']);
+        }
+        $athlete = $this->athlete(self::ATHLETE);
+        $this->asAdmin('PATCH', "/api/staff/roster/{$athlete->id}", [...self::ATHLETE, 'institutional_email' => 'alina.mercado@gmail.com'])
+            ->assertUnprocessable()->assertJsonPath('error.details.institutional_email', ['ends_with']);
+        $this->assertSame(1, RosterRecord::query()->count());
+
+        config(['registration.institutional_email_domain' => 'uprm.example']);
+        $this->asAdmin('POST', '/api/staff/roster', [...self::ATHLETE, 'student_number' => '802612347', 'institutional_email' => 'Alina.Mercado@UPRM.example'])
+            ->assertCreated()->assertJsonPath('athlete.institutional_email', 'alina.mercado@uprm.example');
+    }
+
+    /** One email never belongs to two athletes; a withdrawn athlete keeps theirs. */
+    public function test_an_email_another_athlete_has_is_refused(): void
+    {
+        $this->athlete([...self::ATHLETE, 'removed_at' => now()]);
+
+        $this->asAdmin('POST', '/api/staff/roster', [...self::ATHLETE, 'student_number' => '802612347', 'institutional_email' => 'Alina.Mercado@upr.edu'])
+            ->assertUnprocessable()->assertJsonPath('error.details.institutional_email', ['unique']);
+        $this->assertSame(1, RosterRecord::query()->count());
+
+        $other = $this->athlete(['student_number' => '802523481', 'institutional_email' => 'jairo.pagan@upr.edu']);
+        $this->asAdmin('PATCH', "/api/staff/roster/{$other->id}", [...self::ATHLETE, 'student_number' => '802523481'])
+            ->assertUnprocessable()->assertJsonPath('error.details.institutional_email', ['unique']);
+        $this->asAdmin('PATCH', "/api/staff/roster/{$other->id}", [...self::ATHLETE, 'student_number' => '802523481', 'institutional_email' => 'jairo.pagan@upr.edu', 'sport' => 'Natación'])
+            ->assertOk();
+    }
+
+    /**
+     * Another save wins between this one's checks and its insert: the unique index refuses the second, and the answer
+     * is the one a repeated email always gets, not a server error.
+     */
+    public function test_an_email_taken_by_a_save_at_the_same_moment_gives_the_unique_answer(): void
+    {
+        $this->takeTheEmailAfterTheChecks('Alina.Mercado@UPR.edu');
+
+        $this->asAdmin('POST', '/api/staff/roster', self::ATHLETE)
+            ->assertUnprocessable()->assertJsonPath('error.details.institutional_email', ['unique']);
+        $this->assertSame(['Alina.Mercado@UPR.edu'], RosterRecord::query()->pluck('institutional_email')->all());
+    }
+
+    public function test_an_edit_to_an_email_taken_by_a_save_at_the_same_moment_gives_the_unique_answer(): void
+    {
+        $athlete = $this->athlete(['student_number' => '802523481', 'institutional_email' => 'jairo.pagan@upr.edu']);
+        $this->takeTheEmailAfterTheChecks('alina.mercado@upr.edu');
+
+        $this->asAdmin('PATCH', "/api/staff/roster/{$athlete->id}", [...self::ATHLETE, 'student_number' => '802523481'])
+            ->assertUnprocessable()->assertJsonPath('error.details.institutional_email', ['unique']);
+        $this->assertSame('jairo.pagan@upr.edu', $athlete->fresh()->institutional_email);
+        $this->assertSame(2, RosterRecord::query()->count());
+    }
+
+    /** Inserts a record with this email right after the student number check, the last query before the save. */
+    private function takeTheEmailAfterTheChecks(string $email): void
+    {
+        $done = false;
+        DB::listen(function ($query) use (&$done, $email) {
+            if (! $done && str_contains($query->sql, '"student_number" =')) {
+                $done = true;
+                DB::table('roster_records')->insert([
+                    'student_number' => '802999999', 'name' => 'Teodoro Vélez Rey', 'sport' => 'Voleibol',
+                    'institutional_email' => $email, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+        });
     }
 
     /** E-160: a UPRM student number has exactly 9 digits, and not every one starts with 802. */
@@ -249,7 +331,7 @@ class RosterRecordsTest extends TestCase
 
     public function test_a_signed_out_request_is_refused(): void
     {
-        $this->fromThePwa()->getJson('/api/staff/roster')->assertUnauthorized();
+        $this->fromThePwa()->postJson('/api/staff/roster/search')->assertUnauthorized();
     }
 
     /** S-05 (#26): Staff compare the photo and start an assisted Check In, so the email stays on A-05 (Administrators). */
@@ -257,9 +339,9 @@ class RosterRecordsTest extends TestCase
     {
         $this->athlete(self::ATHLETE);
 
-        $this->asAdmin('GET', '/api/staff/roster')->assertOk()
+        $this->asAdmin('POST', '/api/staff/roster/search')->assertOk()
             ->assertJsonPath('athletes.0.institutional_email', 'alina.mercado@upr.edu');
-        $staff = $this->as(StaffAccount::factory()->create(), 'GET', '/api/staff/roster')->assertOk();
+        $staff = $this->as(StaffAccount::factory()->create(), 'POST', '/api/staff/roster/search')->assertOk();
         $this->assertArrayNotHasKey('institutional_email', $staff->json('athletes.0'));
         $this->assertStringNotContainsString('alina.mercado@upr.edu', $staff->getContent());
     }
@@ -279,7 +361,7 @@ class RosterRecordsTest extends TestCase
         FacilitySession::factory()->startedMinutesAgo(50)->checkedOut(20)->create(['user_id' => $other->id]);
 
         foreach ([StaffAccount::factory()->create(), $this->admin] as $account) {
-            $response = $this->as($account, 'GET', '/api/staff/roster')->assertOk()
+            $response = $this->as($account, 'POST', '/api/staff/roster/search')->assertOk()
                 ->assertJsonPath('athletes.*.id', [$inside->id, $out->id, $never->id])
                 ->assertJsonPath('athletes.0.active_session', ['started_at' => now()->subMinutes(30)->toISOString()])
                 ->assertJsonPath('athletes.1.active_session', null)
@@ -292,7 +374,7 @@ class RosterRecordsTest extends TestCase
     {
         $user = User::factory()->create(['current_session_id' => 'device']);
         $this->actingAs($user, 'web')->withSession(['user_session_id' => 'device'])->fromThePwa()
-            ->getJson('/api/staff/roster')->assertUnauthorized();
+            ->postJson('/api/staff/roster/search')->assertUnauthorized();
     }
 
     /** Staff search is answered as plain data too, with the new field in the answer. */
@@ -301,7 +383,7 @@ class RosterRecordsTest extends TestCase
     {
         $this->athlete(self::ATHLETE);
 
-        $this->as(StaffAccount::factory()->create(), 'GET', '/api/staff/roster?search='.urlencode($text))->assertOk()
+        $this->as(StaffAccount::factory()->create(), 'POST', '/api/staff/roster/search', ['search' => $text])->assertOk()
             ->assertJsonPath('athletes', [])->assertJsonPath('active_count', 1);
         $this->assertSame(1, RosterRecord::query()->count());
     }
@@ -327,7 +409,7 @@ class RosterRecordsTest extends TestCase
         $this->asAdmin('POST', '/api/staff/roster', [...self::ATHLETE, 'student_number' => $text, 'institutional_email' => $text])
             ->assertJsonPath('error.details.student_number', ['digits'])
             ->assertJsonPath('error.details.institutional_email', ['email']);
-        $this->asAdmin('GET', '/api/staff/roster?status=all&search='.urlencode($text))->assertOk()->assertJsonPath('athletes', []);
+        $this->asAdmin('POST', '/api/staff/roster/search', ['status' => 'all', 'search' => $text])->assertOk()->assertJsonPath('athletes', []);
         $this->asAdmin('PATCH', '/api/staff/roster/'.rawurlencode($text), self::ATHLETE)->assertNotFound();
         $this->assertSame(1, RosterRecord::query()->count());
     }

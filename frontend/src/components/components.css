@@ -96,6 +96,22 @@
   line-height: 20px;
 }
 
+/* A text area grows with its rows instead of the single-line height (#200). */
+.field__input--area {
+  height: auto;
+  min-height: 96px;
+  padding: var(--spacing-8) 10px;
+  resize: vertical;
+}
+
+/* A hint under the label, muted like the other secondary lines. */
+.field__hint {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 18px;
+}
+
 /* Placeholders are muted, as in Figma ("nombre@ejemplo.com" on N-11): 5.85:1 on a field, so still readable. */
 .field__input::placeholder {
   color: var(--muted-foreground);

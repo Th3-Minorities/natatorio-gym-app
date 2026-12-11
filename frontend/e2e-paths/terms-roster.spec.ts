@@ -368,10 +368,8 @@ test('TR-11 the Términos, Gestionar atletas and Roster de atletas items are lin
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
     await expect(menu.getByRole('link', { name: item, exact: true })).toHaveAttribute('aria-current', 'page')
   }
-  for (const path of ['/api/staff/terms', '/api/staff/roster']) {
-    const answer = await rawApi(page.request, 'get', path, baseURL!)
-    expect(answer.status, path).toBe(200)
-  }
+  expect((await rawApi(page.request, 'get', '/api/staff/terms', baseURL!)).status, '/api/staff/terms').toBe(200)
+  expect((await rawApi(page.request, 'post', '/api/staff/roster/search', baseURL!)).status, '/api/staff/roster/search').toBe(200)
 })
 
 // ============================================================================================== phone: student number lookup
@@ -901,7 +899,7 @@ test('TR-N10 the quick form keeps the sport and empties the rest after each save
     await expect(dialog.getByRole('heading', { name: `Añadiendo atletas de: ${sport}` })).toBeVisible()
     for (const [index, number] of [first, second].entries()) {
       const name = `Atleta N10 ${index}`
-      await typeAthlete(page, { name, number, email: `p152-n10-${number}@upr.example` })
+      await typeAthlete(page, { name, number, email: `p152-n10-${number}@upr.edu` })
       await saveAndNext(page)
       await expect(dialog.getByText(`${name} se guardó. Añade el próximo atleta.`, { exact: true })).toBeVisible()
       await expect(dialog.getByText('Atleta guardado', { exact: true })).toBeVisible()
@@ -914,7 +912,7 @@ test('TR-N10 the quick form keeps the sport and empties the rest after each save
     await expect(page.getByRole('dialog')).toHaveCount(0)
     for (const [index, number] of [first, second].entries()) {
       const record = rosterByNumber(number)!
-      expect(rosterAudit(record.id)).toEqual([{ action: 'roster.add', before: null, after: { name: `Atleta N10 ${index}`, sport, student_number: number, institutional_email: `p152-n10-${number}@upr.example` }, reason: null }])
+      expect(rosterAudit(record.id)).toEqual([{ action: 'roster.add', before: null, after: { name: `Atleta N10 ${index}`, sport, student_number: number, institutional_email: `p152-n10-${number}@upr.edu` }, reason: null }])
     }
   } finally { dropByNumber(first, second) }
 })
@@ -922,7 +920,7 @@ test('TR-N10 the quick form keeps the sport and empties the rest after each save
 test('TR-N11 roster field boundaries: 9 digits save, 8 or 10 digits, letters, a bad email, empty fields and over-long text are refused', async ({ page, baseURL }) => {
   desktopOnly()
   await openRoster(page, baseURL)
-  const valid = () => ({ name: 'p152n11 ok', sport: 'Voleibol', student_number: `7${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`, institutional_email: `p152-n11-${unique()}@upr.example` })
+  const valid = () => ({ name: 'p152n11 ok', sport: 'Voleibol', student_number: `7${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`, institutional_email: `p152-n11-${unique()}@upr.edu` })
   const post = (body: object) => call(page.request, 'post', '/api/staff/roster', baseURL!, body)
   const refused = async (label: string, body: object, field: string) => {
     const answer = await post(body)
@@ -977,7 +975,7 @@ test('TR-N12 a repeated student number, even one of a withdrawn athlete, is refu
   await startAthlete(page)
   const dialog = page.getByRole('dialog')
   for (const owner of taken) {
-    await typeAthlete(page, { sport: 'Voleibol', name: 'p152n12 otra', number: owner.student_number, email: `p152-n12-${unique()}@upr.example` })
+    await typeAthlete(page, { sport: 'Voleibol', name: 'p152n12 otra', number: owner.student_number, email: `p152-n12-${unique()}@upr.edu` })
     await saveAndNext(page)
     await expect(dialog.getByRole('heading', { name: 'Este número ya está en el roster' })).toBeVisible()
     await expect(dialog.getByText(`${owner.student_number} pertenece a ${owner.name}. Revisa el número de estudiante antes de guardar.`, { exact: true })).toBeVisible()
@@ -999,7 +997,7 @@ test('TR-N13 two Administrators adding the same student number at once: one is s
     for (let round = 0; round < 3; round++) {
       const number = freeNumber()
       numbers.push(number)
-      const body = (who: number) => ({ name: `p152n13 ${who}`, sport: 'Voleibol', student_number: number, institutional_email: `p152-n13-${who}-${number}@upr.example` })
+      const body = (who: number) => ({ name: `p152n13 ${who}`, sport: 'Voleibol', student_number: number, institutional_email: `p152-n13-${who}-${number}@upr.edu` })
       const [a, b] = await Promise.all([call(one, 'post', '/api/staff/roster', baseURL!, body(1)), call(two, 'post', '/api/staff/roster', baseURL!, body(2))])
       expect([a.status, b.status].sort(), `round ${round}`).toEqual([201, 422])
       const loser = a.status === 422 ? a : b
@@ -1064,7 +1062,7 @@ test('TR-N14 Staff see the roster read only on S-05: search by name and number, 
   await expect(menu.getByText('Gestionar atletas', { exact: true })).toHaveCount(0)
 
   const writes = [
-    ['post', '/api/staff/roster', { name: 'p152n14', sport: 'Voleibol', student_number: freeNumber(), institutional_email: 'p152-n14@upr.example' }],
+    ['post', '/api/staff/roster', { name: 'p152n14', sport: 'Voleibol', student_number: freeNumber(), institutional_email: 'p152-n14@upr.edu' }],
     ['patch', `/api/staff/roster/${record.id}`, { name: 'p152n14', sport: 'Voleibol', student_number: record.student_number, institutional_email: record.institutional_email }],
     ['post', `/api/staff/roster/${record.id}/withdraw`, undefined],
     ['post', `/api/staff/roster/${withdrawnSeed.id}/reinstate`, { reason: 'Prueba de permisos 1' }],
@@ -1077,7 +1075,7 @@ test('TR-N14 Staff see the roster read only on S-05: search by name and number, 
     expect(answer.body?.error?.code, `${method} ${path}`).toBe('forbidden')
   }
   expect(rosterById(record.id)).toEqual(record)
-  const asked = await call(page.request, 'get', '/api/staff/roster?status=withdrawn', baseURL!)
+  const asked = await call(page.request, 'post', '/api/staff/roster/search', baseURL!, { status: 'withdrawn' })
   expect(asked.status).toBe(200)
   expect((asked.body.athletes as { status: string }[]).every((row) => row.status === 'active')).toBe(true)
   expect(JSON.stringify(asked.body)).not.toContain('institutional_email')
@@ -1090,8 +1088,8 @@ test('TR-N34 the roster is for signed-in staff: a signed-out call gets 401 on th
   desktopOnly()
   const signedOut = await playwright.request.newContext({ baseURL })
   try {
-    for (const path of ['/api/staff/roster', '/api/staff/roster/download?format=docx']) {
-      const answer = await call(signedOut, 'get', path, baseURL!)
+    for (const [method, path] of [['post', '/api/staff/roster/search'], ['get', '/api/staff/roster/download?format=docx']] as const) {
+      const answer = await call(signedOut, method, path, baseURL!)
       expect(answer.status, path).toBe(401)
     }
   } finally { await signedOut.dispose() }
@@ -1101,7 +1099,7 @@ test('TR-N15 an Administrator edits an athlete: the row and the audit entry hold
   desktopOnly()
   const athlete = createAthlete()
   const before = rosterById(athlete.id)
-  const email = `p152-n15-${athlete.number}@upr.example`
+  const email = `p152-n15-${athlete.number}@upr.edu`
   try {
     await openRoster(page, baseURL)
     await findAthlete(page, athlete.number, athlete.name)
@@ -1149,7 +1147,7 @@ test('TR-N16 withdrawing a record with no account: confirm text, confirmation ca
     expect(rosterAudit(athlete.id)).toEqual([{ action: 'roster.withdraw', before: { status: 'active', authorizations: [] }, after: { status: 'withdrawn', authorizations: [] }, reason: null }])
 
     await api(staff, 'post', '/api/staff/sign-in', baseURL!, { email: STAFF.email, password: STAFF.password })
-    const seen = await call(staff, 'get', `/api/staff/roster?search=${athlete.number}`, baseURL!)
+    const seen = await call(staff, 'post', '/api/staff/roster/search', baseURL!, { search: String(athlete.number) })
     expect(seen.body.athletes).toEqual([])
   } finally {
     dropRoster(athlete.id)

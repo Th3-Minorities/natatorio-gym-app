@@ -295,7 +295,7 @@ test('TR-X05 (android) an athlete added on A-05 is found by the phone lookup, wh
     await dialog.getByLabel('Deporte').fill('Voleibol')
     await dialog.getByLabel('Nombre completo').fill(name)
     await dialog.getByLabel('Número de estudiante').fill(number)
-    await dialog.getByLabel('Correo institucional').fill(`p152-x05-${number}@upr.example`)
+    await dialog.getByLabel('Correo institucional').fill(`p152-x05-${number}@upr.edu`)
     await dialog.getByRole('button', { name: 'Guardar y añadir otro' }).click()
     await expect(dialog.getByText(`${name} se guardó. Añade el próximo atleta.`, { exact: true })).toBeVisible()
 
@@ -350,7 +350,7 @@ test('TR-X07 (android) changing the institutional email of a record on A-05 canc
     await searchAthlete(desk.page, athlete.number, athlete.name)
     await athleteRow(desk.page, athlete.name).getByRole('button', { name: `Editar, ${athlete.name}` }).click()
     const dialog = desk.page.getByRole('dialog', { name: 'Editar atleta' })
-    await dialog.getByLabel('Correo institucional').fill(`p152-x07-${athlete.number}@upr.example`)
+    await dialog.getByLabel('Correo institucional').fill(`p152-x07-${athlete.number}@upr.edu`)
     await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
     await expect(savedCard(desk.page, `${athlete.name} se guardó.`)).toBeVisible()
 
@@ -466,7 +466,7 @@ test('TR-X10 Staff on S-05 see an athlete the Administrator withdraws leave the 
     }
     await find()
     const row = staff.page.getByRole('row', { name: new RegExp(escapeRe(record.name)) })
-    await expect(row.getByRole('link', { name: `Check in, ${record.name}` })).toHaveAttribute('href', `/staff/buscar?numero=${record.student_number}`)
+    await expect(row.getByRole('link', { name: `Check in, ${record.name}` })).toHaveAttribute('href', '/staff/buscar')
 
     await signInApi(phone.page.request, baseURL!, athlete)
     await openCheckIn(phone.page)

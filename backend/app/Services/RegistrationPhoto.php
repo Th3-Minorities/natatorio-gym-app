@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\ApiException;
+use App\Models\Authorization;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -11,6 +12,50 @@ use Throwable;
 
 class RegistrationPhoto
 {
+    /**
+     * Removes a saved photo that no claim ended up using; the scheduler retries if the file stays. Static, so a test
+     * that replaces save() still removes the files the real way.
+     */
+    public static function discard(string $path): void
+    {
+        DB::table('pending_photo_deletions')->insert(['path' => $path]);
+        app(UserPhotoCleanup::class)->deletePending([$path]);
+    }
+
+    /**
+     * E-135: the photo of a new term replaces the account's older photos. Call it inside the claim's transaction, then
+     * pass the paths to deleteReleased() once it commits, so a rollback never loses a photo.
+     *
+     * @return list<string>
+     */
+    public static function releaseOlder(int $userId, int $keepAuthorizationId): array
+    {
+        $older = Authorization::query()->where('user_id', $userId)->whereKeyNot($keepAuthorizationId)
+            ->where(fn ($query) => $query->whereNotNull('photo_path')->orWhereNotNull('new_photo_path'))
+            ->lockForUpdate()->get(['id', 'photo_path', 'new_photo_path']);
+        $paths = Authorization::photoPaths($older);
+        if ($paths !== []) {
+            Authorization::query()->whereKey($older->modelKeys())->update(['photo_path' => null, 'new_photo_path' => null]);
+            DB::table('pending_photo_deletions')->insert(array_map(fn ($path) => ['path' => $path], $paths));
+        }
+
+        return $paths;
+    }
+
+    /** @param  list<string>  $paths */
+    public static function deleteReleased(array $paths): void
+    {
+        if ($paths === []) {
+            return;
+        }
+        try {
+            app(UserPhotoCleanup::class)->deletePending($paths);
+        } catch (Throwable $error) {
+            // The paths stay queued for the next scheduler run.
+            report($error);
+        }
+    }
+
     public function save(UploadedFile $file): string
     {
         // Fail closed on hosts without the native JPEG/PNG/HEIC decoder; never retain the original.

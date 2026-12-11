@@ -542,12 +542,12 @@ describe('U-01 Check In', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Check-in', level: 1 })))
   })
 
-  it('hides the authorization mark and links to the account when access is not current (4106:1284)', async () => {
+  it('hides the authorization mark and links to the renewal screen when access is not current (4106:1284, #24)', async () => {
     post = async () => refuse('check_in_no_authorization')
     await open()
     await screen.findByText('¿Listo para entrenar?')
     hold()
-    expect(await screen.findByRole('link', { name: 'Revisar mi acceso' })).toHaveAttribute('href', '/account')
+    expect(await screen.findByRole('link', { name: 'Revisar mi acceso' })).toHaveAttribute('href', '/access')
     expect(screen.queryByRole('img', { name: 'Autorización activa' })).toBeNull()
   })
 
@@ -559,7 +559,8 @@ describe('U-01 Check In', () => {
     hold()
     expect(await screen.findByRole('heading', { name: 'Tu acceso de atleta no está vigente' })).toBeInTheDocument()
     expect(screen.getByText('No encontramos una autorización de atleta vigente. Consulta con el personal para revisar tu acceso.')).toBeInTheDocument()
-    expect(screen.getByText('Ver información de contacto')).toBeInTheDocument()
+    // It opens C-04, the facility information with the gym's contact number (#200).
+    expect(screen.getByRole('link', { name: 'Ver información de contacto' })).toHaveAttribute('href', '/gym/information')
   })
 
   it('shows a denied location permission with retry and help (4433:4364)', async () => {

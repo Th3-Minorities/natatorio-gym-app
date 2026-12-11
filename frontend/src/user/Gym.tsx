@@ -28,8 +28,12 @@ export function Gym({ ended }: { ended: (error: unknown) => boolean }) {
       {/* The whole card opens C-05 (E-164, E-208); the link's name is this line, not the live count. */}
       <a className="gym-occupancy__more" href="/statistics">{t.bestHours}</a>
     </section>
-    {/* Horarios opens C-02 (#199). Avisos and the machine guide come with their own issues. */}
-    <div className="gym-shortcuts"><a href="/schedule"><Calendar aria-hidden="true" /><span>{t.schedules}</span></a><div><Megaphone aria-hidden="true" /><span>{t.notices}</span></div></div>
+    {/* Horarios opens C-02 (#199). The machine guide comes with its own issue. */}
+    <div className="gym-shortcuts">
+      <a href="/schedule"><Calendar aria-hidden="true" /><span>{t.schedules}</span></a>
+      {/* C-03 (#200). */}
+      <a href="/gym/notices"><Megaphone aria-hidden="true" /><span>{t.notices}</span></a>
+    </div>
     <h2 className="gym-guide-title">{t.guide}</h2>
     <div className="gym-machine"><Image aria-hidden="true" /><div><h3>{t.bench}</h3><p>{t.learnBench}</p></div></div>
     <div className="gym-machine"><Image aria-hidden="true" /><div><h3>{t.pulldown}</h3><p>{t.learnPulldown}</p></div></div>

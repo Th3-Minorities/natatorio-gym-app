@@ -22,7 +22,7 @@ Statuses: **Decided** (the team agreed on it), **Proposed** (needs confirmation)
 |---|---|---|---|
 | Stack | React, TypeScript and Vite on Vercel; Supabase for Auth, PostgreSQL, Edge Functions, Storage and Realtime (Proposal:348-350) | Same PWA; Laravel backend; PostgreSQL in a container; everything in `docker-compose` | Something CTI can host in December, with no external services holding student data and at the lowest cost (section 2) |
 | Real time | Optional real-time updates (Proposal:350) | Polling every 20 to 30 s first. Live updates (SSE or WebSockets) later, only if CTI allows them and time remains. The Objective 3 test compares values after each screen updates (Decided, Q&A 2026-10-13) | Occupancy only changes with a Check In, a check-out or an automatic close. SSE did not work through the tunnel and was not tested on the CTI VM. Decided: Staff check each person out, so occupancy counts open sessions (E-115) |
-| Login | Supabase Auth with JWT; "institutional login" (Proposal:120, 350) | Own accounts with Sanctum (Proposed). No SAML | Some paid members have no institutional email |
+| Login | Supabase Auth with JWT; "institutional login" (Proposal:120, 350) | Own accounts with Laravel Sanctum (Decided, in use). No SAML | Some paid members have no institutional email |
 | Access to schedules and notices | Schedules and facility announcements; access before sign in not specified (Proposal:104, 218) | Schedules (C-02) and notices (C-03) require sign in. They are available on Gimnasio for Users and in the Staff and Administrator dashboard menu, including for a User without an active gym authorization. N-01 has no schedules, notices or links to them. Contact and purchase are on N-03 at number entry; privacy remains available before sign in. N-09 installation help opens once after account creation and from the Instalar app row in Mi cuenta (E-165) | Team decision E-183 (2026-11-08), confirmed in the #42 wireframe review; replaces the public-access part of E-66 |
 | Registration purchase and help | Registration uses a paid membership or the athlete roster (Proposal:204-206) | Welcome keeps its original layout. The prerequisite, "Buy membership" button and help number 265-3866 are on N-03 at number entry. The store opens on a tap during an active term; its address remains pending | Team decision E-184 (2026-11-08), confirmed in the #42 wireframe review; updates the Welcome placement in E-92 and E-96 |
 | Hosting | Vercel and Supabase on free plans, only for the demo (Proposal:348, 468) | `docker-compose` on each member's PC in development and on a CTI VM in production, running Rocky Linux 10 (E-123); its own UPRM subdomain, with the gym dashboard as a path under it (E-124). The team's access to the production server from off campus needs a VPN, requested by the project owner. The gym wants Check In to work from any network, mobile data included (gym.md, G-31); whether CTI's network allows it is open (cti.md, M-01) | What is tested is what runs in December |
@@ -61,7 +61,7 @@ Statuses: **Decided** (the team agreed on it), **Proposed** (needs confirmation)
 | Backend | Laravel (PHP 8.3 or higher) | Decided |
 | Database | PostgreSQL in a container | Decided |
 | Single active session per user | PostgreSQL exclusion constraint on the session time range (`btree_gist` extension), written in SQL inside the migrations. Authorization Number and roster claims use UNIQUE constraints | Decided |
-| Login | Sanctum (cookies for the SPA); registration, password recovery, the email link for athletes and attempt limits are our own routes | Proposed |
+| Login | Laravel Sanctum (cookies for the SPA); registration, password recovery, the email link for athletes and attempt limits are our own routes | Decided (built) |
 | Single active device | On sign in, the user's other sessions are deleted, or `current_session_id` is stored on the user and a middleware checks it. Chosen during implementation. Applies only to Users, not to staff accounts | Decided |
 | Permissions | Personal staff accounts with a role of Staff or Administrator, in a table separate from User accounts. Laravel Policies check the role, plus database constraints (replaces RLS) | Decided (accounts, E-114); Proposed (Policies) |
 | Photos | Private disk on a volume. JPEG, PNG or HEIC up to 10 MB, converted to JPEG without location metadata | Proposed (storage); Decided (types and size) |
@@ -70,13 +70,13 @@ Statuses: **Decided** (the team agreed on it), **Proposed** (needs confirmation)
 | External authentication (SAML) | Not used. Own accounts. The account email is the one already in the record: the WooCommerce payment email for paid members and the institutional email from the roster for athletes | Decided. The paid member's email is not verified |
 | Supabase and Vercel | Out of the plan. CTI services only | Decided (Q&A 2026-10-13) |
 | Athlete registration | Student number looked up in the roster, confirm the institutional email, password and photo. The account is created only after opening the link sent to the email in the record. Athletes not in the roster get a clear message | Decided |
-| Containers | `docker-compose`: proxy (nginx), PHP, PostgreSQL, scheduled tasks, and in development a fake mail server | Decided |
+| Containers | `docker-compose`: proxy (nginx), PHP, PostgreSQL, scheduled tasks, and in development a fake mail server. In production Caddy, in its own container, ends HTTPS in front of the proxy (E-209) | Decided |
 | Single origin | The PWA at `/` and the API at `/api` under the same domain name. The gym dashboard is a path under the same name (E-124) | Proposed |
 | Domain | The app gets its own UPRM subdomain and does not replace the department's site. The name is still to pick. The project owner files a domain ticket with the name; CTI assigns the IP (E-124) | Decided |
-| Development | On each member's PC with Docker Desktop. Phone tests through a tunnel | Decided |
+| Development | On each member's PC with Docker Engine: inside Ubuntu on WSL 2 on Windows, or directly on Linux. It is the same engine that runs in CI and on the server. Docker Desktop also works, but only for whoever can use it for free: its license may require a paid plan for a university department. Phone tests through a tunnel | Decided (E-210) |
 | Production | CTI VM. The project owner (the gym director) files the VM ticket, the domain ticket and the team's VPN request with CTI; the team cannot file them. The team gives him the size and the name | Decided |
-| Server | Rocky Linux 10 with Docker CE. One install command, run once with sudo by the team or a technician, sets the firewall and SELinux, starts the app, creates the first Administrator and schedules the backups. The same command restores a backup on a new server. Administrators never use Docker or the server (E-123) | Decided |
-| Mail in production | Needed for athlete registration and password reset. The team assumes the app has mail, so the email-link flows are built (E-61). In production a mail service on the VM (CTI suggests Postfix) relays through the CTI mail gateway once CTI authorizes the VM (cti.md, M-07). If CTI does not authorize it, an external provider, which needs approval because account emails leave the CTI VM (M-11). No provider is chosen. In development: fake mail server | Pending (CTI) |
+| Server | Rocky Linux 10 with Docker CE. One install script, run by the team or a technician: one part with sudo installs Docker and git and opens the web ports in the firewall, the other starts the app behind HTTPS, keeps the backups in a folder outside the code and creates the first Administrator. It sets no SELinux labels, because the CTI VM runs with SELinux disabled. The same script updates the app after making a backup. A backup is restored from the Backups screen, not by the script. Administrators never use Docker or the server (E-123) | Decided |
+| Mail in production | Needed for athlete registration and password reset. The team assumes the app has mail, so the email-link flows are built (E-61). In production a mail service on the VM (Postfix) relays through the CTI mail gateway. CTI authorized the VM on that gateway on 2026-12-09 (cti.md, M-07), so no external provider is needed. In development: fake mail server | Decided |
 | Where data is stored | Section 7 | Pending |
 | API contract | Documented with OpenAPI, and API tests that do not depend on the framework | Proposed |
 | Who looks after the system | Asked to the gym (gym.md, G-01). CTI says it is the owner's question and that CTI has no people to adopt the system | Pending |
@@ -130,6 +130,7 @@ Migrating between Laravel and Node (reasoned estimate, not measured): the fronte
 | Test | Result |
 |---|---|
 | Docker Desktop with Linux containers | Works |
+| Docker Engine 29 in Ubuntu 24.04 on WSL 2 (another Windows PC, 2026-12-10) | Works |
 | HTTPS without a domain with Cloudflare Quick Tunnel | Works |
 | Location on a Samsung (Chrome) through the tunnel | Works. 19 m accuracy at home |
 | WebSocket through the tunnel | Works |
@@ -221,7 +222,7 @@ Options by data type. **Not decided.** The current design stores everything on t
 
 ## 8. Not verified
 
-- That the install command works on Rocky Linux 10 with Docker CE, the firewall and SELinux (E-123): not tested yet.
+- The install command (E-123) ran on the CTI VM (Rocky Linux 10.3, Docker CE, SELinux disabled) on 2026-12-08, in a throwaway project: two installs, an update, and an update with a bad ref that stops without leaving the app in maintenance mode. Not tested: SELinux enforcing, because that VM has it disabled.
 - The nginx configuration for SSE.
 - Cookie behavior inside the installed PWA on iPhone.
 - Whether the Authorization Number is compared with or without regard to letter case. The number is unique across all orders and can include letters (E-128).

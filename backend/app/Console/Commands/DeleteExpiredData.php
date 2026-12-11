@@ -52,7 +52,7 @@ class DeleteExpiredData extends Command
 
             // Visits point to authorizations with SET NULL, so they go first.
             $expiredAuthorizations = Authorization::query()->where('created_at', '<=', $cutoff)->lockForUpdate()->get(['id', 'photo_path', 'new_photo_path']);
-            $photos = $expiredAuthorizations->pluck('photo_path')->merge($expiredAuthorizations->pluck('new_photo_path'))->filter()->unique()->values()->all();
+            $photos = Authorization::photoPaths($expiredAuthorizations);
             if ($photos !== []) {
                 DB::table('pending_photo_deletions')->insert(array_map(fn ($path) => ['path' => $path], $photos));
             }

@@ -1,20 +1,26 @@
 <?php
 
 use App\Http\Controllers\AcademicTermController;
+use App\Http\Controllers\AccessRenewalController;
 use App\Http\Controllers\ActiveSessionsController;
+use App\Http\Controllers\AthleteLinkController;
 use App\Http\Controllers\AthleteRegistrationController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\CheckOutController;
 use App\Http\Controllers\EmergencyContactController;
+use App\Http\Controllers\FacilityInformationController;
+use App\Http\Controllers\GymSettingsController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\OccupancyController;
 use App\Http\Controllers\PaidRegistrationController;
 use App\Http\Controllers\PhotoUpdateController;
 use App\Http\Controllers\PrivacyNoticeController;
 use App\Http\Controllers\RosterController;
 use App\Http\Controllers\RosterDownloadController;
+use App\Http\Controllers\RosterPasteController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffInvitationController;
@@ -83,12 +89,19 @@ Route::prefix('staff')->group(function () {
         Route::post('/sessions/{session}/end-early', [ActiveSessionsController::class, 'endEarly'])->where('session', '[0-9]{1,18}');
         Route::post('/sessions/{session}/void', [ActiveSessionsController::class, 'void'])->where('session', '[0-9]{1,18}');
         // S-03: find a person, compare the photo, mark it pending, and the assisted Check In (REQ-F-46, REQ-F-94).
-        Route::get('/people', [StaffPeopleController::class, 'search']);
+        // A POST with the search in the body: it can be a student number, which stays out of the access logs.
+        Route::post('/people/search', [StaffPeopleController::class, 'search']);
         Route::get('/people/{user}/photo', [StaffPeopleController::class, 'photo'])->where('user', '[0-9]{1,18}');
         Route::post('/people/{user}/photo-pending', [StaffPeopleController::class, 'photoPending'])->where('user', '[0-9]{1,18}');
+        // The new photo after a pending mark, and its approval (#178, REQ-F-94).
+        Route::get('/people/{user}/new-photo', [StaffPeopleController::class, 'newPhoto'])->where('user', '[0-9]{1,18}');
+        Route::post('/people/{user}/new-photo/approve', [StaffPeopleController::class, 'approveNewPhoto'])->where('user', '[0-9]{1,18}');
         Route::post('/check-in', [StaffPeopleController::class, 'checkIn']);
         // C-02 in the dashboard menu (REQ-F-55, #199).
         Route::get('/schedule', [ScheduleController::class, 'show']);
+        // C-03 and C-04 from the dashboard menu (REQ-F-55, #200).
+        Route::get('/notices', [NoticeController::class, 'current']);
+        Route::get('/facility-information', [FacilityInformationController::class, 'show']);
     });
 
     // C-05: only Administrators download the statistics, as PDF or Excel (REQ-F-101, E-141).
@@ -97,10 +110,18 @@ Route::prefix('staff')->group(function () {
     });
 
     // A-10 Schedules editor (REQ-F-55, #199): only Administrators change the schedule.
+    // A-11 notices editor and A-12 facility information, contact number and store link (REQ-F-55, E-66, #200).
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
         Route::post('/schedule', [ScheduleController::class, 'store']);
         Route::patch('/schedule/{slot}', [ScheduleController::class, 'update'])->whereNumber('slot');
         Route::delete('/schedule/{slot}', [ScheduleController::class, 'destroy'])->whereNumber('slot');
+        Route::get('/notices/manage', [NoticeController::class, 'index']);
+        Route::post('/notices', [NoticeController::class, 'store']);
+        Route::patch('/notices/{notice}', [NoticeController::class, 'update'])->whereNumber('notice');
+        Route::delete('/notices/{notice}', [NoticeController::class, 'destroy'])->whereNumber('notice');
+        Route::put('/facility-information/{topic}', [FacilityInformationController::class, 'update'])->where('topic', '[a-z]{1,30}');
+        Route::get('/gym-settings', [GymSettingsController::class, 'show']);
+        Route::put('/gym-settings', [GymSettingsController::class, 'update']);
     });
 
     // Staff accounts screen (A-15, REQ-F-88).
@@ -114,9 +135,13 @@ Route::prefix('staff')->group(function () {
         Route::post('/accounts/{account}/reactivate', [StaffAccountController::class, 'reactivate'])->whereNumber('account');
     });
 
-    // A-08 User accounts (#27): find an account, revoke an authorization by hand, delete the account when asked.
+    // A-08 User accounts (#27): find an account, grant or revoke an authorization by hand, delete the account when
+    // asked; A-09: release a claimed Authorization Number.
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
         Route::get('/users', [UserAccessController::class, 'index']);
+        Route::post('/users/{user}/authorizations', [UserAccessController::class, 'grant'])->where('user', '[0-9]{1,18}');
+        Route::post('/claims/lookup', [UserAccessController::class, 'claim']);
+        Route::delete('/authorizations/{authorization}', [UserAccessController::class, 'release'])->where('authorization', '[0-9]{1,18}');
         Route::post('/authorizations/{authorization}/revoke', [UserAccessController::class, 'revoke'])->where('authorization', '[0-9]{1,18}');
         Route::delete('/users/{user}', [UserAccessController::class, 'destroy'])->where('user', '[0-9]{1,18}');
     });
@@ -144,12 +169,16 @@ Route::prefix('staff')->group(function () {
 
     // Athlete roster: Staff read the active athletes (E-59); Administrators add and edit them on A-05 (REQ-F-49).
     Route::middleware(['auth:staff', 'staff.active', 'role:staff,admin'])->group(function () {
-        Route::get('/roster', [RosterController::class, 'index']);
+        // A POST with the search in the body, like S-03's: the search can be a student number.
+        Route::post('/roster/search', [RosterController::class, 'index']);
     });
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
         // The whole roster as Word or PDF (REQ-F-100); Staff cannot download it (E-140).
         Route::get('/roster/download', RosterDownloadController::class);
         Route::post('/roster', [RosterController::class, 'store']);
+        // One sport's rows pasted from the department's list: the review saves nothing (E-196, #207).
+        Route::post('/roster/paste/review', [RosterPasteController::class, 'review']);
+        Route::post('/roster/paste', [RosterPasteController::class, 'store']);
         Route::patch('/roster/{athlete}', [RosterController::class, 'update'])->whereNumber('athlete');
         Route::post('/roster/{athlete}/withdraw', [RosterController::class, 'withdraw'])->whereNumber('athlete');
         Route::post('/roster/{athlete}/reinstate', [RosterController::class, 'reinstate'])->whereNumber('athlete');
@@ -164,8 +193,18 @@ Route::prefix('user')->group(function () {
         ->name('user.password.validate')->middleware('throttle:user.password.validate');
     Route::post('/password/reset', [UserPasswordController::class, 'reset'])
         ->name('user.password.reset')->middleware('throttle:user.password.reset');
+    // The page the "Soy atleta" email opens: the link names the account, so no sign-in is needed (diagram 7, #24).
+    Route::post('/athlete-link/validate', [AthleteLinkController::class, 'validateLink'])
+        ->name('user.athlete-link.validate')->middleware('throttle:user.athlete-link.validate');
+    Route::post('/athlete-link/complete', [AthleteLinkController::class, 'complete'])
+        ->name('user.athlete-link.complete')->middleware('throttle:user.athlete-link.complete');
 
     Route::middleware(EnsureUserSessionIsCurrent::class)->group(function () {
+        // U-07, U-08 and U-06 without an active authorization (diagrams 6 and 7, #24).
+        Route::get('/access', [AccessRenewalController::class, 'show']);
+        Route::post('/renewal/lookup', [AccessRenewalController::class, 'renewalLookup']);
+        Route::post('/renewal/complete', [AccessRenewalController::class, 'renewalComplete']);
+        Route::post('/athlete/lookup', [AccessRenewalController::class, 'athleteLookup']);
         Route::get('/me', [UserAccountController::class, 'me']);
         Route::get('/photo', [UserAccountController::class, 'photo']);
         // "Actualizar foto": the new-term athlete photo, a missing photo, or a new one after a pending mark (#24).
@@ -175,6 +214,9 @@ Route::prefix('user')->group(function () {
         Route::get('/statistics', UserStatisticsController::class);
         // C-02 from Gimnasio; no gym authorization needed (REQ-F-55, #199).
         Route::get('/schedule', [ScheduleController::class, 'show']);
+        // C-03 and C-04 from Gimnasio; no gym authorization needed (REQ-F-55, #200).
+        Route::get('/notices', [NoticeController::class, 'current']);
+        Route::get('/facility-information', [FacilityInformationController::class, 'show']);
         Route::post('/sign-out', [UserSessionController::class, 'signOut']);
         Route::patch('/locale', [UserAccountController::class, 'locale']);
         Route::delete('/account', [UserAccountController::class, 'delete']);

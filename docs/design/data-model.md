@@ -176,7 +176,7 @@ erDiagram
     bigint id PK
     varchar(20) student_number UK "one roster, not one per term (D16)"
     varchar(255) name
-    varchar(255) institutional_email "the gym adds it to the list (#62, question 15)"
+    varchar(255) institutional_email UK "the gym adds it to the list (#62, question 15), unique on lower(institutional_email)"
     varchar(50) sport "from the coach's team list (#62, question 15)"
     timestamptz removed_at "NULL while the athlete is on the roster (D16)"
   }
@@ -200,7 +200,7 @@ Notes:
 
 - **Claim status** is not a column. A membership or roster record is claimed when an authorization points at it.
 - **Roster claim at registration.** A roster record with any authorization, from any term or status, counts as claimed at registration: the athlete signs in to the existing account. Releasing the number (REQ-F-74) deletes that authorization and keeps the account (E-106), so the number is free again with no flag to reset.
-- **Photo.** The term photo belongs to the authorization, not the account (design-notes, REQ-F-26). The bytes are a JPEG on the private volume (REQ-NF-20, REQ-NF-24); the row stores only the relative path. Registration never creates an authorization without a photo (E-69). `photo_path` is NULL for a manual grant until the User gives the photo on U-02 before Check In, like an athlete (E-69), and on a past-term authorization after its photo is deleted when the new-term photo arrives (E-135, D21). An athlete in a new term is found at the first app open by the student number of the account's last claim (REQ-F-26, E-69) and gets the authorization in the same step that saves the new photo (registration-flows diagram 8). Check In needs a photo; the backend checks it. **Photo pending (D17, E-118):** when the photo does not match the person, Staff set `photo_pending_at`; Check In is refused until the person uploads a new photo from their phone, which replaces the file. This is the one case where a photo changes during an active authorization (REQ-F-26). Whether the upload clears the mark by itself or Staff approve it is still open.
+- **Photo.** The term photo belongs to the authorization, not the account (design-notes, REQ-F-26). The bytes are a JPEG on the private volume (REQ-NF-20, REQ-NF-24); the row stores only the relative path. Registration never creates an authorization without a photo (E-69). `photo_path` is NULL for a manual grant until the User gives the photo on U-02 before Check In, like an athlete (E-69), and on a past-term authorization after its photo is deleted when the new-term photo arrives (E-135, D21). An athlete in a new term is found at the first app open by the student number of the account's last claim (REQ-F-26, E-69) and gets the authorization in the same step that saves the new photo (registration-flows diagram 8). Check In needs a photo; the backend checks it. **Photo pending (D17, E-118):** when the photo does not match the person, Staff set `photo_pending_at`; Check In is refused until the person uploads a new photo from their phone and Staff approve it. Approval replaces the file; this is the one case where a photo changes during an active authorization (REQ-F-26). The upload does not clear the mark: the new photo waits in `new_photo_path` until Staff approve it (#178, E-168).
 - **Expiry** is not stored. An authorization is current when `status = 'active'` and today in `America/Puerto_Rico` is on or before the term's `ends_on` (REQ-F-22, REQ-NF-01). Editing a term never blocks: records keep their term and authorization, and the end date follows the term's new `ends_on` (E-88). A revoke (REQ-F-87) sets `status = 'revoked'` and keeps the claim, so the number is not freed. Reinstate on A-05 sets the status back to `active` (E-95).
 - **Removing an athlete from the roster (REQ-F-49, E-93, D16)** sets `roster_records.removed_at` and revokes the current authorization: `status = 'revoked'` and `reason = 'removed from roster'`. Nothing is deleted by cascade. The Gym ID stops being valid at once, the current session keeps counting, and no new Check In is allowed. The roster record stays claimed by that authorization.
 - **Reinstate (E-95).** The Administrator can return a revoked authorization to active on A-05, for example after removing an athlete by mistake. The action needs a reason, required and free text of 10 characters or more, the same rule as a manual grant and a revoke (E-86), and writes an audit log entry. Reinstate is refused with a message when the person already has an active authorization in that term: the unique index of section 5 rejects it (E-94), and the Administrator revokes the other authorization by hand if needed.
@@ -336,7 +336,7 @@ erDiagram
   }
   facility_information {
     bigint id PK
-    varchar(30) topic "rules, towel, footwear, machines or equipment"
+    varchar(30) topic UK "rules, towel, footwear, machines or equipment"
     text text_es
     text text_en "NULL shows the Spanish text"
   }
@@ -385,6 +385,7 @@ Rules written as SQL in the migrations. Laravel's schema builder cannot express 
 | A manual grant has a reason | `authorizations` | `CHECK (type <> 'manual' OR reason IS NOT NULL)`. The reason is required, free text of 10 characters or more (E-86); the backend checks the length and writes the reason to the audit log | REQ-F-87 |
 | One waiver per account | `waiver_acceptances` | `UNIQUE (user_id)` | REQ-F-60 |
 | One staff account per email | `staff_accounts` | `CREATE UNIQUE INDEX ON staff_accounts (lower(email))`. Separate from `users`, so the same email may have a User account too (D13) | REQ-F-52 (D13) |
+| One athlete per institutional email | `roster_records` | `CREATE UNIQUE INDEX ON roster_records (lower(institutional_email))`. Withdrawn records count (E-212). The migration refuses to run while two records already share an email, and deletes nothing | REQ-F-51 (E-116, E-212) |
 | A staff account is Staff or Administrator | `staff_accounts` | `CHECK (role IN ('staff','admin'))` | REQ-F-52 (D13) |
 | One staff password reset per email | `staff_password_reset_tokens` | `email` is the primary key, apart from `password_reset_tokens`, so a User and a staff account with the same email never collide | REQ-F-06, REQ-F-88 |
 | A paper log count is at least one visit, for a real time block | `manual_visit_counts` | `CHECK (visits > 0)` and `CHECK (ends_at > starts_at)` | REQ-F-95 (E-132) |
@@ -402,7 +403,7 @@ There is no import undo any more (E-127, REQ-F-31 Removed), so its old column is
 |---|---|---|
 | `users` | Row kept with no personal data: `email`, `password`, `locale`, `current_session_id`, `remember_token` set to NULL, `deleted_at` set (decision D2). The email is free again | Kept in every release case: also when the claim created the account (E-87) and when the released authorization was the account's only one (E-106) |
 | `authorizations` | Deleted. Only expired or revoked ones can exist, because deletion needs no active authorization | Only the released one is deleted. Other authorizations of the same account stay (E-87) |
-| Photo files | Deleted with their authorizations | Deleted with the released authorization, row and file (E-57, E-87), also when the number was added to an existing account |
+| Photo files | Deleted with their authorizations | Deleted with the released authorization, rows and files, including a new photo waiting for approval (E-57, E-87), also when the number was added to an existing account |
 | `waiver_acceptances` | Deleted | Kept |
 | `sign_in_sessions` | All of the User's rows deleted | Kept |
 | `facility_sessions` | Kept and still linked to the anonymous `users` row, so Check In counts, paid versus athlete and distinct people do not change (REQ-F-61) | Kept; `authorization_id` set to NULL |
@@ -532,7 +533,7 @@ Decided by the team on 2026-10-17 and 2026-10-19; D10 to D12 on 2026-10-20; D13 
 **D20. Daily totals for statistics (E-133).** Decided (team, 2026-11-05; changed 2026-12-10): the 5-year cleanup writes one `daily_visit_totals` row per day, with counts only, in the same transaction and just before it deletes that day's first visits. It never rewrites or deletes a saved row.
 - Why: visits are deleted 5 years after they happen (E-131), and the department wants statistics forever. Counts carry no personal data. Counting at the last moment takes in every late paper log entry and void, and a failed count stops the deletion.
 
-**D21. Waiver version and current photo only (E-134, E-135).** Decided (team, 2026-11-05): `waiver_acceptances.waiver_version` stores the version of the text accepted. When a new-term photo is saved, the previous authorization's photo file is deleted and its `photo_path` set to NULL. A roster record with `removed_at` is deleted 5 years later (E-136).
+**D21. Waiver version and current photo only (E-134, E-135).** Decided (team, 2026-11-05): `waiver_acceptances.waiver_version` stores the version of the text accepted. When a new-term photo is saved, the earlier authorizations' photo files are deleted, the term photo and any photo waiting for approval, and both paths are set to NULL. A roster record with `removed_at` is deleted 5 years later (E-136).
 - Why: the record must show what each person agreed to, and photos nobody uses only add risk and disk.
 
 ## Gaps and questions
@@ -548,7 +549,7 @@ Decided by the team on 2026-10-17 and 2026-10-19; D10 to D12 on 2026-10-20; D13 
 9. **Resolved by E-130.** Deactivating a staff account ends its open sessions at once; a middleware checks `deactivated_at` on every request.
 10. **REQ-F-01 cannot be fully enforced by the database.** Uniqueness is per email. A person whose payment email differs from the account email, and who registers while signed out, gets a second account. REQ-F-20 assumes they add the number from inside the account. When the payment email already has an account, registration shows the masked email and asks the person to sign in (E-70).
 11. **Resolved by E-69.** At the first app open in a new term, the roster is looked up by the student number of the account's last claim, and the athlete gives the new photo.
-12. **Active sessions after release.** For a release, the design keeps the session counting, but nobody has confirmed it.
+12. **Resolved by E-207.** A release keeps an open visit counting until it ends, as a revoke does (E-206). Only an active paid authorization can be released.
 13. **Resolved by D16.** One roster: a removed athlete has `removed_at` set and is hidden from Staff search. The athlete stays until an Administrator removes them, and Administrators add athletes by hand during the term. Still to confirm: links sent before a removal must stop working; the backend checks `removed_at` when a link is opened.
 14. **Retention of rejected import rows.** They are stored with the import result (E-84) and kept 5 years like everything else (E-125). CTI: the reports the gym wants decide which data is kept and for how long. Proposed (E-111): a growth estimate and cleanup options per term or per year.
 15. **Visit history for the User.** Resolved by E-105 (D10): the My visits screen (U-09) reads `facility_sessions`. The list shows the full history (E-126), and rows are kept 5 years (E-125).

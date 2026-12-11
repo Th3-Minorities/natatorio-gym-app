@@ -142,7 +142,7 @@ Guarda la contraseña en un lugar seguro y separado del archivo. Se necesita par
 
 ### Restaurar una copia
 
-Restaurar reemplaza **todo** lo que se guardó después de esa copia. Hazlo solo si los datos se dañaron o se borraron por error.
+Restaurar reemplaza **todo** lo que se guardó después de esa copia. Hazlo solo si los datos se dañaron o se borraron por error. No devuelve lo que se quitó a propósito después de esa copia: una cuenta que una persona eliminó sigue eliminada, un acceso que un Administrador revocó sigue revocado, un atleta retirado sigue retirado, un número de autorización que se liberó sigue liberado y los datos que pasaron su plazo de 5 años se borran otra vez.
 
 1. En la fila de la copia, haz clic en **Restaurar**.
 2. Escribe `RESTAURAR`.
@@ -152,7 +152,13 @@ Al terminar:
 
 - Todas las sesiones se cierran, también la tuya. Inicia sesión otra vez.
 - Las entradas del registro de auditoría posteriores a la copia se guardan en un archivo aparte en el servidor.
-- La pantalla puede mostrar dos listas: **Cuentas desactivadas otra vez** y **Cuentas que deben pedir una contraseña nueva**. Avisa a esas personas. Las de la segunda lista entran con **¿Olvidaste tu contraseña?**
+- La pantalla puede mostrar tres listas: **Cuentas desactivadas otra vez**, **Cuentas que deben pedir una contraseña nueva** y **Cuentas que siguen como Staff**. Avisa a esas personas. Las de la segunda lista entran con **¿Olvidaste tu contraseña?** Las de la tercera perdieron el rol de Administrador después de la copia, así que siguen como Staff.
+
+## Horarios
+
+El Administrador carga el horario del gimnasio en **Horarios**, en el menú: el horario de la semana, los cierres y los horarios especiales. Sin horario, la app muestra el gimnasio como cerrado.
+
+En enero el gimnasio abre para todos. En la app, eso solo significa cargar el horario regular de la semana en **Horarios**.
 
 ## Registro de auditoría
 
@@ -165,7 +171,7 @@ Estas partes llegan en una próxima versión, y este manual se actualizará con 
 - **Sincronización de la tienda:** traer las membresías pagadas de la tienda en línea.
 - **Cuentas:** dar acceso a mano y revocar un acceso con un motivo, también cuando el Departamento devuelve el dinero de una membresía.
 - Liberar un número de autorización que ya se usó en una cuenta.
-- **Horarios**, **Avisos** e **Información:** los horarios, los cierres, los avisos y la información del gimnasio. Hasta que exista la pantalla de horarios, la persona responsable del servidor carga el horario del gimnasio en el servidor. Sin horario, la app muestra el gimnasio como cerrado.
+- **Avisos** e **Información:** los avisos y la información del gimnasio.
 - **Registro de auditoría** y **Estadísticas**.
 
 Mientras tanto, guarda las hojas de papel que te entregue el personal.

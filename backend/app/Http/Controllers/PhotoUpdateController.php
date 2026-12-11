@@ -87,15 +87,7 @@ class PhotoUpdateController extends Controller
         ]);
 
         // E-135: the earlier terms' photos go now; their authorizations stay with no photo.
-        $earlier = Authorization::query()->where('user_id', $user->id)->whereKeyNot($new->id)
-            ->where(fn ($query) => $query->whereNotNull('photo_path')->orWhereNotNull('new_photo_path'))
-            ->lockForUpdate()->get(['id', 'photo_path', 'new_photo_path']);
-        if ($earlier->isEmpty()) {
-            return [];
-        }
-        Authorization::query()->whereKey($earlier->modelKeys())->update(['photo_path' => null, 'new_photo_path' => null]);
-
-        return $this->queue($earlier->pluck('photo_path')->merge($earlier->pluck('new_photo_path'))->filter()->unique()->values()->all());
+        return RegistrationPhoto::releaseOlder($user->id, $new->id);
     }
 
     /**

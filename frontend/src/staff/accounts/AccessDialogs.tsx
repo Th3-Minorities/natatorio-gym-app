@@ -1,13 +1,15 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
 import { Button, Modal } from '../../components'
+import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
 import { TermChip } from '../team/TermStatus'
 import type { Account, AccountAuthorization } from './UserAccounts'
 
-// "Revocar autorización" (Figma 107:1791, 107:1813) and "Confirmar eliminación" (107:1863, 107:1851) on A-08, #27.
+// "Dar acceso manual" (Figma 107:1761, 107:1813, 107:1833, 107:1845), "Revocar autorización" (107:1791, 107:1813) and
+// "Confirmar eliminación" (107:1863, 107:1851) on A-08, #27.
 
 type DialogProps = {
   account: Account
@@ -17,6 +19,191 @@ type DialogProps = {
 }
 
 const MIN_REASON = 10
+
+type Term = { id: number; name: string; starts_on: string; ends_on: string; status: 'past' | 'active' | 'upcoming' }
+
+type MemberGroup = 'student' | 'employee'
+
+export function GrantDialog({ account, onClose, onDone, onError }: DialogProps & { onDone: (account: Account) => void }) {
+  const t = useMessages().userAccounts
+  const online = useConnection()
+  const dates = useDateFormat()
+  const titleId = useId()
+  const termId = useId()
+  const reasonId = useId()
+  const hintId = `${reasonId}-hint`
+  const [terms, setTerms] = useState<Term[]>([])
+  const [termsAttempt, setTermsAttempt] = useState(0)
+  const [term, setTerm] = useState<number | null>(null)
+  const [group, setGroup] = useState<MemberGroup | null>(null)
+  const [reason, setReason] = useState('')
+  const [tooShort, setTooShort] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [problem, setProblem] = useState<ApiError | null>(null)
+  // The server refused: the term ended meanwhile (107:1833) or the account already has access in it (107:1845).
+  const [refused, setRefused] = useState<{ code: 'term_ended' | 'grant_authorization_active'; term: Term } | null>(null)
+  const busy = useRef(false)
+  const reasonRef = useRef<HTMLInputElement>(null)
+  const refusedRef = useRef<HTMLHeadingElement>(null)
+  const report = useEffectEvent(onError)
+  const length = reason.trim().length
+  const short = tooShort && length < MIN_REASON
+  const chosen = terms.find((option) => option.id === term)
+
+  // Only terms that have not ended, the current one first.
+  useEffect(() => {
+    let current = true
+    apiRequest<{ terms: Term[] }>('/staff/terms').then(
+      (answer) => {
+        if (!current) return
+        const open = answer.terms.filter((option) => option.status !== 'past').sort((a, b) => a.starts_on.localeCompare(b.starts_on))
+        setTerms(open)
+        setTerm((picked) => (open.some((option) => option.id === picked) ? picked : (open[0]?.id ?? null)))
+      },
+      (error: unknown) => {
+        if (!current) return
+        report(error)
+        setProblem(error instanceof ApiError ? error : new ApiError('server_error', 500))
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [termsAttempt])
+
+  async function grant(event: FormEvent) {
+    event.preventDefault()
+    if (busy.current || !online || !chosen || !group) return
+    if (length < MIN_REASON) {
+      setTooShort(true)
+      reasonRef.current?.focus()
+      return
+    }
+    busy.current = true
+    setSending(true)
+    setProblem(null)
+    try {
+      const result = await apiRequest<{ account: Account }>(`/staff/users/${account.id}/authorizations`, {
+        method: 'POST',
+        body: { academic_term_id: chosen.id, member_group: group, reason: reason.trim() },
+      })
+      onDone(result.account)
+    } catch (error) {
+      onError(error)
+      if (error instanceof ApiError && (error.code === 'term_ended' || error.code === 'grant_authorization_active')) {
+        setRefused({ code: error.code, term: chosen })
+        requestAnimationFrame(() => refusedRef.current?.focus())
+      } else {
+        setProblem(error instanceof ApiError ? error : new ApiError('server_error', 500))
+      }
+    } finally {
+      busy.current = false
+      setSending(false)
+    }
+  }
+
+  function changeTerm() {
+    setRefused(null)
+    setTermsAttempt((n) => n + 1)
+  }
+
+  if (refused) {
+    const ended = refused.code === 'term_ended'
+    return (
+      <Modal labelledBy={titleId} onClose={onClose}>
+        <div className="modal__body">
+          <TermChip className="roster-modal-chip" />
+          <h2 className="modal__title" id={titleId} ref={refusedRef} tabIndex={-1}>
+            {ended ? t.endedTitle : t.activeTitle}
+          </h2>
+          <p className="accounts-modal-who">{ended ? t.endedLead : t.activeLead(refused.term.name)}</p>
+          <p className="modal__text">
+            {ended ? t.endedText(refused.term.name, dates.date(`${refused.term.ends_on}T12:00:00-04:00`)) : t.activeText}
+          </p>
+          <div className="modal__actions">
+            {ended ? (
+              <Button variant="secondary" onClick={changeTerm}>
+                {t.changeTerm}
+              </Button>
+            ) : (
+              <Button variant="secondary" onClick={onClose}>
+                {t.cancel}
+              </Button>
+            )}
+          </div>
+        </div>
+      </Modal>
+    )
+  }
+
+  return (
+    <Modal labelledBy={titleId} onClose={() => !busy.current && onClose()}>
+      <form className="modal__body" noValidate onSubmit={grant}>
+        <TermChip className="roster-modal-chip" />
+        <h2 className="modal__title" id={titleId} aria-live="polite">
+          {short ? t.shortTitle : t.grant}
+        </h2>
+        <p className="accounts-modal-who">{account.name ?? account.email}</p>
+        <ProblemNotice problem={problem} tone="error" />
+        <div className="field">
+          <label className="field__label" htmlFor={termId}>
+            {t.grantTerm}
+          </label>
+          <select
+            id={termId}
+            className="field__input"
+            required
+            value={term ?? ''}
+            onChange={(event) => setTerm(Number(event.target.value))}
+          >
+            {terms.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        {/* Student or employee for statistics (E-148). Plain radios until a frame draws them. */}
+        <fieldset className="accounts-group" aria-label={t.columns.origin}>
+          {(['student', 'employee'] as const).map((option) => (
+            <label key={option} className="accounts-group__option">
+              <input type="radio" name="member-group" value={option} checked={group === option} onChange={() => setGroup(option)} />
+              {t.memberGroup[option]}
+            </label>
+          ))}
+        </fieldset>
+        <div className="field">
+          <label className="field__label" htmlFor={reasonId}>
+            {t.reason}
+          </label>
+          <input
+            ref={reasonRef}
+            id={reasonId}
+            className="field__input"
+            autoComplete="off"
+            required
+            maxLength={1000}
+            value={reason}
+            aria-invalid={short || undefined}
+            aria-describedby={hintId}
+            onChange={(event) => setReason(event.target.value)}
+          />
+          <p id={hintId} className={short ? 'roster-reason-hint roster-reason-hint--short' : 'roster-reason-hint'}>
+            {short ? t.shortText(length) : t.grantHint}
+          </p>
+        </div>
+        <div className="modal__actions">
+          <Button type="submit" aria-disabled={sending || short || !online || !chosen || !group || undefined}>
+            {t.grant}
+          </Button>
+          <Button variant="secondary" onClick={() => !busy.current && onClose()}>
+            {t.cancel}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
 
 export function RevokeDialog({
   account,

@@ -209,7 +209,7 @@ export function addBulkRoster(count: number): number {
 $names = ['Peña Núñez', "O'Brien & Hijos", 'Ñandú Rivera', 'Müller Saéz', 'García Ángel'];
 for ($i = 0; $i < ${count}; $i++) {
   ${Roster}::factory()->create(['name' => $names[$i % 5].' '.$i, 'sport' => 'Natación p152', 'student_number' => '71'.str_pad((string) $i, 7, '0', STR_PAD_LEFT),
-    'institutional_email' => 'p152-bulk-'.$i.'@upr.example']);
+    'institutional_email' => 'p152-bulk-'.$i.'@upr.edu']);
 }
 echo json_encode(${Roster}::where('institutional_email', 'like', 'p152-bulk-%')->count());`)
 }

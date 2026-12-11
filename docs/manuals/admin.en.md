@@ -142,7 +142,7 @@ Keep the password somewhere safe and apart from the file. It is needed to restor
 
 ### Restore a copy
 
-Restoring replaces **everything** saved after that copy. Do it only if the data was damaged or deleted by mistake.
+Restoring replaces **everything** saved after that copy. Do it only if the data was damaged or deleted by mistake. It does not give back what was removed on purpose after that copy: an account a person deleted stays deleted, an access an Administrator revoked stays revoked, an athlete withdrawn from the roster stays withdrawn, an authorization number that was released stays released, and data past its 5-year keep period is deleted again.
 
 1. On the copy's row, click **Restore**.
 2. Type `RESTAURAR`.
@@ -152,7 +152,13 @@ When it finishes:
 
 - Every session is closed, yours too. Sign in again.
 - The audit log entries made after the copy are saved in a separate file on the server.
-- The screen may show two lists: **Accounts deactivated again** and **Accounts that must request a new password**. Tell those people. The ones on the second list get in with **Forgot your password?**
+- The screen may show three lists: **Accounts deactivated again**, **Accounts that must request a new password** and **Accounts that stay as Staff**. Tell those people. The ones on the second list get in with **Forgot your password?** The ones on the third list lost the Administrator role after the copy, so they stay as Staff.
+
+## Schedules
+
+The Administrator loads the gym's hours in **Schedules**, in the menu: the weekly hours, closures and special hours. Without hours, the app shows the gym as closed.
+
+In January the gym opens to everyone. In the app, that only means loading the regular weekly hours in **Schedules**.
 
 ## Audit log
 
@@ -165,7 +171,7 @@ These parts come in a later version, and this manual will be updated with their 
 - **Store sync:** bring in the paid memberships from the online store.
 - **Accounts:** grant access by hand and revoke access with a reason, also when the Department refunds a membership.
 - Release an authorization number that was already used on an account.
-- **Schedules**, **Notices** and **Information:** the gym's hours, closures, notices and information. Until the schedule screen exists, the person responsible for the server loads the gym's hours on the server. Without hours, the app shows the gym as closed.
+- **Notices** and **Information:** the gym's notices and information.
 - **Audit log** and **Statistics**.
 
 Until then, keep the paper log sheets the staff give you.

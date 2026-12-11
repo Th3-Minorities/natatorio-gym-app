@@ -12,7 +12,7 @@ test('Check In refuses each problem and opens the Gym ID from inside the gym', a
   await page.goto('/check-in')
   await expect(page.getByRole('heading', { name: 'Tu acceso no está vigente' })).toBeVisible()
   await expect(page.locator('.check-in-hold')).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Revisar mi acceso' })).toHaveAttribute('href', '/account')
+  await expect(page.getByRole('link', { name: 'Revisar mi acceso' })).toHaveAttribute('href', '/access')
 
   // 2. Location denied: the browser refuses before anything is sent
   await memberWithoutOpenVisit(page, request, baseURL!)

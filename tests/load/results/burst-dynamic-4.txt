@@ -1,0 +1,46 @@
+occupancy: 3 before, 53 after 50 users
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate==1' rate=100.00%
+
+    http_req_duration{name:check_in}
+    ✓ 'p(95)<3000' p(95)=2.58s
+
+    http_req_failed{name:check_in}
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_req_failed{name:occupancy}
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 152     8.146311/s
+    checks_succeeded...: 100.00% 152 out of 152
+    checks_failed......: 0.00%   0 out of 152
+
+    ✓ signed in
+    ✓ burst pair: one 201, one 200, same session
+    ✓ occupancy answers
+    ✓ occupancy rose by the users
+
+    HTTP
+    http_req_duration..............: avg=894.64ms min=24.49ms med=696.12ms p(90)=2.12s p(95)=2.4s  p(99)=2.62s max=2.69s
+      { expected_response:true }...: avg=894.64ms min=24.49ms med=696.12ms p(90)=2.12s p(95)=2.4s  p(99)=2.62s max=2.69s
+      { name:check_in }............: avg=1.5s     min=95.97ms med=1.56s    p(90)=2.44s p(95)=2.58s p(99)=2.64s max=2.69s
+    http_req_failed................: 0.00%  0 out of 254
+      { name:check_in }............: 0.00%  0 out of 100
+      { name:occupancy }...........: 0.00%  0 out of 52
+    http_reqs......................: 254    13.612914/s
+
+    EXECUTION
+    iteration_duration.............: avg=3.01s    min=2.69s   med=3.02s    p(90)=3.24s p(95)=3.26s p(99)=3.28s max=3.29s
+    iterations.....................: 50     2.679707/s
+    vus............................: 32     min=0        max=50
+    vus_max........................: 50     min=50       max=50
+
+    NETWORK
+    data_received..................: 434 kB 23 kB/s
+    data_sent......................: 337 kB 18 kB/s

@@ -14,8 +14,11 @@ import {
   STAFF_BACKUPS_PATH,
   STAFF_FIND_PATH,
   STAFF_FORGOT_PATH,
+  STAFF_INFORMATION_PATH,
   STAFF_INVITE_PATH,
+  STAFF_NOTICES_PATH,
   STAFF_PATH,
+  STAFF_RELEASE_PATH,
   STAFF_RESET_PATH,
   STAFF_ROSTER_PATH,
   STAFF_ROSTER_VIEW_PATH,
@@ -26,9 +29,12 @@ import {
   useStaffPath,
   type Navigate,
 } from './staffPath'
+import { ReleaseNumber } from './accounts/ReleaseNumber'
 import { UserAccounts } from './accounts/UserAccounts'
 import { AuditLog } from './audit/AuditLog'
 import { Backups } from './backups/Backups'
+import { InformationScreen } from './content/InformationScreen'
+import { NoticesScreen } from './content/NoticesScreen'
 import { AthleteRoster } from './roster/AthleteRoster'
 import { StaffRoster } from './roster/StaffRoster'
 import { ActiveSessions } from './sessions/ActiveSessions'
@@ -69,6 +75,8 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
     accounts: STAFF_ACCOUNTS_PATH,
     auditLog: STAFF_AUDIT_PATH,
     schedules: STAFF_SCHEDULE_PATH,
+    notices: STAFF_NOTICES_PATH,
+    information: STAFF_INFORMATION_PATH,
   }
   const visitId = sessionIdIn(path)
   // A Staff account at an Administrator address sees the empty dashboard; the API refuses the list anyway.
@@ -97,6 +105,10 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   if (admin && path === STAFF_BACKUPS_PATH) return <Backups shell={shell} />
   if (admin && path === STAFF_ACCOUNTS_PATH) return <UserAccounts shell={shell} />
   if (admin && path === STAFF_AUDIT_PATH) return <AuditLog shell={shell} />
+  // A-09 is not a menu item: "Cuentas" stays marked, as 108:1782 draws it.
+  if (admin && path === STAFF_RELEASE_PATH) {
+    return <ReleaseNumber shell={{ ...shell, navigation: { ...navigation, currentPath: STAFF_ACCOUNTS_PATH } }} />
+  }
   // S-01, the first screen after sign-in for both roles (#26).
   if (path === STAFF_PATH) return <ActiveSessions shell={shell} />
   // S-03 and S-02, for both roles (#26).
@@ -105,6 +117,9 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   if (path === STAFF_ROSTER_VIEW_PATH) return <StaffRoster shell={shell} />
   // C-02 for both roles; Administrators also edit it there (A-10, #199).
   if (path === STAFF_SCHEDULE_PATH) return <StaffSchedule shell={shell} admin={admin} />
+  // C-03 and C-04 for both roles; Administrators get the editors A-11 and A-12 on the same screens (#200).
+  if (path === STAFF_NOTICES_PATH) return <NoticesScreen shell={shell} admin={admin} />
+  if (path === STAFF_INFORMATION_PATH) return <InformationScreen shell={shell} admin={admin} />
   if (visitId !== null) return <SessionDetail key={visitId} shell={shell} sessionId={visitId} />
 
   if (path === STAFF_STATISTICS_PATH) return <StaffStatistics shell={shell} />

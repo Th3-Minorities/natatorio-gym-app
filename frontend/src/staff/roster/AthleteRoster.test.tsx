@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
 import { STAFF_PATH, STAFF_ROSTER_PATH } from '../staffPath'
-import { apiError, callsTo, fakeApi, json, lorena, offline } from '../team/fakeTeamApi'
+import { apiError, bySearch, callsTo, fakeApi, json, lorena, offline } from '../team/fakeTeamApi'
 
 // A-05 "Roster de atletas" (Figma 4007:1535, 4007:1918, 4007:2301 and the states in section 170:1373, #21).
 
@@ -33,7 +33,8 @@ const darel = {
   status: 'withdrawn',
 }
 
-const ACTIVE = '/api/staff/roster?status=active'
+const ROSTER_PATH = '/api/staff/roster/search'
+const ROSTER = `POST ${ROSTER_PATH}`
 
 function roster(athletes: object[], activeCount = 2, totalCount = Math.max(athletes.length, activeCount)) {
   return () => json({ athletes, active_count: activeCount, total_count: totalCount })
@@ -50,7 +51,7 @@ afterEach(() => {
 })
 
 async function openScreen(routes: Parameters<typeof fakeApi>[0] = {}) {
-  const fetchMock = fakeApi({ '/api/staff/me': () => json(lorena), [ACTIVE]: roster([alina, jairo]), ...routes })
+  const fetchMock = fakeApi({ '/api/staff/me': () => json(lorena), [ROSTER]: bySearch({ active: roster([alina, jairo]) }), ...routes })
   render(<StaffApp />)
   await screen.findByRole('heading', { level: 1, name: t.title })
   return fetchMock
@@ -66,7 +67,7 @@ function fill(dialog: HTMLElement, values: Partial<Record<'name' | 'sport' | 'nu
 describe('the roster screen', () => {
   it('opens from "Gestionar atletas" in the menu', async () => {
     window.history.pushState(null, '', STAFF_PATH)
-    fakeApi({ '/api/staff/me': () => json(lorena), [ACTIVE]: roster([alina]) })
+    fakeApi({ '/api/staff/me': () => json(lorena), [ROSTER]: bySearch({ active: roster([alina]) }) })
     render(<StaffApp />)
 
     fireEvent.click(await screen.findByRole('link', { name: es.dashboard.adminItems.manageAthletes }))
@@ -93,8 +94,7 @@ describe('the roster screen', () => {
 
   it('filters by Activo and Retirado, together or alone', async () => {
     const fetchMock = await openScreen({
-      '/api/staff/roster?status=all': roster([alina, jairo, darel]),
-      '/api/staff/roster?status=withdrawn': roster([darel]),
+      [ROSTER]: bySearch({ active: roster([alina, jairo]), all: roster([alina, jairo, darel]), withdrawn: roster([darel]) }),
     })
     await screen.findByRole('table', { name: t.tableTitle })
     const active = screen.getByRole('button', { name: t.filterActive })
@@ -114,22 +114,28 @@ describe('the roster screen', () => {
     // The last pressed filter stays on: the list always shows something.
     fireEvent.click(withdrawn)
     expect(withdrawn).toHaveAttribute('aria-pressed', 'true')
-    expect(callsTo(fetchMock, '/api/staff/roster?status=all')).toHaveLength(1)
-    expect(callsTo(fetchMock, '/api/staff/roster?status=withdrawn')).toHaveLength(1)
+    expect(callsTo(fetchMock, ROSTER_PATH)).toEqual([
+      ['POST', { status: 'active' }],
+      ['POST', { status: 'all' }],
+      ['POST', { status: 'withdrawn' }],
+    ])
   })
 
   it('searches by name or student number', async () => {
-    const fetchMock = await openScreen({ '/api/staff/roster?status=active&search=8026': roster([alina]) })
+    const fetchMock = await openScreen({ [ROSTER]: bySearch({ active: roster([alina, jairo]), 'active:8026': roster([alina]) }) })
     await screen.findByRole('table', { name: t.tableTitle })
 
     fireEvent.change(screen.getByRole('searchbox', { name: t.search }), { target: { value: '8026' } })
 
     await waitFor(() => expect(screen.queryByText('Jairo Pagán Vélez')).not.toBeInTheDocument())
-    expect(callsTo(fetchMock, '/api/staff/roster?status=active&search=8026')).toHaveLength(1)
+    // The number is in the body, never in the address or in a request address.
+    expect(callsTo(fetchMock, ROSTER_PATH)).toEqual([['POST', { status: 'active' }], ['POST', { status: 'active', search: '8026' }]])
+    expect(window.location.search).toBe('')
+    expect(fetchMock.mock.calls.some(([path]) => String(path).includes('8026'))).toBe(false)
   })
 
   it('says when a search finds nobody', async () => {
-    await openScreen({ '/api/staff/roster?status=active&search=Zoe': roster([]) })
+    await openScreen({ [ROSTER]: bySearch({ active: roster([alina, jairo]), 'active:Zoe': roster([]) }) })
     await screen.findByRole('table', { name: t.tableTitle })
 
     fireEvent.change(screen.getByRole('searchbox', { name: t.search }), { target: { value: 'Zoe' } })
@@ -138,7 +144,7 @@ describe('the roster screen', () => {
   })
 
   it('says "no results", not "no athletes yet", when only the filter hides the athletes', async () => {
-    await openScreen({ '/api/staff/roster?status=withdrawn': roster([], 2, 2) })
+    await openScreen({ [ROSTER]: bySearch({ active: roster([alina, jairo]), withdrawn: roster([], 2, 2) }) })
     await screen.findByRole('table', { name: t.tableTitle })
 
     fireEvent.click(screen.getByRole('button', { name: t.filterWithdrawn }))
@@ -149,7 +155,7 @@ describe('the roster screen', () => {
   })
 
   it('says "no results" when every athlete is withdrawn and only Activo is on', async () => {
-    await openScreen({ [ACTIVE]: roster([], 0, 3) })
+    await openScreen({ [ROSTER]: bySearch({ active: roster([], 0, 3) }) })
 
     expect(await screen.findByText(es.states.empty)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: t.emptyTitle })).not.toBeInTheDocument()
@@ -158,7 +164,7 @@ describe('the roster screen', () => {
   it('says in its own words that no term is active (101:1417)', async () => {
     fakeApi({
       '/api/staff/me': () => json({ ...lorena, active_term: null }),
-      [ACTIVE]: roster([alina, jairo]),
+      [ROSTER]: bySearch({ active: roster([alina, jairo]) }),
     })
     render(<StaffApp />)
 
@@ -168,7 +174,7 @@ describe('the roster screen', () => {
   })
 
   it('invites the first athlete when the roster is empty', async () => {
-    await openScreen({ [ACTIVE]: roster([], 0) })
+    await openScreen({ [ROSTER]: bySearch({ active: roster([], 0) }) })
 
     const title = await screen.findByRole('heading', { name: t.emptyTitle })
     fireEvent.click(within(title.closest('section')!).getByRole('button', { name: t.add }))
@@ -178,7 +184,7 @@ describe('the roster screen', () => {
 
   it('offers a retry when the list cannot load', async () => {
     let calls = 0
-    await openScreen({ [ACTIVE]: () => (++calls === 1 ? apiError('server_error', 500) : roster([alina])()) })
+    await openScreen({ [ROSTER]: bySearch({ active: () => (++calls === 1 ? apiError('server_error', 500) : roster([alina])()) }) })
 
     fireEvent.click(await screen.findByRole('button', { name: es.states.retry }))
 
@@ -186,7 +192,7 @@ describe('the roster screen', () => {
   })
 
   it('says when there is no connection', async () => {
-    await openScreen({ [ACTIVE]: offline })
+    await openScreen({ [ROSTER]: bySearch({ active: offline }) })
 
     expect(await screen.findByRole('heading', { name: es.states.offlineTitle })).toBeInTheDocument()
   })
@@ -224,7 +230,7 @@ describe('adding and editing athletes', () => {
     expect(callsTo(fetchMock, '/api/staff/roster')).toEqual([
       ['POST', { name: 'Zarela Vélez Matos', sport: 'Voleibol', student_number: '802645901', institutional_email: 'zarela.velez@upr.edu' }],
     ])
-    await waitFor(() => expect(callsTo(fetchMock, ACTIVE).length).toBeGreaterThan(1))
+    await waitFor(() => expect(callsTo(fetchMock, ROSTER_PATH).length).toBeGreaterThan(1))
 
     fireEvent.click(within(dialog).getByRole('button', { name: t.close }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

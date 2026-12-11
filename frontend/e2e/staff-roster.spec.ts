@@ -89,7 +89,7 @@ test('an Administrator adds, edits, withdraws and reinstates an athlete', async 
   await expect(add.getByRole('heading', { name: 'Añadiendo atletas de: Voleibol' })).toBeVisible()
   await add.getByLabel('Nombre completo').fill(name)
   await add.getByLabel('Número de estudiante').fill(number)
-  await add.getByLabel('Correo institucional').fill(`e2e-${number}@example.com`)
+  await add.getByLabel('Correo institucional').fill(`e2e-${number}@upr.edu`)
   await sendAndExpectOk(page, add.getByRole('button', { name: 'Guardar y añadir otro' }), 'POST', /^\/api\/staff\/roster$/)
   await expect(add.getByText(`${name} se guardó. Añade el próximo atleta.`)).toBeVisible()
   await expect(add.getByLabel('Deporte')).toHaveValue('Voleibol')
@@ -99,7 +99,7 @@ test('an Administrator adds, edits, withdraws and reinstates an athlete', async 
   // The same number again is refused and names the athlete who has it.
   await add.getByLabel('Nombre completo').fill('Otra persona')
   await add.getByLabel('Número de estudiante').fill(number)
-  await add.getByLabel('Correo institucional').fill(`otra-${number}@example.com`)
+  await add.getByLabel('Correo institucional').fill(`otra-${number}@upr.edu`)
   await add.getByRole('button', { name: 'Guardar y añadir otro' }).click()
   await expect(add.getByRole('heading', { name: 'Este número ya está en el roster' })).toBeVisible()
   await expect(add.getByText(`${number} pertenece a ${name}.`, { exact: false })).toBeVisible()
