@@ -70,7 +70,7 @@ export function InstallHelp() {
     { Icon: SquarePlus, text: t.addHome }, { Icon: Check, text: t.confirmAdd },
   ]
   return shell(<div className="install">
-    <div className="install-intro">{fromAccount ? heading : <h1 tabIndex={-1}>{t.title}</h1>}<p>{t.description}</p></div>
+    <div className="install-intro">{fromAccount ? heading : <h1 tabIndex={-1}>{t.title}</h1>}</div>
     <div className="install-identity"><span className="install-icon"><img src={dumbbell} alt="" width="32" height="32" /></span><strong>{t.appName}</strong></div>
     <div className="install-tabs" role="tablist" aria-label={t.platform}>
       {PLATFORMS.map((name) => <button key={name} type="button" role="tab" id={`install-tab-${name}`} aria-controls="install-panel"

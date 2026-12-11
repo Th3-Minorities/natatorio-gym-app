@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
-import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { type APIRequestContext, type Page } from '@playwright/test'
 import { api } from '../e2e/flows/flow.ts'
 
 // Shared setup for the #152 path tests (e2e-paths/*.spec.ts). Data is built straight in the database of the running
@@ -170,41 +170,6 @@ export function deleteSlot(id: number) {
 
 export type HoursBackup = unknown[]
 
-/**
- * Replaces today's opening hours with one regular row that closes `minutes` from now (negative: closed that many minutes ago),
- * after removing the special hours rows and today's other weekly rows. Returns the removed rows for restoreHours(), or null
- * when the clock is too close to midnight for a same-day end time.
- */
-export function setHoursEndingIn(minutes: number): HoursBackup | null {
-  return tinkerJson<HoursBackup | null>(`
-$end = now()->addMinutes(${minutes});
-if (! $end->isSameDay(now()) || (now()->hour === 0 && now()->minute < 5)) { echo json_encode(null); return; }
-$rows = \\App\\Models\\ScheduleSlot::where('type', 'special_hours')->orWhere(fn ($q) => $q->where('weekday', now()->dayOfWeek))->get()->map->getAttributes()->all();
-\\App\\Models\\ScheduleSlot::whereIn('id', array_column($rows, 'id'))->delete();
-\\App\\Models\\ScheduleSlot::factory()->create(['type' => 'regular_hours', 'weekday' => now()->dayOfWeek, 'start_time' => '00:00', 'end_time' => $end->format('H:i'), 'text_es' => '${MARK}hours']);
-echo json_encode($rows);`)
-}
-
-export function restoreHours(rows: HoursBackup) {
-  const json = JSON.stringify(rows).replace(/\\/g, '\\\\').replace(/'/g, "\\'")
-  tinker(`
-\\App\\Models\\ScheduleSlot::where('text_es', '${MARK}hours')->delete();
-foreach (json_decode('${json}', true) as $row) \\Illuminate\\Support\\Facades\\DB::table('schedule_slots')->insert($row);`)
-}
-
-/** Moves the end of the current term (`days` from today, negative for the past). Returns the old date to restore. */
-export function setCurrentTermEnd(days: number): string {
-  return tinkerJson<string>(`
-$term = \\App\\Models\\AcademicTerm::where('name', 'Término actual')->firstOrFail();
-$old = $term->ends_on->toDateString();
-$term->update(['ends_on' => today()->addDays(${days})->toDateString()]);
-echo json_encode($old);`)
-}
-
-export function restoreCurrentTermEnd(date: string) {
-  tinker(`\\App\\Models\\AcademicTerm::where('name', 'Término actual')->update(['ends_on' => '${date}']);`)
-}
-
 // ------------------------------------------------------------------------------------------------ browser tools
 
 /** Collects the URLs of the requests the page sends with a method to a path, from now on. */
@@ -216,7 +181,3 @@ export function countRequests(page: Page, method: string, pathPart: string) {
   return seen
 }
 
-/** The text is visible on the page. */
-export async function seeText(page: Page, text: string | RegExp) {
-  await expect(page.getByText(text, { exact: typeof text === 'string' }).first()).toBeVisible()
-}

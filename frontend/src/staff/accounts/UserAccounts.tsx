@@ -133,7 +133,7 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
   }
 
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description}>
+    <DashboardShell {...shellProps} title={t.title}>
       {notice}
       {dialog?.kind === 'grant' && (
         <GrantDialog account={dialog.account} onClose={() => setDialog(null)} onDone={afterGrant} onError={dialogError} />

@@ -92,8 +92,8 @@ describe('the backups screen', () => {
     await openScreen()
 
     expect(await screen.findByText(t.lastBackup)).toBeInTheDocument()
-    expect(screen.getByText(t.activeTerm)).toBeInTheDocument()
-    expect(screen.getByText('Agosto - diciembre 2026')).toBeInTheDocument()
+    // The term does not change what Respaldos shows, so it has no term chip.
+    expect(screen.queryByText('Agosto - diciembre 2026')).not.toBeInTheDocument()
     expect(screen.getByText(t.nextAutomatic)).toBeInTheDocument()
     expect(screen.getByText('18 nov 2026 · 2:00 a. m.')).toBeInTheDocument()
     expect(screen.getByText('2 de 2 conservadas')).toBeInTheDocument()
@@ -123,8 +123,8 @@ describe('the backups screen', () => {
     await openScreen([status({ backups: [] })])
 
     expect(await screen.findByRole('heading', { name: t.emptyTitle })).toBeInTheDocument()
-    expect(screen.getByText(t.emptyLead)).toBeInTheDocument()
-    expect(screen.getByText(t.emptyText('18 nov 2026, 2:00 a. m.'))).toBeInTheDocument()
+    // One period after "a. m.", not two.
+    expect(screen.getByText('Próximo automático: 18 nov 2026, 2:00 a. m.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: new RegExp(t.restore) })).not.toBeInTheDocument()
   })
@@ -331,13 +331,12 @@ describe('the restore', () => {
 
     await waitFor(() => expect(callsTo(fetchMock, RESTORE)).toEqual([['POST', { confirmation: 'RESTAURAR' }]]))
     await waitFor(() => expect(callsTo(fetchMock, BACKUPS)).toHaveLength(2))
-    // The dialog gives way to the "Restaurando" state, with the term chip only at the top of the page.
+    // The dialog gives way to the "Restaurando" state.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: t.restoringTitle })).toBeInTheDocument()
     expect(screen.getByText(t.restoringText('4 nov 2026'))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.restoring })).toHaveAttribute('aria-disabled', 'true')
     expect(screen.queryByRole('heading', { name: t.runningTitle })).not.toBeInTheDocument()
-    expect(screen.getAllByText(t.activeTerm)).toHaveLength(1)
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000)

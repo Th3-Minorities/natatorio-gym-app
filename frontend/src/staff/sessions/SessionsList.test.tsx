@@ -34,6 +34,39 @@ function openList(routes: Parameters<typeof fakeApi>[0] = {}) {
 }
 
 describe('S-01 list', () => {
+  // Was paths SS-09, SS-10, SS-11 and SS-12. A second more than the whole minutes, so the minute never rolls over mid-test.
+  it.each([
+    [5, '5 min'], [59, '59 min'], [60, '1 h 0 min'], [119, '1 h 59 min'],
+  ])('shows a visit that began %i minutes ago as %s inside', async (minutes, shown) => {
+    const startedAt = new Date(Date.now() - minutes * 60_000 - 1000).toISOString()
+    openList({ [SESSIONS]: sessions([{ ...luisVisit, started_at: startedAt }]) })
+
+    const table = await screen.findByRole('table', { name: t.tableTitle })
+    expect(within(within(table).getAllByRole('row')[1]).getAllByRole('cell')[2]).toHaveTextContent(shown)
+  })
+
+  // Was paths SS-13 and SS-14.
+  it.each([
+    [[luisVisit], '1 sesión activa'], [[camilaVisit, luisVisit], '2 sesiones activas'],
+  ])('counts %#: the title says how many visits are listed', async (list, title) => {
+    openList({ [SESSIONS]: sessions(list), '/api/staff/occupancy': () => json({ ...occupancy, count: list.length }) })
+
+    expect(await screen.findByText(title)).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: t.inside })).getByText(String(list.length))).toBeInTheDocument()
+  })
+
+  // Was path SS-15.
+  it('shows an empty gym with no visits, a count of 0, the low level and an empty bar', async () => {
+    openList({ [SESSIONS]: sessions([]), '/api/staff/occupancy': () => json({ ...occupancy, count: 0 }) })
+
+    expect(await screen.findByRole('heading', { name: t.emptyTitle })).toBeInTheDocument()
+    expect(screen.getByText(t.count(0))).toBeInTheDocument()
+    const card = screen.getByRole('region', { name: t.inside })
+    expect(await within(card).findByText('0')).toBeInTheDocument()
+    expect(card).toHaveTextContent(es.gym.low)
+    expect(card.querySelector('.staff-occupancy__bar > div')).toHaveStyle({ width: '0%' })
+  })
+
   it('lists who is inside with the time, the time inside, the type and Marcar salida', async () => {
     openList()
 
@@ -90,7 +123,6 @@ describe('S-01 list', () => {
     fireEvent.click(await screen.findByRole('button', { name: `${t.checkOut}, Camila Rivera Santiago` }))
     const dialog = screen.getByRole('dialog', { name: t.confirmTitle })
     expect(within(dialog).getByText(t.checkOutTitle('Camila Rivera Santiago'))).toBeInTheDocument()
-    expect(within(dialog).getByText(t.checkOutText)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: t.confirmCheckOut }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

@@ -86,7 +86,6 @@ export function EmergencyContact({ ended }: { ended: (error: unknown) => boolean
   </UserPage>
   return <UserPage header={false} offline={offline}>
     {heading}
-    <p>{t.contactIntro}</p>
     <form onSubmit={save} noValidate>
       <TextField ref={nameField} label={r.contactName} value={name} maxLength={255} autoComplete="off" required
         error={invalid.name ? t.contactNameInvalid : undefined}

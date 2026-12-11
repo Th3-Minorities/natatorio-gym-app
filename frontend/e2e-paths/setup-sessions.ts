@@ -1,4 +1,4 @@
-import { devices, expect, test, type APIRequest, type APIRequestContext, type Browser, type Page } from '@playwright/test'
+import { devices, expect, type APIRequest, type Browser, type Page } from '@playwright/test'
 import { ADMIN, fakeLocation, INSIDE, STAFF } from '../e2e/flows/flow.ts'
 import { createMember, signInApi, tinker, tinkerJson, type Member, type MemberOptions } from './setup.ts'
 import { checkInApi } from './setup-end-of-visit.ts'
@@ -6,11 +6,6 @@ import { staffSignInApi } from './setup-staff.ts'
 
 // Helpers of the Staff sessions and people path tests (staff-sessions.spec.ts, cross-device-sessions.spec.ts): S-01 active
 // sessions, S-02 person and session, S-03 find a person and the assisted Check In. Data is made through tinker on the test stack.
-
-/** The dashboard paths run once, on desktop Chrome (the front desk is desktop only, E-171). */
-export function onlyDesktop() {
-  test.skip(test.info().project.name !== 'desktop', 'the front desk dashboard is desktop only (E-171)')
-}
 
 const DB = '\\Illuminate\\Support\\Facades\\DB'
 
@@ -23,13 +18,6 @@ export async function deskPage(page: Page, baseURL: string | undefined, who: Who
   await staffSignInApi(page.request, baseURL!, who === 'staff' ? STAFF : ADMIN)
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-}
-
-/** A request context signed in as the desk, apart from the page. */
-export async function deskApi(request: APIRequest, baseURL: string | undefined, who: Who = 'staff'): Promise<APIRequestContext> {
-  const context = await request.newContext({ baseURL })
-  await staffSignInApi(context, baseURL!, who === 'staff' ? STAFF : ADMIN)
-  return context
 }
 
 // ----------------------------------------------------------------------------------------------------- the phone
@@ -70,11 +58,6 @@ export function createNamed(name: string, options: MemberOptions = {}): Member {
 /** An athlete's student number (9 digits). */
 export function studentNumber(member: Pick<Member, 'id'>): string {
   return tinkerJson<string>(`echo json_encode(\\App\\Models\\Authorization::where('user_id', ${member.id})->with('rosterRecord')->first()->rosterRecord->student_number);`)
-}
-
-/** A roster record nobody claimed: no account, so S-03 cannot find it. Returns its student number. */
-export function unclaimedRoster(): string {
-  return tinkerJson<string>(`echo json_encode(\\App\\Models\\RosterRecord::factory()->create()->student_number);`)
 }
 
 /** The person's own phone, as an API context signed in as the member. */
@@ -134,19 +117,12 @@ export function revokeAuthorization(member: Pick<Member, 'id'>) {
   tinker(`\\App\\Models\\Authorization::where('user_id', ${member.id})->update(['status' => 'revoked', 'reason' => 'p152 revoked']);`)
 }
 
-/** Ends the open visit in the past: it began `minutes` ago and ended `endedMinutes` ago (a visit from earlier). */
-export function endVisitEarlier(id: number, minutes: number, endedMinutes: number) {
-  tinker(`${DB}::statement("UPDATE facility_sessions SET status = 'checked_out', started_at = date_trunc('second', now()) - interval '${minutes} minutes',
-    ends_at = date_trunc('second', now()) - interval '${minutes} minutes' + interval '2 hours', ended_at = date_trunc('second', now()) - interval '${endedMinutes} minutes' WHERE id = ${id}");`)
-}
-
 // -------------------------------------------------------------------------------------------------------- screen
 
 export const heading1 = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true })
 export const rowOf = (page: Page, text: string) => page.getByRole('row').filter({ hasText: text })
 export const dialog = (page: Page) => page.getByRole('dialog')
 export const staffCount = (page: Page) => page.locator('.staff-occupancy__count strong')
-export const staffLevel = (page: Page) => page.locator('.staff-occupancy__level')
 export const listTitle = (page: Page) => page.locator('.sessions-panel__title')
 export const message = (page: Page) => page.locator('.sessions-message')
 export const searchBox = (page: Page) => page.getByLabel('Buscar por nombre')
