@@ -47,7 +47,7 @@ Acceptance criterion: every defined authorization case returns the expected deci
 | Missing authorization | denied: Check In answers "no authorization" | REQ-NF-40 | `DatabaseSeederTest::the_denied_access_cases_have_no_current_authorization_and_the_valid_ones_do`, `CheckInTest::no_authorization` | pass |
 | Unmatched record | denied: the number matches no store order or roster record | REQ-NF-40 | `PaidRegistrationTest::invalid_claimed_and_ended_numbers_have_identical_responses`, `PaidRegistrationTest::a_student_number_not_on_the_roster_or_removed_gets_the_contact_number` | pass |
 | Cancelled order | denied: its authorization is revoked | REQ-NF-40 | `DatabaseSeederTest::the_denied_access_cases_have_no_current_authorization_and_the_valid_ones_do` | pass |
-| A number claimed twice at the same moment | one claim, one account | REQ-NF-42 | `ConcurrentInsertsTest::two_claims_of_the_same_membership_at_the_same_time`, `ConcurrentInsertsTest::two_claims_of_the_same_roster_record_in_the_same_term_at_the_same_time`, `PaidRegistrationConcurrencyTest::two_simultaneous_claims_create_exactly_one_account_and_keep_only_its_photo`, `PaidRegistrationConcurrencyTest::two_simultaneous_athlete_link_claims_create_exactly_one_account_and_keep_only_its_photo` | pass |
+| A number claimed twice at the same moment | one claim, one account | REQ-NF-42 | `ConcurrentInsertsTest::two_claims_of_the_same_membership_at_the_same_time`, `ConcurrentInsertsTest::two_claims_of_the_same_roster_record_in_the_same_term_at_the_same_time`, `PaidRegistrationConcurrencyTest::two_simultaneous_claims_create_exactly_one_account_and_keep_only_its_photo`, `PaidRegistrationConcurrencyTest::two_simultaneous_athlete_link_claims_create_exactly_one_account_and_keep_only_its_photo`, and through the server: `tests/load/race.js` (10 claims at once, `results/race.txt`) | pass |
 
 ### Objective 2: Check In and sessions
 
@@ -65,8 +65,8 @@ The proposal names a 60-minute visit. The team replaced it with check-out at the
 | Repeated Check In | the open visit is returned, no second one | REQ-NF-40 | `CheckInTest::an_active_session_is_returned_without_location_or_any_other_check` | pass |
 | Check-out at the desk | the visit ends at that moment | REQ-NF-40 | `CheckOutTest::staff_and_administrators_check_out_without_an_audit_entry`, `CheckOutTest::only_active_sessions_can_be_checked_out` | pass |
 | Automatic close after 2 hours | the visit ends at 2 hours, also before the scheduled task runs | REQ-NF-40 | `SessionCloseTest::the_scheduled_task_closes_exactly_due_sessions_and_is_idempotent`, `CheckInTest::a_session_past_its_two_hours_is_not_active_even_before_the_cleanup_task`, `CheckOutTest::exactly_two_hours_is_already_ended` | pass |
-| Two Check Ins at the same moment | one visit only | REQ-NF-42 | `CheckInConcurrencyTest::a_simultaneous_check_in_returns_the_session_that_won`, `ConcurrentInsertsTest::two_check_ins_of_the_same_user_at_the_same_time` | pass |
-| Sign in to visit created | a User signs in and Checks In through the real API | REQ-NF-41 | `e2e/user-sign-in.spec.ts`, and the Check In flow in `e2e/flows/check-in.spec.ts` | pass |
+| Two Check Ins at the same moment | one visit only | REQ-NF-42 | `CheckInConcurrencyTest::a_simultaneous_check_in_returns_the_session_that_won`, `ConcurrentInsertsTest::two_check_ins_of_the_same_user_at_the_same_time`, and through the server: `tests/load/race.js` (20 users, 10 Check Ins each at once, `results/race.txt`) | pass |
+| Sign in to visit created | a User signs in and Checks In through the real API | REQ-NF-41 | `SignInToCheckInTest::test_a_user_signs_in_and_checks_in_with_only_the_session_cookie`, `e2e/user-sign-in.spec.ts`, and the Check In flow in `e2e/flows/check-in.spec.ts` | pass |
 
 ### Objective 3: occupancy
 
@@ -84,5 +84,6 @@ The proposal names a 60-minute visit. The team replaced it with check-out at the
 ## Not covered here
 
 - Check In on real phones through the tunnel (REQ-NF-43): #174.
-- The load test (REQ-NF-50): #83. Thresholds are in the header of `tests/load/check-in.js` and the latest results are in `tests/load/results/`.
+- The load test (REQ-NF-50): #83 and #30. Thresholds are in the header of `tests/load/check-in.js` and the latest results are in `tests/load/results/`. The simultaneous requests through the server are `tests/load/race.js`. Both run with one documented command each, not in CI.
+- Check In usable in under 3 seconds on mobile data on a mid-range phone, and the load test repeated on the CTI server: #30, pending (they need the phone and the server).
 - Objectives 4 and 5 (roles and analytics): later issues.
