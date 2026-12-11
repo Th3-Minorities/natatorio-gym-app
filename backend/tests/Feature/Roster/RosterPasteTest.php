@@ -80,7 +80,7 @@ class RosterPasteTest extends TestCase
             "Atleta Ejemplo Cinco\t80200020\tatleta.cinco@upr.edu",
             "Atleta Ejemplo Seis\t802000206\tno es un correo",
             "802000207\tatleta.siete@upr.edu",
-            "Nombre\tNúmero de estudiante\tCorreo",
+            'Atleta Ejemplo Siete',
             "Atleta Ocho\t802000208\tatleta.ocho@upr.edu\totro@upr.edu",
         ]))->assertOk()
             ->assertJsonPath('rows.0.errors', ['email_not_institutional'])
@@ -91,6 +91,36 @@ class RosterPasteTest extends TestCase
             ->assertJsonPath('rows.5.errors', ['columns'])
             ->assertJsonPath('rows.*.result', array_fill(0, 6, 'error'))
             ->assertJsonPath('counts', ['new' => 0, 'different' => 0, 'repeated' => 0, 'error' => 6]);
+    }
+
+    /** A header row is skipped in Spanish or English, any order, case or accents; a name of header-like words is not. */
+    public function test_a_header_row_is_skipped_and_not_counted(): void
+    {
+        $this->review(implode("\n", [
+            "Nombre\tNúmero de estudiante\tCorreo institucional",
+            'EMAIL, Student Number, Name',
+            "correo\tnumero de estudiante\tnombre\tdeporte",
+            "Atleta Ejemplo Uno\t802000201\tatleta.uno@upr.edu",
+        ]))->assertOk()
+            ->assertJsonPath('rows.*.line', [4])
+            ->assertJsonPath('counts', ['new' => 1, 'different' => 0, 'repeated' => 0, 'error' => 0]);
+
+        $this->review("Nombre Estudiante Correo\t802000202\tatleta.dos@upr.edu\nNombre Apellido")->assertOk()
+            ->assertJsonPath('rows.0.name', 'Nombre Estudiante Correo')
+            ->assertJsonPath('rows.0.result', 'new')
+            ->assertJsonPath('rows.1.name', 'Nombre Apellido')
+            ->assertJsonPath('rows.1.result', 'error');
+    }
+
+    public function test_a_quoted_name_with_a_comma_stays_one_cell_and_spaces_inside_the_name_collapse(): void
+    {
+        $this->review(implode("\n", [
+            '"Rivera, Ana",802000201,ana.rivera@upr.edu',
+            "Atleta   Ejemplo\u{00A0}\u{00A0}Dos\t802000202\tatleta.dos@upr.edu",
+        ]))->assertOk()
+            ->assertJsonPath('rows.0.name', 'Rivera, Ana')
+            ->assertJsonPath('rows.0.errors', [])
+            ->assertJsonPath('rows.1.name', 'Atleta Ejemplo Dos');
     }
 
     /** A cell with an @ that is not an email is email_invalid; email_missing is only for a row with no @ at all. */
