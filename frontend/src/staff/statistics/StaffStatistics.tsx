@@ -18,6 +18,7 @@ function periodQuery(data: PeriodStatistics) {
     params.set('start_date', data.start_date)
     params.set('end_date', data.end_date)
   }
+  if (!data.paper) params.set('paper', '0')
   return params
 }
 
@@ -49,6 +50,9 @@ type PeriodStatistics = {
   /** Counted only over days that ended with the gym open; null until one has. Ties are all listed. */
   quietest_hour: { hours: number[]; visits: number } | null
   quietest_day: { dates: string[]; visits: number } | null
+  /** Whether the paper-log entries are in the numbers (REQ-F-95); how many there are, in or left out. */
+  paper: boolean
+  paper_visits: number
 }
 
 type Row = { label: string; value: number }
@@ -249,6 +253,7 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
   const [startDate, setStartDate] = useState(today)
   const [endDate, setEndDate] = useState(today)
   const [range, setRange] = useState({ start: today, end: today })
+  const [paper, setPaper] = useState(true)
   const [attempt, setAttempt] = useState(0)
   const downloadId = useId()
   const [state, setState] = useState<{ status: 'loading' | 'ready' | 'error' | 'noTerm'; data?: PeriodStatistics }>({ status: 'loading' })
@@ -280,6 +285,7 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
       params.set('start_date', range.start)
       params.set('end_date', range.end)
     }
+    if (!paper) params.set('paper', '0')
     void apiRequest<PeriodStatistics>(`/staff/statistics?${params}`).then((data) => {
       if (current) setState({ status: 'ready', data })
     }).catch((error: unknown) => {
@@ -293,7 +299,7 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
       setState((previous) => ({ ...previous, status: 'error' }))
     })
     return () => { current = false }
-  }, [attempt, date, period, range])
+  }, [attempt, date, paper, period, range])
 
   function updatePeriod(nextPeriod: Period, nextDate: string) {
     setState((previous) => ({ ...previous, status: 'loading' }))
@@ -334,6 +340,14 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
           </label>
           <button type="submit">{messages.statistics.applyRange}</button>
         </form>}
+        <label className="statistics-filters__paper">
+          <input type="checkbox" checked={paper} onChange={(event) => {
+            setState((previous) => ({ ...previous, status: 'loading' }))
+            setDownload({ status: 'idle' })
+            setPaper(event.currentTarget.checked)
+          }} />
+          {messages.statistics.includePaper}
+        </label>
         {shellProps.account.role === 'admin' && (
           <div className="statistics-download" role="group" aria-labelledby={downloadId}>
             <p className="statistics-download__label" id={downloadId}>{messages.statistics.download}</p>
@@ -457,11 +471,11 @@ function StatisticsContent({ data, updating }: { data: PeriodStatistics; updatin
           <strong>{rangeFormat.formatRange(localDate(data.start_date), localDate(data.end_date))}</strong>
         </div>
         <div className="statistics-period__notes">
-          <span className="statistics-period__scope">{t.checkInsOnly}</span>
+          <span className="statistics-period__scope">{data.paper ? t.withPaper(data.paper_visits) : t.withoutPaper(data.paper_visits)}</span>
         </div>
       </div>
 
-      {data.visits === 0 && <p className="statistics-card statistics-muted">{t.noCheckIns}</p>}
+      {data.visits === 0 && <p className="statistics-card statistics-muted">{data.paper ? t.noVisits : t.noCheckIns}</p>}
 
       <dl className="statistics-metrics">
         {metrics.map(({ label, value, featured }) => (
@@ -521,7 +535,7 @@ function StatisticsContent({ data, updating }: { data: PeriodStatistics; updatin
       </div>
 
       <p className="statistics-footer">
-        {t.timeZone} · {t.averageBasis} {t.quietBasis}{data.unique_people === null && ` ${t.oldTotals}`}
+        {t.timeZone} · {t.averageBasis} {t.quietBasis}{data.paper && data.paper_visits > 0 && ` ${t.paperBasis}`}{data.unique_people === null && ` ${t.oldTotals}`}
       </p>
     </div>
   )

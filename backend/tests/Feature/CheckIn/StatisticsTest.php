@@ -4,6 +4,7 @@ namespace Tests\Feature\CheckIn;
 
 use App\Models\AcademicTerm;
 use App\Models\FacilitySession;
+use App\Models\ManualVisitCount;
 use App\Models\ScheduleSlot;
 use App\Models\StaffAccount;
 use App\Models\User;
@@ -36,7 +37,6 @@ class StatisticsTest extends TestCase
             'authorization_type' => 'athlete', 'member_group' => null, 'sport' => 'Voleibol',
         ]);
         $this->visit($time('2026-12-07 10:30'), 60, ['status' => 'void']);
-        $this->visit($time('2026-12-07 10:30'), 60, ['entered_by_staff_account_id' => $staff->id]);
         $this->visit($time('2026-12-07 13:00'), 60);
 
         $this->actingAs($staff, 'staff')->fromThePwa()->getJson('/api/staff/statistics')
@@ -55,6 +55,45 @@ class StatisticsTest extends TestCase
             ->assertJsonPath('hours', [['hour' => 10, 'visits' => 2], ['hour' => 11, 'visits' => 1]])
             ->assertJsonMissingPath('user_id')
             ->assertJsonMissingPath('days.0.user_id');
+    }
+
+    public function test_paper_log_entries_count_and_can_be_left_out(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-07T12:00:00-04:00'));
+        $staff = StaffAccount::factory()->admin()->create();
+        $time = static fn (string $local) => CarbonImmutable::parse($local, 'America/Puerto_Rico');
+        $this->visit($time('2026-12-07 10:00'), 60, ['member_group' => 'student']);
+        // From the paper log: a person with an account counts like any visit.
+        $this->visit($time('2026-12-07 10:30'), 60, ['member_group' => 'employee', 'entered_by_staff_account_id' => $staff->id]);
+        $this->visit($time('2026-12-07 10:40'), 60, ['entered_by_staff_account_id' => $staff->id, 'status' => 'void']);
+        // Five people without an account from 8 to 10: visits at 8, with no group, person or occupancy.
+        ManualVisitCount::factory()->create([
+            'starts_at' => $time('2026-12-07 08:00'), 'ends_at' => $time('2026-12-07 10:00'),
+            'visits' => 5, 'entered_by_staff_account_id' => $staff->id,
+        ]);
+        $this->actingAs($staff, 'staff')->fromThePwa();
+
+        $this->getJson('/api/staff/statistics?period=day')
+            ->assertOk()
+            ->assertJsonPath('paper', true)
+            ->assertJsonPath('paper_visits', 6)
+            ->assertJsonPath('visits', 7)
+            ->assertJsonPath('unique_people', 2)
+            ->assertJsonPath('maximum_occupancy', 2)
+            // 2 hours inside over the 12 hours so far: the five without an account add nothing.
+            ->assertJsonPath('average_occupancy', 0.17)
+            ->assertJsonPath('hours', [['hour' => 8, 'visits' => 5], ['hour' => 9, 'visits' => 0], ['hour' => 10, 'visits' => 2]])
+            ->assertJsonPath('member_visits', ['student' => 1, 'employee' => 1, 'athlete' => 0, 'unclassified' => 5]);
+
+        $this->getJson('/api/staff/statistics?period=day&paper=0')
+            ->assertOk()
+            ->assertJsonPath('paper', false)
+            ->assertJsonPath('paper_visits', 6)
+            ->assertJsonPath('visits', 1)
+            ->assertJsonPath('unique_people', 1)
+            ->assertJsonPath('maximum_occupancy', 1)
+            ->assertJsonPath('hours', [['hour' => 10, 'visits' => 1]])
+            ->assertJsonPath('member_visits', ['student' => 1, 'employee' => 0, 'athlete' => 0, 'unclassified' => 0]);
     }
 
     public function test_an_administrator_gets_zeroes_for_an_empty_week(): void
@@ -85,7 +124,6 @@ class StatisticsTest extends TestCase
         $this->visit($time('2026-12-07 07:00'), 30);
         $this->visit($time('2026-12-07 07:59'), 30);
         $this->visit($time('2026-12-07 07:10'), 30, ['status' => 'void']);
-        $this->visit($time('2026-12-07 07:20'), 30, ['entered_by_staff_account_id' => $staff->id]);
         $this->visit($time('2026-12-07 23:10'), 20);
 
         // Opening hours run 6:00 to 22:00; the 23:10 visit widens the window, the closure does not.
@@ -146,7 +184,7 @@ class StatisticsTest extends TestCase
         $this->actingAs(StaffAccount::factory()->create(), 'staff');
         $clean = ['period' => 'custom', 'start_date' => '2026-12-01', 'end_date' => '2026-12-02'];
         $payloads = ["2026-12-01'; DROP TABLE facility_sessions; --", '<script>alert(1)</script>'];
-        foreach (['period' => 'in', 'date' => 'date_format', 'start_date' => 'date_format', 'end_date' => 'date_format'] as $field => $rule) {
+        foreach (['period' => 'in', 'date' => 'date_format', 'start_date' => 'date_format', 'end_date' => 'date_format', 'paper' => 'in'] as $field => $rule) {
             foreach ($payloads as $payload) {
                 $response = $this->fromThePwa()->getJson('/api/staff/statistics?'.http_build_query([...$clean, $field => $payload]));
 

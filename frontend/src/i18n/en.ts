@@ -894,7 +894,13 @@ export const en: Messages = {
     periodLabel: 'Period',
     referenceDate: 'Date within the period',
     noCheckIns: 'There are no digital check-ins in this period.',
-    checkInsOnly: 'Digital check-ins only',
+    includePaper: 'Include the paper log',
+    withPaper: (count: number) => count === 0 ? 'Digital check-ins · no paper visits'
+      : count === 1 ? 'Digital check-ins · 1 paper visit' : `Digital check-ins · ${count} paper visits`,
+    withoutPaper: (count: number) => count === 0 ? 'Digital check-ins only'
+      : count === 1 ? 'Digital check-ins only · 1 paper visit left out' : `Digital check-ins only · ${count} paper visits left out`,
+    paperBasis: 'Paper visits by people without an account add to the visits, but not to occupancy or unique people.',
+    noVisits: 'There are no visits in this period.',
     unclassified: 'Unclassified',
     noSports: 'There are no visits by sport in this period.',
     averageBasis: 'Average occupancy includes elapsed hours in the period, even when the gym is closed.',

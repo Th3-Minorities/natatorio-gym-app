@@ -969,7 +969,13 @@ export const es = {
     periodLabel: 'Período',
     referenceDate: 'Fecha dentro del período',
     noCheckIns: 'No hay check-ins digitales en este período.',
-    checkInsOnly: 'Solo check-ins digitales',
+    includePaper: 'Incluir registro en papel',
+    withPaper: (count: number) => count === 0 ? 'Check-ins digitales · sin visitas en papel'
+      : count === 1 ? 'Check-ins digitales · 1 visita en papel' : `Check-ins digitales · ${count} visitas en papel`,
+    withoutPaper: (count: number) => count === 0 ? 'Solo check-ins digitales'
+      : count === 1 ? 'Solo check-ins digitales · 1 visita en papel fuera' : `Solo check-ins digitales · ${count} visitas en papel fuera`,
+    paperBasis: 'Las visitas en papel de personas sin cuenta suman a las visitas, pero no a la ocupación ni a las personas únicas.',
+    noVisits: 'No hay visitas en este período.',
     unclassified: 'Sin clasificar',
     noSports: 'No hay visitas por deporte en este período.',
     averageBasis: 'La ocupación promedio incluye las horas transcurridas del período, incluso cuando el gimnasio está cerrado.',

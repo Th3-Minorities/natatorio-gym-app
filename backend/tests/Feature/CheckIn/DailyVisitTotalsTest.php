@@ -55,13 +55,22 @@ class DailyVisitTotalsTest extends TestCase
 
         $hours = array_fill(0, 24, 0);
         [$hours[7], $hours[18]] = [2, 1];
-        // 7:10 to 7:40 and 7:30 to 8:00 overlap, so 2 people at once; 3 visits of 30 minutes.
+        $paperHours = $hours;
+        [$paperHours[10], $paperHours[11], $paperHours[14]] = [1, 1, 3];
+        // 7:10 to 7:40 and 7:30 to 8:00 overlap, so 2 people at once; 30 minutes each, and the count of three
+        // without an account adds visits but no time inside. Each day keeps its numbers without the paper log too.
         // PostgreSQL keeps JSON keys in its own order, so the keys are compared as a set.
         $this->assertEquals([
-            'visits' => 3, 'unique_people' => 3, 'peak_occupancy' => 2, 'person_seconds' => 5400,
-            'hours' => $hours, 'busiest_hour' => 7,
-            'groups' => ['student' => 1, 'employee' => 1, 'athlete' => 1, 'unclassified' => 0],
+            'visits' => 8, 'unique_people' => 5, 'peak_occupancy' => 2, 'person_seconds' => 9000,
+            'hours' => $paperHours, 'busiest_hour' => 14,
+            'groups' => ['student' => 3, 'employee' => 1, 'athlete' => 1, 'unclassified' => 3],
             'sports' => ['Voleibol' => 1], 'manual_visits' => 5,
+            'without_paper' => [
+                'visits' => 3, 'unique_people' => 3, 'peak_occupancy' => 2, 'person_seconds' => 5400,
+                'hours' => $hours, 'busiest_hour' => 7,
+                'groups' => ['student' => 1, 'employee' => 1, 'athlete' => 1, 'unclassified' => 0],
+                'sports' => ['Voleibol' => 1],
+            ],
         ], $this->totals('2026-12-07'));
         $this->assertSame(0, $this->totals('2026-12-08')['visits'], 'A day with no visits is saved too.');
         $this->assertSame(0, $this->totals('2026-12-09')['visits']);
@@ -158,7 +167,23 @@ class DailyVisitTotalsTest extends TestCase
         file_put_contents($path, $file->getContent());
         $summary = IOFactory::load($path)->getSheet(0);
         unlink($path);
-        $this->assertSame(['Personas únicas', 'No disponible'], [$summary->getCell('A8')->getValue(), $summary->getCell('B8')->getValue()]);
+        $this->assertSame(['Personas únicas', 'No disponible'], [$summary->getCell('A9')->getValue(), $summary->getCell('B9')->getValue()]);
+    }
+
+    public function test_an_old_report_without_the_paper_log_reads_the_numbers_saved_without_it(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2032-12-10T12:00:00-04:00'));
+        DailyVisitTotal::factory()->create(['day' => '2026-12-07', 'totals' => [
+            ...self::SAVED, 'manual_visits' => 2,
+            'without_paper' => [...self::SAVED, 'visits' => 3, 'groups' => ['student' => 1, 'employee' => 0, 'athlete' => 2, 'unclassified' => 0]],
+        ]]);
+        $this->actingAs(StaffAccount::factory()->create(), 'staff')->fromThePwa();
+        $query = 'period=custom&start_date=2026-12-07&end_date=2026-12-07';
+
+        $this->getJson("/api/staff/statistics?{$query}")->assertOk()
+            ->assertJsonPath('visits', 5)->assertJsonPath('paper_visits', 2)->assertJsonPath('member_visits.student', 3);
+        $this->getJson("/api/staff/statistics?{$query}&paper=0")->assertOk()
+            ->assertJsonPath('visits', 3)->assertJsonPath('paper_visits', 2)->assertJsonPath('member_visits.student', 1);
     }
 
     public function test_a_period_across_the_five_year_line_adds_the_totals_to_the_kept_visits(): void

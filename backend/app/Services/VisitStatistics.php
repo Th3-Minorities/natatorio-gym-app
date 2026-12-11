@@ -13,7 +13,11 @@ use Illuminate\Support\Facades\Date;
  * Counts the Check Ins of a range of Puerto Rico days (#29, REQ-F-61). Visits are deleted 5 years after they are made
  * (E-131); just before, the cleanup saves each day's totals with no personal data (E-133), and those days are read
  * from the totals. Distinct people cannot be counted across days from those totals, so a range that reaches them has
- * no distinct-people count. Paper-log entries are not counted here yet (#87); the totals keep how many there were.
+ * no distinct-people count.
+ *
+ * Paper-log entries (REQ-F-95) count unless the request leaves them out. A person with an account counts like any
+ * visit. A count of people without an account adds to the visits of the hour its time block starts, in the
+ * unclassified group, but not to distinct people or occupancy: nobody knows when each of them came in or left.
  */
 class VisitStatistics
 {
@@ -38,14 +42,15 @@ class VisitStatistics
      *
      * @return array<string, mixed>
      */
-    public function between(CarbonImmutable $start, CarbonImmutable $end): array
+    public function between(CarbonImmutable $start, CarbonImmutable $end, bool $paper = true): array
     {
         $now = Date::now('America/Puerto_Rico')->toImmutable();
         $liveFrom = min(max($start, self::liveFrom()), $end);
-        $counted = $this->count($start, $end, $liveFrom);
+        $counted = $this->count($start, $end, $liveFrom, $paper);
         $days = $counted['days'];
         $groups = $counted['groups'];
         $sports = $counted['sports'];
+        $paperVisits = $this->paperVisits($liveFrom, min($now, $end));
 
         // Days that lost visits read their saved totals; a day with none saved had no visits.
         $fromTotals = $start < $liveFrom;
@@ -58,6 +63,9 @@ class VisitStatistics
                 if ($totals === null) {
                     continue;
                 }
+                $paperVisits += (int) ($totals['manual_visits'] ?? 0);
+                // Each day keeps its counts with and without the paper log, so the filter works on it too.
+                $totals = $paper ? $totals : ($totals['without_paper'] ?? $totals);
                 $days[$index] = [
                     'date' => $day['date'],
                     'visits' => (int) $totals['visits'],
@@ -124,6 +132,9 @@ class VisitStatistics
                 'visits' => $quietDay,
             ],
             'member_visits' => $groups,
+            // Counted whether or not they are in the numbers above, so the screen can say how many were left out.
+            'paper' => $paper,
+            'paper_visits' => $paperVisits,
             'sports' => array_values(array_map(
                 static fn ($sport, int $visits): array => ['sport' => (string) $sport, 'visits' => $visits],
                 array_keys($sports),
@@ -139,13 +150,22 @@ class VisitStatistics
      */
     public function dayTotals(CarbonImmutable $day): array
     {
-        $counted = $this->count($day, $day->addDay(), $day);
+        return [
+            ...$this->dayCounts($day, true),
+            // Paper-log entries (REQ-F-95): people with an account, and counts of people without one.
+            'manual_visits' => $this->paperVisits($day, $day->addDay()),
+            'without_paper' => $this->dayCounts($day, false),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function dayCounts(CarbonImmutable $day, bool $paper): array
+    {
+        $counted = $this->count($day, $day->addDay(), $day, $paper);
         $counts = $counted['days'][0];
         $sports = $counted['sports'];
         arsort($sports, SORT_NUMERIC);
         $busiest = max($counts['hours']);
-        $from = $day->toIso8601String();
-        $until = $day->addDay()->toIso8601String();
 
         return [
             'visits' => $counts['visits'],
@@ -156,12 +176,21 @@ class VisitStatistics
             'busiest_hour' => $busiest > 0 ? array_search($busiest, $counts['hours'], true) : null,
             'groups' => $counted['groups'],
             'sports' => $sports,
-            // Paper-log entries (REQ-F-95): people with an account, and counts of people without one.
-            'manual_visits' => FacilitySession::query()->where('status', '!=', 'void')
-                ->whereNotNull('entered_by_staff_account_id')
-                ->where('started_at', '>=', $from)->where('started_at', '<', $until)->count()
-                + (int) ManualVisitCount::query()->where('starts_at', '>=', $from)->where('starts_at', '<', $until)->sum('visits'),
         ];
+    }
+
+    /** Visits from the paper log made from $from up to $until: people with an account, and counts without one. */
+    private function paperVisits(CarbonImmutable $from, CarbonImmutable $until): int
+    {
+        if ($from >= $until) {
+            return 0;
+        }
+        [$from, $until] = [$from->toIso8601String(), $until->toIso8601String()];
+
+        return FacilitySession::query()->where('status', '!=', 'void')
+            ->whereNotNull('entered_by_staff_account_id')
+            ->where('started_at', '>=', $from)->where('started_at', '<', $until)->count()
+            + (int) ManualVisitCount::query()->where('starts_at', '>=', $from)->where('starts_at', '<', $until)->sum('visits');
     }
 
     /**
@@ -170,7 +199,7 @@ class VisitStatistics
      *
      * @return array{days: list<array{date: string, visits: int, peak_occupancy: int, person_seconds: int, hours: list<int>}>, groups: array<string, int>, sports: array<string, int>, people: int}
      */
-    private function count(CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $liveFrom): array
+    private function count(CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $liveFrom, bool $paper): array
     {
         $through = min(Date::now('America/Puerto_Rico')->toImmutable(), $end);
         $startTime = $start->getTimestamp();
@@ -194,7 +223,7 @@ class VisitStatistics
         $sessions = $liveTime >= $throughTime ? [] : FacilitySession::query()
             ->select(['user_id', 'authorization_type', 'member_group', 'sport', 'started_at', 'ended_at', 'ends_at'])
             ->where('status', '!=', 'void')
-            ->whereNull('entered_by_staff_account_id')
+            ->when(! $paper, fn ($query) => $query->whereNull('entered_by_staff_account_id'))
             ->where('started_at', '<', $through->toIso8601String())
             ->where(function ($query) use ($liveFrom) {
                 $query->where('started_at', '>=', $liveFrom->toIso8601String())
@@ -241,6 +270,18 @@ class VisitStatistics
                 $events[$day][$segmentEnd] = ($events[$day][$segmentEnd] ?? 0) - 1;
                 $from = $segmentEnd;
             }
+        }
+
+        // People without an account: visits in the hour their time block starts, with no group, person or occupancy.
+        $counts = ! $paper || $liveTime >= $throughTime ? [] : ManualVisitCount::query()
+            ->where('starts_at', '>=', $liveFrom->toIso8601String())
+            ->where('starts_at', '<', $through->toIso8601String())
+            ->get(['starts_at', 'visits']);
+        foreach ($counts as $count) {
+            $offset = $count->starts_at->getTimestamp() - $startTime;
+            $days[intdiv($offset, 86400)]['visits'] += $count->visits;
+            $days[intdiv($offset, 86400)]['hours'][intdiv($offset % 86400, 3600)] += $count->visits;
+            $groups['unclassified'] += $count->visits;
         }
 
         foreach ($events as $day => $changes) {

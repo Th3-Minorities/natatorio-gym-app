@@ -35,6 +35,8 @@ class StatisticsController extends Controller
             'date' => ['bail', 'sometimes', 'required', 'string', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:'.$now->toDateString()],
             'start_date' => ['required_if:period,custom', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:'.$now->toDateString()],
             'end_date' => ['required_if:period,custom', 'date_format:Y-m-d', 'after_or_equal:start_date', 'before_or_equal:'.$now->toDateString()],
+            // 0 leaves out the paper-log entries (REQ-F-61, REQ-F-95); they count unless the request says so.
+            'paper' => ['sometimes', 'required', 'string', 'in:0,1'],
         ]);
         $period = $filters['period'] ?? 'week';
         $reference = isset($filters['date'])
@@ -74,6 +76,6 @@ class StatisticsController extends Controller
                 $end = $start->addWeek();
         }
 
-        return ['period' => $period, ...$this->visits->between($start, $end)];
+        return ['period' => $period, ...$this->visits->between($start, $end, ($filters['paper'] ?? '1') === '1')];
     }
 }

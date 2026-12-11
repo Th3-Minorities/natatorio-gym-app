@@ -6,6 +6,7 @@ use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\StatisticsDownloadController;
 use App\Models\AcademicTerm;
 use App\Models\FacilitySession;
+use App\Models\ManualVisitCount;
 use App\Models\ScheduleSlot;
 use App\Models\StaffAccount;
 use Carbon\CarbonImmutable;
@@ -75,12 +76,13 @@ class StatisticsDownloadTest extends TestCase
 
         $summary = $book->getSheetByName('Resumen');
         $this->assertSame('Semana', $summary->getCell('B2')->getValue());
-        $this->assertSame('2026-12-07', ExcelDate::excelToDateTimeObject($summary->getCell('B3')->getValue())->format('Y-m-d'));
-        $this->assertSame('2026-12-13', ExcelDate::excelToDateTimeObject($summary->getCell('B4')->getValue())->format('Y-m-d'));
-        $this->assertSame(['Visitas', 4], [$summary->getCell('A7')->getValue(), $summary->getCell('B7')->getValue()]);
+        $this->assertSame(['Registro en papel', 'Incluido; visitas del papel: 0'], [$summary->getCell('A3')->getValue(), $summary->getCell('B3')->getValue()]);
+        $this->assertSame('2026-12-07', ExcelDate::excelToDateTimeObject($summary->getCell('B4')->getValue())->format('Y-m-d'));
+        $this->assertSame('2026-12-13', ExcelDate::excelToDateTimeObject($summary->getCell('B5')->getValue())->format('Y-m-d'));
+        $this->assertSame(['Visitas', 4], [$summary->getCell('A8')->getValue(), $summary->getCell('B8')->getValue()]);
         // Monday 3, Tuesday 0 and Wednesday 1. Today and the weekend are not the quietest day.
         $this->assertSame(['Día con menos visitas', 'mar, 8 dic 2026', 0], [
-            $summary->getCell('A16')->getValue(), $summary->getCell('B16')->getValue(), $summary->getCell('C16')->getValue(),
+            $summary->getCell('A17')->getValue(), $summary->getCell('B17')->getValue(), $summary->getCell('C17')->getValue(),
         ]);
 
         $days = $book->getSheetByName('Por día');
@@ -126,10 +128,10 @@ class StatisticsDownloadTest extends TestCase
 
         $this->assertSame('attachment; filename=estadisticas-2026-12-08-2026-12-09.xlsx', $response->headers->get('Content-Disposition'));
         $summary = $this->book($response)->getSheetByName('Resumen');
-        $this->assertSame(['Personalizado', 1], [$summary->getCell('B2')->getValue(), $summary->getCell('B7')->getValue()]);
+        $this->assertSame(['Personalizado', 1], [$summary->getCell('B2')->getValue(), $summary->getCell('B8')->getValue()]);
         $screen = $this->actingAs($this->admin, 'staff')->fromThePwa()
             ->getJson('/api/staff/statistics?period=custom&start_date=2026-12-08&end_date=2026-12-09')->assertOk();
-        $this->assertSame($screen->json('visits'), $summary->getCell('B7')->getValue());
+        $this->assertSame($screen->json('visits'), $summary->getCell('B8')->getValue());
     }
 
     public function test_a_year_groups_the_pdf_chart_by_month(): void
@@ -170,11 +172,36 @@ class StatisticsDownloadTest extends TestCase
         $this->download('format=pdf&period=decade')->assertStatus(422)->assertJsonPath('error.code', 'validation_failed');
     }
 
+    public function test_the_file_says_whether_it_includes_the_paper_log(): void
+    {
+        $this->visit('2026-12-08 09:00', ['entered_by_staff_account_id' => $this->admin->id]);
+        ManualVisitCount::factory()->create([
+            'starts_at' => CarbonImmutable::parse('2026-12-08 14:00', 'America/Puerto_Rico'),
+            'ends_at' => CarbonImmutable::parse('2026-12-08 16:00', 'America/Puerto_Rico'),
+            'visits' => 3, 'entered_by_staff_account_id' => $this->admin->id,
+        ]);
+
+        $with = $this->page('period=week');
+        $this->assertStringContainsString('Check-ins digitales de la app y entradas del registro en papel', $with);
+        $this->assertStringContainsString('Incluido; visitas del papel: 4', $with);
+        $this->assertStringContainsString('no a la ocupación ni a las personas únicas', $with);
+
+        $without = $this->page('period=week&paper=0');
+        $this->assertStringContainsString('No incluido; visitas del papel fuera de este informe: 4', $without);
+        $this->assertStringNotContainsString('entradas del registro en papel', $without);
+        $this->assertStringNotContainsString('no a la ocupación ni a las personas únicas', $without);
+
+        $summary = $this->book($this->download('format=xlsx&period=week&paper=0')->assertOk())->getSheetByName('Resumen');
+        $this->assertSame(['No incluido; visitas del papel fuera de este informe: 4', 4], [$summary->getCell('B3')->getValue(), $summary->getCell('B8')->getValue()]);
+        $summary = $this->book($this->download('format=xlsx&period=week')->assertOk())->getSheetByName('Resumen');
+        $this->assertSame(8, $summary->getCell('B8')->getValue());
+    }
+
     public function test_injection_text_in_every_filter_is_a_validation_error(): void
     {
         $clean = ['format' => 'pdf', 'period' => 'custom', 'start_date' => '2026-12-07', 'end_date' => '2026-12-08'];
         $payloads = ["2026-12-07'; DROP TABLE facility_sessions; --", '<script>alert(1)</script>'];
-        $rules = ['format' => 'in', 'period' => 'in', 'date' => 'date_format', 'start_date' => 'date_format', 'end_date' => 'date_format'];
+        $rules = ['format' => 'in', 'period' => 'in', 'date' => 'date_format', 'start_date' => 'date_format', 'end_date' => 'date_format', 'paper' => 'in'];
         foreach ($rules as $field => $rule) {
             foreach ($payloads as $payload) {
                 $response = $this->download(http_build_query([...$clean, $field => $payload]));

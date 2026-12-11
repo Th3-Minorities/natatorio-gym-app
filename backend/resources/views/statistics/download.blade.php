@@ -62,7 +62,10 @@
             <td class="key">{{ $texts['generated'] }}</td><td>{{ $made }}</td>
         </tr>
         <tr>
-            <td class="key">{{ $texts['source'] }}</td><td colspan="3">{{ $texts['source_text'] }}</td>
+            <td class="key">{{ $texts['source'] }}</td><td colspan="3">{{ $source }}</td>
+        </tr>
+        <tr>
+            <td class="key">{{ $texts['paper_log'] }}</td><td colspan="3">{{ $paper }}</td>
         </tr>
     </table>
 
@@ -192,10 +195,13 @@
         <div class="keep">
             <h2>{{ $texts['notes'] }}</h2>
             <ol class="notes">
-                <li>{{ $texts['source_text'] }}.</li>
+                <li>{{ $source }}.</li>
                 <li>{{ $texts['hour_basis'] }}</li>
                 <li>{{ $texts['average_basis'] }}</li>
                 <li>{{ $texts['quiet_basis'] }}</li>
+                @if ($data['paper'] && $data['paper_visits'] > 0)
+                    <li>{{ $texts['paper_basis'] }}</li>
+                @endif
                 @if ($data['unique_people'] === null)
                     <li>{{ $texts['old_totals'] }}</li>
                 @endif

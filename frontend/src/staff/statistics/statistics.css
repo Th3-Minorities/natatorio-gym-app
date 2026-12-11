@@ -294,6 +294,21 @@
   font-weight: var(--user-weight-semibold);
 }
 
+.statistics-filters__paper {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  min-height: 44px;
+  font-weight: var(--user-weight-semibold);
+}
+
+.statistics-filters__paper input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--hero);
+}
+
 .statistics-download {
   display: grid;
   gap: var(--spacing-4);

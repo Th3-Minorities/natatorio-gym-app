@@ -93,6 +93,8 @@ class StatisticsDownloadController extends Controller
             'data' => $data,
             'made' => $date(Date::now('America/Puerto_Rico')->toDateString(), 'date_long'),
             'period' => $texts['periods'][$data['period']],
+            'source' => $data['paper'] ? $texts['source_text_paper'] : $texts['source_text'],
+            'paper' => strtr($data['paper'] ? $texts['paper_included'] : $texts['paper_left_out'], [':count' => number_format($data['paper_visits'])]),
             'range' => strtr($texts['range'], [':start' => $date($data['start_date']), ':end' => $date($data['end_date'])]),
             'range_long' => $data['start_date'] === $data['end_date']
                 ? $date($data['start_date'], 'date_long')
@@ -274,6 +276,7 @@ class StatisticsDownloadController extends Controller
         $rows = [
             [$texts['title']],
             [$texts['period'], $report['period']],
+            [$texts['paper_log'], $report['paper']],
             [$texts['from'], CarbonImmutable::parse($data['start_date'])],
             [$texts['to'], CarbonImmutable::parse($data['end_date'])],
             [$texts['generated'], CarbonImmutable::parse(Date::now('America/Puerto_Rico')->toDateString())],

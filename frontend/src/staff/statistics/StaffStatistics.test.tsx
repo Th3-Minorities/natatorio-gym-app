@@ -28,6 +28,8 @@ const weekly = {
   // Over the days that ended with the gym open: Monday to Saturday.
   quietest_hour: { hours: [12], visits: 0 },
   quietest_day: { dates: ['2026-12-12'], visits: 11 },
+  paper: true,
+  paper_visits: 0,
 }
 
 function reply() {
@@ -76,7 +78,7 @@ describe('StaffStatistics', () => {
     vi.stubGlobal('fetch', fetchMock)
     openStatistics()
     const t = es.statistics
-    expect(await screen.findByText(t.checkInsOnly)).toBeInTheDocument()
+    expect(await screen.findByText(t.withPaper(0))).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/staff\/statistics\?period=week&date=/), expect.objectContaining({ method: 'GET' }))
     expect(screen.getByText(t.visits, { selector: 'dt' }).nextElementSibling).toHaveTextContent('122')
     expect(screen.getByText(t.uniquePeople).nextElementSibling).toHaveTextContent('75')
@@ -141,7 +143,7 @@ describe('StaffStatistics', () => {
     expect(chart.querySelectorAll('.statistics-chart__bar--peak')).toHaveLength(2)
     expect(chart.querySelector('svg circle')).toBeNull()
     fireEvent.change(screen.getByLabelText(es.statistics.periodLabel), { target: { value: 'month' } })
-    expect(await screen.findByText(es.statistics.noCheckIns)).toBeInTheDocument()
+    expect(await screen.findByText(es.statistics.noVisits)).toBeInTheDocument()
     expect(chart.querySelectorAll('.statistics-chart__bar--peak')).toHaveLength(0)
   })
 
@@ -283,6 +285,31 @@ describe('StaffStatistics', () => {
     expect(await screen.findByText(t.uniquePeople)).toBeInTheDocument()
     expect(screen.getByText(t.uniquePeople).nextElementSibling).toHaveTextContent(t.notAvailable)
     expect(screen.getByText(t.oldTotals, { exact: false })).toBeInTheDocument()
+  })
+
+  it('leaves the paper log out when the switch is off, also in the download', async () => {
+    savedFiles()
+    const withPaper = { ...weekly, paper_visits: 3 }
+    const fetchMock = vi.fn(async (url: string) => url.includes('/download')
+      ? file('estadisticas-2026-12-07-2026-12-13.pdf')
+      : new Response(JSON.stringify(url.includes('paper=0') ? { ...withPaper, paper: false, visits: 119 } : withPaper)))
+    vi.stubGlobal('fetch', fetchMock)
+    openStatistics('es', 'admin')
+    const t = es.statistics
+    const toggle = await screen.findByRole('checkbox', { name: t.includePaper })
+    expect(toggle).toBeChecked()
+    expect(await screen.findByText(t.withPaper(3))).toBeInTheDocument()
+    expect(screen.getByText(t.paperBasis, { exact: false })).toBeInTheDocument()
+
+    fireEvent.click(toggle)
+    expect(await screen.findByText(t.withoutPaper(3))).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenLastCalledWith(expect.stringMatching(/^\/api\/staff\/statistics\?period=week&date=[\d-]+&paper=0$/), expect.anything())
+    expect(screen.getByText(t.visits, { selector: 'dt' }).nextElementSibling).toHaveTextContent('119')
+    expect(screen.queryByText(t.paperBasis, { exact: false })).not.toBeInTheDocument()
+
+    fireEvent.click(within(screen.getByRole('group', { name: t.download })).getByRole('button', { name: t.downloadPdf }))
+    expect(await screen.findByText(t.downloaded)).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/staff/statistics/download?period=week&date=2026-12-07&paper=0&format=pdf', expect.anything())
   })
 
   it('lets only Administrators download the period on screen', async () => {
