@@ -178,10 +178,12 @@ test('AB-20 launched as the installed app with the session ended, Mi cuenta send
 
 test('AB-21 a path outside the User routes opens the health page', async ({ page }) => {
   only('A')
-  for (const path of ['/', '/no-existe']) {
-    await page.goto(path)
-    await expect(page.getByText('API: conectada', { exact: true })).toBeVisible()
-  }
+  await page.goto('/no-existe')
+  await expect(page.getByText('API: conectada', { exact: true })).toBeVisible()
+  // The bare address is the start for new people, not the health page (3c64962).
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/welcome$/)
+  await expect(heading(page, 'Bienvenido', 1)).toBeVisible()
 })
 
 // ------------------------------------------------------------------------------------------------------ offline
