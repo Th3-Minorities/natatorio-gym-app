@@ -3,7 +3,7 @@ import { ApiError, apiRequest } from '../../api/client'
 import { Button, LoadingState } from '../../components'
 import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
-import { OCCUPANCY_POLL } from '../../occupancy/useOccupancy'
+import { OCCUPANCY_POLL, type Occupancy } from '../../occupancy/useOccupancy'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
 import { minutesBetween } from '../people/personText'
@@ -12,7 +12,8 @@ import { STAFF_PATH, staffSessionPath } from '../staffPath'
 import { useStaffSession } from '../useStaffSession'
 
 // S-01's list of who is inside (Figma 121:3032), with search, "Marcar salida" (122:3002) and the welcome after an
-// assisted Check In (4319:1662), #26. It asks again every 25 seconds while the page is visible (REQ-F-43).
+// assisted Check In (4319:1662), #26. It asks again every 25 seconds while the page is visible (REQ-F-43), when the tab
+// is visible again and when the connection comes back.
 
 export type Visit = {
   id: number
@@ -36,14 +37,29 @@ function takeNewVisit(): number | null {
   return id
 }
 
-/** onChange: the list changed here (a check-out), so the occupancy card asks again instead of waiting for its poll. */
-export function SessionsList({ navigate, onChange }: { navigate?: (path: string) => void; onChange?: () => void }) {
+/**
+ * The answer also carries the occupancy, so S-01 sends one request for the list and the card above it: onOccupancy gets
+ * each count, onFailure each failed request.
+ */
+export function SessionsList({
+  navigate,
+  onOccupancy,
+  onFailure,
+}: {
+  navigate?: (path: string) => void
+  onOccupancy?: (occupancy: Occupancy) => void
+  onFailure?: (error: unknown) => void
+}) {
   const texts = useMessages()
   const t = texts.activeSessions
   const dates = useDateFormat()
   const online = useConnection()
   const session = useStaffSession()
-  const report = useEffectEvent((error: unknown) => session.reportError(error))
+  const report = useEffectEvent((error: unknown) => {
+    session.reportError(error)
+    onFailure?.(error)
+  })
+  const counted = useEffectEvent((occupancy: Occupancy) => onOccupancy?.(occupancy))
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [query, setQuery] = useState('')
@@ -83,10 +99,11 @@ export function SessionsList({ navigate, onChange }: { navigate?: (path: string)
       if (background && (document.hidden || !navigator.onLine)) return
       try {
         const path = search ? `/staff/sessions?${new URLSearchParams({ search })}` : '/staff/sessions'
-        const { sessions } = await apiRequest<{ sessions: Visit[] }>(path, { autoRefresh: background })
+        const { sessions, occupancy } = await apiRequest<{ sessions: Visit[]; occupancy: Occupancy }>(path, { autoRefresh: background })
         if (!current) return
         setNow(Date.now())
         setLoad({ status: 'ready', visits: sessions, search })
+        counted(occupancy)
       } catch (error) {
         if (!current) return
         report(error)
@@ -96,9 +113,14 @@ export function SessionsList({ navigate, onChange }: { navigate?: (path: string)
     }
     void ask(false)
     const timer = window.setInterval(() => void ask(true), OCCUPANCY_POLL)
+    const again = () => void ask(true)
+    document.addEventListener('visibilitychange', again)
+    window.addEventListener('online', again)
     return () => {
       current = false
       window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', again)
+      window.removeEventListener('online', again)
     }
   }, [search, attempt])
 
@@ -123,7 +145,6 @@ export function SessionsList({ navigate, onChange }: { navigate?: (path: string)
       setBusy(false)
       // Someone else may have ended it: show what the list is now, behind the dialog, and the count with it.
       setAttempt((n) => n + 1)
-      onChange?.()
     }
   }
 
@@ -136,7 +157,6 @@ export function SessionsList({ navigate, onChange }: { navigate?: (path: string)
         <ConfirmDialog
           title={t.confirmTitle}
           question={t.checkOutTitle(checkingOut.name ?? '')}
-          text={t.checkOutText}
           confirm={t.confirmCheckOut}
           busy={busy}
           problem={<ProblemNotice problem={problem} tone="error" />}
@@ -172,7 +192,6 @@ export function SessionsList({ navigate, onChange }: { navigate?: (path: string)
               className="field__input"
               type="search"
               autoComplete="off"
-              placeholder={t.searchHint}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />

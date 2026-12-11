@@ -56,6 +56,11 @@ export function formatTime(value: DateInput, locale: Locale, seconds = false): s
   return format(value, locale, { hour: 'numeric', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}), hour12: true })
 }
 
+/** The hour of the day in Puerto Rico, 0 to 23, as "7 a. m." or "7 AM" (C-05, E-208). */
+export function formatHour(hour: number, locale: Locale): string {
+  return format(`2026-01-05T${String(hour % 24).padStart(2, '0')}:00:00-04:00`, locale, { hour: 'numeric', hour12: true })
+}
+
 /** "2:00–4:00 p. m." or "2:00–4:00 PM", as drawn in the Check In notices (Figma 4097:267). */
 export function formatTimeRange(start: DateInput, end: DateInput, locale: Locale): string {
   const range = new Intl.DateTimeFormat(INTL_LOCALE[locale], { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: TIME_ZONE })
@@ -80,8 +85,11 @@ export function useDateFormat() {
     date: (value: DateInput) => formatDate(value, locale),
     dayMonth: (value: DateInput) => formatDayMonth(value, locale),
     time: (value: DateInput, seconds = false) => formatTime(value, locale, seconds),
+    hour: (hour: number) => formatHour(hour, locale),
     dateTime: (value: DateInput, now?: Date) => formatDateTime(value, locale, now),
     day: (value: DateInput, now?: Date) => formatDay(value, locale, now),
     timeRange: (start: DateInput, end: DateInput) => formatTimeRange(start, end, locale),
+    /** A time that ends a sentence: "2:04 a. m", so the sentence's own period does not make "a. m..". */
+    timeBeforePeriod: (value: DateInput) => formatTime(value, locale).replace(/\.$/, ''),
   }
 }

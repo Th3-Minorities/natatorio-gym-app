@@ -9,7 +9,7 @@ import { composeArgs, DOCKER, stackEnv } from './setup.ts'
 
 const BS = String.fromCharCode(92)
 const cls = (...parts: string[]) => parts.join(BS)
-const [Roster, Link, User, Authorization, Term] = ['RosterRecord', 'EmailLink', 'User', 'Authorization', 'AcademicTerm'].map((name) => cls('App', 'Models', name))
+const [Roster, Link, User] = ['RosterRecord', 'EmailLink', 'User', 'Authorization', 'AcademicTerm'].map((name) => cls('App', 'Models', name))
 
 export const tinker = run
 
@@ -43,21 +43,6 @@ echo json_encode(['id' => $record->id, 'number' => $number]);`)
   return { id, number, email, name: `Atleta ${number}`, masked: `a***${number.at(-1)}@upr.edu` }
 }
 
-/** Marks the record as claimed: an account and an athlete authorization in the current term. */
-export function claim(athlete: Pick<Athlete, 'id'>) {
-  run(`
-$record = ${Roster}::find(${athlete.id});
-${Authorization}::factory()->athlete($record)->create(['user_id' => ${User}::factory()->create()->id, 'academic_term_id' => ${Term}::current()->id]);`)
-}
-
-export function removeRecord(athlete: Pick<Athlete, 'id'>) {
-  run(`${Roster}::where('id', ${athlete.id})->update(['removed_at' => now()]);`)
-}
-
-export function createAccountFor(email: string) {
-  run(`${User}::factory()->create(['email' => '${email}']);`)
-}
-
 export type LinkOptions = {
   /** Seconds from now to expiry (negative: already expired). Default 24 hours. */
   expiresIn?: number
@@ -73,28 +58,6 @@ $link->forceFill(['purpose' => 'athlete_registration', 'token_hash' => hash('sha
 }
 
 export const linkToken = () => Array.from({ length: 64 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join('')
-
-/** Moves the expiry of every link of the record to `seconds` from now (negative: in the past). */
-export function setLinkExpiry(athlete: Pick<Athlete, 'id'>, seconds: number) {
-  run(`foreach (${Link}::where('roster_record_id', ${athlete.id})->get() as $link) { $link->expires_at = now()->addSeconds(${seconds}); $link->save(); }`)
-}
-
-/** Makes every link of the record `seconds` older, or only the oldest one. */
-export function ageLinks(athlete: Pick<Athlete, 'id'>, seconds: number, only: 'all' | 'oldest' = 'all') {
-  run(`
-$links = ${Link}::where('roster_record_id', ${athlete.id})->orderBy('id')->get();
-${only === 'oldest' ? '$links = $links->take(1);' : ''}
-foreach ($links as $link) { $link->created_at = $link->created_at->copy()->subSeconds(${seconds}); $link->save(); }`)
-}
-
-/** Sets the creation time of every link of the record to `seconds` ago. */
-export function setLinkAge(athlete: Pick<Athlete, 'id'>, seconds: number) {
-  run(`foreach (${Link}::where('roster_record_id', ${athlete.id})->get() as $link) { $link->created_at = now()->subSeconds(${seconds}); $link->save(); }`)
-}
-
-export function markLinksUsed(athlete: Pick<Athlete, 'id'>) {
-  run(`foreach (${Link}::where('roster_record_id', ${athlete.id})->get() as $link) { $link->used_at = now(); $link->save(); }`)
-}
 
 export type LinkRow = { used: boolean; count: number }
 
@@ -135,8 +98,6 @@ export async function waitForMails(request: APIRequestContext, address: string, 
 
 /** The path and query of the registration link inside an email. */
 export const athleteLink = (mail: Mail) => linkIn(mail.html, '/register/athlete')
-
-export const tokenOf = (link: string) => new URL(link, 'http://x').searchParams.get('token') ?? ''
 
 // ----------------------------------------------------------------------------------------------------- the stack
 

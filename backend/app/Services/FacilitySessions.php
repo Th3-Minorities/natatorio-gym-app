@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Models\FacilitySession;
 use App\Models\StaffAccount;
 use App\Models\User;
+use App\Support\Answers;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
@@ -64,7 +65,7 @@ class FacilitySessions
     /** Visits inside the gym now. Same rule as activeFor(), for everyone, so a closure or term end counts before the scheduler runs. */
     public function occupancy(Carbon $now): int
     {
-        return $this->whereActive(FacilitySession::query(), $now)->where('started_at', '<=', $now->format('Y-m-d H:i:s.uP'))->count();
+        return $this->whereActive(FacilitySession::query(), $now)->where('started_at', '<=', self::startedBy($now))->count();
     }
 
     /**
@@ -77,7 +78,7 @@ class FacilitySessions
     public function inside(Carbon $now, string $search = ''): Collection
     {
         return $this->whereActive(FacilitySession::query(), $now)
-            ->where('facility_sessions.started_at', '<=', $now->format('Y-m-d H:i:s.uP'))
+            ->where('facility_sessions.started_at', '<=', self::startedBy($now))
             ->leftJoin('waiver_acceptances', 'waiver_acceptances.user_id', '=', 'facility_sessions.user_id')
             ->leftJoin('authorizations', 'authorizations.id', '=', 'facility_sessions.authorization_id')
             ->when($search !== '', fn (Builder $query) => $query->where(
@@ -85,6 +86,16 @@ class FacilitySessions
             ))
             ->orderBy('facility_sessions.started_at')->orderBy('facility_sessions.id')
             ->get(['facility_sessions.*', 'waiver_acceptances.full_name', DB::raw('authorizations.photo_path IS NOT NULL AS has_photo')]);
+    }
+
+    /**
+     * The latest saved start that is already inside at $now. started_at keeps whole seconds, so PostgreSQL rounds a
+     * Check In at 7:19:38.6 to 7:19:39: comparing with $now rounded up to the second counts it at once (#192), and a
+     * visit that starts later still waits.
+     */
+    private static function startedBy(Carbon $now): string
+    {
+        return $now->copy()->ceilSecond()->format('Y-m-d H:i:s.uP');
     }
 
     /** One visit that is inside now, by the same rule, or null. */
@@ -126,6 +137,7 @@ class FacilitySessions
                 'checked_out_by_staff_account_id' => $staff->id,
                 'updated_at' => $now->format('Y-m-d H:i:s.uP'),
             ]);
+            Answers::changed(Answers::SESSIONS);
 
             // The columns are timestamptz(0): answer with the stored value, not the sub-second clock reading.
             return $session->refresh();
@@ -153,6 +165,7 @@ class FacilitySessions
                 'ended_at' => DB::raw('LEAST(clock_timestamp(), ends_at)'),
                 'updated_at' => $now->format('Y-m-d H:i:s.uP'),
             ]);
+            Answers::changed(Answers::SESSIONS);
             $log->record($status === 'void' ? 'session.void' : 'session.end_early', $session,
                 ['status' => 'active'], ['status' => $status], null, $staff);
 

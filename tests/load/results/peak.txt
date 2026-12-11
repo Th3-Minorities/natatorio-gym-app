@@ -6,7 +6,7 @@ occupancy: 3 before, 53 after 50 users
     ✓ 'rate==1' rate=100.00%
 
     http_req_duration{name:check_in}
-    ✓ 'p(95)<3000' p(95)=1.61s
+    ✓ 'p(95)<3000' p(95)=255.24ms
 
     http_req_failed{name:check_in}
     ✓ 'rate<0.01' rate=0.00%
@@ -17,7 +17,7 @@ occupancy: 3 before, 53 after 50 users
 
   █ TOTAL RESULTS 
 
-    checks_total.......: 202     0.436937/s
+    checks_total.......: 202     0.547141/s
     checks_succeeded...: 100.00% 202 out of 202
     checks_failed......: 0.00%   0 out of 202
 
@@ -28,20 +28,20 @@ occupancy: 3 before, 53 after 50 users
     ✓ occupancy rose by the users
 
     HTTP
-    http_req_duration..............: avg=694.37ms min=112.11ms med=451.97ms p(90)=1.46s    p(95)=2.24s p(99)=3.83s max=5.45s
-      { expected_response:true }...: avg=694.37ms min=112.11ms med=451.97ms p(90)=1.46s    p(95)=2.24s p(99)=3.83s max=5.45s
-      { name:check_in }............: avg=553.41ms min=137.01ms med=419.4ms  p(90)=660.38ms p(95)=1.61s p(99)=2.52s max=5.45s
+    http_req_duration..............: avg=123.11ms min=24.35ms med=90.56ms  p(90)=256.37ms p(95)=272.46ms p(99)=313.06ms max=364.62ms
+      { expected_response:true }...: avg=123.11ms min=24.35ms med=90.56ms  p(90)=256.37ms p(95)=272.46ms p(99)=313.06ms max=364.62ms
+      { name:check_in }............: avg=131.12ms min=55.39ms med=113.88ms p(90)=207.06ms p(95)=255.24ms p(99)=279.05ms max=306.37ms
     http_req_failed................: 0.00%  0 out of 254
       { name:check_in }............: 0.00%  0 out of 100
       { name:occupancy }...........: 0.00%  0 out of 52
-    http_reqs......................: 254    0.549416/s
+    http_reqs......................: 254    0.68799/s
 
     EXECUTION
-    iteration_duration.............: avg=3m27s    min=1m0s     med=3m27s    p(90)=5m25s    p(95)=5m39s p(99)=5m51s max=5m54s
-    iterations.....................: 50     0.108153/s
+    iteration_duration.............: avg=3m27s    min=1m0s    med=3m27s    p(90)=5m24s    p(95)=5m39s    p(99)=5m51s    max=5m54s   
+    iterations.....................: 50     0.135431/s
     vus............................: 0      min=0        max=50
     vus_max........................: 50     min=50       max=50
 
     NETWORK
-    data_received..................: 356 kB 769 B/s
-    data_sent......................: 337 kB 729 B/s
+    data_received..................: 434 kB 1.2 kB/s
+    data_sent......................: 337 kB 912 B/s

@@ -60,41 +60,23 @@ describe('the staff accounts screen', () => {
     expect(within(rows[4]).getByRole('button', { name: `${es.staffTeam.reactivate}, Damián Ruiz Solís` })).toBeInTheDocument()
   })
 
-  it('shows the active term and "Acceso del equipo" above the summary (100:841)', async () => {
+  it('shows no term chip: the term does not change this list', async () => {
     fakeApi({ '/api/staff/me': () => json(lorena), '/api/staff/accounts': () => json({ accounts: team }) })
     render(<StaffApp />)
 
-    const chip = await screen.findByText('Agosto - diciembre 2026')
-    expect(chip).toHaveClass('team-chip--invited-outline')
-    expect(screen.getByText(es.staffTeam.termAccess)).toBeInTheDocument()
-    expect(screen.queryByText(es.staffTeam.noTermTitle)).not.toBeInTheDocument()
-    const summary = await screen.findByText('2 activas · 1 invitada')
-    expect(chip.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(await screen.findByText('2 activas · 1 invitada')).toBeInTheDocument()
+    expect(screen.queryByText('Agosto - diciembre 2026')).not.toBeInTheDocument()
   })
 
-  it('shows the term in English for an English account', async () => {
-    fakeApi({
-      '/api/staff/me': () => json({ ...lorena, locale: 'en' }),
-      '/api/staff/accounts': () => json({ accounts: team }),
-    })
-    render(<StaffApp />)
-
-    expect(await screen.findByText('August - December 2026')).toBeInTheDocument()
-    expect(screen.getByText(en.staffTeam.termAccess)).toBeInTheDocument()
-  })
-
-  it('shows the "Sin término activo" banner when no term includes today (100:1297)', async () => {
+  it('shows no "Sin término activo" banner either when no term includes today', async () => {
     fakeApi({
       '/api/staff/me': () => json({ ...lorena, active_term: null }),
       '/api/staff/accounts': () => json({ accounts: team }),
     })
     render(<StaffApp />)
 
-    const banner = await screen.findByRole('region', { name: es.staffTeam.noTermTitle })
-    expect(within(banner).getByText(es.staffTeam.noTermChip)).toBeInTheDocument()
-    expect(within(banner).getByText(es.staffTeam.noTermText)).toBeInTheDocument()
-    expect(screen.queryByText(es.staffTeam.termAccess)).not.toBeInTheDocument()
     expect(await screen.findByRole('table')).toBeInTheDocument()
+    expect(screen.queryByText(es.staffTeam.noTermTitle)).not.toBeInTheDocument()
   })
 
   it('has no hint line under "Equipo del gimnasio"', async () => {

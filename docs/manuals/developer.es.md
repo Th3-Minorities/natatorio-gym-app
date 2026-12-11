@@ -23,7 +23,7 @@ La [guía de la documentación](../README.md#for-developers-where-the-code-is) l
 
 ## Correr la app en tu computadora
 
-Sigue el [README](../../README.md#local-containers): "Local containers", luego "First run, step by step" y "Frontend (React PWA)". En resumen, instalas Docker Desktop y Node 22, levantas los contenedores y abres <http://localhost:8080>.
+Sigue el [README](../../README.md#local-containers): "Local containers", luego "First run, step by step" y "Frontend (React PWA)". En resumen, instalas Docker Engine (dentro de Ubuntu en WSL 2 en Windows, o directo en Linux) y Node 22, levantas los contenedores y abres <http://localhost:8080>. Docker Desktop también funciona si puedes usarlo gratis; el README explica por qué recomendamos Docker Engine.
 
 Para tener datos de prueba, carga los datos falsos:
 
@@ -71,6 +71,18 @@ GitHub corre las mismas pruebas en cada pull request (`backend.yml` y `frontend.
 
 Sigue "How a feature gets built" en la [guía de la documentación](../README.md#how-a-feature-gets-built): issue, rama, código y pruebas, pull request, revisión. Pon cada texto nuevo en `es.ts` y en `en.ts` con la misma clave. Si añades una ruta o una migración, sigue las [convenciones de la API](../design/api-conventions.md).
 
+## Rehacer los manuales impresos
+
+Los PDF de `docs/manuals/print/` salen de estos manuales y de las hojas de una página (los archivos `*.html` de esa carpeta). Si cambias un manual o una hoja, vuelve a generarlos en Windows, con Microsoft Edge instalado:
+
+```powershell
+cd frontend; npm ci; cd ..
+py -m pip install markdown qrcode pymupdf
+py docs/manuals/print/build.py
+```
+
+El script dice cuántas páginas tiene cada PDF y se detiene con un error si una hoja ya no cabe en una página. Si añades una carpeta al final (por ejemplo `py docs/manuals/print/build.py preview`), también guarda un PNG de cada página. Haz commit de los PDF junto con el cambio.
+
 ## Publicar un cambio
 
 El servidor corre lo que está en `main`. Después de unir el cambio, en el servidor:
@@ -79,6 +91,8 @@ El servidor corre lo que está en `main`. Después de unir el cambio, en el serv
 bash ~/app/deploy/install.sh update
 ```
 
-Hace un respaldo, pone la app en mantenimiento, baja el código nuevo, corre las migraciones y vuelve a abrir la app. Para volver a una versión anterior, y lo que hacer si un paso falla, lee "Update and roll back" en el [README](../../README.md#update-and-roll-back).
+Hace un respaldo, pone la app en mantenimiento, baja el código nuevo, corre las migraciones y vuelve a abrir la app. Guarda tus propios cambios a los ajustes del servidor y solo actualiza los que todavía tienen un valor viejo por defecto, y muestra cada cambio. Para volver a una versión anterior, y lo que hacer si un paso falla, lee "Update and roll back" en el [README](../../README.md#update-and-roll-back).
+
+Si se pierde el servidor, `bash install.sh restore <copia> <dominio>` monta un servidor nuevo con la última copia descargada de la pantalla de Respaldos, con su contraseña. Los pasos están en "Restore on a new server" en el [README](../../README.md#restore-on-a-new-server).
 
 Avisa a los Administradores antes de publicar: la app queda en mantenimiento mientras corre la actualización.

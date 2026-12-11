@@ -1,4 +1,35 @@
+== burst, run 1
  user_id | count 
 ---------+-------
 (0 rows)
 
+== burst, run 2
+ user_id | count 
+---------+-------
+(0 rows)
+
+== burst, run 3
+ user_id | count 
+---------+-------
+(0 rows)
+
+== peak
+ user_id | count 
+---------+-------
+(0 rows)
+
+== stress
+ user_id | count 
+---------+-------
+(0 rows)
+
+
+== stress, #30 (results/stress-2.txt)
+ user_id | count 
+---------+-------
+(0 rows)
+
+== race, #30, runs 1 to 3 (results/race.txt), each
+ user_id | count 
+---------+-------
+(0 rows)

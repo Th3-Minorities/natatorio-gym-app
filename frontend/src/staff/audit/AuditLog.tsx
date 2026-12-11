@@ -7,7 +7,6 @@ import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
 import { save } from '../saveFile'
-import { TermChip, TermStatus } from '../team/TermStatus'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
@@ -151,7 +150,6 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
     <DashboardShell {...shellProps} title={t.title} description={t.description} action={action}>
       {notice}
       {exporting && data && <ExportDialog filters={filters} total={data.total} onClose={() => setExporting(false)} />}
-      <TermStatus text={t.activeTerm} />
       {/* The entries on screen stay, marked as maybe out of date (Figma 132:3796). */}
       {!online && load.status === 'ready' && <OfflineState online={online} />}
 
@@ -407,7 +405,6 @@ function ExportDialog({ filters, total, onClose }: { filters: Filters; total: nu
   return (
     <Modal labelledBy={titleId} onClose={() => !busy && onClose()}>
       <div className="modal__body">
-        <TermChip />
         <h2 className="modal__title" id={titleId}>
           {t.exportTitle}
         </h2>

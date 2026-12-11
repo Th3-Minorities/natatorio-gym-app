@@ -148,4 +148,65 @@ class UserPasswordResetTest extends TestCase
         Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://api.pwnedpasswords.com/range/'));
         $this->assertTrue(Hash::check($body['password'], $user->fresh()->password));
     }
+
+    // Was path SI-41.
+    public function test_one_reset_email_a_minute_and_a_second_one_after_the_minute(): void
+    {
+        $this->freezeTime();
+        $user = User::factory()->create();
+        $ask = fn () => $this->fromThePwa()->postJson('/api/user/password/email', ['email' => $user->email])->assertOk();
+
+        $ask();
+        $this->travel(59)->seconds();
+        $ask();
+        Notification::assertSentToTimes($user, UserPasswordReset::class, 1);
+
+        $this->travel(2)->seconds();
+        $ask();
+        Notification::assertSentToTimes($user, UserPasswordReset::class, 2);
+    }
+
+    // Was path SI-42. The link at 61 minutes is refused in ::expired_links_cannot_reset_the_password.
+    public function test_the_link_still_works_at_59_minutes(): void
+    {
+        $this->freezeTime();
+        $user = User::factory()->create();
+        $token = Password::broker()->createToken($user);
+        $this->travel(59)->minutes();
+
+        $this->fromThePwa()->postJson('/api/user/password/validate', $this->resetBody($user, $token))->assertNoContent();
+    }
+
+    // Was path SI-44. A wrong token is refused in ::the_link_is_validated_before_showing_the_password_form.
+    public function test_the_link_works_whatever_the_letter_case_of_the_email_and_not_for_another_account(): void
+    {
+        $user = User::factory()->create(['email' => 'user@example.com']);
+        $other = User::factory()->create(['email' => 'other@example.com']);
+        $token = Password::broker()->createToken($user);
+
+        $this->fromThePwa()->postJson('/api/user/password/validate', [...$this->resetBody($user, $token), 'email' => 'USER@EXAMPLE.COM'])->assertNoContent();
+        $this->fromThePwa()->postJson('/api/user/password/validate', $this->resetBody($other, $token))
+            ->assertUnprocessable()->assertJsonPath('error.code', 'user_reset_link_invalid');
+    }
+
+    // Was path SI-48.
+    public function test_a_new_password_of_255_characters_is_saved_and_signs_in(): void
+    {
+        $user = User::factory()->create();
+        $body = $this->resetBody($user, Password::broker()->createToken($user));
+        $body['password'] = $body['password_confirmation'] = str_repeat('n', 255);
+
+        $this->fromThePwa()->postJson('/api/user/password/reset', $body)->assertNoContent();
+        $this->fromThePwa()->postJson('/api/user/sign-in', ['email' => $user->email, 'password' => str_repeat('n', 255)])->assertOk();
+    }
+
+    // Was path SI-51.
+    public function test_saving_the_new_password_does_not_sign_in(): void
+    {
+        $user = User::factory()->create();
+        $this->fromThePwa()->postJson('/api/user/password/reset', $this->resetBody($user, Password::broker()->createToken($user)))->assertNoContent();
+
+        $this->assertGuest('web');
+        $this->fromThePwa()->getJson('/api/user/me')->assertUnauthorized();
+    }
 }

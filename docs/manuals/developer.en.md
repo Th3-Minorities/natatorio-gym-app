@@ -23,7 +23,7 @@ The [documentation guide](../README.md#for-developers-where-the-code-is) lists e
 
 ## Run the app on your computer
 
-Follow the [README](../../README.md#local-containers): "Local containers", then "First run, step by step" and "Frontend (React PWA)". In short, you install Docker Desktop and Node 22, start the containers and open <http://localhost:8080>.
+Follow the [README](../../README.md#local-containers): "Local containers", then "First run, step by step" and "Frontend (React PWA)". In short, you install Docker Engine (inside Ubuntu on WSL 2 on Windows, or directly on Linux) and Node 22, start the containers and open <http://localhost:8080>. Docker Desktop also works if you can use it for free; the README explains why we recommend Docker Engine.
 
 For test data, load the fake data:
 
@@ -71,6 +71,18 @@ GitHub runs the same tests on every pull request (`backend.yml` and `frontend.ym
 
 Follow "How a feature gets built" in the [documentation guide](../README.md#how-a-feature-gets-built): issue, branch, code and tests, pull request, review. Put every new text in `es.ts` and in `en.ts` with the same key. If you add a route or a migration, follow the [API conventions](../design/api-conventions.md).
 
+## Rebuild the printed manuals
+
+The PDFs in `docs/manuals/print/` come from these manuals and from the one-page sheets (the `*.html` files in that folder). After you change a manual or a sheet, build them again on Windows, with Microsoft Edge installed:
+
+```powershell
+cd frontend; npm ci; cd ..
+py -m pip install markdown qrcode pymupdf
+py docs/manuals/print/build.py
+```
+
+The script prints the page count of each PDF and stops with an error if a sheet no longer fits on one page. Add a folder at the end (for example `py docs/manuals/print/build.py preview`) to also get a PNG of every page. Commit the PDFs with the change.
+
 ## Release a change
 
 The server runs what is on `main`. After the change is merged, on the server:
@@ -79,6 +91,8 @@ The server runs what is on `main`. After the change is merged, on the server:
 bash ~/app/deploy/install.sh update
 ```
 
-It makes a backup, puts the app in maintenance, pulls the new code, runs the migrations and opens the app again. To go back to an older version, and what to do if a step fails, read "Update and roll back" in the [README](../../README.md#update-and-roll-back).
+It makes a backup, puts the app in maintenance, pulls the new code, runs the migrations and opens the app again. It keeps your own changes to the server settings and only updates the ones that still hold an old default, printing each change. To go back to an older version, and what to do if a step fails, read "Update and roll back" in the [README](../../README.md#update-and-roll-back).
+
+If the server is lost, `bash install.sh restore <copy> <domain>` sets up a new server from the last copy downloaded from the Backups screen, with its password. The steps are in "Restore on a new server" in the [README](../../README.md#restore-on-a-new-server).
 
 Tell the Administrators before you release: the app is in maintenance while the update runs.

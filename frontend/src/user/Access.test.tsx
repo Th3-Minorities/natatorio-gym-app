@@ -45,7 +45,6 @@ describe('U-07 no-authorization home', () => {
     open('/access')
 
     expect(await screen.findByRole('heading', { name: t.unavailableTitle })).toBeInTheDocument()
-    expect(screen.getByText(t.expiredPanel)).toBeInTheDocument()
     expect(screen.getByText(t.expiredTitle)).toBeInTheDocument()
     expect(screen.getByText(t.expiredText)).toBeInTheDocument()
     expect(screen.getByLabelText(es.registration.unavailable.label)).toHaveAttribute('placeholder', t.numberPlaceholder)
@@ -53,13 +52,13 @@ describe('U-07 no-authorization home', () => {
     expect(screen.getByRole('link', { name: es.registration.unavailable.help('787-265-3866') })).toHaveAttribute('href', 'tel:787-265-3866')
   })
 
-  it('shows the other card with the gym phone for any other cause', async () => {
+  it('shows the other card for any other cause, with the gym phone said once', async () => {
     routes['/user/access'] = () => json({ status: 'none', contact_number: '787-265-3866' })
     open('/access')
 
     expect(await screen.findByText(t.noneTitle)).toBeInTheDocument()
-    expect(screen.getByText(t.nonePanel)).toBeInTheDocument()
-    expect(screen.getByText(es.registration.athlete.claimedDetail('787-265-3866'))).toBeInTheDocument()
+    expect(screen.queryByText(es.registration.athlete.claimedDetail('787-265-3866'))).not.toBeInTheDocument()
+    expect(screen.getAllByText(/787-265-3866/)).toHaveLength(1)
   })
 
   it('opened offline, says it could not verify the access instead of loading', async () => {
@@ -168,7 +167,7 @@ describe('Mi cuenta without an authorization', () => {
 
 describe('the Soy atleta link page', () => {
   beforeEach(() => {
-    routes['/user/athlete-link/validate'] = () => json({ name: 'Daniel Rivera', account_email: 'd***l@gmail.com' })
+    routes['/user/athlete-link/validate'] = () => json({ account_email: 'd***l@gmail.com' })
   })
 
   it('names the account that receives the access, asks only for the photo and offers Continue to it', async () => {

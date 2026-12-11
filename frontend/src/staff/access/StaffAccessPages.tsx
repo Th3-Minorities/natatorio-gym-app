@@ -112,7 +112,6 @@ export function ForgotPasswordPage({ navigate }: PageProps) {
     <SignInLayout>
       <form className="sign-in__card" aria-labelledby={titleId} noValidate onSubmit={send}>
         <Title id={titleId}>{a.forgotTitle}</Title>
-        <p className="sign-in__description">{a.forgotText}</p>
         <ProblemNotice problem={problem} tone="error" />
         <TextField
           ref={emailRef}
@@ -269,7 +268,6 @@ export function SetPasswordPage({ kind, navigate, onSaved }: SetPasswordProps) {
       <LinkShell announce={announce}>
         <section className="sign-in__card" aria-labelledby={titleId}>
           <Title id={titleId}>{a.expiredTitle}</Title>
-          <p className="sign-in__description">{kind === 'invite' ? a.inviteExpiredText : a.resetExpiredText}</p>
           {kind === 'invite' ? (
             <p className="sign-in__note">{a.inviteExpiredHelp}</p>
           ) : (

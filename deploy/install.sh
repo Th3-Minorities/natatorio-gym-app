@@ -1,20 +1,30 @@
 #!/usr/bin/env bash
-# Production install and update for the CTI VM (Rocky Linux 10). Steps and examples: README.md, "Production".
-#   sudo bash install.sh system [user]   Docker, git and the firewall. Run once as root.
-#   bash install.sh app <domain> [dir]   Clone, secrets, build, start, HTTPS front. Run as the normal user.
-#   bash install.sh update [dir]         Backup, new code (REF, default origin/main), build, migrate, start.
+# Production install, update and restore for the CTI VM (Rocky Linux 10). Steps and examples: README.md, "Production (CTI VM)".
+#   sudo bash install.sh system [user]                     Docker, git, firewall and SELinux. Run as root, again after a reboot it asks for.
+#   bash install.sh app <domain> [dir]                     Clone, secrets, build, start, HTTPS front. Run as the normal user.
+#   bash install.sh update [dir]                           Backup, new code (REF, default origin/main), build, migrate, start.
+#   bash install.sh restore <backup-....tar.enc> <domain> [dir]   New server only: app, then load a copy downloaded from Backups.
 # Safe to run again: each step skips what is already done.
 #
 # Variables that change the defaults, set before the command (for example REF=<commit> bash install.sh update):
-#   PROJECT      Docker Compose project name, default natatorio-gym-app. An existing install keeps the one in its .env.
-#   APP_PORT     Port of the app on 127.0.0.1, default 8080. An existing install keeps the one in its .env.
-#   DEPLOY_DIR   Folder of prod.yml, default ~/deploy.
-#   BACKUP_DIR   Folder of the backups, default ~/backups.
-#   EDGE_DIR     Folder of the HTTPS front (Caddy), default ~/edge.
-#   REPO_URL     Repository to clone, default the project's GitHub repository.
-#   NO_EDGE      Set to any value to skip the HTTPS front.
-#   REF          What update moves to, default origin/main. Use a commit to go back.
-#   MAIL_MAILER  Mailer written to a new .env, default log (smtp once CTI authorizes the VM).
+#   PROJECT         Docker Compose project name, default natatorio-gym-app. An existing install keeps the one in its .env.
+#   APP_PORT        Port of the app on 127.0.0.1, default 8080. An existing install keeps the one in its .env.
+#   DEPLOY_DIR      Folder of prod.yml, default ~/deploy.
+#   BACKUP_DIR      Folder of the backups, default ~/backups.
+#   EDGE_DIR        Folder of the HTTPS front (Caddy), default ~/edge.
+#   REPO_URL        Repository to clone, default the project's GitHub repository.
+#   NO_EDGE         Set to any value to skip the HTTPS front.
+#   TLS_INTERNAL    Set to any value on a server the internet cannot reach (a test machine): Caddy makes its own
+#                   certificate instead of getting one from Let's Encrypt, and browsers warn about it.
+#   MAIL_MAILER     smtp (default) sends through MAIL_HOST; log only writes emails to the app log (test machines).
+#   MAIL_HOST, MAIL_PORT  Mail server, default mail.uprm.edu and 25 (it accepts the server's address, no password).
+#   MAIL_FROM       Sender, default no-reply@<domain>.
+#   DOCKER_VERSION  Docker version for a new install, default 29.10.1. system locks the Docker packages at the installed versions.
+#   REF             What update moves to, default origin/main. Use a commit to go back.
+#   REWRITE_CONFIG  Set to any value and update rewrites prod.yml and the Caddyfile with today's defaults (old copies kept).
+#   BACKUP_PASSWORD Password of the copy for restore. Without it, restore asks for it, which is the safer way. Never type it
+#                   in the command (BACKUP_PASSWORD=... bash install.sh): it stays in the shell history. To set it, read it
+#                   first without showing it: read -rs BACKUP_PASSWORD && export BACKUP_PASSWORD
 #   ADMIN_NAME, ADMIN_EMAIL  Set both and app creates the first Administrator at the end. The password is shown once, on the terminal.
 set -Eeuo pipefail
 trap 'echo "install.sh: FAILED at line $LINENO" >&2' ERR
@@ -24,10 +34,18 @@ APP_PORT=${APP_PORT:-8080}
 DEPLOY_DIR=${DEPLOY_DIR:-$HOME/deploy}
 BACKUP_DIR=${BACKUP_DIR:-$HOME/backups}
 EDGE_DIR=${EDGE_DIR:-$HOME/edge}
-# Until CTI authorizes the VM on mail.uprm.edu emails go to "docker compose logs app". Later: smtp (see README).
-MAIL_MAILER=${MAIL_MAILER:-log}
+# What the person asked for, before the default: update keeps an existing "log" only when asked to.
+MAIL_ASKED=${MAIL_MAILER:-}
+MAIL_MAILER=${MAIL_MAILER:-smtp}
+MAIL_HOST=${MAIL_HOST:-mail.uprm.edu}
+MAIL_PORT=${MAIL_PORT:-25}
+DOCKER_VERSION=${DOCKER_VERSION:-29.10.1}
 REPO_URL=${REPO_URL:-https://github.com/Th3-Minorities/natatorio-gym-app.git}
 REF=${REF:-origin/main}
+STAMP=$(date +%Y%m%d-%H%M%S)
+# This script as it was when it started: update compares it with the new code's copy.
+SELF_SUM=$(sha256sum < "$0" 2>/dev/null) || SELF_SUM=
+DOCKER_PACKAGES=(docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin)
 
 die() { echo "install.sh: $*" >&2; exit 1; }
 # Port and project name of an existing install come from its .env.
@@ -38,30 +56,159 @@ read_env() {
 # Never the development override file: it keeps vendor in a volume and restarts "unless-stopped".
 dc() { docker compose -f docker-compose.yml -f "$DEPLOY_DIR/prod.yml" "$@"; }
 
+# SELinux enforcing. From "disabled" it takes a relabel of every file at boot, so the script stops and asks for a reboot.
+selinux() {
+    if ! command -v getenforce >/dev/null || [ ! -f /etc/selinux/config ]; then
+        dnf install -y selinux-policy-targeted libselinux-utils policycoreutils
+    fi
+    case $(getenforce) in
+        Enforcing) ;;
+        Permissive) setenforce 1 ;;
+        *)
+            # Permissive for the relabel boot, so a file it missed cannot stop the server from starting; the next run turns it to enforcing.
+            sed -i 's/^SELINUX=.*/SELINUX=permissive/' /etc/selinux/config
+            # A selinux=0 or enforcing=0 boot option also turns SELinux off or to permissive.
+            grubby --update-kernel ALL --remove-args "selinux enforcing"
+            touch /.autorelabel
+            cat <<EOF
+
+SELinux is disabled on this server. It is now set to turn on at the next boot.
+Nothing else was changed. Do this now:
+  1. sudo reboot
+     The first boot labels every file and then restarts once more on its own. It takes a few minutes.
+  2. Sign in again and run the same command: sudo bash install.sh system $1
+EOF
+            exit 3
+            ;;
+    esac
+    if ! grep -qx 'SELINUX=enforcing' /etc/selinux/config; then
+        sed -i 's/^SELINUX=.*/SELINUX=enforcing/' /etc/selinux/config
+        echo "SELinux is enforcing, now and after each reboot."
+    fi
+}
+
 system() {
     [ "$(id -u)" -eq 0 ] || die "run it with sudo"
     local user=${1:-${SUDO_USER:-}}
     id "$user" >/dev/null 2>&1 || die "name the user that runs the app: sudo bash install.sh system <user>"
+    selinux "$user"
 
     local fresh=
     rpm -q docker-ce >/dev/null || fresh=1
-    if [ ! -f /etc/yum.repos.d/docker-ce.repo ]; then
-        dnf install -y dnf-plugins-core
-        dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker-ce.repo
-    fi
     # iptables-nft: without it dockerd stops with "failed to create NAT chain DOCKER ... 'ipv4' is not a valid backend",
     # because firewalld's direct interface calls the iptables command.
-    dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin git iptables-nft
-    # firewalld has to see the new iptables command. Only on the first install, so running Docker rules are not touched.
-    [ -z "$fresh" ] || systemctl restart firewalld
+    dnf install -y dnf-plugins-core python3-dnf-plugin-versionlock firewalld git iptables-nft
+    [ -f /etc/yum.repos.d/docker-ce.repo ] || dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker-ce.repo
+    # Before Docker starts, so Docker puts its rules in firewalld.
+    systemctl enable --now firewalld
+    if [ -n "$fresh" ]; then
+        dnf install -y "docker-ce-$DOCKER_VERSION" "docker-ce-cli-$DOCKER_VERSION" containerd.io docker-buildx-plugin docker-compose-plugin
+        # firewalld has to see the new iptables command. Only on the first install, so running Docker rules are not touched.
+        systemctl restart firewalld
+    fi
+    # A "dnf update" keeps these versions, so Docker never jumps to a new major version on its own. README: how to move on.
+    dnf versionlock add "${DOCKER_PACKAGES[@]}" >/dev/null
+    echo "Docker packages locked at: $(rpm -q "${DOCKER_PACKAGES[@]}" | tr '\n' ' ')"
+
+    # Containers get SELinux labels: each one sees only its own files and the folders shared with it (":z" in the compose files).
+    local conf=/etc/docker/daemon.json
+    mkdir -p /etc/docker
+    if ! grep -qs '"selinux-enabled": *true' "$conf"; then
+        python3 - "$conf" <<'EOF'
+import json, os, sys
+path = sys.argv[1]
+conf = json.load(open(path)) if os.path.isfile(path) and os.path.getsize(path) else {}
+conf["selinux-enabled"] = True
+open(path, "w").write(json.dumps(conf, indent=2) + "\n")
+EOF
+        echo "Turned on Docker's SELinux support in $conf."
+        systemctl is-active -q docker && systemctl restart docker
+    fi
+    # Docker's network rules need the netfilter modules of the running kernel. Minimal (cloud) images ship only
+    # kernel-modules-core, and installing Docker may have brought kernel-modules-extra, where they are, for a newer kernel only.
+    if ! modinfo -F filename xt_addrtype >/dev/null 2>&1 && ! dnf install -y "kernel-modules-extra-$(uname -r)"; then
+        cat <<EOF
+
+The running kernel lacks the modules Docker needs, and its package is no longer offered. A newer kernel is installed.
+  1. sudo reboot
+  2. Sign in again and run the same command: sudo bash install.sh system $user
+EOF
+        exit 3
+    fi
     systemctl enable --now docker
     usermod -aG docker "$user"
 
-    if ! firewall-cmd --permanent --query-service=http >/dev/null || ! firewall-cmd --permanent --query-service=https >/dev/null; then
-        firewall-cmd --permanent --add-service=http --add-service=https
-        firewall-cmd --reload
-    fi
+    # Opens http and https and closes cockpit and dhcpv6-client, which the server does not use. Anything else open is listed, not closed.
+    local changed=
+    for service in http https; do
+        firewall-cmd --permanent --query-service="$service" >/dev/null || { firewall-cmd --permanent --add-service="$service" >/dev/null; changed=1; }
+    done
+    for service in cockpit dhcpv6-client; do
+        ! firewall-cmd --permanent --query-service="$service" >/dev/null || { firewall-cmd --permanent --remove-service="$service" >/dev/null; changed=1; }
+    done
+    [ -z "$changed" ] || firewall-cmd --reload >/dev/null
+    echo "Firewall allows: $(firewall-cmd --list-services)"
+    local extra
+    extra="$(for service in $(firewall-cmd --list-services); do case $service in ssh|http|https) ;; *) echo "service $service" ;; esac; done; for port in $(firewall-cmd --list-ports); do echo "port $port"; done)"
+    [ -z "$extra" ] || echo "The firewall also has these open: $(tr '\n' ',' <<<"$extra" | sed -e 's/,$//' -e 's/,/, /g'). Left as they are, so you can check with CTI whether the server needs them." >&2
     echo "Done. $user must sign out and back in (Docker group), then run: bash install.sh app <domain>"
+}
+
+prod_yml() {
+    cat <<EOF
+# Production additions to docker-compose.yml, kept outside the code folder.
+services:
+  app:
+    image: $PROJECT-php:local
+    environment:
+      # smtp, or log to only write emails to the app log. The value is MAIL_MAILER in the .env of the code folder.
+      MAIL_MAILER: \${MAIL_MAILER:-smtp}
+    volumes:
+      # Backups outside the code folder, so a reinstall or update never deletes them.
+      # ":z" gives the folder the SELinux label of a folder shared by containers (app and scheduler).
+      - $BACKUP_DIR:/var/www/backups:z
+  # The scheduler makes the automatic backups, so it needs the same folder.
+  scheduler:
+    image: $PROJECT-php:local
+    volumes:
+      - $BACKUP_DIR:/var/www/backups:z
+  proxy:
+    image: $PROJECT-proxy:local
+EOF
+}
+
+caddyfile() {
+    local domain=$1 port=$2
+    echo "$domain {"
+    if [ -n "${TLS_INTERNAL:-}" ]; then
+        printf '\t%s\n' "# Own certificate: the internet cannot reach this server, so Let's Encrypt cannot check it. Browsers warn." "tls internal"
+    fi
+    printf '\t%s\n' "# Browsers use only HTTPS for this site from now on. One day to start: once HTTPS has worked for a few weeks," \
+        "# raise it to max-age=31536000 (one year) and run \"docker compose restart\" in this folder." \
+        'header Strict-Transport-Security "max-age=86400"' \
+        "# Compressed answers (zstd or gzip, whichever the browser takes)." \
+        "encode zstd gzip" \
+        "reverse_proxy 127.0.0.1:$port"
+    echo "}"
+}
+
+edge_compose() {
+    cat <<'EOF'
+name: edge
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: always
+    network_mode: host
+    volumes:
+      # ":z": the SELinux label that lets the container read the file.
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  caddy_data:
+  caddy_config:
+EOF
 }
 
 # Packages, then the folders PHP writes to (folders only: the tracked files inside keep their owner).
@@ -70,7 +217,19 @@ code_setup() {
     dc run --rm --no-deps -u root app sh -c "composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
         && chown -R www-data:www-data vendor /var/www/backups && chmod 700 /var/www/backups \
         && find storage bootstrap/cache -type d -exec chown www-data:www-data {} + \
-        && chown www-data:www-data .env && chmod 600 .env"
+        && chown www-data:www-data .env && chmod 600 .env" </dev/null
+}
+
+# The build downloads packages from several sites; one of them failing for a moment (pecl.php.net answered 504 once in
+# testing) should not stop the install, so the build gets a second try.
+build() {
+    dc build || { echo "The build failed. Trying once more in 30 seconds, in case a download failed."; sleep 30; dc build; }
+}
+
+# Laravel's config, route, event and view caches, built from the code and .env of now. After a hand edit of backend/.env,
+# run this again (README, "Production (CTI VM)").
+optimize() {
+    dc run --rm --no-deps app php artisan optimize </dev/null
 }
 
 health() {
@@ -101,37 +260,23 @@ APP_PORT=$APP_PORT
 POSTGRES_DB=natatorio_gym
 POSTGRES_USER=natatorio
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
-# log until CTI authorizes the VM on mail.uprm.edu; then smtp plus MAIL_HOST, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD, MAIL_SCHEME.
+# smtp sends through MAIL_HOST, which accepts mail from this server without a password. log only writes emails
+# to "docker compose logs app" (test machines).
 MAIL_MAILER=$MAIL_MAILER
+MAIL_HOST=$MAIL_HOST
+MAIL_PORT=$MAIL_PORT
 EOF
         )
-        echo "Wrote .env with a new database password."
+        echo "Wrote .env with a new database password (mail: $MAIL_MAILER)."
     fi
     read_env
 
     if [ ! -f "$DEPLOY_DIR/prod.yml" ]; then
-        cat > "$DEPLOY_DIR/prod.yml" <<EOF
-# Production additions to docker-compose.yml, kept outside the code folder.
-services:
-  app:
-    image: $PROJECT-php:local
-    environment:
-      MAIL_MAILER: \${MAIL_MAILER:-log}
-    volumes:
-      # Backups outside the code folder, so a reinstall or update never deletes them.
-      - $BACKUP_DIR:/var/www/backups
-  # The scheduler makes the automatic backups, so it needs the same folder.
-  scheduler:
-    image: $PROJECT-php:local
-    volumes:
-      - $BACKUP_DIR:/var/www/backups
-  proxy:
-    image: $PROJECT-proxy:local
-EOF
+        prod_yml > "$DEPLOY_DIR/prod.yml"
         echo "Wrote $DEPLOY_DIR/prod.yml."
     fi
 
-    dc build
+    build
 
     if [ ! -f backend/.env ]; then
         # Docker's address on the stack network: the proxy sees Caddy's requests coming from it.
@@ -144,7 +289,7 @@ EOF
             -e "s|^TRUSTED_PROXIES=.*|TRUSTED_PROXIES=$gateway|" \
             -e 's|^LOG_LEVEL=.*|LOG_LEVEL=warning|' \
             -e 's|^BACKUP_PATH=.*|BACKUP_PATH=/var/www/backups|' \
-            -e "s|^MAIL_FROM_ADDRESS=.*|MAIL_FROM_ADDRESS=\"no-reply@$domain\"|" \
+            -e "s|^MAIL_FROM_ADDRESS=.*|MAIL_FROM_ADDRESS=\"${MAIL_FROM:-no-reply@$domain}\"|" \
             -e '/^E2E_/d' -e '/browser-test account/d' \
             backend/.env.example > backend/.env
           echo 'SESSION_SECURE_COOKIE=true' >> backend/.env)
@@ -155,40 +300,27 @@ EOF
     fi
 
     code_setup
-    dc run --rm --no-deps app sh -c 'grep -q "^APP_KEY=." .env || php artisan key:generate --force'
+    dc run --rm --no-deps app sh -c 'grep -q "^APP_KEY=." .env || php artisan key:generate --force' </dev/null
+    optimize
     dc up -d --wait db
-    dc run --rm app php artisan migrate --force
+    dc run --rm app php artisan migrate --force </dev/null
     dc up -d --wait
     health
 
     if [ -z "${NO_EDGE:-}" ]; then
         mkdir -p "$EDGE_DIR"
-        [ -f "$EDGE_DIR/Caddyfile" ] || cat > "$EDGE_DIR/Caddyfile" <<EOF
-$domain {
-	# Own certificate until CTI opens 80/443 from the internet; then delete this line and Caddy gets one from Let's Encrypt.
-	tls internal
-	reverse_proxy 127.0.0.1:$APP_PORT
-}
-EOF
-        [ -f "$EDGE_DIR/compose.yml" ] || cat > "$EDGE_DIR/compose.yml" <<'EOF'
-name: edge
-services:
-  caddy:
-    image: caddy:2.11.9-alpine
-    restart: always
-    network_mode: host
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-volumes:
-  caddy_data:
-  caddy_config:
-EOF
+        [ -f "$EDGE_DIR/Caddyfile" ] || caddyfile "$domain" "$APP_PORT" > "$EDGE_DIR/Caddyfile"
+        [ -f "$EDGE_DIR/compose.yml" ] || edge_compose > "$EDGE_DIR/compose.yml"
         (cd "$EDGE_DIR" && docker compose up -d)
-        echo "HTTPS front is up: https://$domain"
+        if grep -q '^[[:space:]]*tls internal' "$EDGE_DIR/Caddyfile"; then
+            echo "HTTPS front is up with its own certificate: https://$domain"
+        else
+            echo "HTTPS front is up: https://$domain (the certificate from Let's Encrypt takes up to a minute the first time)"
+        fi
     fi
 
+    # restore loads the accounts from the copy.
+    [ -z "${RESTORING:-}" ] || return 0
     if [ -n "${ADMIN_NAME:-}" ] && [ -n "${ADMIN_EMAIL:-}" ]; then
         local out
         # The password goes to the terminal only, never to a file. A second run finds the Administrator and goes on.
@@ -209,16 +341,125 @@ EOF
     fi
 }
 
+# Brings files written by an older install.sh to today's defaults, but only the parts that still hold an old default.
+# Everything else in them stays as it is. Each changed file keeps a copy next to it (.bak-<date>).
+config_update() {
+    local prod=$DEPLOY_DIR/prod.yml
+    if [ -n "${REWRITE_CONFIG:-}" ]; then
+        cp -p "$prod" "$prod.bak-$STAMP"
+        prod_yml > "$prod"
+        echo "Rewrote $prod with today's defaults (old copy: $prod.bak-$STAMP)."
+    fi
+
+    local mail=smtp
+    [ "$MAIL_ASKED" != log ] || mail=log
+    if [ "$mail" = smtp ] && grep -qE '^[[:space:]]*MAIL_MAILER: *\$\{MAIL_MAILER:-log\}[[:space:]]*$' "$prod"; then
+        cp -p "$prod" "$prod.bak-$STAMP"
+        # shellcheck disable=SC2016 # A Docker Compose variable, written as it is.
+        sed -i -E 's/^([[:space:]]*MAIL_MAILER:).*/\1 ${MAIL_MAILER:-smtp}/' "$prod"
+        echo "Changed $prod: MAIL_MAILER default log -> smtp."
+    fi
+    if grep -qE '^[[:space:]]*- [^:]+:/var/www/backups[[:space:]]*$' "$prod"; then
+        [ -f "$prod.bak-$STAMP" ] || cp -p "$prod" "$prod.bak-$STAMP"
+        sed -i -E 's#^([[:space:]]*- [^:]+:/var/www/backups)[[:space:]]*$#\1:z#' "$prod"
+        echo "Changed $prod: backup folder shared with the SELinux label (:z)."
+    fi
+    # Not grep -q: with pipefail, grep -q quitting early can fail the first grep with SIGPIPE.
+    if grep ':/var/www/backups' "$prod" | grep -vE '[:,]z([,[:space:]#]|$)' >/dev/null; then
+        die "the backup folder line in $prod needs :z (README). Add it, then run the update again."
+    fi
+
+    # Only the .env the old script wrote (it has its "log until CTI authorizes" line): a log set by hand, or by this script on a test machine, stays.
+    if [ "$mail" = smtp ] && grep -qx 'MAIL_MAILER=log' .env && grep -q '^# log until CTI authorizes' .env; then
+        cp -p .env ".env.bak-$STAMP"
+        sed -i -e 's/^MAIL_MAILER=log$/MAIL_MAILER=smtp/' -e '/^# log until CTI authorizes/d' .env
+        echo "Changed $PWD/.env: MAIL_MAILER log -> smtp (run with MAIL_MAILER=log to keep log)."
+    fi
+    # Without them Docker Compose's development default (mailpit) would be used.
+    if ! grep -qx 'MAIL_MAILER=log' .env; then
+        grep -q '^MAIL_HOST=' .env || { printf 'MAIL_HOST=%s\n' "$MAIL_HOST" >> .env; echo "Added MAIL_HOST=$MAIL_HOST to $PWD/.env."; }
+        grep -q '^MAIL_PORT=' .env || { printf 'MAIL_PORT=%s\n' "$MAIL_PORT" >> .env; echo "Added MAIL_PORT=$MAIL_PORT to $PWD/.env."; }
+    fi
+}
+
+# The same for the HTTPS front. Caddy restarts only when a file changed.
+edge_update() {
+    [ -z "${NO_EDGE:-}" ] && [ -f "$EDGE_DIR/Caddyfile" ] || return 0
+    local file=$EDGE_DIR/Caddyfile changed='' caddyfile_changed='' body
+    # The Caddyfile the old install.sh wrote: one site, maybe "tls internal", and the proxy line, nothing else.
+    body=$(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$file" | tr '\n' '|')
+    local old='^([^ |]+) \{\|(tls internal\|)?reverse_proxy 127\.0\.0\.1:([0-9]+)\|\}\|$'
+    if [ -n "${REWRITE_CONFIG:-}" ] || [[ $body =~ $old ]]; then
+        local domain port
+        if [[ $body =~ $old ]]; then
+            domain=${BASH_REMATCH[1]} port=${BASH_REMATCH[3]}
+        else
+            domain=$(sed -n 's/^\([^ #]\+\) {$/\1/p' "$file" | head -n 1) port=$APP_PORT
+            [ -n "$domain" ] || die "could not read the domain in $file: write it by hand (README, Production)"
+        fi
+        cp -p "$file" "$file.bak-$STAMP"
+        caddyfile "$domain" "$port" > "$file"
+        echo "Rewrote $file with today's defaults: $(grep -q 'tls internal' "$file" && echo 'own certificate' || echo "Let's Encrypt certificate"), HSTS header (old copy: $file.bak-$STAMP)."
+        caddyfile_changed=1
+    elif ! grep -q 'Strict-Transport-Security' "$file"; then
+        echo "Left $file as it is (it has changes of its own). It has no HSTS header: README, Production, says how to add it."
+    fi
+    # A Caddyfile from before compression: the line goes in after the site line, and the rest stays as it is. Only when the
+    # file starts with its site ("domain {"); a global block or anything else is left to the README.
+    if ! grep -qE '^[[:space:]]*encode([[:space:]]|$)' "$file"; then
+        if sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$file" | head -n 1 | grep -qE '^[^ ({]+ \{$'; then
+            [ -f "$file.bak-$STAMP" ] || cp -p "$file" "$file.bak-$STAMP"
+            sed -i '0,/{[[:space:]]*$/s//{\n\tencode zstd gzip/' "$file"
+            echo "Changed $file: compressed answers (encode zstd gzip)."
+            caddyfile_changed=1
+        else
+            echo "Left $file as it is (it has changes of its own). It does not compress answers: README, Production, says how to add it."
+        fi
+    fi
+    # A Caddyfile Caddy cannot read would stop the HTTPS front: then the old copy goes back.
+    if [ -n "$caddyfile_changed" ] && ! (cd "$EDGE_DIR" && docker compose run --rm caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile </dev/null >/dev/null 2>&1); then
+        cp -p "$file.bak-$STAMP" "$file"
+        echo "Put back the old $file: Caddy could not read the changed one (it is not restarted for it)."
+        caddyfile_changed=''
+    fi
+    [ -z "$caddyfile_changed" ] || changed=1
+    if grep -qE '^[[:space:]]*- \./Caddyfile:/etc/caddy/Caddyfile:ro[[:space:]]*$' "$EDGE_DIR/compose.yml"; then
+        cp -p "$EDGE_DIR/compose.yml" "$EDGE_DIR/compose.yml.bak-$STAMP"
+        sed -i -E 's#(\./Caddyfile:/etc/caddy/Caddyfile:ro)[[:space:]]*$#\1,z#' "$EDGE_DIR/compose.yml"
+        echo "Changed $EDGE_DIR/compose.yml: Caddyfile shared with the SELinux label (:z)."
+        changed=1
+    fi
+    if [ -n "$changed" ]; then
+        (cd "$EDGE_DIR" && docker compose up -d --force-recreate)
+        # A Caddy that cannot read its files exits and "restart: always" starts it again, so one "running" is not enough:
+        # 10 seconds later it must still be its first start.
+        sleep 10
+        local caddy
+        caddy=$(cd "$EDGE_DIR" && docker compose ps -q caddy)
+        if [ -z "$caddy" ] || [ "$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$caddy")" != "true 0" ]; then
+            die "the HTTPS front did not start: see \"docker compose logs caddy\" in $EDGE_DIR (old copies of the files are there as .bak-$STAMP)"
+        fi
+        echo "HTTPS front restarted."
+    fi
+}
+
 update() {
     local dir=${1:-$HOME/app}
     cd "$dir"
     for f in .env "$DEPLOY_DIR/prod.yml"; do [ -f "$f" ] || die "no $f: run install.sh app first"; done
     read_env
+    [ -z "${UPDATE_NEW_SCRIPT:-}" ] || { update_rest; return; }
 
     # Checked before anything is stopped, so a network or name error never leaves the app in maintenance.
     git fetch -q origin || die "could not fetch from GitHub: check the network. The app was not touched."
     git rev-parse --verify -q "$REF^{commit}" >/dev/null || die "$REF is not a known commit. The app was not touched."
     git diff --quiet HEAD || die "the code folder has local changes: undo them first. The app was not touched."
+    # A commit from before SELinux support mounts the code folder without ":z": with SELinux enforcing the proxy could not read its file.
+    if command -v getenforce >/dev/null && [ "$(getenforce)" = Enforcing ]; then
+        local compose_ref
+        compose_ref=$(git show "$REF:docker-compose.yml" 2>/dev/null) || compose_ref=
+        grep -q 'html:z' <<<"$compose_ref" || die "$REF is from before December 10, 2026, when the files got SELinux support: restore a backup from the Backups screen instead. The app was not touched."
+    fi
 
     if [ -e backend/storage/framework/down ]; then
         # A stopped update left the app in maintenance. Its backup is the only clean copy (only 2 are kept): do not replace it.
@@ -228,26 +469,82 @@ update() {
         # shellcheck disable=SC2016 # PHP code, not shell.
         out=$(dc exec -T app php artisan tinker --execute '$b = app(App\Services\Backups::class); $b->start("backup");
             try { $n = $b->create(); app(App\Services\AuditLog::class)->recordSystem("backup.create", after: ["name" => $n]); echo "\nBACKUP_OK:$n\n"; }
-            finally { $b->finish(); }') || out=
+            finally { $b->finish(); }' </dev/null) || out=
         line=$(printf '%s\n' "$out" | grep -xE 'BACKUP_OK:backup-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}\.tar' | head -n 1) || line=
         [ -n "$line" ] || die "the backup before the update failed"
         echo "Backup made: ${line#BACKUP_OK:}"
     fi
 
     # If a step below fails, the app stays in maintenance: fix it, then run this again.
-    dc exec -T app php artisan down
+    dc exec -T app php artisan down </dev/null
     git checkout -q --detach "$REF"
-    dc build
+    # The rest runs with the new code's script, so a change to these steps applies in this same update.
+    if [ "$(sha256sum < deploy/install.sh)" != "$SELF_SUM" ]; then
+        UPDATE_NEW_SCRIPT=1 exec bash deploy/install.sh update "$dir"
+    fi
+    update_rest
+}
+
+update_rest() {
+    config_update
+    build
     code_setup
-    dc run --rm app php artisan migrate --force
-    # Before "up --wait": the health check fails in maintenance.
-    dc run --rm --no-deps app php artisan up
+    optimize
+    dc run --rm app php artisan migrate --force </dev/null
+    # A new app container while still in maintenance: in production OPcache never checks the PHP files, so the old one
+    # would answer with old code from the new files. No --wait: the health check fails in maintenance.
+    dc up -d --no-deps --force-recreate app
+    dc run --rm --no-deps app php artisan up </dev/null
     dc up -d --wait
+    dc exec -T app sh -c 'touch /var/www/backups/.w && rm /var/www/backups/.w' </dev/null \
+        || { dc exec -T app php artisan down </dev/null || true
+             die "the app cannot write to /var/www/backups: check the backup folder line in $DEPLOY_DIR/prod.yml (it needs :z, README), then run the update again"; }
+    # A new proxy container reads the nginx file of the new code; a running one keeps the file it started with.
+    dc up -d --wait --no-deps --force-recreate proxy
     health
+    edge_update
     echo "Now on $(git log --oneline -1)."
 }
 
+restore() {
+    local file=${1:-} domain=${2:-} dir=${3:-$HOME/app}
+    { [ -f "$file" ] && [ -n "$domain" ]; } || die "name the copy and the domain: bash install.sh restore <backup-....tar.enc> <domain> [dir]"
+    file=$(realpath -- "$file")
+    local name
+    name=$(basename "$file" .enc)
+    [[ $name =~ ^backup-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}\.tar$ ]] || die "keep the name the app gave the file: backup-<date>-<time>.tar.enc"
+
+    # Opened first, so a wrong password stops here, before anything is installed.
+    tmp=$(mktemp -d "$HOME/.restore-XXXXXX")
+    trap 'rm -rf "$tmp"' EXIT
+    [ -n "${BACKUP_PASSWORD:-}" ] || echo "Type the password the copy was downloaded with."
+    openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -in "$file" -out "$tmp/$name" ${BACKUP_PASSWORD:+-pass env:BACKUP_PASSWORD} \
+        || die "could not open $file: wrong password, or not a copy downloaded from Backups"
+    tar -tf "$tmp/$name" database.dump >/dev/null 2>&1 || die "could not open $file: wrong password, or not a copy downloaded from Backups"
+    echo "The copy opens. Installing the app."
+
+    # Before app: it would write a new .env and start containers on a server that already has data.
+    if [ -e "$dir/.env" ] || docker volume inspect "${PROJECT}_postgres_data" >/dev/null 2>&1; then
+        die "this server already has accounts. To go back to a copy on a server in use, use Restore on the Backups screen."
+    fi
+    RESTORING=1 app "$domain" "$dir"
+    local count
+    count=$(dc exec -T app php artisan tinker --execute 'echo "\nCOUNT:".(App\Models\StaffAccount::count() + App\Models\User::count())."\n";' </dev/null | sed -n 's/^COUNT://p')
+    [ "$count" = 0 ] || die "this server already has accounts. To go back to a copy on a server in use, use Restore on the Backups screen."
+
+    dc exec -T app sh -c "cat > /var/www/backups/$name.partial && mv /var/www/backups/$name.partial /var/www/backups/$name" < "$tmp/$name"
+    local out
+    # The same restore as the Restore button: database, photos, sessions closed, then migrations for newer code.
+    # shellcheck disable=SC2016 # PHP code, not shell.
+    out=$(dc exec -T app php artisan tinker --execute '$b = app(App\Services\Backups::class); $b->start("restore", "'"$name"'");
+        try { $b->restore("'"$name"'"); app(App\Services\AuditLog::class)->recordSystem("backup.restore", after: ["name" => "'"$name"'"]); echo "\nRESTORE_OK\n"; }
+        finally { $b->finish(); }' </dev/null 2>&1) || true
+    grep -qx 'RESTORE_OK' <<<"$out" || { printf '%s\n' "$out" >&2; die "the restore failed. The copy is in $BACKUP_DIR; fix the cause and use Restore on the Backups screen, or run this again on a new server"; }
+    health
+    echo "Restored $name: data, photos and accounts as they were in the copy. Sign in with an Administrator account from the copy."
+}
+
 case ${1:-} in
-    system|app|update) "$@" ;;
-    *) sed -n '2,6p' "$0"; exit 1 ;;
+    system|app|update|restore) "$@" ;;
+    *) sed -n '2,7p' "$0"; exit 1 ;;
 esac

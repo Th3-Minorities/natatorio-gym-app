@@ -23,7 +23,9 @@ export function InstallHelp() {
   const { prompt, installed: accepted } = useSyncExternalStore(subscribe, installState)
   const [standalone] = useState(isInstalled)
   const installed = standalone || accepted
-  const [platform, setPlatform] = useState<Platform>(() => /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'iphone' : 'android')
+  // iPad Safari reports itself as a Mac; only the iPad has a touch screen.
+  const [platform, setPlatform] = useState<Platform>(() => /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'iphone' : 'android')
   const tabs = useRef<Record<Platform, HTMLButtonElement | null>>({ iphone: null, android: null })
   // Right after registration (E-165) every exit leads to Check In; from Mi cuenta it returns there.
   const [done] = useState(() => new URLSearchParams(window.location.search).has('registered') ? '/check-in' : '/account')
@@ -68,7 +70,7 @@ export function InstallHelp() {
     { Icon: SquarePlus, text: t.addHome }, { Icon: Check, text: t.confirmAdd },
   ]
   return shell(<div className="install">
-    <div className="install-intro">{fromAccount ? heading : <h1 tabIndex={-1}>{t.title}</h1>}<p>{t.description}</p></div>
+    <div className="install-intro">{fromAccount ? heading : <h1 tabIndex={-1}>{t.title}</h1>}</div>
     <div className="install-identity"><span className="install-icon"><img src={dumbbell} alt="" width="32" height="32" /></span><strong>{t.appName}</strong></div>
     <div className="install-tabs" role="tablist" aria-label={t.platform}>
       {PLATFORMS.map((name) => <button key={name} type="button" role="tab" id={`install-tab-${name}`} aria-controls="install-panel"

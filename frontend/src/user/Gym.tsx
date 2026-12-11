@@ -25,6 +25,8 @@ export function Gym({ ended }: { ended: (error: unknown) => boolean }) {
         <p className="gym-occupancy__problem" role="status">{offline ? t.offline : t.failed}</p>
         <p className="gym-caption">{t.stale(data ? dates.time(data.updated_at) : undefined)}</p>
       </> : <><div className="gym-occupancy__skeleton" aria-hidden="true" /><p role="status">{t.loading}</p></>}
+      {/* The whole card opens C-05 (E-164, E-208); the link's name is this line, not the live count. */}
+      <a className="gym-occupancy__more" href="/statistics">{t.bestHours}</a>
     </section>
     {/* Horarios opens C-02 (#199). The machine guide comes with its own issue. */}
     <div className="gym-shortcuts">

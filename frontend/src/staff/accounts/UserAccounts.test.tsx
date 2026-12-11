@@ -381,7 +381,7 @@ describe('releasing a number (A-09)', () => {
     expect(await screen.findByRole('heading', { name: r.unclaimedTitle })).toBeInTheDocument()
     expect(callsTo(fetchMock, '/api/staff/claims/lookup')).toEqual([['POST', { number: 'Q8N4R2' }]])
     expect(window.location.search).toBe('')
-    expect(screen.getByText(r.unclaimedLead)).toBeInTheDocument()
+    expect(screen.getByText(r.unclaimedText)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: r.findAnother }))
     expect(screen.getByLabelText(r.number)).toHaveValue('')
     expect(screen.queryByRole('heading', { name: r.unclaimedTitle })).toBeNull()

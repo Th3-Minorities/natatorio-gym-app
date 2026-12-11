@@ -1,51 +1,271 @@
-no session GET /api/staff/me | 401 | 401 {"error":{"code":"unauthenticated"}}
-no session GET /api/staff/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
-no session GET /api/staff/sessions | 401 | 401 {"error":{"code":"unauthenticated"}}
-no session GET /api/staff/sessions/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
-no session GET /api/staff/people?search=a | 401 | 401 {"error":{"code":"unauthenticated"}}
-no session GET /api/staff/people/1/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
-no session GET /api/staff/roster | 401 | 401 {"error":{"code":"unauthenticated"}}
 no session GET /api/staff/accounts | 401 | 401 {"error":{"code":"unauthenticated"}}
-no session GET /api/staff/terms | 401 | 401 {"error":{"code":"unauthenticated"}}
-no session GET /api/staff/backups | 401 | 401 {"error":{"code":"unauthenticated"}}
-no session GET /api/staff/roster/download?format=pdf | 401 | 401 {"error":{"code":"unauthenticated"}}
-no session GET /api/user/me | 401 | 401 {"error":{"code":"unauthenticated"}}
-no session GET /api/user/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
-no session GET /api/user/check-in | 401 | 401 {"error":{"code":"unauthenticated"}}
-no session GET /api/user/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
-User session GET /api/staff/me | 401 | 401 {"error":{"code":"unauthenticated"}}
-User session GET /api/staff/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
-User session GET /api/staff/sessions | 401 | 401 {"error":{"code":"unauthenticated"}}
-User session GET /api/staff/sessions/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
-User session GET /api/staff/people?search=a | 401 | 401 {"error":{"code":"unauthenticated"}}
-User session GET /api/staff/people/1/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
-User session GET /api/staff/roster | 401 | 401 {"error":{"code":"unauthenticated"}}
 User session GET /api/staff/accounts | 401 | 401 {"error":{"code":"unauthenticated"}}
-User session GET /api/staff/terms | 401 | 401 {"error":{"code":"unauthenticated"}}
-User session GET /api/staff/backups | 401 | 401 {"error":{"code":"unauthenticated"}}
-User session GET /api/staff/roster/download?format=pdf | 401 | 401 {"error":{"code":"unauthenticated"}}
-Staff session GET /api/user/me | 401 | 401 {"error":{"code":"unauthenticated"}}
-Staff session GET /api/user/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
-Staff session GET /api/user/check-in | 401 | 401 {"error":{"code":"unauthenticated"}}
-Staff session GET /api/user/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
 Staff role GET /api/staff/accounts | 403 | 403 {"error":{"code":"forbidden"}}
-Staff role GET /api/staff/terms | 403 | 403 {"error":{"code":"forbidden"}}
-Staff role GET /api/staff/backups | 403 | 403 {"error":{"code":"forbidden"}}
-Staff role GET /api/staff/roster/download?format=pdf | 403 | 403 {"error":{"code":"forbidden"}}
+Administrator GET /api/staff/accounts | not 401 or 403 | 200 {"accounts":[{"id":1,"name":"Administradora de prueba","email":"admin@example.co
+no session POST /api/staff/accounts | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/accounts | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/accounts | 403 | 403 {"error":{"code":"forbidden"}}
+no session POST /api/staff/accounts/1/deactivate | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/accounts/1/deactivate | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/accounts/1/deactivate | 403 | 403 {"error":{"code":"forbidden"}}
+no session POST /api/staff/accounts/1/invitation | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/accounts/1/invitation | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/accounts/1/invitation | 403 | 403 {"error":{"code":"forbidden"}}
+no session POST /api/staff/accounts/1/reactivate | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/accounts/1/reactivate | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/accounts/1/reactivate | 403 | 403 {"error":{"code":"forbidden"}}
+no session PATCH /api/staff/accounts/1/role | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session PATCH /api/staff/accounts/1/role | 401 | 401 {"error":{"code":"unauthenticated"}}
 Staff role PATCH /api/staff/accounts/1/role | 403 | 403 {"error":{"code":"forbidden"}}
-Staff role POST /api/staff/backups/x/restore | 403 | 403 {"error":{"code":"forbidden"}}
-Admin GET /api/staff/accounts | 200 | 200 {"accounts":[{"id":1,"name":"Administradora de prueba","email":"admin@example.co
-Admin GET /api/staff/terms | 200 | 200 {"terms":[{"id":2,"name":"Pr\u00f3ximo t\u00e9rmino","starts_on":"2027-01-09","e
-Admin GET /api/staff/backups | 200 | 200 {"running":false,"running_kind":null,"running_name":null,"backups":[],"kept":2,"
-Admin GET /api/staff/roster/download?format=pdf | 200 | 200 %PDF-1.71 0 obj<< /Type /Catalog/Outlines 2 0 R/Pages 3 0 R >>endobj2 0 ob
-Admin POST without CSRF token /api/staff/sign-out | 419 | 419 {"error":{"code":"session_expired"}}
+no session GET /api/staff/audit-log | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/audit-log | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/audit-log | 403 | 403 {"error":{"code":"forbidden"}}
+Administrator GET /api/staff/audit-log | not 401 or 403 | 200 {"total":1385,"entries":[{"id":1385,"occurred_at":"2026-12-11T07:15:22.000000Z",
+no session GET /api/staff/audit-log/export | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/audit-log/export | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/audit-log/export | 403 | 403 {"error":{"code":"forbidden"}}
+Administrator GET /api/staff/audit-log/export | not 401 or 403 | 200 ﻿id,occurred_at,staff_account_id,staff_account_name,staff_account_email,ip_addre
+no session DELETE /api/staff/authorizations/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session DELETE /api/staff/authorizations/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role DELETE /api/staff/authorizations/1 | 403 | 403 {"error":{"code":"forbidden"}}
+no session POST /api/staff/authorizations/1/revoke | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/authorizations/1/revoke | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/authorizations/1/revoke | 403 | 403 {"error":{"code":"forbidden"}}
+no session GET /api/staff/backups | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/backups | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/backups | 403 | 403 {"error":{"code":"forbidden"}}
+Administrator GET /api/staff/backups | not 401 or 403 | 200 {"running":false,"running_kind":null,"running_name":null,"backups":[{"name":"bac
+no session POST /api/staff/backups | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/backups | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/backups | 403 | 403 {"error":{"code":"forbidden"}}
+no session POST /api/staff/backups/backup-2026-01-01-000000.tar/download | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/backups/backup-2026-01-01-000000.tar/download | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/backups/backup-2026-01-01-000000.tar/download | 403 | 403 {"error":{"code":"forbidden"}}
+no session POST /api/staff/backups/backup-2026-01-01-000000.tar/restore | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/backups/backup-2026-01-01-000000.tar/restore | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/backups/backup-2026-01-01-000000.tar/restore | 403 | 403 {"error":{"code":"forbidden"}}
+no session POST /api/staff/check-in | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/check-in | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session POST /api/staff/claims/lookup | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/claims/lookup | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/claims/lookup | 403 | 403 {"error":{"code":"forbidden"}}
+no session GET /api/staff/facility-information | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/facility-information | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/facility-information | not 401 or 403 | 200 {"topics":[{"topic":"rules","text_es":"Aut ut provident dolorum suscipit amet. O
+Administrator GET /api/staff/facility-information | not 401 or 403 | 200 {"topics":[{"topic":"rules","text_es":"Aut ut provident dolorum suscipit amet. O
+no session PUT /api/staff/facility-information/hours | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session PUT /api/staff/facility-information/hours | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role PUT /api/staff/facility-information/hours | 403 | 403 {"error":{"code":"forbidden"}}
+no session GET /api/staff/gym-settings | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/gym-settings | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/gym-settings | 403 | 403 {"error":{"code":"forbidden"}}
+Administrator GET /api/staff/gym-settings | not 401 or 403 | 200 {"contact_number":"265-3866","store_url":null}
+no session PUT /api/staff/gym-settings | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session PUT /api/staff/gym-settings | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role PUT /api/staff/gym-settings | 403 | 403 {"error":{"code":"forbidden"}}
+no session GET /api/staff/me | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/me | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/me | not 401 or 403 | 200 {"name":"Recepci\u00f3n de prueba","email":"staff@example.com","role":"staff","l
+Administrator GET /api/staff/me | not 401 or 403 | 200 {"name":"Administradora de prueba","email":"admin@example.com","role":"admin","l
+no session GET /api/staff/notices | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/notices | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/notices | not 401 or 403 | 200 {"notices":[{"text_es":"Omnis tenetur ratione nulla veritatis eligendi aliquid."
+Administrator GET /api/staff/notices | not 401 or 403 | 200 {"notices":[{"text_es":"Omnis tenetur ratione nulla veritatis eligendi aliquid."
+no session POST /api/staff/notices | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/notices | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/notices | 403 | 403 {"error":{"code":"forbidden"}}
+no session GET /api/staff/notices/manage | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/notices/manage | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/notices/manage | 403 | 403 {"error":{"code":"forbidden"}}
+Administrator GET /api/staff/notices/manage | not 401 or 403 | 200 {"notices":[{"id":661,"text_es":"Aviso","text_en":"Notice \/ case when cast(pg_s
+no session PATCH /api/staff/notices/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session PATCH /api/staff/notices/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role PATCH /api/staff/notices/1 | 403 | 403 {"error":{"code":"forbidden"}}
+no session DELETE /api/staff/notices/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session DELETE /api/staff/notices/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role DELETE /api/staff/notices/1 | 403 | 403 {"error":{"code":"forbidden"}}
+no session GET /api/staff/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/occupancy | not 401 or 403 | 200 {"count":3,"max":40,"updated_at":"2026-12-11T07:15:26.061042Z","gym":"closed"}
+Administrator GET /api/staff/occupancy | not 401 or 403 | 200 {"count":3,"max":40,"updated_at":"2026-12-11T07:15:26.133206Z","gym":"closed"}
+no session POST /api/staff/people/search | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/people/search | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/staff/people/1/new-photo | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/people/1/new-photo | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/people/1/new-photo | not 401 or 403 | 404 {"error":{"code":"not_found"}}
+Administrator GET /api/staff/people/1/new-photo | not 401 or 403 | 404 {"error":{"code":"not_found"}}
+no session POST /api/staff/people/1/new-photo/approve | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/people/1/new-photo/approve | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/staff/people/1/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/people/1/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/people/1/photo | not 401 or 403 | 404 {"error":{"code":"not_found"}}
+Administrator GET /api/staff/people/1/photo | not 401 or 403 | 404 {"error":{"code":"not_found"}}
+no session POST /api/staff/people/1/photo-pending | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/people/1/photo-pending | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session POST /api/staff/roster | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/roster | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/roster | 403 | 403 {"error":{"code":"forbidden"}}
+no session GET /api/staff/roster/download | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/roster/download | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/roster/download | 403 | 403 {"error":{"code":"forbidden"}}
+Administrator GET /api/staff/roster/download | not 401 or 403 | 422 {"error":{"code":"validation_failed","details":{"format":["required"]}}}
+no session POST /api/staff/roster/paste | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/roster/paste | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/roster/paste | 403 | 403 {"error":{"code":"forbidden"}}
+no session POST /api/staff/roster/paste/review | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/roster/paste/review | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/roster/paste/review | 403 | 403 {"error":{"code":"forbidden"}}
+no session POST /api/staff/roster/search | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/roster/search | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session PATCH /api/staff/roster/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session PATCH /api/staff/roster/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role PATCH /api/staff/roster/1 | 403 | 403 {"error":{"code":"forbidden"}}
+no session POST /api/staff/roster/1/reinstate | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/roster/1/reinstate | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/roster/1/reinstate | 403 | 403 {"error":{"code":"forbidden"}}
+no session POST /api/staff/roster/1/withdraw | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/roster/1/withdraw | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/roster/1/withdraw | 403 | 403 {"error":{"code":"forbidden"}}
+no session GET /api/staff/schedule | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/schedule | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/schedule | not 401 or 403 | 200 {"state":"closed","updated_at":"2026-12-11T07:15:27.698197Z","weekly":[{"id":1,"
+Administrator GET /api/staff/schedule | not 401 or 403 | 200 {"state":"closed","updated_at":"2026-12-11T07:15:27.922260Z","weekly":[{"id":1,"
+no session POST /api/staff/schedule | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/schedule | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/schedule | 403 | 403 {"error":{"code":"forbidden"}}
+no session PATCH /api/staff/schedule/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session PATCH /api/staff/schedule/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role PATCH /api/staff/schedule/1 | 403 | 403 {"error":{"code":"forbidden"}}
+no session DELETE /api/staff/schedule/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session DELETE /api/staff/schedule/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role DELETE /api/staff/schedule/1 | 403 | 403 {"error":{"code":"forbidden"}}
+no session GET /api/staff/sessions | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/sessions | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/sessions | not 401 or 403 | 200 {"sessions":[{"id":12,"started_at":"2026-12-11T06:07:10.000000Z","name":"Isaac Z
+Administrator GET /api/staff/sessions | not 401 or 403 | 200 {"sessions":[{"id":12,"started_at":"2026-12-11T06:07:10.000000Z","name":"Isaac Z
+no session GET /api/staff/sessions/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/sessions/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/sessions/1 | not 401 or 403 | 200 {"session":{"id":1,"started_at":"2026-12-10T11:00:00.000000Z","status":"checked_
+Administrator GET /api/staff/sessions/1 | not 401 or 403 | 200 {"session":{"id":1,"started_at":"2026-12-10T11:00:00.000000Z","status":"checked_
+no session POST /api/staff/sessions/1/check-out | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/sessions/1/check-out | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session POST /api/staff/sessions/1/end-early | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/sessions/1/end-early | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/staff/sessions/1/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/sessions/1/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/sessions/1/photo | not 401 or 403 | 404 {"error":{"code":"not_found"}}
+Administrator GET /api/staff/sessions/1/photo | not 401 or 403 | 404 {"error":{"code":"not_found"}}
+no session POST /api/staff/sessions/1/void | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/sessions/1/void | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session POST /api/staff/sign-out | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/sign-out | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/staff/terms | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/terms | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/terms | 403 | 403 {"error":{"code":"forbidden"}}
+Administrator GET /api/staff/terms | not 401 or 403 | 200 {"terms":[{"id":2,"name":"Pr\u00f3ximo t\u00e9rmino","starts_on":"2027-01-12","e
+no session POST /api/staff/terms | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/terms | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/terms | 403 | 403 {"error":{"code":"forbidden"}}
+no session PATCH /api/staff/terms/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session PATCH /api/staff/terms/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role PATCH /api/staff/terms/1 | 403 | 403 {"error":{"code":"forbidden"}}
+no session GET /api/staff/users | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/staff/users | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/staff/users | 403 | 403 {"error":{"code":"forbidden"}}
+Administrator GET /api/staff/users | not 401 or 403 | 422 {"error":{"code":"validation_failed","details":{"search":["required"]}}}
+no session DELETE /api/staff/users/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session DELETE /api/staff/users/1 | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role DELETE /api/staff/users/1 | 403 | 403 {"error":{"code":"forbidden"}}
+no session POST /api/staff/users/1/authorizations | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session POST /api/staff/users/1/authorizations | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/staff/users/1/authorizations | 403 | 403 {"error":{"code":"forbidden"}}
+no session GET /api/user/access | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/user/access | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator GET /api/user/access | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/user/access | not 401 or 403 | 200 {"status":"none","contact_number":"265-3866"}
+no session DELETE /api/user/account | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role DELETE /api/user/account | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator DELETE /api/user/account | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session POST /api/user/athlete/lookup | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/user/athlete/lookup | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator POST /api/user/athlete/lookup | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/user/check-in | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/user/check-in | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator GET /api/user/check-in | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/user/check-in | not 401 or 403 | 200 {"session":null,"athletes_period":null,"account_type":null,"member_group":null,"
+no session POST /api/user/check-in | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/user/check-in | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator POST /api/user/check-in | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/user/emergency-contact | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/user/emergency-contact | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator GET /api/user/emergency-contact | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/user/emergency-contact | not 401 or 403 | 404 {"error":{"code":"not_found"}}
+no session PUT /api/user/emergency-contact | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role PUT /api/user/emergency-contact | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator PUT /api/user/emergency-contact | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/user/facility-information | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/user/facility-information | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator GET /api/user/facility-information | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/user/facility-information | not 401 or 403 | 200 {"topics":[{"topic":"rules","text_es":"Aut ut provident dolorum suscipit amet. O
+no session PATCH /api/user/locale | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role PATCH /api/user/locale | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator PATCH /api/user/locale | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/user/me | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/user/me | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator GET /api/user/me | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/user/me | not 401 or 403 | 200 {"name":null,"email":"user@example.com","locale":"es","account_type":null,"autho
+no session GET /api/user/notices | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/user/notices | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator GET /api/user/notices | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/user/notices | not 401 or 403 | 200 {"notices":[{"text_es":"Omnis tenetur ratione nulla veritatis eligendi aliquid."
+no session GET /api/user/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/user/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator GET /api/user/occupancy | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/user/occupancy | not 401 or 403 | 200 {"count":3,"max":40,"updated_at":"2026-12-11T07:15:31.420278Z","gym":"closed"}
+no session GET /api/user/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/user/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator GET /api/user/photo | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/user/photo | not 401 or 403 | 404 {"error":{"code":"not_found"}}
+no session POST /api/user/photo-update | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/user/photo-update | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator POST /api/user/photo-update | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session POST /api/user/renewal/complete | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/user/renewal/complete | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator POST /api/user/renewal/complete | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session POST /api/user/renewal/lookup | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/user/renewal/lookup | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator POST /api/user/renewal/lookup | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/user/schedule | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/user/schedule | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator GET /api/user/schedule | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/user/schedule | not 401 or 403 | 200 {"state":"closed","updated_at":"2026-12-11T07:15:32.094580Z","weekly":[{"id":1,"
+no session POST /api/user/sign-out | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role POST /api/user/sign-out | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator POST /api/user/sign-out | 401 | 401 {"error":{"code":"unauthenticated"}}
+no session GET /api/user/visits | 401 | 401 {"error":{"code":"unauthenticated"}}
+Staff role GET /api/user/visits | 401 | 401 {"error":{"code":"unauthenticated"}}
+Administrator GET /api/user/visits | 401 | 401 {"error":{"code":"unauthenticated"}}
+User session GET /api/user/visits | not 401 or 403 | 200 []
+Admin POST without the CSRF token /api/staff/sign-out | 419 | 419 {"error":{"code":"session_expired"}}
 Admin cookie sent from another site GET /api/staff/me | 401 | 401 {"error":{"code":"unauthenticated"}}
 Session id at sign-in | changed | changed
 Pre-sign-in session cookie after sign-in GET /api/staff/me | 401 | 401 {"error":{"code":"unauthenticated"}}
-Admin sign-out | 204 | 204 
+Staff sign-out | 204 | 204
 Signed-out staff cookie reused GET /api/staff/me | 401 | 401 {"error":{"code":"unauthenticated"}}
+Admin session before 20 idle minutes GET /api/staff/me | 200 | 200
+Admin cookie reused after 21 idle minutes GET /api/staff/me | 401 | 401 {"error":{"code":"staff_session_expired"}}
+Same cookie again GET /api/staff/me | 401 | 401 {"error":{"code":"unauthenticated"}}
 User cookie after the same account signs in on a second device GET /api/user/me | 401 | 401 {"error":{"code":"user_session_replaced"}}
-User sign-out | 204 | 204 
-Signed-out user cookie reused GET /api/user/me | 401 | 401 {"error":{"code":"user_session_replaced"}}
-cookie XSRF-TOKEN httponly=no secure=FALSE
-cookie natatorio-gym-session httponly=yes secure=FALSE
+User sign-out | 204 | 204
+Signed-out user cookie reused GET /api/user/me | 401 | 401 {"error":{"code":"unauthenticated"}}
+Other User reads their own emergency contact | 200 | 200
+User PUT /api/user/emergency-contact with user_id=15 (another person), then that person's contact | {"emergency_contact_name":"Joel Garica Tercero","emergency_contact_phone":"787-555-0574"} | {"emergency_contact_name":"Joel Garica Tercero","emergency_contact_phone":"787-555-0574"}
+User PUT /api/user/emergency-contact with id=15 (another person), then that person's contact | {"emergency_contact_name":"Joel Garica Tercero","emergency_contact_phone":"787-555-0574"} | {"emergency_contact_name":"Joel Garica Tercero","emergency_contact_phone":"787-555-0574"}
+User's own emergency contact after the run, as before it | 404 {"error":{"code":"not_found"}} | 404 {"error":{"code":"not_found"}}
+User GET /api/user/me?user_id=15 answers as /api/user/me | same answer | same answer
+User GET /api/user/me?id=15 answers as /api/user/me | same answer | same answer
+User GET /api/user/photo?user_id=15 answers as /api/user/photo | same answer | same answer
+User GET /api/user/photo?id=15 answers as /api/user/photo | same answer | same answer
+User GET /api/user/visits?user_id=15 answers as /api/user/visits | same answer | same answer
+User GET /api/user/visits?id=15 answers as /api/user/visits | same answer | same answer
+270 checks, 0 mismatches

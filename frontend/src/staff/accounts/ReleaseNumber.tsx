@@ -163,7 +163,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
   const searching = view.kind === 'searching'
 
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description}>
+    <DashboardShell {...shellProps} title={t.title}>
       {notice}
       <a
         className="button button--link release-back"
@@ -243,7 +243,6 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
             <h2 className="state__title" id={`${numberId}-result`} ref={resultTitle} tabIndex={-1}>
               {t.unclaimedTitle}
             </h2>
-            <p className="state__lead">{t.unclaimedLead}</p>
             <p className="state__detail">{t.unclaimedText}</p>
             <div className="state__action">
               <Button variant="secondary" onClick={startOver}>

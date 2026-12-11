@@ -28,11 +28,11 @@ test('an Administrator signs in, stays signed in after a reload, and signs out',
   await expect(page.getByRole('alert')).toContainText('No pudimos iniciar sesión')
 
   await signIn(page, ADMIN.email, 'password')
-  await expect(page.getByText(`${ADMIN.name} · Administrador`)).toBeVisible()
+  await expect(page.getByRole('button', { name: `${ADMIN.name} · Administrador` })).toBeVisible()
   await expect(page.getByText('Administración', { exact: true })).toBeVisible()
 
   await page.reload()
-  await expect(page.getByText(`${ADMIN.name} · Administrador`)).toBeVisible()
+  await expect(page.getByRole('button', { name: `${ADMIN.name} · Administrador` })).toBeVisible()
 
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeVisible()
@@ -44,7 +44,7 @@ test('Staff do not see the Administration items', async ({ page }) => {
 
   await signIn(page, STAFF.email, 'password')
 
-  await expect(page.getByText(`${STAFF.name} · Staff`)).toBeVisible()
+  await expect(page.getByRole('button', { name: `${STAFF.name} · Staff` })).toBeVisible()
   // The menu link: the S-01 title says Sesiones activas too.
   await expect(page.getByRole('link', { name: 'Sesiones activas' })).toBeVisible()
   await expectNoViolations(page)
@@ -81,7 +81,7 @@ test('the sign-in works with the keyboard alone', async ({ page, browserName }) 
   await page.keyboard.press('Enter')
   // While it signs in, the busy button keeps focus instead of dropping it to the page.
   await expect(page.getByRole('button', { name: 'Iniciando sesión…' })).toBeFocused()
-  await expect(page.getByText(`${ADMIN.name} · Administrador`)).toBeVisible()
+  await expect(page.getByRole('button', { name: `${ADMIN.name} · Administrador` })).toBeVisible()
 
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeVisible()
@@ -93,7 +93,7 @@ test('N-11 and the signed-in dashboard have no automated WCAG 2.2 AA violations'
   await expectNoViolations(page)
 
   await signIn(page, ADMIN.email, 'password')
-  await expect(page.getByText(`${ADMIN.name} · Administrador`)).toBeVisible()
+  await expect(page.getByRole('button', { name: `${ADMIN.name} · Administrador` })).toBeVisible()
   await expectNoViolations(page)
 
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()

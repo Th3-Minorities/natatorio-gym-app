@@ -108,7 +108,7 @@ export function AcademicTerms({ shell }: { shell: ShellProps }) {
       )}
       {/* One live region that is always on the page: a region added together with its text is often not read (WCAG 4.1.3). */}
       <div className="team-live" role="status">
-        {saved && <SavedCard text={saved} />}
+        {saved && <SavedCard text={saved} term />}
       </div>
       {content()}
     </DashboardShell>

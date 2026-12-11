@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { LoadingState, Notice } from '../components'
-import { DashboardShell } from '../dashboard/DashboardShell'
 import { useMessages } from '../i18n'
 import { SignInLayout } from './SignInLayout'
 import { StaffSessionProvider } from './StaffSession'
@@ -22,6 +21,7 @@ import {
   STAFF_RESET_PATH,
   STAFF_ROSTER_PATH,
   STAFF_ROSTER_VIEW_PATH,
+  STAFF_STATISTICS_PATH,
   STAFF_SCHEDULE_PATH,
   STAFF_TEAM_PATH,
   STAFF_TERMS_PATH,
@@ -38,6 +38,7 @@ import { AthleteRoster } from './roster/AthleteRoster'
 import { StaffRoster } from './roster/StaffRoster'
 import { ActiveSessions } from './sessions/ActiveSessions'
 import { SessionDetail } from './sessions/SessionDetail'
+import { StaffStatistics } from './statistics/StaffStatistics'
 import { StaffTeam } from './team/StaffTeam'
 import { StaffSchedule } from './schedule/StaffSchedule'
 import { AcademicTerms } from './terms/AcademicTerms'
@@ -69,6 +70,7 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
     terms: STAFF_TERMS_PATH,
     roster: STAFF_ROSTER_PATH,
     backups: STAFF_BACKUPS_PATH,
+    statistics: STAFF_STATISTICS_PATH,
     accounts: STAFF_ACCOUNTS_PATH,
     auditLog: STAFF_AUDIT_PATH,
     schedules: STAFF_SCHEDULE_PATH,
@@ -76,7 +78,6 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
     information: STAFF_INFORMATION_PATH,
   }
   const visitId = sessionIdIn(path)
-  // A Staff account at an Administrator address sees the empty dashboard; the API refuses the list anyway.
   const admin = account.role === 'admin'
 
   async function signOut() {
@@ -90,7 +91,7 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   }
 
   const shell = {
-    account: { name: account.name, role: account.role },
+    account: { name: account.name, email: account.email, role: account.role },
     onSignOut: signOut,
     navigation,
     notice: signOutFailed ? <Notice tone="error" title={texts.signOutFailedTitle}>{texts.signOutFailedText}</Notice> : null,
@@ -119,11 +120,15 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   if (path === STAFF_INFORMATION_PATH) return <InformationScreen shell={shell} admin={admin} />
   if (visitId !== null) return <SessionDetail key={visitId} shell={shell} sessionId={visitId} />
 
-  const { notice, ...shellProps } = shell
-  return (
-    // An address with no screen yet: no title and an empty main area.
-    <DashboardShell {...shellProps}>{notice}</DashboardShell>
-  )
+  if (path === STAFF_STATISTICS_PATH) return <StaffStatistics shell={shell} />
+
+  // An address with no screen, or an Administrator address opened by a Staff account: back to S-01.
+  return <ToSessions navigate={navigate} />
+}
+
+function ToSessions({ navigate }: { navigate: Navigate }) {
+  useEffect(() => navigate(STAFF_PATH, { replace: true }), [navigate])
+  return null
 }
 
 function StaffScreens() {

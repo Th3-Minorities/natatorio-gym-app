@@ -6,11 +6,36 @@ To find a document or read an ID like `REQ-F-12`, `E-31` or `S-01`, start with [
 
 ## Local containers
 
-Install Docker Desktop and start it. From the repository root, run:
+You need Docker Engine with Docker Compose. We use Docker Engine for development because the same engine runs in CI and on the server. Docker Desktop also works, but its license may require a paid plan for a university department. The [Docker Subscription Service Agreement](https://www.docker.com/legal/docker-subscription-service-agreement) (updated August 26, 2026) says U.S. public education entities "are not entitled to use no-Fee Services", and that people from the same department or research group who use personal accounts for a shared project need "an appropriate paid institutional Service". See also [Docker Desktop license agreement](https://docs.docker.com/subscription/desktop-license/). Use Docker Desktop only if you know your use of it is free.
 
-```powershell
-docker compose --profile development up -d --build --wait
-```
+Pick one setup:
+
+- **Windows:** Docker Engine inside Ubuntu on WSL 2. Follow all the steps below.
+- **Linux:** Docker Engine installed directly. Follow the steps below from step 2.
+- **Docker Desktop** (Windows or macOS, only if your use is free): install it, start it and clone the repository to a folder outside OneDrive. Then go to "First run, step by step".
+
+### Docker Engine on Windows (WSL) or Linux
+
+1. Windows only: open PowerShell as administrator and run `wsl --install -d Ubuntu-24.04`. Restart if it asks, then open Ubuntu from the Start menu and create your Linux user. From now on, run every command in this README in the Ubuntu terminal. The commands are the same; where the README shows `curl.exe`, type `curl`.
+2. Install Docker Engine with the apt repository steps in [Install Docker Engine on Ubuntu](https://docs.docker.com/engine/install/ubuntu/). On another Linux, pick your distribution in the [install guide](https://docs.docker.com/engine/install/).
+3. Let your user run Docker without `sudo`:
+
+   ```bash
+   sudo usermod -aG docker $USER
+   ```
+
+   Then on Windows run `wsl --shutdown` in PowerShell and open Ubuntu again; on Linux, sign out and back in. Check it with `docker run --rm hello-world`.
+4. Clone the repository into your Linux home folder and open the `backend` folder to the container's web user (see "Docker Engine on Linux or WSL" under Backend). On Windows, do not clone under `/mnt/c`: Windows folders are slow from Linux and break file permissions.
+
+   ```bash
+   git clone https://github.com/Th3-Minorities/natatorio-gym-app.git ~/natatorio-gym-app
+   cd ~/natatorio-gym-app
+   chmod -R a+rwX backend
+   ```
+
+5. Start the stack with "First run, step by step" under Backend.
+
+On Windows, open the addresses below in your Windows browser as usual: WSL passes `localhost` through to Ubuntu.
 
 The proxy is at <http://localhost:8080>. Its published port is bound to this computer's localhost only, not to the local network or public internet. The Mailpit inbox is at <http://localhost:8080/mailpit/>. It only answers on `localhost` or `127.0.0.1`, so the phone tunnel cannot reach it. The proxy image builds the PWA from `frontend/`, so the page at `/` is the PWA. After you change the frontend, run the same command again to rebuild it, or use the dev server below.
 
@@ -48,7 +73,7 @@ Commands in the `app` container run as the `www-data` user, the same user that a
   docker compose exec -u root app chown -R www-data:www-data .
   ```
 
-- **Docker installed directly on Linux** (not Docker Desktop): the repository folder belongs to your user, so `www-data` cannot write to it. Run this once, from the repository root, before step 1:
+- **Docker Engine on Linux or WSL** (not Docker Desktop): the repository folder belongs to your user, so `www-data` cannot write to it. Run this once, from the repository root, before step 1 (the clone steps in "Local containers" already do it):
 
   ```bash
   chmod -R a+rwX backend
@@ -56,13 +81,13 @@ Commands in the `app` container run as the `www-data` user, the same user that a
 
   This opens the folder to every user, which is fine on a development computer and in CI. The CTI production server needs more care: there, give the folder to the right owner instead of opening it to everyone. The install script does that (see Production below).
 
-  Local development directly on Linux is not tested yet: this setup was tested with Docker Desktop on Windows and in CI on Linux. Two things to expect. Files you add later (new files from your editor or `git pull`) are not writable by `www-data` until you run the `chmod` again. And files the containers create, such as `vendor/` or files from `php artisan make:...`, belong to `www-data`, so you may need `sudo` to edit or delete them on your computer.
+  Tested on 2026-12-10 with Docker Engine 29 in Ubuntu 24.04 on WSL 2, and in CI on Linux. Two things to expect. Files you add later (new files from your editor or `git pull`) are not writable by `www-data` until you run the `chmod` again. And files the containers create, such as `vendor/` or files from `php artisan make:...`, belong to `www-data`, so you may need `sudo` to edit or delete them on your computer.
 
 ### First run, step by step
 
 Step 1 sets up a fresh clone and starts the stack each day.
 
-1. Start Docker Desktop. Then, from the repository root, start the containers:
+1. With Docker Desktop, start it first. With Docker Engine, open the Ubuntu or Linux terminal; the engine is already running. Then, from the repository root, start the containers:
 
    ```powershell
    docker compose --profile development up -d --build --wait
@@ -70,7 +95,7 @@ Step 1 sets up a fresh clone and starts the stack each day.
 
    With the default `APP_ENV=local`, the app installs the PHP packages when they are missing or `composer.lock` changed, creates `backend/.env` and its key if needed, and runs pending migrations as `www-data` before PHP-FPM starts. Restarts keep the key and data. The first install can take several minutes. Set `APP_ENV=production` in the stack environment to skip this setup in production.
 
-2. Open <http://localhost:8080> for the PWA. Check the API at <http://localhost:8080/api/health> or run this command. You should see `{"status":"ok"}`:
+2. Open <http://localhost:8080> for the PWA. Check the API at <http://localhost:8080/api/health> or run this command (on Linux or WSL, `curl` instead of `curl.exe`). You should see `{"status":"ok"}`:
 
    ```powershell
    curl.exe http://localhost:8080/api/health
@@ -92,7 +117,7 @@ docker compose exec db sh /docker-entrypoint-initdb.d/02-test-database.sh
 
 ### PHP packages in a Docker volume
 
-Docker Desktop reads files from a Windows folder slowly, and likely from a macOS folder too. To make up for it, `docker-compose.override.yml` keeps the PHP packages (`backend/vendor/`) in a Docker volume instead of your folder. Docker Compose loads that file on its own, so you do not need to do anything. On Windows this cut the first start from about 6 minutes to under a minute and the backend tests from about 110 s to about 35 s.
+Docker Desktop reads files from a Windows folder slowly, and likely from a macOS folder too. Docker Engine in WSL is also slow with a clone under `/mnt/c`, which is why the clone goes in your Linux home folder. To make up for slow folders, `docker-compose.override.yml` keeps the PHP packages (`backend/vendor/`) in a Docker volume instead of your folder. Docker Compose loads that file on its own with any Docker setup, so you do not need to do anything. With Docker Desktop on Windows this cut the first start from about 6 minutes to under a minute and the backend tests from about 110 s to about 35 s.
 
 The cost: VS Code no longer sees the packages, so PHP autocomplete for Laravel classes stops working. To get it back, copy the packages to your folder. Run it again after someone changes `composer.lock`:
 
@@ -140,6 +165,8 @@ npm run test:e2e  # browser test through the proxy at http://localhost:8080
 
 The dev server sends `/api` to the proxy, so the stack must be up. The browser only sees one origin, which keeps login cookies working. Before the first `test:e2e`, run `npx playwright install chromium` once.
 
+The browser path tests (`npm run test:e2e:paths`) need a stack of their own. How to start it, how to run them, and where each path runs are in the [test plan](docs/testing/test-plan.md#how-to-run-it).
+
 To check the shared pieces and the dashboard shell against Figma, open <http://localhost:5173/component-preview.html> and <http://localhost:5173/dashboard-preview.html> on the dev server. How to use them is in the [frontend base](docs/design/frontend-base.md).
 
 GitHub runs `.github/workflows/frontend.yml` on every pull request: lint, build, page tests, and the browser test against the full stack.
@@ -161,15 +188,18 @@ The production server runs Rocky Linux 10. `deploy/install.sh` sets it up from a
 Before you start you need:
 
 - A user on the server that can use `sudo` (on the CTI VM, `estudiante`).
-- The app's domain (on the CTI VM, `gimnasiopesas.uprm.edu`).
+- The app's domain (on the CTI VM, `gimnasiopesas.uprm.edu`), pointing to the server, with ports 80 and 443 open from the internet. Caddy needs both to get its certificate from Let's Encrypt.
 - Internet access from the server to GitHub, Docker Hub and `download.docker.com`.
+- For email: the university IT office (CTI) has authorized the server on `mail.uprm.edu`, which then takes mail from it on port 25 without a password.
 
-1. Download the script, then install Docker and git and open the web ports. It asks for the `sudo` password:
+1. Download the script, then prepare the server. It asks for the `sudo` password:
 
    ```bash
    curl -fsSLO https://raw.githubusercontent.com/Th3-Minorities/natatorio-gym-app/main/deploy/install.sh
    sudo bash install.sh system "$USER"
    ```
+
+   It turns SELinux on (enforcing), installs Docker and git, locks the Docker packages at their installed versions, opens `http` and `https` in the firewall and closes `cockpit` and `dhcpv6-client`. If anything else is open, it lists it and leaves it, so you can check with CTI. If SELinux was disabled, it stops and says so: run `sudo reboot`, wait a few minutes (the first boot labels every file and restarts once more on its own), sign in again and run the same `sudo bash install.sh system "$USER"`. It may also stop and ask for a reboot to load the kernel modules Docker needs: do the same.
 
    Sign out and back in, so your user can run Docker.
 
@@ -179,17 +209,18 @@ Before you start you need:
    bash install.sh app gimnasiopesas.uprm.edu
    ```
 
-   It clones the repository to `~/app` and writes the secrets to `~/app/.env` and `~/app/backend/.env`. The script never prints them. Both files are readable only by their owner, and `~/app/backend/.env` belongs to the container's web user, so editing it needs `sudo`. It also writes `~/deploy/prod.yml`, the production settings kept outside the code folder. Then it builds the images, runs the migrations, starts the app on `127.0.0.1:8080` and starts the HTTPS front (Caddy) from `~/edge`. Backups go to `~/backups`, outside the code folder, so a reinstall or an update never deletes them. The VM runs with SELinux disabled, so the script sets no SELinux labels.
+   It clones the repository to `~/app` and writes the secrets to `~/app/.env` and `~/app/backend/.env`. The script never prints them. Both files are readable only by their owner, and `~/app/backend/.env` belongs to the container's web user, so editing it needs `sudo`. It also writes `~/deploy/prod.yml`, the production settings kept outside the code folder. Then it builds the images, runs the migrations, starts the app on `127.0.0.1:8080` and starts the HTTPS front (Caddy) from `~/edge`. Caddy gets a certificate from Let's Encrypt and tells browsers to use only HTTPS for the site (HSTS). Emails go out through `mail.uprm.edu`, from `no-reply@gimnasiopesas.uprm.edu`. Backups go to `~/backups`, outside the code folder, so a reinstall or an update never deletes them. Each folder the containers use gets the SELinux label for containers (`:z` in the compose files).
 
 3. Create the first Administrator with the command the script prints at the end. It shows the password once. To do it in step 2 instead, set `ADMIN_NAME` and `ADMIN_EMAIL` before the command (`ADMIN_NAME="Full name" ADMIN_EMAIL=name@upr.edu bash install.sh app ...`): the script creates the Administrator and prints the password once on your terminal. If an active Administrator already exists, it says so and goes on.
 
-4. Fill in the store values: with `sudo`, edit `~/app/backend/.env` and set `WOOCOMMERCE_URL`, `WOOCOMMERCE_CONSUMER_KEY` and `WOOCOMMERCE_CONSUMER_SECRET`. Then apply them:
+4. Fill in the store values: with `sudo`, edit `~/app/backend/.env` and set `WOOCOMMERCE_URL`, `WOOCOMMERCE_CONSUMER_KEY` and `WOOCOMMERCE_CONSUMER_SECRET`. Then apply them. The app reads its settings from a cache that the script builds, so build it again and start a new app container:
 
    ```bash
-   cd ~/app && docker compose -f docker-compose.yml -f ~/deploy/prod.yml up -d
+   cd ~/app && docker compose -f docker-compose.yml -f ~/deploy/prod.yml run --rm --no-deps app php artisan optimize
+   docker compose -f docker-compose.yml -f ~/deploy/prod.yml up -d --force-recreate app
    ```
 
-To check it worked: the script ends with `App is up`, and `https://gimnasiopesas.uprm.edu` opens the app. Until CTI opens ports 80 and 443 to the internet, Caddy uses its own certificate and browsers warn about it. After that, delete the `tls internal` line in `~/edge/Caddyfile` and run `docker compose restart` in `~/edge`; Caddy then gets a certificate from Let's Encrypt.
+To check it worked: the script ends with `App is up`, and `https://gimnasiopesas.uprm.edu` opens the app with no certificate warning.
 
 Every Docker Compose command in production names both files, so the development override is never loaded:
 
@@ -197,7 +228,21 @@ Every Docker Compose command in production names both files, so the development 
 cd ~/app && docker compose -f docker-compose.yml -f ~/deploy/prod.yml ps
 ```
 
-Mail: until CTI authorizes the server on `mail.uprm.edu`, emails such as invitations and password links are only written to the app log (`docker compose -f docker-compose.yml -f ~/deploy/prod.yml logs app`). To send them, set `MAIL_MAILER=smtp` and the `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` and `MAIL_SCHEME` values in `~/app/.env`, then run `docker compose -f docker-compose.yml -f ~/deploy/prod.yml up -d` in `~/app`.
+A test machine that the internet cannot reach gets no certificate from Let's Encrypt, and `mail.uprm.edu` does not take its mail. Install it with `TLS_INTERNAL=1 MAIL_MAILER=log bash install.sh app <domain>`: Caddy makes its own certificate (browsers warn about it), and emails are only written to the app log (`docker compose -f docker-compose.yml -f ~/deploy/prod.yml logs app`).
+
+Mail settings live in `~/app/.env`: `MAIL_MAILER` (`smtp` or `log`), `MAIL_HOST` and `MAIL_PORT`. After a change, run the two commands of step 4 in `~/app`.
+
+HSTS starts at one day (`max-age=86400` in `~/edge/Caddyfile`), so a certificate problem in the first weeks does not lock browsers out for long. Once HTTPS has worked for a few weeks, change it to `max-age=31536000` (one year) and run `docker compose restart` in `~/edge`. A Caddyfile written by hand may have no such line: add `header Strict-Transport-Security "max-age=86400"` inside the site block, then run `docker compose restart` in `~/edge`. The same for compression: if the update says the Caddyfile does not compress answers, add `encode zstd gzip` inside the site block.
+
+Docker versions: `system` locks the Docker packages, so `dnf update` never moves Docker to a new version on its own. To move to a newer one, on purpose:
+
+```bash
+sudo dnf versionlock delete docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo dnf update docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo bash ~/app/deploy/install.sh system "$USER"
+```
+
+The last command locks the new versions.
 
 ### Update and roll back
 
@@ -207,4 +252,25 @@ bash ~/app/deploy/install.sh update
 
 It makes a backup, puts the app in maintenance, moves the code to the newest `main`, rebuilds the images, runs the migrations and brings the app back. If a step fails, the app stays in maintenance: fix the cause and run the update again. That second run keeps the backup made before the failed one instead of making a new one, because only the two newest backups are kept.
 
-To go back to an older version, name its commit: `REF=<commit> bash ~/app/deploy/install.sh update`. This does not undo database changes. For that, restore the backup the update made, from the Backups screen.
+The update keeps your own changes in `~/deploy/prod.yml`, `~/edge/Caddyfile` and `~/app/.env`. It changes them only where they still hold a default of an older version of the script (a Caddyfile exactly as an older script wrote it, which gets HSTS and loses `tls internal`; `MAIL_MAILER=log` in a `.env` an older script wrote; a backup folder without the SELinux label). A file you edited by hand is left as it is, and the update says so. A backup folder line in `prod.yml` with another option instead of `:z` stops the update, which says what to change; the app stays in maintenance until you run it again. It keeps a copy of each changed file next to it (`.bak-<date>`) and prints each change. On a test machine, run it with `TLS_INTERNAL=1 MAIL_MAILER=log` to keep the own certificate and the mail log. To replace `prod.yml` and the Caddyfile with today's defaults, run it with `REWRITE_CONFIG=1`.
+
+A server installed with a version of the script from before December 10, 2026 (the CTI VM) does not run SELinux and has the old defaults. Bring it up to date once with the newest script, downloaded as in step 1: `sudo bash install.sh system "$USER"` (with the reboot it asks for), then `bash install.sh update` from the same folder. Later updates use the copy in `~/app/deploy`.
+
+To go back to an older version, name its commit: `REF=<commit> bash ~/app/deploy/install.sh update`. This does not undo database changes. For that, restore the backup the update made, from the Backups screen. With SELinux on, the update refuses a commit from before December 10, 2026: those files were not labeled for SELinux, and the site would stop.
+
+### Restore on a new server
+
+If the server is lost, set up a new one from the last copy downloaded from the Backups screen (the Friday copy) and its password:
+
+1. Prepare the new server as in step 1 above.
+2. Copy the file to the new server's home folder, keeping the name the app gave it (`backup-<date>-<time>.tar.enc`), for example with `scp`.
+3. Install the app and load the copy:
+
+   ```bash
+   bash install.sh restore backup-2026-12-05-140000.tar.enc gimnasiopesas.uprm.edu
+   ```
+
+   It asks for the copy's password first, so a wrong password stops it before anything is installed. Type it at that prompt, never as `BACKUP_PASSWORD=... bash install.sh`: a password in the command stays in the shell history. Then it installs the app as in step 2 and loads the copy: the data, the photos and the staff accounts. Everyone signs in with the password they had when the copy was made. Nobody needs a new Administrator.
+4. Fill in the store values as in step 4.
+
+It works only on a server with no accounts yet. On a server in use, restore a copy from the Backups screen.

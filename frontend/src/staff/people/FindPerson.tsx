@@ -198,7 +198,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
   }
 
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description}>
+    <DashboardShell {...shellProps} title={t.title}>
       {notice}
       {dialog()}
       <form className="find-search" onSubmit={search} noValidate>
@@ -240,7 +240,6 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
       case 'start':
         return (
           <section className="state">
-            <h2 className="state__title">{t.startTitle}</h2>
             <p className="state__detail">{t.startText}</p>
           </section>
         )
@@ -255,9 +254,6 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
               <Button variant="secondary" onClick={backToSearch}>
                 {t.backToSearch}
               </Button>
-              <StaffLink href={STAFF_ROSTER_VIEW_PATH} navigate={navigate} className="button button--secondary">
-                {t.viewRoster}
-              </StaffLink>
             </div>
           </section>
         )
@@ -316,12 +312,12 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
             setPhotoFailedFor(loaded ? null : person.user_id)
           }}
           showLoadingCaption={false}
-          extra={!open && !refusal && <p className="person-card__muted">{t.noSession}</p>}
+          extra={!open && !refusal && photoFailedFor !== person.user_id && <p className="person-card__muted">{t.noSession}</p>}
         />
         {open ? (
           <section className="state">
             {heading(t.activeTitle)}
-            <p className="state__detail">{t.activeText(person.name ?? '', dates.time(open.started_at))}</p>
+            <p className="state__detail">{t.activeText(person.name ?? '', dates.timeBeforePeriod(open.started_at))}</p>
             <StaffLink href={staffSessionPath(open.id)} navigate={navigate} className="button button--secondary find-link">
               {t.openActive}
             </StaffLink>

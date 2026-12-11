@@ -7,11 +7,20 @@
 //   stress = 100 Check Ins over 5 minutes (double)
 //   burst  = 50 users at the same moment, each sending two Check In requests in parallel (one batch). Exactly one of the
 //            pair must answer 201 and the other 200 with the same session id (REQ-F-37). There is no second round.
-// The numbers are a team decision (peak 50 Check Ins in 5 minutes, stress double; to be recorded as a decision), not an SRS target.
+// The numbers are team decision E-186 (peak 50 Check Ins in 5 minutes, stress 100), not an SRS target.
 //
 // Thresholds:
-//   Check In p95 under 3000 ms and Check In and occupancy error rate under 1%: team thresholds, the SRS has no target for them
-//   every check passes (rate==1): REQ-NF-42 and REQ-NF-50, one session per User
+//   peak and stress: Check In p95 under 3000 ms. Pending a team decision; the SRS has no target for it.
+//   burst: Check In p95 under 5000 ms. Pending a team decision. Burst is an extra profile, not one of the E-186 levels. All
+//     100 requests reach the server in the same instant, so most of the wait is the queue for a PHP-FPM worker, not the
+//     work of one request. The limit catches a gross regression like the 8.61 s laptop run, not a return to the old
+//     4-worker pool, which measured 2.58 s on the Dell (docker/php/pool.conf); see results/machine.txt.
+//   all profiles: Check In and occupancy error rate under 1%, and every check passes (rate==1): REQ-NF-42 and REQ-NF-50,
+//     one session per User
+//
+// Results count only when the stack runs with the resources of the CTI VM, 4 vCPU and 7.7 GB (tests/load/vm-limits.yml,
+// which also says how to start it and where k6 runs), and with "php artisan optimize" as in production. Each result
+// file names its conditions in results/machine.txt.
 //
 // Run it from the repo root on a fresh local setup (PowerShell; the stack must be up). BASE_URL is required: the proxy
 // address as the k6 container sees it, http://proxy on the compose network below.
@@ -20,7 +29,8 @@
 //   docker run --rm -i --network <compose project>_default -v ${PWD}/tests/load:/load `
 //     -e PROFILE=peak -e BASE_URL=http://proxy -e K6_WEB_DASHBOARD=true `
 //     -e K6_WEB_DASHBOARD_EXPORT=/load/results/peak.html grafana/k6 run /load/check-in.js
-// Use PROFILE=stress for the double run. The HTML report is saved in tests/load/results/.
+// Use PROFILE=stress for the double run, and PROFILE=burst for the burst. The HTML report is saved in tests/load/results/
+// (k6 makes none for a run as short as the burst; its summary is in burst.txt).
 // After a run, sessions per user (must return no rows):
 //   docker compose exec db psql -U natatorio natatorio_gym -c "SELECT user_id, count(*) FROM facility_sessions
 //     WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'load-%') GROUP BY user_id HAVING count(*) <> 1"
@@ -36,6 +46,8 @@ const PROFILES = { peak: 50, stress: 100, burst: 50 }
 const PROFILE = __ENV.PROFILE || 'peak'
 const USERS = PROFILES[PROFILE]
 const BURST = PROFILE === 'burst'
+// Burst is an extra profile with its own limit (see the header). Peak and stress keep the 3 s team threshold.
+const CHECK_IN_P95_MS = BURST ? 5000 : 3000
 const RUN_SECONDS = Number(__ENV.RUN_SECONDS || 300)
 const REPEAT_AFTER = Number(__ENV.REPEAT_AFTER || 60)
 const BASE = __ENV.BASE_URL
@@ -66,7 +78,7 @@ export const options = {
   },
   setupTimeout: '10m',
   thresholds: {
-    'http_req_duration{name:check_in}': ['p(95)<3000'],
+    'http_req_duration{name:check_in}': [`p(95)<${CHECK_IN_P95_MS}`],
     'http_req_failed{name:check_in}': ['rate<0.01'],
     'http_req_failed{name:occupancy}': ['rate<0.01'],
     checks: ['rate==1'],

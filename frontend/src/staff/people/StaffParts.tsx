@@ -102,7 +102,7 @@ export function ConfirmDialog({
   title: string
   /** The line under the title that asks what will happen, like "¿Marcar la salida de Ana?". */
   question?: string
-  text: string
+  text?: string
   meta?: string
   note?: string
   confirm: string
@@ -123,7 +123,7 @@ export function ConfirmDialog({
         </h2>
         {question && <p className="modal__text">{question}</p>}
         {meta && <p className="confirm-meta">{meta}</p>}
-        <p className="modal__text">{text}</p>
+        {text && <p className="modal__text">{text}</p>}
         {note && <p className="modal__text">{note}</p>}
         {problem}
         <div className="modal__actions">

@@ -12,6 +12,7 @@ use App\Support\GymBoundary;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CallsTheApiFromThePwa;
 use Tests\TestCase;
 
@@ -321,6 +322,33 @@ class CheckInTest extends TestCase
         $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated()->assertJsonPath('athletes_period.state', 'active');
     }
 
+    /** @return array<string, array{string, string}> */
+    public static function scheduleChanges(): array
+    {
+        return ['athletes-only period' => ['athletes_only', 'check_in_athletes_only'], 'closure' => ['closure', 'check_in_gym_closed']];
+    }
+
+    #[DataProvider('scheduleChanges')]
+    public function test_a_schedule_change_reaches_the_next_check_in_at_once(string $type, string $code): void
+    {
+        $this->authorize();
+        $this->open();
+        // This Check In reads the schedule, which is then kept for a while (App\Support\Answers).
+        $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated();
+        $this->flushSession();
+
+        $this->actingAs(StaffAccount::factory()->admin()->create(), 'staff')->fromThePwa()->postJson('/api/staff/schedule', [
+            'type' => $type, 'starts_at' => now()->subMinute()->toIso8601String(), 'ends_at' => now()->addHour()->toIso8601String(),
+            'text_es' => 'Cierre de prueba.',
+        ])->assertCreated();
+        $this->flushSession();
+
+        $member = User::factory()->create(['current_session_id' => 'other-device']);
+        Authorization::factory()->paid()->create(['user_id' => $member->id, 'academic_term_id' => $this->term()->id]);
+        $this->actingAs($member, 'web')->withSession(['user_session_id' => 'other-device'])->fromThePwa()
+            ->postJson('/api/user/check-in', self::INSIDE)->assertStatus(409)->assertJsonPath('error.code', $code);
+    }
+
     public function test_location_required(): void
     {
         $this->authorize();
@@ -504,5 +532,120 @@ class CheckInTest extends TestCase
 
         $this->getJson('/api/user/check-in')->assertUnauthorized();
         $this->postJson('/api/user/check-in', self::INSIDE)->assertUnauthorized();
+    }
+
+    /** Was paths CI-05, CI-06, CI-07, CI-09, CI-10, CI-11 and CI-12: the accuracy limit and the radius, each side of the line. */
+    #[DataProvider('locationBoundaries')]
+    public function test_the_accuracy_limit_and_the_radius_are_checked_at_their_edges(array $where, ?string $code): void
+    {
+        config(['check_in.max_accuracy_meters' => 50]);
+        $this->authorize();
+        $this->open();
+
+        if ($code === null) {
+            $this->postJson('/api/user/check-in', ['accuracy' => 12, ...$where])->assertCreated();
+        } else {
+            $this->assertRejected($code, $code === 'check_in_low_accuracy' ? 422 : 403, ['accuracy' => 12, ...$where]);
+        }
+    }
+
+    public static function locationBoundaries(): array
+    {
+        $lat = GymBoundary::GYM_LATITUDE_PLACEHOLDER;
+        $lng = GymBoundary::GYM_LONGITUDE_PLACEHOLDER;
+
+        return [
+            'CI-05 accuracy exactly 50 m' => [['latitude' => $lat, 'longitude' => $lng, 'accuracy' => 50], null],
+            'CI-06 accuracy 50.01 m' => [['latitude' => $lat, 'longitude' => $lng, 'accuracy' => 50.01], 'check_in_low_accuracy'],
+            'CI-07 accuracy exactly 0 m' => [['latitude' => $lat, 'longitude' => $lng, 'accuracy' => 0], null],
+            'CI-09 49.93 m north' => [['latitude' => 18.211449, 'longitude' => $lng], null],
+            'CI-10 50.04 m north' => [['latitude' => 18.21145, 'longitude' => $lng], 'check_in_outside_boundary'],
+            'CI-11 49.96 m east' => [['latitude' => $lat, 'longitude' => -67.140527], null],
+            'CI-12 50.07 m east' => [['latitude' => $lat, 'longitude' => -67.140526], 'check_in_outside_boundary'],
+        ];
+    }
+
+    // Was path CI-37.
+    public function test_the_last_day_of_the_term_still_allows_check_in(): void
+    {
+        $this->freezeTime();
+        AcademicTerm::factory()->create(['starts_on' => today()->subMonth(), 'ends_on' => today()]);
+        $this->authorize();
+        $this->open();
+
+        $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated();
+    }
+
+    // Was path CI-38.
+    public function test_the_day_after_the_term_ended_has_no_authorization(): void
+    {
+        $this->freezeTime();
+        AcademicTerm::factory()->create(['starts_on' => today()->subMonth(), 'ends_on' => today()->subDay()]);
+        $this->authorize();
+        $this->open();
+
+        $this->assertRejected('check_in_no_authorization', 403);
+    }
+
+    // Was path CI-39.
+    public function test_an_authorization_only_in_a_future_term_is_no_authorization(): void
+    {
+        $this->freezeTime();
+        AcademicTerm::factory()->create(['starts_on' => today()->addDay(), 'ends_on' => today()->addMonths(4)]);
+        $this->authorize();
+        $this->open();
+
+        $this->assertRejected('check_in_no_authorization', 403);
+    }
+
+    // Was paths CI-47 and CI-48.
+    public function test_the_gym_is_open_until_the_closing_time_and_closed_after_it(): void
+    {
+        $this->authorize();
+        ScheduleSlot::factory()->create(['weekday' => 3, 'start_time' => '06:00', 'end_time' => '22:00']);
+
+        $this->travelTo(Carbon::parse('2026-11-11 22:02', 'America/Puerto_Rico'));
+        $this->assertRejected('check_in_gym_closed', 409);
+
+        $this->travelTo(Carbon::parse('2026-11-11 21:58', 'America/Puerto_Rico'));
+        $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated();
+    }
+
+    // Was paths CI-53 and CI-54.
+    public function test_the_athletes_only_notice_starts_exactly_at_the_notice_minutes(): void
+    {
+        config(['check_in.notice_minutes' => 60]);
+        $this->freezeTime();
+        $this->authorize();
+
+        $this->slot('athletes_only', now()->addMinutes(61), now()->addHours(3));
+        $this->getJson('/api/user/check-in')->assertOk()->assertJsonPath('athletes_period', null);
+
+        ScheduleSlot::query()->delete();
+        $startsAt = now()->addMinutes(59)->startOfSecond();
+        $this->slot('athletes_only', $startsAt, now()->addHours(3));
+        $this->getJson('/api/user/check-in')->assertOk()
+            ->assertJsonPath('athletes_period.state', 'upcoming')
+            ->assertJsonPath('athletes_period.starts_at', $startsAt->toISOString());
+    }
+
+    // Was path CI-55.
+    public function test_a_closure_wins_over_an_athletes_only_period(): void
+    {
+        $this->authorize('athlete');
+        $this->slot('athletes_only', now()->subMinutes(10), now()->addHour());
+        $this->slot('closure', now()->subMinutes(5), now()->addMinutes(30));
+
+        $this->assertRejected('check_in_gym_closed', 409);
+    }
+
+    // Was path EV-29.
+    public function test_a_visit_five_seconds_before_the_two_hours_is_still_active(): void
+    {
+        $this->freezeTime();
+        $startedAt = now()->subHours(2)->addSeconds(5);
+        $session = FacilitySession::factory()->create(['user_id' => $this->user->id, 'started_at' => $startedAt, 'ends_at' => $startedAt->copy()->addHours(2)]);
+
+        $this->getJson('/api/user/check-in')->assertOk()->assertJsonPath('session.id', $session->id);
     }
 }

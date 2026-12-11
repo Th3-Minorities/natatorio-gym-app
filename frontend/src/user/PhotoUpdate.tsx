@@ -93,7 +93,7 @@ export function PhotoUpdate({ profile, reloadProfile, ended }: {
       <div><p className="photo-update-account__name">{profile?.name ?? profile?.email}</p><p>{t.account}</p></div>
     </div>}
     {!mode && !saved ? <>
-      <UserNotice title={t.nothingTitle}>{t.nothingText}</UserNotice>
+      <UserNotice title={t.nothingTitle} />
       <a className="button user-action" href="/check-in">{t.toCheckIn}</a>
     </> : !mode ? (
       <a className="button user-action" href="/check-in">{t.toCheckIn}</a>

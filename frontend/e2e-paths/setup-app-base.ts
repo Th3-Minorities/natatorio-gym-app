@@ -1,18 +1,7 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, type BrowserContext, type Page } from '@playwright/test'
 import { signInApi, createMember, type Member, type MemberOptions } from './setup.ts'
 
 // Helpers for the #152 app base path tests (e2e-paths/app-base.spec.ts): install help, installed app, offline.
-
-const ABBREVIATION: Record<string, string> = { desktop: 'D', 'desktop-firefox': 'D', 'desktop-webkit': 'D', android: 'A', iphone: 'I' }
-
-/** Limits a row to the devices listed (D desktop, A Android, I iPhone). */
-export function only(devices: string) {
-  const device = ABBREVIATION[test.info().project.name]
-  test.skip(!devices.includes(device), `this path runs on ${devices}`)
-}
-
-/** The tab the install help preselects for this project: the iPhone user agent opens the iPhone tab, everything else Android. */
-export const defaultTab = () => (test.info().project.name === 'iphone' ? 'iPhone' : 'Android')
 
 export type PromptOutcome = 'accepted' | 'dismissed' | 'refused'
 
@@ -92,6 +81,3 @@ export async function expectTexts(page: Page, texts: string[]) {
   for (const text of texts) await expect(page.getByText(text, { exact: true })).toBeVisible()
 }
 
-export async function expectNoTexts(page: Page, texts: string[]) {
-  for (const text of texts) await expect(page.getByText(text, { exact: true })).toHaveCount(0)
-}

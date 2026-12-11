@@ -18,9 +18,43 @@ test('manifest and launcher icons are linked and served (REQ-F-66)', async ({ pa
     expect((await page.request.get(path)).headers()['content-type']).toBe('image/png')
   }
   expect((await page.request.get('/sw.js')).headers()['cache-control']).toBe('no-cache')
+  // The main page too, at every address the app answers, so an installed app never reuses an old one (#175).
+  for (const path of ['/', '/index.html', '/account', '/staff']) {
+    const headers = (await page.request.get(path)).headers()
+    expect(headers['cache-control'], path).toBe('no-cache')
+    // The new location must keep the server's security headers.
+    expect(headers['x-frame-options'], path).toBe('DENY')
+    expect(headers['content-security-policy'], path).toContain("frame-ancestors 'none'")
+  }
 })
 
-test('the service worker precaches the app, never the API, and N-09 opens without connection', async ({ page, context }) => {
+test('built files come compressed and cached for a year, with the security headers', async ({ page }) => {
+  await page.goto('/install')
+  const script = await page.locator('script[type="module"][src^="/assets/"]').getAttribute('src')
+  const headers = (await page.request.get(script!, { headers: { 'Accept-Encoding': 'gzip' } })).headers()
+  expect(headers['content-encoding']).toBe('gzip')
+  // Each name carries a hash of the file, so a name never gets other content.
+  expect(headers['cache-control']).toBe('public, max-age=31536000, immutable')
+  expect(headers['x-frame-options']).toBe('DENY')
+  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'")
+})
+
+test('the staff dashboard does not link the User app manifest, so the browser offers no install (#175)', async ({ page, browserName }) => {
+  await page.goto('/staff')
+  await expect(page.locator('#root')).not.toBeEmpty()
+  await expect(page.locator('link[rel="manifest"]')).toHaveCount(0)
+  if (browserName === 'chromium') {
+    const cdp = await page.context().newCDPSession(page)
+    // Chrome's own view of the page: an empty manifest address means there is nothing to install.
+    expect((await cdp.send('Page.getAppManifest')).url).toBe('')
+  }
+})
+
+test('the service worker precaches the app, never the API, and N-09 opens without connection', async ({ page, context, browserName }) => {
+  const precache: Promise<string | undefined>[] = []
+  context.on('request', (request) => {
+    if (request.serviceWorker() && new URL(request.url()).pathname === '/index.html') precache.push(request.allHeaders().then((headers) => headers['cache-control']))
+  })
   await page.goto('/welcome')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
@@ -35,6 +69,8 @@ test('the service worker precaches the app, never the API, and N-09 opens withou
     return paths
   })
   expect(cached).toContain('/index.html')
+  // Chromium reports the worker's own requests: the precache skips the HTTP cache, so it never stores an old page (#175).
+  if (browserName === 'chromium') expect(await Promise.all(precache)).toEqual(['no-cache'])
   expect(cached.some((path) => path === '/api' || path.startsWith('/api/'))).toBe(false)
   await context.setOffline(true)
   try {

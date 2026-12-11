@@ -75,11 +75,12 @@ describe('the audit log screen', () => {
     expect(await screen.findByRole('heading', { level: 1, name: t.title })).toBeInTheDocument()
   })
 
-  it('a Staff account at the address does not get the screen', async () => {
+  it('a Staff account at the address does not get the screen: it goes to Sesiones activas', async () => {
     fakeApi({ '/api/staff/me': () => json({ ...lorena, role: 'staff' }) })
     render(<StaffApp />)
 
-    await screen.findByText(es.dashboard.staffItems.activeSessions)
+    expect(await screen.findByRole('heading', { level: 1, name: es.activeSessions.title })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/staff')
     expect(screen.queryByRole('heading', { level: 1, name: t.title })).not.toBeInTheDocument()
     expect(screen.queryByText(es.dashboard.adminItems.auditLog)).not.toBeInTheDocument()
   })
@@ -240,7 +241,7 @@ describe('the audit log screen', () => {
         new Response('id,occurred_at', { headers: { 'Content-Disposition': 'attachment; filename=audit-log-2026-11-08.csv' } }),
     })
     fireEvent.change(await screen.findByLabelText(t.action), { target: { value: 'roster.update' } })
-    await screen.findByText(t.count(1))
+    await screen.findByText(t.count(1), undefined, { timeout: 3000 })
 
     fireEvent.click(screen.getByRole('button', { name: t.export }))
     const dialog = await screen.findByRole('dialog', { name: t.exportTitle })

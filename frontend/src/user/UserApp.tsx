@@ -14,6 +14,7 @@ import { MyVisits } from './MyVisits'
 import { PhotoUpdate } from './PhotoUpdate'
 import { GymInformation, GymNotices } from './GymContent'
 import { Schedule } from './Schedule'
+import { UserStatistics } from './UserStatistics'
 import { UserAccess } from './UserAccess'
 import { Registration } from './Registration'
 import { AccountHeading, OfflineBanner, UserLoading, UserNotice, UserPage } from './ui'
@@ -86,6 +87,7 @@ const USER_ROUTES: Record<string, Route> = {
   '/register/waiver': register,
   '/reset-password': access('reset'),
   '/schedule': { protected: true, render: (c) => <Schedule ended={c.ended} /> },
+  '/statistics': { protected: true, render: (c) => <UserStatistics ended={c.ended} /> },
   '/sign-in': access('sign-in'),
   '/welcome': { render: (c) => <Welcome locale={c.deviceLocale} chooseLocale={c.chooseLocale} /> },
 }
@@ -417,9 +419,9 @@ function AccountOverview({ profile, offline }: { profile: UserProfile; offline: 
     <div className="user-account-scroll" ref={list} onScroll={measure}>
       <AccountRow icon={History} title={t.visits} detail={t.visitsDetail} href="/account/visits" />
       <AccountRow icon={Heart} title={t.emergency} detail={t.emergencyDetail} href="/account/emergency-contact" />
-      <AccountRow icon={Download} title={t.installApp} detail={t.installAppDetail} href="/install" />
-      <AccountRow icon={ShieldCheck} title={t.privacyRow} detail={t.privacyRowDetail} href="/account/privacy" />
-      <AccountRow icon={Settings} title={t.settings} detail={t.settingsDetail} href="/account/settings" />
+      <AccountRow icon={Download} title={t.installApp} href="/install" />
+      <AccountRow icon={ShieldCheck} title={t.privacyRow} href="/account/privacy" />
+      <AccountRow icon={Settings} title={t.settings} href="/account/settings" />
       {/* U-06 only without an active authorization (#24). */}
       {!authorization && <a className="button button--secondary user-action" href="/access/athlete">{t.iAmAthlete}</a>}
     </div>
@@ -458,10 +460,10 @@ function AccountLoading() {
   </div>
 }
 
-function AccountRow({ icon: Icon, title, detail, href }: { icon: LucideIcon; title: string; detail: string; href?: string }) {
+function AccountRow({ icon: Icon, title, detail, href }: { icon: LucideIcon; title: string; detail?: string; href?: string }) {
   const content = <>
     <span className="user-account-row__icon"><Icon size={28} absoluteStrokeWidth aria-hidden="true" /></span>
-    <span className="user-account-row__text"><strong>{title}</strong><span>{detail}</span></span>
+    <span className="user-account-row__text"><strong>{title}</strong>{detail && <span>{detail}</span>}</span>
     <ChevronRight className="user-account-row__chevron" size={16} absoluteStrokeWidth aria-hidden="true" />
   </>
   return href ? <a className="user-account-row" href={href}>{content}</a> : <div className="user-account-row">{content}</div>

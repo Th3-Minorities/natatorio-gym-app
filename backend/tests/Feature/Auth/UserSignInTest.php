@@ -198,4 +198,56 @@ class UserSignInTest extends TestCase
         User::factory()->create(['email' => 'user@example.com', 'deleted_at' => now()]);
         $this->signIn()->assertUnprocessable()->assertJsonPath('error.code', 'user_credentials_invalid');
     }
+
+    // Was path SI-06. The letter case is checked in ::sign_in_is_case_insensitive_and_uses_the_user_guard.
+    public function test_spaces_around_the_email_are_trimmed(): void
+    {
+        $user = User::factory()->create(['email' => 'user@example.com']);
+        $this->signIn('  user@example.com  ')->assertOk();
+        $this->assertAuthenticatedAs($user, 'web');
+    }
+
+    // Was path SI-07.
+    public function test_the_password_is_case_sensitive_and_never_trimmed(): void
+    {
+        User::factory()->create(['email' => 'user@example.com']);
+        $this->signIn(password: 'PASSWORD')->assertUnprocessable()->assertJsonPath('error.code', 'user_credentials_invalid');
+        $this->signIn(password: ' password ')->assertUnprocessable()->assertJsonPath('error.code', 'user_credentials_invalid');
+        $this->assertGuest('web');
+    }
+
+    // Was path SI-09.
+    public function test_an_email_needs_a_name_an_at_sign_and_a_domain_to_reach_the_password_check(): void
+    {
+        foreach (['nombre@', 'nombre'] as $email) {
+            $this->signIn($email)->assertUnprocessable()->assertJsonPath('error.code', 'validation_failed')
+                ->assertJsonPath('error.details.email', ['email']);
+        }
+        foreach (['a@b', 'nombre@ejemplo'] as $email) {
+            $this->signIn($email)->assertUnprocessable()->assertJsonPath('error.code', 'user_credentials_invalid');
+        }
+    }
+
+    // Was path SI-10. The email rule already refuses a 255 character address, before the 255 limit.
+    public function test_emails_of_255_and_256_characters_are_refused(): void
+    {
+        $email = fn (int $length) => str_repeat('a', $length - strlen('@example.com')).'@example.com';
+
+        $this->signIn($email(255))->assertUnprocessable()->assertJsonPath('error.details.email', ['email']);
+        $this->signIn($email(256))->assertUnprocessable()->assertJsonPath('error.code', 'validation_failed')
+            ->assertJsonPath('error.details.email', fn (array $rules) => in_array('max', $rules, true));
+    }
+
+    // Was paths SI-11 and SI-12.
+    public function test_a_password_of_255_characters_or_with_accents_signs_in_and_256_is_refused(): void
+    {
+        $long = str_repeat('p', 255);
+        User::factory()->create(['email' => 'long@example.com', 'password' => $long]);
+        User::factory()->create(['email' => 'accents@example.com', 'password' => 'contraseña añejo ü 日本']);
+
+        $this->signIn('long@example.com', $long.'p')->assertUnprocessable()->assertJsonPath('error.details.password', ['max']);
+        $this->signIn('long@example.com', $long)->assertOk();
+        $this->fromBrowser();
+        $this->signIn('accents@example.com', 'contraseña añejo ü 日本')->assertOk();
+    }
 }

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\AuditLogEntry;
 use App\Models\Authorization;
+use App\Models\DailyVisitTotal;
 use App\Models\FacilitySession;
 use App\Models\Import;
 use App\Models\ImportedMembership;
@@ -13,8 +14,11 @@ use App\Models\StaffAccount;
 use App\Models\User;
 use App\Services\UserAccountDeletion;
 use App\Services\UserPhotoCleanup;
+use App\Services\VisitStatistics;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -24,7 +28,7 @@ class DeleteExpiredData extends Command
 
     protected $description = 'Delete records whose five-year retention period has ended';
 
-    public function handle(UserAccountDeletion $deletion): int
+    public function handle(UserAccountDeletion $deletion, VisitStatistics $statistics): int
     {
         $cutoff = now()->subYears(5);
 
@@ -35,12 +39,14 @@ class DeleteExpiredData extends Command
                 ->whereColumn('facility_sessions.user_id', 'users.id')->where('started_at', '>', $cutoff))
             ->eachById(fn (User $user) => $deletion->delete($user, $cutoff));
 
-        $photos = DB::transaction(function () use ($cutoff) {
+        $photos = DB::transaction(function () use ($cutoff, $statistics) {
             // The five years count from the last deactivation (E-145, E-150); an active account is never deleted.
             $staff = StaffAccount::query()->whereNotNull('deactivated_at')
                 ->where('deactivated_at', '<=', $cutoff)
                 ->lockForUpdate()->get();
 
+            // In the same transaction: if a day cannot be counted, no visit is deleted.
+            $this->saveDailyTotals($statistics, $cutoff);
             FacilitySession::query()->where('created_at', '<=', $cutoff)->delete();
             ManualVisitCount::query()->where('created_at', '<=', $cutoff)->delete();
 
@@ -87,5 +93,35 @@ class DeleteExpiredData extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Saves the totals of each day about to lose visits, with no personal data, kept forever (E-133). A day is
+     * counted once, just before its first visits go, so every late paper-log entry and every void is already in.
+     * A saved day is never counted again, because part of its visits may be gone by then.
+     */
+    private function saveDailyTotals(VisitStatistics $statistics, Carbon $cutoff): void
+    {
+        $last = array_filter([
+            FacilitySession::query()->where('created_at', '<=', $cutoff)->max('started_at'),
+            ManualVisitCount::query()->where('created_at', '<=', $cutoff)->max('starts_at'),
+        ]);
+        if ($last === []) {
+            return;
+        }
+        // From the first day with visits, so the saved days have no gaps and old reports know where the totals end.
+        $first = array_filter([FacilitySession::query()->min('started_at'), ManualVisitCount::query()->min('starts_at')]);
+        $day = fn (string $time): CarbonImmutable => CarbonImmutable::parse($time)->setTimezone('America/Puerto_Rico')->startOfDay();
+        $from = min(array_map($day, $first));
+        // A visit starts before it is saved, so its day is at most the cutoff's day; the cap guards against bad data.
+        $through = min(max(array_map($day, $last)), $day($cutoff->toIso8601String()));
+        $saved = DailyVisitTotal::query()->whereBetween('day', [$from->toDateString(), $through->toDateString()])
+            ->pluck('day')->map(fn ($saved): string => (string) $saved)->flip();
+
+        for ($date = $from; $date <= $through; $date = $date->addDay()) {
+            if (! $saved->has($date->toDateString())) {
+                DailyVisitTotal::query()->create(['day' => $date->toDateString(), 'totals' => $statistics->dayTotals($date)]);
+            }
+        }
     }
 }

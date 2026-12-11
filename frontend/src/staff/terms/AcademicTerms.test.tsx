@@ -137,7 +137,7 @@ describe('the terms screen', () => {
     const fetchMock = fakeApi({ '/api/staff/me': () => json({ ...lorena, role: 'staff' }) })
     render(<StaffApp />)
 
-    expect(await screen.findByText(`${lorena.name} · ${es.dashboard.roles.staff}`)).toBeInTheDocument()
+    expect(within((await screen.findByText(lorena.name)).closest('.person') as HTMLElement).getByText(es.dashboard.roles.staff)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 1, name: t.title })).not.toBeInTheDocument()
     expect(callsTo(fetchMock, '/api/staff/terms')).toEqual([])
   })
@@ -156,7 +156,6 @@ describe('creating and editing a term', () => {
 
     fireEvent.click(screen.getByRole('button', { name: t.create }))
     const dialog = screen.getByRole('dialog', { name: t.createTitle })
-    expect(within(dialog).getByText(t.createText)).toBeInTheDocument()
     fill(dialog, { name: 'Agosto - diciembre 2026', starts_on: '2026-08-10', ends_on: '2026-12-18' })
     fireEvent.click(within(dialog).getByRole('button', { name: t.saveNew }))
 
