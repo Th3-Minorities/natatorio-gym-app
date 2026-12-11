@@ -11,6 +11,8 @@ listenForInstall()
 const t = es.install
 const iPhoneAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'
 const androidAgent = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36'
+// iPad Safari sends the Mac agent by default.
+const macAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'
 
 function show(agent = androidAgent, registered = false) {
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(agent)
@@ -26,7 +28,7 @@ function installEvent(outcome: 'accepted' | 'dismissed' = 'dismissed') {
 }
 
 beforeEach(() => { resetInstall(); window.matchMedia = vi.fn(() => ({ matches: false })) as unknown as typeof window.matchMedia })
-afterEach(() => { vi.restoreAllMocks(); Reflect.deleteProperty(navigator, 'standalone'); window.history.replaceState(null, '', '/') })
+afterEach(() => { vi.restoreAllMocks(); Reflect.deleteProperty(navigator, 'standalone'); Reflect.deleteProperty(navigator, 'maxTouchPoints'); window.history.replaceState(null, '', '/') })
 
 test('from Mi cuenta the iPhone steps have the top bar, the navigation and no link at the bottom (4453:2499)', () => {
   show(iPhoneAgent)
@@ -59,6 +61,12 @@ test('Android has no install button until the browser offers the prompt (REQ-F-6
   expect(prompt).toHaveBeenCalledTimes(1)
   expect(screen.queryByRole('button', { name: t.install })).not.toBeInTheDocument()
   expect(screen.queryByRole('link', { name: t.notNow })).not.toBeInTheDocument()
+})
+
+test.each([[5, t.iphone], [0, t.android]])('a Mac agent with %i touch points opens on the %s tab: only an iPad has a touch screen', (touchPoints, tab) => {
+  Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: touchPoints })
+  show(macAgent)
+  expect(screen.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true')
 })
 
 test('a prompt fired before N-09 opens still shows the install button', () => {

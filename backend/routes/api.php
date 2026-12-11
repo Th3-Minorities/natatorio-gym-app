@@ -27,10 +27,13 @@ use App\Http\Controllers\StaffInvitationController;
 use App\Http\Controllers\StaffPasswordController;
 use App\Http\Controllers\StaffPeopleController;
 use App\Http\Controllers\StaffSessionController;
+use App\Http\Controllers\StatisticsController;
+use App\Http\Controllers\StatisticsDownloadController;
 use App\Http\Controllers\UserAccessController;
 use App\Http\Controllers\UserAccountController;
 use App\Http\Controllers\UserPasswordController;
 use App\Http\Controllers\UserSessionController;
+use App\Http\Controllers\UserStatisticsController;
 use App\Http\Middleware\EnsureRegistrationGuest;
 use App\Http\Middleware\EnsureUserSessionIsCurrent;
 use App\Services\Backups;
@@ -76,6 +79,7 @@ Route::prefix('staff')->group(function () {
         Route::get('/me', [StaffSessionController::class, 'me']);
         // S-01 shows the same occupancy as C-01 on the User side (REQ-F-41, #26).
         Route::get('/occupancy', OccupancyController::class);
+        Route::get('/statistics', StatisticsController::class);
         Route::post('/sessions/{session}/check-out', CheckOutController::class)->whereNumber('session');
         // S-01's list of who is inside and each one's photo (#26, REQ-F-44, REQ-F-45).
         Route::get('/sessions', [ActiveSessionsController::class, 'index']);
@@ -98,6 +102,11 @@ Route::prefix('staff')->group(function () {
         // C-03 and C-04 from the dashboard menu (REQ-F-55, #200).
         Route::get('/notices', [NoticeController::class, 'current']);
         Route::get('/facility-information', [FacilityInformationController::class, 'show']);
+    });
+
+    // C-05: only Administrators download the statistics, as PDF or Excel (REQ-F-101, E-141).
+    Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
+        Route::get('/statistics/download', StatisticsDownloadController::class);
     });
 
     // A-10 Schedules editor (REQ-F-55, #199): only Administrators change the schedule.
@@ -201,6 +210,8 @@ Route::prefix('user')->group(function () {
         // "Actualizar foto": the new-term athlete photo, a missing photo, or a new one after a pending mark (#24).
         Route::post('/photo-update', [PhotoUpdateController::class, 'store'])->middleware('throttle:user.photo-update');
         Route::get('/occupancy', OccupancyController::class);
+        // C-05 for Users: today and the weekly pattern only (E-208, #29).
+        Route::get('/statistics', UserStatisticsController::class);
         // C-02 from Gimnasio; no gym authorization needed (REQ-F-55, #199).
         Route::get('/schedule', [ScheduleController::class, 'show']);
         // C-03 and C-04 from Gimnasio; no gym authorization needed (REQ-F-55, #200).

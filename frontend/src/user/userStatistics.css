@@ -1,0 +1,28 @@
+/* C-05 for Users (E-208, #29). Cards share the sage of the occupancy card on Gimnasio. */
+/* Beside the back arrow the title wraps; balance keeps a word from sitting alone on the last line. */
+.user-statistics .user-account-heading h1 { text-wrap: balance; }
+.user-statistics__card { display: flex; flex-direction: column; gap: var(--spacing-12); padding: var(--spacing-20); border-radius: var(--spacing-20); background: var(--user-sage-soft); color: var(--hero); }
+.gym .user-statistics__card h2 { font-size: var(--user-title-size); line-height: var(--user-title-line); }
+.gym .user-statistics__card p { font-size: var(--user-body-size); line-height: var(--user-body-line); }
+.gym .user-statistics__card .gym-caption { font-size: var(--spacing-12); line-height: var(--user-caption-line); }
+.user-statistics__now { display: flex; flex-direction: column; gap: var(--user-space-6); }
+.gym .user-statistics__now .gym-occupancy__count strong { font-size: var(--user-title-size); line-height: var(--user-title-line); }
+
+.user-statistics__chart { margin: 0; }
+.user-statistics__chart ol { display: flex; align-items: flex-end; gap: 3px; height: 7.5rem; margin: 0; padding: 0; list-style: none; border-bottom: var(--user-border-width) solid var(--sage); }
+.user-statistics__chart li { flex: 1; display: flex; align-items: flex-end; height: 100%; min-width: 0; }
+.user-statistics__bar { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--sage); }
+.user-statistics__chart li.is-now .user-statistics__bar { background: var(--primary); }
+.user-statistics__axis { display: flex; gap: 3px; margin-top: var(--user-space-6); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: var(--user-caption-line); }
+.user-statistics__axis span { flex: 1; min-width: 0; overflow: visible; white-space: nowrap; }
+
+.user-statistics__days { display: flex; gap: var(--user-space-6); }
+.user-statistics__days button { flex: 1; min-width: 0; min-height: var(--user-touch); padding: 0; border: 0; border-radius: 999rem; background: var(--surface); color: var(--hero); font: inherit; font-size: var(--user-label-size); font-weight: var(--user-weight-semibold); cursor: pointer; }
+.user-statistics__days button[aria-pressed='true'] { background: var(--primary); color: var(--surface); }
+.user-statistics__days button:focus-visible { outline: 2px solid var(--hero); outline-offset: 2px; }
+
+.gym .user-statistics__usual { margin: 0; font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--user-weight-semibold); }
+.user-statistics__facts { display: flex; flex-direction: column; gap: var(--user-space-6); margin: 0; }
+.user-statistics__facts > div { display: flex; gap: var(--spacing-8); }
+.user-statistics__facts dt { min-width: 6.5rem; font-weight: var(--user-weight-semibold); }
+.user-statistics__facts dd { margin: 0; }
