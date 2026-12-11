@@ -215,6 +215,8 @@ test('TR-10 Staff see Roster de atletas only; an Administrator also sees Términ
   await expect(menu.getByText('Términos', { exact: true })).toHaveCount(0)
   await expect(menu.getByText('Gestionar atletas', { exact: true })).toHaveCount(0)
 
+  // Leave the dashboard first: a photo still loading for the Staff list would set the Staff session cookie again after the clear.
+  await page.goto('about:blank')
   await page.context().clearCookies()
   await staffIn(page, baseURL, ADMIN)
   await page.goto('/staff')
