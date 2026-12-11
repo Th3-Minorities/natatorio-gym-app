@@ -187,9 +187,20 @@ caddyfile() {
         "# raise it to max-age=31536000 (one year) and run \"docker compose restart\" in this folder." \
         'header Strict-Transport-Security "max-age=86400"' \
         "# Compressed answers (zstd or gzip, whichever the browser takes)." \
-        "encode zstd gzip" \
-        "reverse_proxy 127.0.0.1:$port"
+        "encode zstd gzip"
+    caddy_log
+    printf '\t%s\n' "reverse_proxy 127.0.0.1:$port"
     echo "}"
+}
+
+# The access log of the site. Caddy rolls the file itself, so it never fills the disk.
+caddy_log() {
+    printf '\t%s\n' "# Access log, one JSON line per request, in the caddy_data volume: docker compose exec caddy tail /data/access.log" \
+        "# Caddy starts a new file at 10 MB and keeps 10 old ones, none older than 90 days." "log {"
+    printf '\t\t%s\n' "output file /data/access.log {"
+    printf '\t\t\t%s\n' "roll_size 10MiB" "roll_keep 10" "roll_keep_for 2160h"
+    printf '\t\t%s\n' "}"
+    printf '\t%s\n' "}"
 }
 
 edge_compose() {
@@ -414,6 +425,19 @@ edge_update() {
             caddyfile_changed=1
         else
             echo "Left $file as it is (it has changes of its own). It does not compress answers: README, Production, says how to add it."
+        fi
+    fi
+    # A Caddyfile from before the access log: the log block goes in after the site line, like the compression line above.
+    if ! grep -qE '^[[:space:]]*log([[:space:]]|$)' "$file"; then
+        if sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$file" | head -n 1 | grep -qE '^[^ ({]+ \{$'; then
+            [ -f "$file.bak-$STAMP" ] || cp -p "$file" "$file.bak-$STAMP"
+            # Written back into the same file, so it keeps its owner, mode and SELinux label.
+            { sed -n '0,/{[[:space:]]*$/p' "$file"; caddy_log; sed '0,/{[[:space:]]*$/d' "$file"; } > "$file.new"
+            cat "$file.new" > "$file" && rm -f "$file.new"
+            echo "Changed $file: access log with rotation (/data/access.log in the caddy_data volume)."
+            caddyfile_changed=1
+        else
+            echo "Left $file as it is (it has changes of its own). It has no access log: copy the log block of caddy_log() in this script into the site."
         fi
     fi
     # A Caddyfile Caddy cannot read would stop the HTTPS front: then the old copy goes back.
