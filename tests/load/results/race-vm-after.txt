@@ -1,0 +1,129 @@
+tests/load/race.js, USERS=20, REPEATS=10, CLAIMS=10, after: branch performance-quick-wins, a fresh seed before each run.
+Conditions: tests/load/vm-limits.yml on the Dell, see machine.txt.
+
+== run 1, load before: 0.47 0.55 0.83 1/660 302261
+claim race: 201 422 422 422 422 422 422 422 422 422
+time="2026-12-11T18:26:41Z" level=info msg="claim refused: {\"error\":{\"code\":\"registration_number_unavailable\",\"details\":{\"contact_number\":[\"265-3866\"]}}}" source=console
+occupancy: 3 before, 23 after 20 users
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate==1' rate=100.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 43      1.576666/s
+    checks_succeeded...: 100.00% 43 out of 43
+    checks_failed......: 0.00%   0 out of 43
+
+    ✓ signed in
+    ✓ 10 Check Ins at once: one 201, the rest 200 with the same session
+    ✓ 10 claims at once: one 201, the rest 200 or 422
+    ✓ occupancy rose by the users
+
+    HTTP
+    http_req_duration..............: avg=982.54ms min=187.54µs med=892.66ms p(90)=2.19s  p(95)=2.34s  p(99)=2.47s  max=2.79s 
+      { expected_response:true }...: avg=955.34ms min=187.54µs med=851.27ms p(90)=2.17s  p(95)=2.32s  p(99)=2.46s  max=2.47s 
+    http_req_failed................: 3.06%  9 out of 294
+    http_reqs......................: 294    10.779993/s
+
+    EXECUTION
+    iteration_duration.............: avg=22.06s   min=20.96s   med=22.21s   p(90)=22.51s p(95)=22.53s p(99)=22.78s max=22.85s
+    iterations.....................: 21     0.769999/s
+    vus............................: 3      min=0        max=21
+    vus_max........................: 21     min=21       max=21
+
+    NETWORK
+    data_received..................: 499 kB 18 kB/s
+    data_sent......................: 465 kB 17 kB/s
+
+
+
+
+== run 2, load before: 1.57 0.80 0.91 1/662 304535
+claim race: 201 422 422 422 422 422 422 422 422 422
+time="2026-12-11T18:27:19Z" level=info msg="claim refused: {\"error\":{\"code\":\"registration_number_unavailable\",\"details\":{\"contact_number\":[\"265-3866\"]}}}" source=console
+occupancy: 3 before, 23 after 20 users
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate==1' rate=100.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 43      1.581671/s
+    checks_succeeded...: 100.00% 43 out of 43
+    checks_failed......: 0.00%   0 out of 43
+
+    ✓ signed in
+    ✓ 10 Check Ins at once: one 201, the rest 200 with the same session
+    ✓ 10 claims at once: one 201, the rest 200 or 422
+    ✓ occupancy rose by the users
+
+    HTTP
+    http_req_duration..............: avg=554.25ms min=21.03ms med=440.86ms p(90)=1.25s  p(95)=1.39s  p(99)=1.51s  max=1.53s 
+      { expected_response:true }...: avg=533.37ms min=21.03ms med=420.33ms p(90)=1.24s  p(95)=1.36s  p(99)=1.51s  max=1.53s 
+    http_req_failed................: 3.06%  9 out of 294
+    http_reqs......................: 294    10.814215/s
+
+    EXECUTION
+    iteration_duration.............: avg=22.23s   min=20.83s  med=22.39s   p(90)=22.74s p(95)=22.75s p(99)=22.76s max=22.76s
+    iterations.....................: 21     0.772444/s
+    vus............................: 9      min=0        max=21
+    vus_max........................: 21     min=21       max=21
+
+    NETWORK
+    data_received..................: 499 kB 18 kB/s
+    data_sent......................: 465 kB 17 kB/s
+
+
+
+
+== run 3, load before: 1.48 0.87 0.92 1/660 306858
+claim race: 201 422 422 422 422 422 422 422 422 422
+time="2026-12-11T18:27:58Z" level=info msg="claim refused: {\"error\":{\"code\":\"registration_number_unavailable\",\"details\":{\"contact_number\":[\"265-3866\"]}}}" source=console
+occupancy: 3 before, 23 after 20 users
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate==1' rate=100.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 43      1.590357/s
+    checks_succeeded...: 100.00% 43 out of 43
+    checks_failed......: 0.00%   0 out of 43
+
+    ✓ signed in
+    ✓ 10 Check Ins at once: one 201, the rest 200 with the same session
+    ✓ 10 claims at once: one 201, the rest 200 or 422
+    ✓ occupancy rose by the users
+
+    HTTP
+    http_req_duration..............: avg=1.04s  min=20.17ms med=1.07s  p(90)=2.24s  p(95)=2.37s  p(99)=2.47s  max=2.5s  
+      { expected_response:true }...: avg=1.04s  min=20.17ms med=1.08s  p(90)=2.25s  p(95)=2.38s  p(99)=2.47s  max=2.5s  
+    http_req_failed................: 3.06%  9 out of 294
+    http_reqs......................: 294    10.873601/s
+
+    EXECUTION
+    iteration_duration.............: avg=22.06s min=21.3s   med=21.99s p(90)=22.55s p(95)=22.56s p(99)=22.56s max=22.56s
+    iterations.....................: 21     0.776686/s
+    vus............................: 7      min=0        max=21
+    vus_max........................: 21     min=21       max=21
+
+    NETWORK
+    data_received..................: 499 kB 18 kB/s
+    data_sent......................: 465 kB 17 kB/s
+
+
+
+
