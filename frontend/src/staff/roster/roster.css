@@ -14,7 +14,11 @@
 .roster-context__actions {
   display: flex;
   gap: var(--spacing-12);
-  /* Stays on the right when there is no term banner before it. */
+}
+
+/* Stays on the right when there is no term banner before it. */
+.roster-context > .roster-context__actions {
+  flex: 0 0 auto;
   margin-left: auto;
 }
 
