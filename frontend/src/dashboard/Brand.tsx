@@ -11,6 +11,8 @@ export function Brand({ inline = false }: { inline?: boolean }) {
     <div className={inline ? 'brand brand--inline' : 'brand'}>
       <p className="brand__campus">{texts.brandCampus}</p>
       <p className="brand__name">{texts.brandName}</p>
+      {/* The collapsed menu's "GP" (Figma 4837:4317); screen readers keep the full name above. */}
+      <p className="brand__short" aria-hidden="true">{texts.brandShort}</p>
       <span className="brand__accent" aria-hidden="true" />
     </div>
   )

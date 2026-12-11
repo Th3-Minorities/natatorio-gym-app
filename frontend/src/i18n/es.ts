@@ -440,6 +440,8 @@ export const es = {
     skipToContent: 'Saltar al contenido',
     brandCampus: 'RUM',
     brandName: 'Gimnasio de pesas',
+    // The collapsed menu shows the short name (Figma 4837:4317).
+    brandShort: 'GP',
     menu: 'Menú del dashboard',
     staffSection: 'Staff',
     generalSection: 'General',
@@ -467,6 +469,9 @@ export const es = {
     },
     roles: { staff: 'Staff', admin: 'Administrador' },
     signOut: 'Cerrar sesión',
+    // The button that collapses and expands the menu (Figma 4837:3830 and 4837:4317, layer names).
+    collapseMenu: 'Retraer menú',
+    expandMenu: 'Expandir menú',
     // Not drawn in Figma: the sign-out could not reach the server, so the person is still signed in.
     signOutFailedTitle: 'No se pudo cerrar sesión',
     signOutFailedText: 'Revisa la conexión e intenta de nuevo.',

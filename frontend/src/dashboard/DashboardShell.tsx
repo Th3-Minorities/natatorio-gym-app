@@ -9,6 +9,8 @@ import {
   LogOut,
   Megaphone,
   NotebookPen,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   ScrollText,
   Search,
@@ -17,7 +19,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react'
-import { useId, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { useMessages } from '../i18n'
 import { Brand } from './Brand'
 import './dashboard.css'
@@ -77,7 +79,7 @@ function NavLink({ label, href, icon, navigation }: { label: string; href: strin
       }}
     >
       <NavIcon {...icon} />
-      {label}
+      <span className="nav__text">{label}</span>
     </a>
   )
 }
@@ -108,7 +110,7 @@ function NavSection({
             ) : (
               <span className="nav__item">
                 <NavIcon {...icon} />
-                {text}
+                <span className="nav__text">{text}</span>
               </span>
             )}
           </li>
@@ -116,6 +118,21 @@ function NavSection({
       </ul>
     </div>
   )
+}
+
+/** The menu stays as each browser left it (Figma 4837:3830 expanded, 4837:4317 collapsed). */
+const COLLAPSED_KEY = 'dashboard-menu-collapsed'
+
+function readCollapsed() {
+  try { return localStorage.getItem(COLLAPSED_KEY) === '1' } catch { return false }
+}
+
+function saveCollapsed(collapsed: boolean) {
+  try { localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '0') } catch { /* The choice still applies until the page reloads. */ }
+}
+
+function initials(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase()
 }
 
 type DashboardShellProps = {
@@ -144,15 +161,24 @@ export function DashboardShell({
   const staff = texts.staffItems
   const general = texts.generalItems
   const admin = texts.adminItems
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+  const toggle = () => {
+    saveCollapsed(!collapsed)
+    setCollapsed(!collapsed)
+  }
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose
 
   return (
-    <div className="shell">
+    <div className={collapsed ? 'shell shell--collapsed' : 'shell'}>
       <a className="shell__skip" href="#dashboard-content">
         {texts.skipToContent}
       </a>
 
       <aside className="sidebar">
         <Brand />
+        <button type="button" className="sidebar__toggle" onClick={toggle} aria-label={collapsed ? texts.expandMenu : texts.collapseMenu}>
+          <ToggleIcon size={18} strokeWidth={1.5} aria-hidden="true" />
+        </button>
 
         <nav className="nav" aria-label={texts.menu}>
           <NavSection
@@ -195,12 +221,15 @@ export function DashboardShell({
         </nav>
 
         <div className="person">
-          <p className="person__name">
-            {account.name} · {texts.roles[account.role]}
+          <span className="person__initials" aria-hidden="true">
+            {initials(account.name)}
+          </span>
+          <p className="person__text">
+            <span className="person__name">{account.name}</span>
+            <span className="person__role">{texts.roles[account.role]}</span>
           </p>
-          <button type="button" className="person__sign-out" onClick={onSignOut}>
-            <LogOut size={18} strokeWidth={1.5} className="nav__icon" />
-            {texts.signOut}
+          <button type="button" className="person__sign-out" onClick={onSignOut} aria-label={texts.signOut}>
+            <LogOut size={18} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
       </aside>

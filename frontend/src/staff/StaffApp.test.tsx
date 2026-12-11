@@ -93,7 +93,7 @@ describe('signing in and out', () => {
     fireEvent.change(screen.getByLabelText(es.signIn.password), { target: { value: 'password' } })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: es.signIn.submit })))
 
-    expect(await screen.findByText(`Lorena Ortiz · ${en.dashboard.roles.admin}`)).toBeInTheDocument()
+    expect(await screen.findByText(en.dashboard.roles.admin)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: en.dashboard.signOut })).toBeInTheDocument()
   })
 
@@ -102,7 +102,7 @@ describe('signing in and out', () => {
 
     render(<StaffApp />)
 
-    expect(await screen.findByText(`Lorena Ortiz · ${es.dashboard.roles.admin}`)).toBeInTheDocument()
+    expect(await screen.findByText(es.dashboard.roles.admin)).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: es.dashboard.menu })).toBeInTheDocument()
     // No screen exists yet for the main area (#26 builds S-01), but screen readers still get a page heading.
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(es.dashboard.brandName)
