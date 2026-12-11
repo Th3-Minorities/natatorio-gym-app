@@ -1,0 +1,49 @@
+occupancy: 3 before, 103 after 100 users
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate==1' rate=100.00%
+
+    http_req_duration{name:check_in}
+    ✓ 'p(95)<3000' p(95)=335.36ms
+
+    http_req_failed{name:check_in}
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_req_failed{name:occupancy}
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 402     1.029153/s
+    checks_succeeded...: 100.00% 402 out of 402
+    checks_failed......: 0.00%   0 out of 402
+
+    ✓ signed in
+    ✓ round 1 creates a session
+    ✓ occupancy answers
+    ✓ round 2 returns the same session
+    ✓ occupancy rose by the users
+
+    HTTP
+    http_req_duration..............: avg=151.17ms min=284.94µs med=117.75ms p(90)=310.7ms  p(95)=348.46ms p(99)=462.5ms  max=720.97ms
+      { expected_response:true }...: avg=151.17ms min=284.94µs med=117.75ms p(90)=310.7ms  p(95)=348.46ms p(99)=462.5ms  max=720.97ms
+      { name:check_in }............: avg=161.76ms min=2.56ms   med=144.67ms p(90)=269.91ms p(95)=335.36ms p(99)=425.01ms max=461.49ms
+    http_req_failed................: 0.00%  0 out of 504
+      { name:check_in }............: 0.00%  0 out of 200
+      { name:occupancy }...........: 0.00%  0 out of 102
+    http_reqs......................: 504    1.290281/s
+
+    EXECUTION
+    iteration_duration.............: avg=3m31s    min=1m0s     med=3m32s    p(90)=5m34s    p(95)=5m49s    p(99)=6m0s     max=6m3s    
+    iterations.....................: 100    0.256008/s
+    vus............................: 0      min=0        max=100
+    vus_max........................: 100    min=100      max=100
+
+    NETWORK
+    data_received..................: 861 kB 2.2 kB/s
+    data_sent......................: 669 kB 1.7 kB/s
+
+
+

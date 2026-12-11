@@ -67,7 +67,7 @@ test('an Administrator invites a person, who creates a password and signs in', a
   await expectNoViolations(page)
 
   await signIn(page, email, password)
-  await expect(page.getByText(`${name} · Staff`)).toBeVisible()
+  await expect(page.getByRole('button', { name: `${name} · Staff` })).toBeVisible()
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeVisible()
 
@@ -146,7 +146,7 @@ test('a forgotten password: the reset email link sets a new password', async ({ 
   await expect(page.getByRole('alert')).toContainText('Contraseña guardada')
 
   await signIn(page, email, 'la segunda frase larga')
-  await expect(page.getByText(`${name} · Staff`)).toBeVisible()
+  await expect(page.getByRole('button', { name: `${name} · Staff` })).toBeVisible()
 })
 
 test('the A-15 screen and the N-11 pages reflow at 320 CSS pixels', async ({ page }) => {

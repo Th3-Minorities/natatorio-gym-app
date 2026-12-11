@@ -22,12 +22,13 @@ import {
 import { useId, useState, type ReactNode } from 'react'
 import { useMessages } from '../i18n'
 import { Brand } from './Brand'
+import { MyAccountDialog } from './MyAccountDialog'
 import './dashboard.css'
 
 // Figma MOCKUPS-GYM, "Dashboard / Shell" (98:5): "Swap Content slot for screen content; override page title,
 // description and action. Sidebar is shared."
 
-export type StaffAccount = { name: string; role: 'staff' | 'admin' }
+export type StaffAccount = { name: string; email: string; role: 'staff' | 'admin' }
 
 type Icon = { icon: LucideIcon; accent?: boolean; strokeWidth?: number }
 
@@ -169,6 +170,7 @@ export function DashboardShell({
   }
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose
   const navId = useId()
+  const [viewingAccount, setViewingAccount] = useState(false)
 
   return (
     <div className={collapsed ? 'shell shell--collapsed' : 'shell'}>
@@ -227,13 +229,30 @@ export function DashboardShell({
         </nav>
 
         <div className="person">
-          <span className="person__initials" aria-hidden="true">
-            {initials(account.name)}
-          </span>
-          <p className="person__text">
-            <span className="person__name">{account.name}</span>
-            <span className="person__role">{texts.roles[account.role]}</span>
-          </p>
+          {/* Opens Mi cuenta (#208). Expanded: the initials, name and role (4847:4868); collapsed: the initials (4847:5028). */}
+          <button
+            type="button"
+            className="person__account"
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              // Safari does not focus a clicked button, so the dialog could not give focus back to it.
+              event.currentTarget.focus()
+              setViewingAccount(true)
+            }}
+          >
+            {/* Named "Nombre · Rol" by its own text, as on main; no aria-label, so the name never hides what shows (WCAG 2.5.3). */}
+            <span className="person__initials" aria-hidden="true">
+              {initials(account.name)}
+            </span>
+            <span className="visually-hidden">{`${account.name} · ${texts.roles[account.role]}`}</span>
+            <span className="person__text" aria-hidden="true">
+              <span className="person__name">{account.name}</span>
+              <span className="person__role">{texts.roles[account.role]}</span>
+            </span>
+            <span className="person__account-tip" aria-hidden="true">
+              {collapsed ? `${account.name} · ${texts.myAccount.title}` : texts.myAccount.title}
+            </span>
+          </button>
           <button type="button" className="person__sign-out" onClick={onSignOut}>
             <LogOut size={18} strokeWidth={1.5} aria-hidden="true" />
             {/* The button's name; on the collapsed rail it also shows as the hover and focus label. */}
@@ -241,6 +260,7 @@ export function DashboardShell({
           </button>
         </div>
       </aside>
+      {viewingAccount && <MyAccountDialog account={account} onClose={() => setViewingAccount(false)} />}
 
       <main className="page" id="dashboard-content" tabIndex={-1}>
         {title ? (

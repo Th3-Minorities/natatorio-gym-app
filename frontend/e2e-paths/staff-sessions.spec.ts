@@ -69,7 +69,7 @@ test('SS-01 Staff lands on S-01 with the chip, the occupancy card, the search an
 test('SS-02 an Administrator lands on the same S-01 with the Administrator items in the menu', async ({ page, baseURL }) => {
   await deskPage(page, baseURL, 'admin')
   await expect(heading1(page, 'Sesiones activas')).toBeVisible()
-  await expect(page.getByText('Administradora de prueba · Administrador')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Administradora de prueba · Administrador' })).toBeVisible()
   const menu = page.getByRole('navigation', { name: 'Menú del dashboard' })
   await expect(menu.getByText('Administración', { exact: true })).toBeVisible()
   await expect(menu.getByRole('link', { name: 'Cuentas del staff' })).toBeVisible()

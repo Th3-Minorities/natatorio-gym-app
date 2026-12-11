@@ -240,6 +240,197 @@
   font-size: 12px;
 }
 
+/* Initials, name and role are one button that opens Mi cuenta (4847:4868). */
+.person__account {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-sans);
+  line-height: normal;
+  text-align: left;
+  cursor: pointer;
+}
+
+.person:has(.person__account:hover, .person__account:focus-visible) {
+  box-shadow: inset 0 0 0 1px #d8cd94;
+}
+
+/* The hover and focus label, to the right of the card like the rail's labels. */
+.person__account-tip {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.person__account:hover .person__account-tip,
+.person__account:focus-visible .person__account-tip {
+  position: fixed;
+  left: 274px;
+  z-index: 10;
+  width: auto;
+  height: auto;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--foreground);
+  color: var(--primary-foreground);
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+  line-height: 15px;
+  clip-path: none;
+}
+
+/* "Mi cuenta" (4828:21773, 4822:2522) and "Revisa tu correo" after the link (4828:21796). */
+.modal__body.my-account {
+  gap: var(--spacing-16);
+  line-height: normal;
+}
+
+.my-account .modal__title {
+  line-height: normal;
+}
+
+.my-account__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+}
+
+.my-account__initials {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.my-account__who {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-4);
+}
+
+.my-account__name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.my-account__role {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+}
+
+.my-account__role--admin {
+  background: #e4efe4;
+  color: var(--primary);
+}
+
+.my-account__role--staff {
+  background: var(--background);
+  color: var(--muted-foreground);
+}
+
+.my-account__email {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.my-account__email dt,
+.my-account__email dd {
+  margin: 0;
+}
+
+.my-account__email dt,
+.my-account__hint {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: var(--weight-normal);
+}
+
+.my-account__email dd {
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.my-account__password {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+  width: 100%;
+  padding: var(--spacing-12) 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  text-align: left;
+  cursor: pointer;
+}
+
+.my-account__password:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.my-account__password-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.my-account__key {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+
+.my-account__chevron {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+.my-account__sent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.my-account__sent .modal__text {
+  line-height: 20px;
+}
+
+.my-account .modal__actions {
+  justify-content: flex-end;
+}
+
+.my-account__close {
+  min-width: 120px;
+}
+
 .person__sign-out {
   display: flex;
   flex-shrink: 0;
@@ -480,6 +671,24 @@
   font-weight: var(--weight-medium);
   line-height: 15px;
   clip-path: none;
+}
+
+.shell--collapsed .person:has(.person__account:hover, .person__account:focus-visible) {
+  box-shadow: none;
+}
+
+.shell--collapsed .person__account {
+  flex: none;
+}
+
+.shell--collapsed .person__account:hover .person__initials,
+.shell--collapsed .person__account:focus-visible .person__initials {
+  box-shadow: 0 0 0 2px #d8cd94;
+}
+
+.shell--collapsed .person__account:hover .person__account-tip,
+.shell--collapsed .person__account:focus-visible .person__account-tip {
+  left: 115px;
 }
 
 .shell--collapsed .person {

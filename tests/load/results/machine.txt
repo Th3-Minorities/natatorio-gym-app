@@ -28,3 +28,9 @@ stress runs (8 workers running; similar figures in all runs):
   cgroup memory.current of the container at most 59.8 to 65.8 MB (what mem_limit counts)
   no growth over the 5-minute peak and stress runs
 mem_limit math: 8 workers x memory_limit 128M = 1024M worst case, plus 512M for the master, shared code and Imagick = 1536m.
+
+Runs for #30 (2026-12-11, branch 30-integration-load-tests), same host and settings as above (static 8 workers):
+  race.js, 3 runs: results/race.txt. Load average 13 to 15 before the runs (other worker stacks).
+  stress, 1 run: results/stress-2.txt. Load average 15.7 before and 37.0 after (other worker stacks ran at the same
+  time). Check In p95 335 ms. After the run the API occupancy was 103 and the database had 103 active visits that had
+  not ended (3 seeded plus the 100 users). The HTML report was not saved: k6 could not write to the results folder.

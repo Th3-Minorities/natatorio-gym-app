@@ -1,0 +1,95 @@
+/* Layout of the four manuals (build.py turns ../*.md into HTML and loads print.css first).
+   Letter paper, body 10.5 pt with about 80 characters a line, running header and "page X of Y" footer.
+   build.py sets the header and footer texts in a small @page rule per manual. */
+@page {
+  size: Letter;
+  margin: 0.85in 1.1in 0.8in;
+  @top-left { font: 600 8pt "Inter", sans-serif; color: var(--muted); vertical-align: bottom; padding-bottom: 8pt; }
+  @top-right { font: 600 8pt "Inter", sans-serif; color: var(--hero); vertical-align: bottom; padding-bottom: 8pt; }
+  @bottom-left { font: 8pt "Inter", sans-serif; color: var(--muted); vertical-align: top; padding-top: 8pt; }
+  @bottom-right { font: 600 8pt "Inter", sans-serif; color: var(--fg); vertical-align: top; padding-top: 8pt; }
+}
+/* Cover and its back page: no header or footer (build.py fills them on the "body" pages). */
+@page front { margin: 0; }
+
+body { font-size: 10.5pt; line-height: 1.5; }
+p, li { orphans: 3; widows: 3; }
+a { color: var(--primary); text-decoration: none; }
+/* Links to files in the repository do not work on paper: print the path. */
+a[data-path]::after { content: " (" attr(data-path) ")"; font: 8pt Consolas, monospace; color: var(--muted); }
+code { font-family: Consolas, "Courier New", monospace; font-size: 0.9em; background: var(--cream); padding: 0 2pt; border-radius: 2pt; white-space: nowrap; }
+/* Long paths in a table cell may break anywhere; the first column (names, accounts) stays on one line. */
+td + td code { white-space: normal; overflow-wrap: anywhere; }
+main .fill { min-width: 1.6in; }
+
+/* Cover */
+.cover { page: front; height: 10.9in; display: flex; flex-direction: column; break-after: page; background: var(--cream); }
+.cover-band { background: var(--hero); color: #fff; padding: 0.9in 0.9in 0.7in; }
+.cover .brand img { width: 40pt; height: 40pt; }
+.cover .brand p { margin: 0; color: #fff; }
+.cover .brand-campus { font-size: 10pt; font-weight: 600; letter-spacing: 0.08em; }
+.cover .brand-name { font-size: 21pt; font-weight: 800; line-height: 1.1; }
+.cover-title { font-size: 34pt; font-weight: 800; line-height: 1.1; margin: 1.3in 0 0; }
+.cover-title::after { content: ""; display: block; width: 56pt; height: 5pt; margin-top: 14pt; background: var(--accent); }
+.cover-body { padding: 0.6in 0.9in; flex: 1; display: flex; flex-direction: column; }
+.cover-audience { font-size: 13pt; line-height: 1.5; max-width: 5.6in; margin: 0; }
+.cover-meta { margin-top: auto; display: flex; gap: 36pt; font-size: 10pt; }
+.cover-meta div { border-top: 2pt solid var(--primary); padding-top: 5pt; min-width: 1.3in; }
+.meta-label { display: block; font-size: 8pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* Back of the cover: version, contact and revision history, at the foot of the page. */
+.imprint { page: front; height: 10.9in; padding: 0.9in; display: flex; flex-direction: column; justify-content: flex-end; break-after: page; font-size: 9.5pt; }
+.imprint p { margin: 0 0 3pt; }
+.imprint-title { font-size: 12pt; font-weight: 800; color: var(--hero); }
+.imprint .meta-label { margin-top: 16pt; }
+.imprint .fill { display: block; min-width: 0; width: 4.2in; height: 22pt; }
+.imprint table { width: 3in; }
+
+/* Contents */
+.toc { page: body; break-after: page; }
+.toc-title { font-size: 22pt; font-weight: 800; color: var(--hero); margin: 0 0 18pt; }
+.toc-title::after { content: ""; display: block; width: 40pt; height: 4pt; margin-top: 8pt; background: var(--accent); }
+.toc ol { list-style: none; margin: 0; padding: 0; }
+.toc li a { display: flex; align-items: baseline; color: var(--fg); }
+.toc .t1 { margin-top: 7pt; font-weight: 700; font-size: 11pt; }
+.toc .t2 { padding-left: 24pt; font-size: 10pt; margin-top: 2pt; }
+.toc .n { flex: none; width: 24pt; color: var(--primary); font-weight: 700; }
+.toc .t2 .n { width: 28pt; font-weight: 600; }
+.toc .dots { flex: 1; border-bottom: 1pt dotted var(--muted); margin: 0 5pt; transform: translateY(-3pt); }
+.toc .pg { flex: none; min-width: 16pt; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Body: numbered sections, numbers hang in the left margin. */
+main { page: body; counter-reset: h2; padding-left: 0.4in; }
+main h2, main h3 { break-after: avoid; break-inside: avoid; position: relative; }
+main h2 { counter-increment: h2; counter-reset: h3; font-size: 16pt; font-weight: 800; color: var(--hero); line-height: 1.2; margin: 26pt 0 8pt; padding-top: 8pt; border-top: 1.5pt solid var(--border); }
+main h2:first-child { margin-top: 0; border-top: 0; padding-top: 0; }
+main h2::before { content: counter(h2); position: absolute; left: -0.4in; color: var(--accent); }
+main h3 { counter-increment: h3; font-size: 12pt; font-weight: 700; color: var(--fg); margin: 16pt 0 5pt; }
+main h3::before { content: counter(h2) "." counter(h3); position: absolute; left: -0.4in; font-size: 10pt; font-weight: 600; color: var(--primary); top: 1.5pt; }
+main p { margin: 0 0 7pt; }
+/* A sentence that introduces a command, a message or a table stays on its page. */
+main p:has(+ pre, + blockquote, + table) { break-after: avoid; }
+main ul, main ol { margin: 0 0 8pt; padding-left: 18pt; }
+main li { margin: 2pt 0; }
+main ul > li::marker { color: var(--primary); }
+/* Numbered procedures: one step per line, the number in a green circle. */
+main ol { list-style: none; counter-reset: step; padding-left: 24pt; }
+main ol > li { counter-increment: step; position: relative; margin: 4pt 0; break-inside: avoid; }
+main ol > li::before { content: counter(step); position: absolute; left: -24pt; top: 1pt; width: 15pt; height: 15pt; border-radius: 50%; background: var(--primary); color: #fff; font-size: 8pt; font-weight: 700; line-height: 15pt; text-align: center; }
+main li > ul { margin: 3pt 0; }
+
+/* Notes and warnings */
+.callout { margin: 10pt 0; padding: 8pt 12pt; background: var(--notice); border-left: 4pt solid var(--accent); break-inside: avoid; }
+.callout p { margin: 0; }
+.callout strong:first-child { color: var(--notice-fg); }
+blockquote { margin: 8pt 0 10pt; font-size: 9.5pt; break-inside: avoid; }
+blockquote p { margin: 0 0 4pt; }
+
+/* Code and tables */
+pre { margin: 6pt 0 10pt; padding: 8pt 10pt; background: var(--cream); border: 0.75pt solid var(--border); border-radius: 4pt; white-space: pre-wrap; break-inside: avoid; }
+pre code { background: none; padding: 0; font-size: 8.8pt; white-space: pre-wrap; }
+table { width: 100%; border-collapse: collapse; margin: 6pt 0 12pt; font-size: 9.3pt; line-height: 1.4; }
+th { text-align: left; font-weight: 700; color: var(--hero); background: var(--sage-soft); border-bottom: 1.5pt solid var(--primary); padding: 4pt 6pt; vertical-align: bottom; }
+td { padding: 4pt 6pt; border-bottom: 0.75pt solid var(--border); vertical-align: top; }
+tr { break-inside: avoid; }
+thead { display: table-header-group; }
