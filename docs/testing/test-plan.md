@@ -699,9 +699,9 @@ A path with a range, such as GI-32..35, was one browser test per value.
 
 | Path | What it checks | Runs in |
 |---|---|---|
-| TR-01 | the term chip names the months and year of Término actual next to Acceso del equipo | browser full |
+| TR-01 | the term chip on Cuentas names the months and year of Término actual next to Término activo | browser full |
 | TR-02 | a term that crosses a year names both years in the chip | browser full |
-| TR-03 | with no term today the chip is replaced by the Sin término activo notice and the team list still works | browser full |
+| TR-03 | with no term today the chip on Cuentas is replaced by the Sin término activo notice and the account search still works | browser full |
 | TR-04 | when the term has ended, the dashboard shows the notice and the phone refuses the member | browser full |
 | TR-05 | on the last day of a term the chip and the phone still pass; one day later both flip | removed, covered by backend `AcademicTermsTest::a_term_is_active_on_its_first_and_last_day` |
 | TR-06 | when a new term starts today the chip shows it and the phone member has no authorization in it | browser full |
