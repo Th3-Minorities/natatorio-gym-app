@@ -30,25 +30,9 @@ export function release(state: Occupancy) {
 \\Illuminate\\Support\\Facades\\DB::table('facility_sessions')->whereIn('id', ${JSON.stringify(state.voided)})->where('status', 'void')->update(['status' => 'active', 'ended_at' => null]);`)
 }
 
-/** Adds one throwaway open visit for a fresh user and returns it (for aging); release() it with the returned ids. */
-export function addVisit(): { session: number; user: number } {
-  return tinkerJson<{ session: number; user: number }>(`
-$s = \\App\\Models\\FacilitySession::factory()->startedMinutesAgo(10)->create();
-echo json_encode(['session' => $s->id, 'user' => $s->user_id]);`)
-}
-
-export function dropVisit(visit: { session: number; user: number }) {
-  tinker(`\\App\\Models\\FacilitySession::where('id', ${visit.session})->delete(); \\App\\Models\\User::where('id', ${visit.user})->delete();`)
-}
-
 /** R-AGE: moves a visit so it began `interval` ago (SQL interval text), keeping the two-hour rule between start and end. */
 export function ageVisit(sessionId: number, interval: string) {
   tinker(`\\Illuminate\\Support\\Facades\\DB::statement("UPDATE facility_sessions SET started_at = date_trunc('second', now()) - interval '${interval}', ends_at = date_trunc('second', now()) - interval '${interval}' + interval '2 hours' WHERE id = ${sessionId}");`)
-}
-
-/** Ages the open visit of a user (all active ones). */
-export function ageUserVisit(userId: number, interval: string) {
-  tinker(`\\Illuminate\\Support\\Facades\\DB::statement("UPDATE facility_sessions SET started_at = date_trunc('second', now()) - interval '${interval}', ends_at = date_trunc('second', now()) - interval '${interval}' + interval '2 hours' WHERE user_id = ${userId} AND status = 'active'");`)
 }
 
 /** A staff correction written straight to the database (the staff screens are not built): ended early or void. */
@@ -82,7 +66,3 @@ $disk = \\Illuminate\\Support\\Facades\\Storage::disk('local');
 if (! $disk->exists('photos/p152.jpg')) $disk->put('photos/p152.jpg', base64_decode('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA='));`)
 }
 
-/** Hours and minutes in Puerto Rico now, to decide whether a needs-clock path can run. */
-export function puertoRicoClock(): { hour: number; minute: number } {
-  return tinkerJson<{ hour: number; minute: number }>(`$n = now('America/Puerto_Rico'); echo json_encode(['hour' => $n->hour, 'minute' => $n->minute]);`)
-}

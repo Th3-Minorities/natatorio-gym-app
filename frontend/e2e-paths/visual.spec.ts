@@ -4,15 +4,11 @@ import { createMember, signInApi, tinker, type Member } from './setup.ts'
 import { createUser } from './setup-sign-in.ts'
 import { lastEmailTo, linkIn } from '../e2e/mail.ts'
 import { checkInApi, deskCheckOut } from './setup-end-of-visit.ts'
+import { only } from './devices.ts'
 
 // #152 visual reproductions on the credential card (V-01 to V-03). Numbers are measured in the browser, never read from a screenshot.
 
 test.setTimeout(120_000)
-
-const ABBREVIATION: Record<string, string> = { desktop: 'D', 'desktop-firefox': 'D', 'desktop-webkit': 'D', android: 'A', iphone: 'I' }
-function only(devices: string) {
-  test.skip(!devices.includes(ABBREVIATION[test.info().project.name]), `checked on ${devices} only`)
-}
 
 const SHORT_NAME = 'Ana Lee'
 const LONG_NAME = 'Prueba mw944hv034w3w Rodríguez Colón'

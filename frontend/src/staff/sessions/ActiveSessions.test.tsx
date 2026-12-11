@@ -60,6 +60,21 @@ describe('S-01 occupancy', () => {
     expect(callsTo(fetchMock, OCCUPANCY)).toHaveLength(1)
   })
 
+  // Was paths SS-16 to SS-21: the edges of each level with the real maximum of 40, and a full bar past it.
+  it.each([
+    [13, gym.low, 13 / 40 * 100], [14, gym.moderate, 14 / 40 * 100], [26, gym.moderate, 26 / 40 * 100],
+    [27, gym.high, 27 / 40 * 100], [40, gym.high, 100], [41, gym.high, 100],
+  ])('shows %i people inside as %s with the bar at the right width', async (count, level, percent) => {
+    const list = Array.from({ length: count }, (_, i) => ({ id: i + 1, started_at: new Date().toISOString(), name: `Persona ${i + 1}`, type: 'student', sport: null, has_photo: true }))
+    openScreen({ [OCCUPANCY]: () => json({ ...occupancy, count }), '/api/staff/sessions': () => json({ sessions: list }) })
+
+    const card = await screen.findByRole('region', { name: t.inside })
+    expect(await within(card).findByText(String(count))).toBeInTheDocument()
+    expect(card).toHaveTextContent(level)
+    expect(parseFloat((card.querySelector('.staff-occupancy__bar > div') as HTMLElement).style.width)).toBeCloseTo(percent)
+    expect(await screen.findByText(t.count(count))).toBeInTheDocument()
+  })
+
   it('says whether the gym is open, by the same schedule Check In uses', async () => {
     openScreen()
     // Top right of S-01, as Figma draws it (121:3026).

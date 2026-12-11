@@ -154,4 +154,24 @@ class StaffSessionTimeoutTest extends TestCase
             ->assertJsonPath('error.code', 'staff_account_deactivated');
         $this->tap()->assertJsonPath('error.code', 'unauthenticated');
     }
+
+    // Was path SA-76.
+    public function test_after_a_demotion_the_idle_limit_is_the_staff_limit(): void
+    {
+        $account = StaffAccount::factory()->admin()->create();
+        $this->signIn($account);
+        $account->forceFill(['role' => 'staff'])->save();
+
+        // Past the 20 minutes of an Administrator, and then up to 1 h 59 min 59 s with no tap.
+        $this->travel(25)->minutes();
+        $this->autoRefresh()->assertOk();
+        $this->travel(60)->minutes();
+        $this->autoRefresh()->assertOk();
+        $this->travel(34)->minutes();
+        $this->travel(59)->seconds();
+        $this->autoRefresh()->assertOk();
+
+        $this->travel(1)->seconds();
+        $this->autoRefresh()->assertJsonPath('error.code', 'staff_session_expired');
+    }
 }
