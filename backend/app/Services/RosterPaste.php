@@ -33,9 +33,9 @@ class RosterPaste
     ];
 
     /**
-     * @return list<array{line: int, name: ?string, student_number: ?string, institutional_email: ?string, result: string, errors: list<string>, athlete?: array<string, string>, same_as?: int}>
+     * @return list<array{line: int, name: ?string, student_number: ?string, institutional_email: ?string, result: string, errors: list<string>, athlete_id?: int, differences?: array<string, array{list: string, app: string}>, same_as?: int}>
      */
-    public function review(string $text): array
+    public function review(string $text, string $sport): array
     {
         $rows = [];
         foreach (preg_split('/\r\n|\r|\n/', $text) as $index => $line) {
@@ -71,8 +71,22 @@ class RosterPaste
                 $firstNumber[$number] = $firstEmail[$email] = $row['line'];
                 // A row matches the roster by its number, or else by its email under another number.
                 if ($athlete = $byNumber[$number] ?? $byEmail[$email] ?? null) {
-                    $row['result'] = 'on_roster';
-                    $row['athlete'] = ['name' => $athlete->name, 'sport' => $athlete->sport, 'status' => $athlete->removed_at === null ? 'active' : 'withdrawn'];
+                    // Only what saving would change is reported: an athlete with the same data is left out (#207).
+                    $pasted = ['name' => $row['name'], 'sport' => $sport, 'student_number' => $number, 'institutional_email' => $email];
+                    $differences = [];
+                    foreach ($pasted as $field => $value) {
+                        if ($value !== $athlete->{$field}) {
+                            $differences[$field] = ['list' => $value, 'app' => $athlete->{$field}];
+                        }
+                    }
+                    if ($differences === []) {
+                        $row['result'] = 'unchanged';
+
+                        continue;
+                    }
+                    $row['result'] = 'different';
+                    $row['athlete_id'] = $athlete->id;
+                    $row['differences'] = $differences;
                 } else {
                     $row['result'] = 'new';
                 }
@@ -80,16 +94,16 @@ class RosterPaste
         }
         unset($row);
 
-        return $rows;
+        return array_values(array_filter($rows, fn (array $row) => $row['result'] !== 'unchanged'));
     }
 
     /**
      * @param  list<array{result: string}>  $rows
-     * @return array{new: int, on_roster: int, repeated: int, error: int}
+     * @return array{new: int, different: int, repeated: int, error: int}
      */
     public static function counts(array $rows): array
     {
-        $counts = ['new' => 0, 'on_roster' => 0, 'repeated' => 0, 'error' => 0];
+        $counts = ['new' => 0, 'different' => 0, 'repeated' => 0, 'error' => 0];
         foreach ($rows as $row) {
             $counts[$row['result']]++;
         }

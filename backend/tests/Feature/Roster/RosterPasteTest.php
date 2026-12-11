@@ -3,6 +3,7 @@
 namespace Tests\Feature\Roster;
 
 use App\Models\AuditLogEntry;
+use App\Models\EmailLink;
 use App\Models\RosterRecord;
 use App\Models\StaffAccount;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -12,7 +13,7 @@ use Tests\TestCase;
 
 /**
  * Pasting one sport's rows from the department's list on A-05 (E-196, #207): the review saves nothing and says what
- * happens to each row; the save adds only the new athletes. Made-up athletes only.
+ * happens to each row; the save adds the new athletes and updates the marked ones. Made-up athletes only.
  */
 class RosterPasteTest extends TestCase
 {
@@ -27,10 +28,10 @@ class RosterPasteTest extends TestCase
         config(['registration.institutional_email_domain' => 'upr.edu']);
     }
 
-    private function paste(string $uri, string $rows, string $sport = 'Natación', ?StaffAccount $as = null, ?array $counts = null): TestResponse
+    private function paste(string $uri, string $rows, string $sport = 'Natación', ?StaffAccount $as = null, ?array $counts = null, array $update = []): TestResponse
     {
         return $this->actingAs($as ?? $this->admin, 'staff')->fromThePwa()
-            ->postJson($uri, ['sport' => $sport, 'rows' => $rows] + ($counts === null ? [] : ['counts' => $counts]));
+            ->postJson($uri, ['sport' => $sport, 'rows' => $rows] + ($counts === null ? [] : ['counts' => $counts]) + ($update === [] ? [] : ['update' => $update]));
     }
 
     private function review(string $rows, string $sport = 'Natación'): TestResponse
@@ -39,11 +40,11 @@ class RosterPasteTest extends TestCase
     }
 
     /** Saves the rows the way the screen does: with the counts the review showed for them. */
-    private function save(string $rows, ?array $counts = null, string $sport = 'Natación'): TestResponse
+    private function save(string $rows, ?array $counts = null, string $sport = 'Natación', array $update = []): TestResponse
     {
         $counts ??= $this->review($rows, $sport)->assertOk()->json('counts');
 
-        return $this->paste('/api/staff/roster/paste', $rows, $sport, counts: $counts);
+        return $this->paste('/api/staff/roster/paste', $rows, $sport, counts: $counts, update: $update);
     }
 
     public function test_the_review_reads_tab_separated_rows_removes_the_dashes_and_saves_nothing(): void
@@ -53,7 +54,7 @@ class RosterPasteTest extends TestCase
                 'line' => 1, 'name' => 'Atleta Ejemplo Uno', 'student_number' => '802000201',
                 'institutional_email' => 'atleta.uno@upr.edu', 'result' => 'new', 'errors' => [],
             ]])
-            ->assertJsonPath('counts', ['new' => 1, 'on_roster' => 0, 'repeated' => 0, 'error' => 0]);
+            ->assertJsonPath('counts', ['new' => 1, 'different' => 0, 'repeated' => 0, 'error' => 0]);
 
         $this->assertDatabaseCount('roster_records', 0);
         $this->assertDatabaseCount('audit_log_entries', 0);
@@ -89,7 +90,7 @@ class RosterPasteTest extends TestCase
             ->assertJsonPath('rows.4.errors', ['student_number_missing', 'email_missing'])
             ->assertJsonPath('rows.5.errors', ['columns'])
             ->assertJsonPath('rows.*.result', array_fill(0, 6, 'error'))
-            ->assertJsonPath('counts', ['new' => 0, 'on_roster' => 0, 'repeated' => 0, 'error' => 6]);
+            ->assertJsonPath('counts', ['new' => 0, 'different' => 0, 'repeated' => 0, 'error' => 6]);
     }
 
     /** A cell with an @ that is not an email is email_invalid; email_missing is only for a row with no @ at all. */
@@ -114,7 +115,7 @@ class RosterPasteTest extends TestCase
             ->assertJsonPath('rows.0.errors', ['name_invalid'])
             ->assertJsonPath('rows.1.errors', [])
             ->assertJsonPath('rows.2.errors', [])
-            ->assertJsonPath('counts', ['new' => 2, 'on_roster' => 0, 'repeated' => 0, 'error' => 1]);
+            ->assertJsonPath('counts', ['new' => 2, 'different' => 0, 'repeated' => 0, 'error' => 1]);
     }
 
     /** E-160 and H9: only a cell of exactly 9 digits is the student number; a phone is not, and does not make the row ambiguous. */
@@ -136,23 +137,18 @@ class RosterPasteTest extends TestCase
             ->assertJsonPath('rows.3.errors', ['student_number_digits'])
             ->assertJsonPath('rows.4.name', 'Atleta Ejemplo Cinco')
             ->assertJsonPath('rows.4.errors', ['student_number_digits'])
-            ->assertJsonPath('counts', ['new' => 3, 'on_roster' => 0, 'repeated' => 0, 'error' => 2]);
+            ->assertJsonPath('counts', ['new' => 3, 'different' => 0, 'repeated' => 0, 'error' => 2]);
     }
 
-    public function test_an_email_of_a_roster_athlete_under_another_number_is_not_new(): void
+    public function test_an_email_of_a_roster_athlete_under_another_number_is_that_athlete_with_a_different_number(): void
     {
-        RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Existente', 'sport' => 'Voleibol', 'institutional_email' => 'atleta.existente@upr.edu']);
-        RosterRecord::factory()->removed()->create(['student_number' => '802000102', 'name' => 'Atleta Retirado', 'sport' => 'Natación', 'institutional_email' => 'atleta.retirado@upr.edu']);
+        $athlete = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Existente', 'sport' => 'Natación', 'institutional_email' => 'atleta.existente@upr.edu']);
 
-        $this->review(implode("\n", [
-            "Atleta Ejemplo Uno\t802000301\tAtleta.Existente@UPR.edu",
-            "Atleta Ejemplo Dos\t802000302\tatleta.retirado@upr.edu",
-        ]))->assertOk()
-            ->assertJsonPath('rows.0.result', 'on_roster')
-            ->assertJsonPath('rows.0.athlete', ['name' => 'Atleta Existente', 'sport' => 'Voleibol', 'status' => 'active'])
-            ->assertJsonPath('rows.1.result', 'on_roster')
-            ->assertJsonPath('rows.1.athlete.status', 'withdrawn')
-            ->assertJsonPath('counts', ['new' => 0, 'on_roster' => 2, 'repeated' => 0, 'error' => 0]);
+        $this->review("Atleta Existente\t802000301\tAtleta.Existente@UPR.edu")->assertOk()
+            ->assertJsonPath('rows.0.result', 'different')
+            ->assertJsonPath('rows.0.athlete_id', $athlete->id)
+            ->assertJsonPath('rows.0.differences', ['student_number' => ['list' => '802000301', 'app' => '802000101']])
+            ->assertJsonPath('counts', ['new' => 0, 'different' => 1, 'repeated' => 0, 'error' => 0]);
     }
 
     public function test_a_second_row_with_an_email_already_pasted_under_another_number_is_repeated(): void
@@ -166,7 +162,7 @@ class RosterPasteTest extends TestCase
             ->assertJsonPath('rows.1.result', 'repeated')
             ->assertJsonPath('rows.1.same_as', 1)
             ->assertJsonPath('rows.2.result', 'new')
-            ->assertJsonPath('counts', ['new' => 2, 'on_roster' => 0, 'repeated' => 1, 'error' => 0]);
+            ->assertJsonPath('counts', ['new' => 2, 'different' => 0, 'repeated' => 1, 'error' => 0]);
     }
 
     public function test_the_save_never_adds_an_email_the_roster_or_the_paste_already_has(): void
@@ -179,31 +175,114 @@ class RosterPasteTest extends TestCase
             "Atleta Ejemplo Tres\t802000503\tatleta.dos@upr.edu",
         ]))->assertCreated()
             ->assertJsonPath('saved.*.student_number', ['802000502'])
-            ->assertJsonPath('counts', ['new' => 1, 'on_roster' => 1, 'repeated' => 1, 'error' => 0]);
+            ->assertJsonPath('counts', ['new' => 1, 'different' => 1, 'repeated' => 1, 'error' => 0]);
 
         $this->assertDatabaseCount('roster_records', 2);
         $this->assertSame(1, RosterRecord::query()->where('institutional_email', 'atleta.dos@upr.edu')->count());
     }
 
-    public function test_the_review_flags_athletes_already_on_the_roster_and_rows_repeated_in_the_paste(): void
+    /** #207: an athlete with the same data is not reported; one with other data shows both values, field by field. */
+    public function test_the_review_reports_only_athletes_whose_data_differ_and_rows_repeated_in_the_paste(): void
     {
-        RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Existente', 'sport' => 'Voleibol']);
-        RosterRecord::factory()->removed()->create(['student_number' => '802000102', 'name' => 'Atleta Retirado', 'sport' => 'Natación']);
+        $same = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Uno', 'sport' => 'Natación', 'institutional_email' => 'atleta.uno@upr.edu']);
+        $other = RosterRecord::factory()->removed()->create(['student_number' => '802000102', 'name' => 'Atleta Ejemplo Dos', 'sport' => 'Voleibol', 'institutional_email' => 'a.dos@upr.edu']);
 
         $this->review(implode("\n", [
-            "Atleta Ejemplo Uno\t802-00-0101\tatleta.uno@upr.edu",
+            "Atleta Ejemplo Uno\t802-00-0101\tAtleta.Uno@upr.edu",
             "Atleta Ejemplo Dos\t802000102\tatleta.dos@upr.edu",
             "Atleta Ejemplo Tres\t802000203\tatleta.tres@upr.edu",
             "Atleta Ejemplo Tres\t802-00-0203\tatleta.tres@upr.edu",
         ]))->assertOk()
-            ->assertJsonPath('rows.0.result', 'on_roster')
-            ->assertJsonPath('rows.0.athlete', ['name' => 'Atleta Existente', 'sport' => 'Voleibol', 'status' => 'active'])
-            ->assertJsonPath('rows.1.result', 'on_roster')
-            ->assertJsonPath('rows.1.athlete.status', 'withdrawn')
-            ->assertJsonPath('rows.2.result', 'new')
-            ->assertJsonPath('rows.3.result', 'repeated')
-            ->assertJsonPath('rows.3.same_as', 3)
-            ->assertJsonPath('counts', ['new' => 1, 'on_roster' => 2, 'repeated' => 1, 'error' => 0]);
+            ->assertJsonPath('rows.*.line', [2, 3, 4])
+            ->assertJsonPath('rows.0.result', 'different')
+            ->assertJsonPath('rows.0.athlete_id', $other->id)
+            ->assertJsonPath('rows.0.differences', [
+                'sport' => ['list' => 'Natación', 'app' => 'Voleibol'],
+                'institutional_email' => ['list' => 'atleta.dos@upr.edu', 'app' => 'a.dos@upr.edu'],
+            ])
+            ->assertJsonPath('rows.1.result', 'new')
+            ->assertJsonPath('rows.2.result', 'repeated')
+            ->assertJsonPath('rows.2.same_as', 3)
+            ->assertJsonPath('counts', ['new' => 1, 'different' => 1, 'repeated' => 1, 'error' => 0]);
+
+        $this->assertSame('Atleta Ejemplo Uno', $same->fresh()->name);
+    }
+
+    public function test_a_paste_with_only_athletes_already_on_the_roster_reports_nothing_and_saves_nothing(): void
+    {
+        RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Uno', 'sport' => 'Natación', 'institutional_email' => 'atleta.uno@upr.edu']);
+        $rows = "Atleta Ejemplo Uno\t802000101\tatleta.uno@upr.edu";
+
+        $this->review($rows)->assertOk()
+            ->assertJsonPath('rows', [])
+            ->assertJsonPath('counts', ['new' => 0, 'different' => 0, 'repeated' => 0, 'error' => 0]);
+        $this->save($rows)->assertUnprocessable()->assertJsonPath('error.code', 'roster_paste_nothing_new');
+        $this->assertDatabaseCount('audit_log_entries', 0);
+    }
+
+    public function test_the_save_updates_only_the_marked_athletes_and_logs_each_update_like_an_edit(): void
+    {
+        $marked = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Cinco', 'sport' => 'Natación', 'institutional_email' => 'a.cinco@upr.edu']);
+        $unmarked = RosterRecord::factory()->create(['student_number' => '802000102', 'name' => 'Atleta Ejemplo Seis', 'sport' => 'Natación', 'institutional_email' => 'a.seis@upr.edu']);
+        $link = EmailLink::factory()->athleteRegistration()->create(['roster_record_id' => $marked->id]);
+        $rows = implode("\n", [
+            "Atleta Ejemplo Uno\t802000201\tatleta.uno@upr.edu",
+            "Atleta Ejemplo Cinco\t802000101\tatleta.cinco@upr.edu",
+            "Atleta Ejemplo Seis\t802000102\tatleta.seis@upr.edu",
+        ]);
+
+        $this->save($rows, update: [2])->assertCreated()
+            ->assertJsonPath('saved.*.student_number', ['802000201'])
+            ->assertJsonPath('updated.*.student_number', ['802000101'])
+            ->assertJsonPath('updated.0.institutional_email', 'atleta.cinco@upr.edu')
+            ->assertJsonPath('counts', ['new' => 1, 'different' => 2, 'repeated' => 0, 'error' => 0]);
+
+        $this->assertSame('atleta.cinco@upr.edu', $marked->fresh()->institutional_email);
+        $this->assertSame('a.seis@upr.edu', $unmarked->fresh()->institutional_email);
+        $this->assertModelMissing($link);
+        $update = AuditLogEntry::query()->where('action', 'roster.update')->sole();
+        $this->assertSame($this->admin->id, $update->staff_account_id);
+        $this->assertSame(['institutional_email' => 'a.cinco@upr.edu'], $update->before_values);
+        $this->assertSame(['institutional_email' => 'atleta.cinco@upr.edu'], $update->after_values);
+        $this->assertSame(1, AuditLogEntry::query()->where('action', 'roster.add')->count());
+    }
+
+    public function test_the_save_with_only_updates_marked_saves_them(): void
+    {
+        $athlete = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Vieja', 'sport' => 'Voleibol', 'institutional_email' => 'atleta.uno@upr.edu']);
+
+        $this->save("Atleta Ejemplo Uno\t802000101\tatleta.uno@upr.edu", update: [1])->assertCreated()
+            ->assertJsonPath('saved', [])
+            ->assertJsonPath('updated.0.name', 'Atleta Ejemplo Uno');
+
+        $this->assertSame(['Atleta Ejemplo Uno', 'Natación'], [$athlete->fresh()->name, $athlete->fresh()->sport]);
+    }
+
+    public function test_the_save_refuses_a_marked_line_that_is_not_a_row_with_different_data(): void
+    {
+        RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Vieja']);
+        $rows = "Atleta Ejemplo Uno\t802000201\tatleta.uno@upr.edu\nAtleta Ejemplo Dos\t802000101\tatleta.dos@upr.edu";
+
+        $this->save($rows, update: [1])->assertConflict()->assertJsonPath('error.code', 'roster_paste_changed');
+        $this->save($rows, update: [7])->assertConflict()->assertJsonPath('error.code', 'roster_paste_changed');
+        $this->assertDatabaseCount('roster_records', 1);
+        $this->assertDatabaseCount('audit_log_entries', 0);
+    }
+
+    /** The update follows the edit form's rules: an email another athlete has stops the whole save, the new rows too. */
+    public function test_an_update_to_an_email_another_athlete_has_saves_nothing(): void
+    {
+        $athlete = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Uno', 'sport' => 'Natación', 'institutional_email' => 'atleta.uno@upr.edu']);
+        RosterRecord::factory()->create(['student_number' => '802000102', 'institutional_email' => 'atleta.dos@upr.edu']);
+        $rows = "Atleta Ejemplo Tres\t802000203\tatleta.tres@upr.edu\nAtleta Ejemplo Uno\t802000101\tAtleta.Dos@upr.edu";
+
+        $this->review($rows)->assertOk()->assertJsonPath('rows.1.result', 'different');
+        $this->save($rows, update: [2])->assertUnprocessable()
+            ->assertJsonPath('error.details.institutional_email', ['unique']);
+
+        $this->assertSame('atleta.uno@upr.edu', $athlete->fresh()->institutional_email);
+        $this->assertDatabaseCount('roster_records', 2);
+        $this->assertDatabaseCount('audit_log_entries', 0);
     }
 
     public function test_the_sport_and_the_rows_are_required_and_limited(): void
@@ -231,7 +310,7 @@ class RosterPasteTest extends TestCase
             ->assertJsonPath('saved.*.student_number', ['802000201', '802000202'])
             ->assertJsonPath('saved.0.sport', 'Natación')
             ->assertJsonPath('saved.0.status', 'active')
-            ->assertJsonPath('counts', ['new' => 2, 'on_roster' => 1, 'repeated' => 1, 'error' => 1]);
+            ->assertJsonPath('counts', ['new' => 2, 'different' => 1, 'repeated' => 1, 'error' => 1]);
 
         $this->assertDatabaseCount('roster_records', 3);
         $this->assertDatabaseHas('roster_records', ['student_number' => '802000201', 'name' => 'Atleta Ejemplo Uno', 'sport' => 'Natación', 'institutional_email' => 'atleta.uno@upr.edu']);
@@ -256,7 +335,7 @@ class RosterPasteTest extends TestCase
     {
         $rows = "Atleta Ejemplo Uno\t802000201\tatleta.uno@upr.edu\nAtleta Ejemplo Dos\t802000202\tatleta.dos@upr.edu";
         $reviewed = $this->review($rows)->assertOk()->json('counts');
-        $this->assertSame(['new' => 2, 'on_roster' => 0, 'repeated' => 0, 'error' => 0], $reviewed);
+        $this->assertSame(['new' => 2, 'different' => 0, 'repeated' => 0, 'error' => 0], $reviewed);
 
         // Someone adds the first athlete between the review and the save.
         RosterRecord::factory()->create(['student_number' => '802000201']);
@@ -270,7 +349,7 @@ class RosterPasteTest extends TestCase
     {
         $rows = "Atleta Ejemplo Uno\t802000201\tatleta.uno@upr.edu";
 
-        $this->save($rows, ['new' => 2, 'on_roster' => 0, 'repeated' => 0, 'error' => 0])
+        $this->save($rows, ['new' => 2, 'different' => 0, 'repeated' => 0, 'error' => 0])
             ->assertConflict()->assertJsonPath('error.code', 'roster_paste_changed');
         $this->assertDatabaseCount('roster_records', 0);
     }
@@ -280,9 +359,9 @@ class RosterPasteTest extends TestCase
         $rows = "Atleta Ejemplo Uno\t802000201\tatleta.uno@upr.edu";
 
         $this->paste('/api/staff/roster/paste', $rows)->assertUnprocessable()->assertJsonPath('error.details.counts', ['required']);
-        $this->paste('/api/staff/roster/paste', $rows, counts: ['new' => 1, 'on_roster' => 0, 'repeated' => 0])
+        $this->paste('/api/staff/roster/paste', $rows, counts: ['new' => 1, 'different' => 0, 'repeated' => 0])
             ->assertUnprocessable()->assertJsonPath('error.details', ['counts.error' => ['required']]);
-        $this->paste('/api/staff/roster/paste', $rows, counts: ['new' => 'uno', 'on_roster' => 0, 'repeated' => 0, 'error' => -1])
+        $this->paste('/api/staff/roster/paste', $rows, counts: ['new' => 'uno', 'different' => 0, 'repeated' => 0, 'error' => -1])
             ->assertUnprocessable()
             ->assertJsonPath('error.details', ['counts.new' => ['integer'], 'counts.error' => ['min']]);
         $this->assertDatabaseCount('roster_records', 0);
@@ -294,7 +373,10 @@ class RosterPasteTest extends TestCase
         $rows = "Atleta Ejemplo Uno\t802000201\tatleta.uno@upr.edu";
 
         $this->paste('/api/staff/roster/paste/review', $rows, as: $staff)->assertForbidden();
-        $this->paste('/api/staff/roster/paste', $rows, as: $staff)->assertForbidden();
-        $this->assertDatabaseCount('roster_records', 0);
+        $athlete = RosterRecord::factory()->create(['student_number' => '802000201', 'institutional_email' => 'atleta.vieja@upr.edu']);
+        $this->paste('/api/staff/roster/paste', $rows, as: $staff, counts: ['new' => 0, 'different' => 1, 'repeated' => 0, 'error' => 0], update: [1])
+            ->assertForbidden();
+        $this->assertSame('atleta.vieja@upr.edu', $athlete->fresh()->institutional_email);
+        $this->assertDatabaseCount('audit_log_entries', 0);
     }
 }
