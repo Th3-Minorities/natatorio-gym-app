@@ -4,9 +4,12 @@ namespace App\Providers;
 
 use App\Support\GymBoundary;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\NotPwnedVerifier;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -15,7 +18,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // The HaveIBeenPwned check of new passwords waits 5 s instead of Laravel's 30 s, so a slow answer does not hold
+        // one of the 8 PHP workers; on a timeout it still lets the password through (REQ-NF-51). extend() because
+        // Laravel's deferred validation provider binds the verifier after this provider registers.
+        $this->app->extend(UncompromisedVerifier::class, fn ($verifier, $app) => $verifier instanceof NotPwnedVerifier
+            ? new NotPwnedVerifier($app->make(HttpFactory::class), 5)
+            : $verifier);
     }
 
     /**
