@@ -1096,6 +1096,11 @@ export const es = {
       : count === 1 ? 'Solo check-ins digitales · 1 visita en papel fuera' : `Solo check-ins digitales · ${count} visitas en papel fuera`,
     paperBasis: 'Las visitas en papel de personas sin cuenta suman a las visitas, pero no a la ocupación ni a las personas únicas.',
     noVisits: 'No hay visitas en este período.',
+    // A custom range loads nothing until Apply.
+    pickRange: 'Elige las fechas y pulsa Aplicar para ver el rango.',
+    // SM-6: the time the figures on screen arrived; without a connection they stay, marked as not current.
+    updated: (time: string) => `Actualizado a las ${time}`,
+    stale: (time: string) => time ? `No actualizado · Actualizado a las ${time}` : 'No actualizado',
     unclassified: 'Sin clasificar',
     noSports: 'No hay visitas por deporte en este período.',
     averageBasis: 'La ocupación promedio incluye las horas transcurridas del período, incluso cuando el gimnasio está cerrado.',

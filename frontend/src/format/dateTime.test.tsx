@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { I18nProvider } from '../i18n'
-import { formatDate, formatDateTime, formatDayMonth, formatHour, formatTime, useDateFormat } from './dateTime'
+import { formatDate, formatDateRange, formatDateTime, formatDayMonth, formatHour, formatNumber, formatTime, useDateFormat } from './dateTime'
 
 // REQ-NF-38 (E-152): the short form of each language, as in the Figma wireframes.
 // REQ-NF-37: in Puerto Rico time. The API sends UTC (docs/design/api-conventions.md).
@@ -50,6 +50,22 @@ describe('formatHour', () => {
     expect(formatHour(0, 'es')).toBe('12 a. m.')
     expect(formatHour(24, 'en')).toBe('12 AM')
     expect(formatHour(19, 'en')).toBe('7 PM')
+  })
+})
+
+describe('formatDateRange', () => {
+  it('joins two short dates, or gives one when both ends are the same day', () => {
+    expect(formatDateRange('2026-12-07', '2026-12-13', 'es')).toBe('7 dic 2026 – 13 dic 2026')
+    expect(formatDateRange('2026-12-07', '2027-01-03', 'en')).toBe('Dec 7, 2026 – Jan 3, 2027')
+    expect(formatDateRange('2026-12-10', '2026-12-10', 'es')).toBe('10 dic 2026')
+  })
+})
+
+describe('formatNumber', () => {
+  it('writes numbers the Puerto Rico way in both languages', () => {
+    expect(formatNumber(12345.257, 'es')).toBe('12,345.26')
+    expect(formatNumber(1234, 'es')).toBe('1,234')
+    expect(formatNumber(12345.5, 'en')).toBe('12,345.5')
   })
 })
 

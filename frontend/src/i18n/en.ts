@@ -1015,6 +1015,11 @@ export const en: Messages = {
       : count === 1 ? 'Digital check-ins only · 1 paper visit left out' : `Digital check-ins only · ${count} paper visits left out`,
     paperBasis: 'Paper visits by people without an account add to the visits, but not to occupancy or unique people.',
     noVisits: 'There are no visits in this period.',
+    // A custom range loads nothing until Apply.
+    pickRange: 'Choose the dates and press Apply to see the range.',
+    // SM-6: the time the figures on screen arrived; without a connection they stay, marked as not current.
+    updated: (time: string) => `Updated at ${time}`,
+    stale: (time: string) => time ? `Not current · Updated at ${time}` : 'Not current',
     unclassified: 'Unclassified',
     noSports: 'There are no visits by sport in this period.',
     averageBasis: 'Average occupancy includes elapsed hours in the period, even when the gym is closed.',
