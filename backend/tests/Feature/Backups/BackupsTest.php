@@ -1310,4 +1310,41 @@ class BackupsTest extends TestCase
         $this->assertSame(['an old plain copy', 'an old plain copy'], $this->extracted);
         $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.ok', true);
     }
+
+    public function test_a_copy_encrypted_with_another_key_fails_the_restore_before_pg_restore(): void
+    {
+        $name = $this->encryptedCopy('2026-11-04-020000', 'a copy from another server');
+        $path = "{$this->folder}/{$name}";
+        // A wrong key opens the last block by chance one time in 256: write the copy again until it does not.
+        $plain = "{$this->folder}/plain";
+        do {
+            file_put_contents($plain, 'a copy from another server');
+            $out = fopen($path, 'wb');
+            app(Backups::class)->writeEncrypted($plain, 'base64:'.base64_encode(random_bytes(32)), $out);
+            fclose($out);
+        } while ($this->decrypt((string) file_get_contents($path), config('app.key')) !== false);
+        unlink($plain);
+
+        $this->restoreNow($name);
+
+        $this->assertNotContains('pg_restore', $this->ran);
+        $this->assertSame([], $this->restores);
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.name', $name)
+            ->assertJsonPath('last_restore.ok', false)->assertJsonPath('running', false);
+        $this->assertSame('backup.restore_failed', AuditLogEntry::query()->sole()->action);
+    }
+
+    public function test_a_corrupted_stored_copy_fails_the_restore_before_pg_restore(): void
+    {
+        $name = $this->encryptedCopy('2026-11-04-020000', random_bytes(5000));
+        $path = "{$this->folder}/{$name}";
+        file_put_contents($path, substr((string) file_get_contents($path), 0, -5));
+
+        $this->restoreNow($name);
+
+        $this->assertNotContains('pg_restore', $this->ran);
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.name', $name)
+            ->assertJsonPath('last_restore.ok', false);
+    }
 }
