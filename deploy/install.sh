@@ -353,7 +353,8 @@ config_update() {
         sed -i -E 's#^([[:space:]]*- [^:]+:/var/www/backups)[[:space:]]*$#\1:z#' "$prod"
         echo "Changed $prod: backup folder shared with the SELinux label (:z)."
     fi
-    if grep ':/var/www/backups' "$prod" | grep -qvE '[:,]z([,[:space:]#]|$)'; then
+    # Not grep -q: with pipefail, grep -q quitting early can fail the first grep with SIGPIPE.
+    if grep ':/var/www/backups' "$prod" | grep -vE '[:,]z([,[:space:]#]|$)' >/dev/null; then
         die "the backup folder line in $prod needs :z (README). Add it, then run the update again."
     fi
 
