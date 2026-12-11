@@ -20,7 +20,7 @@ function worker() {
       addEventListener: (type: string, handler: (event: unknown) => void) => listeners.set(type, handler),
       location: { origin: 'https://gym.test' },
       skipWaiting: async () => {}, clients: { claim: async () => {} },
-    }, caches, fetch, URL,
+    }, caches, fetch, URL, Request: class { constructor(url: string, init: RequestInit) { Object.assign(this, { url, init }) } },
   })
   return { listeners, caches, fetch, match, addAll, shell }
 }
@@ -76,7 +76,8 @@ test('install precaches only build files and activation removes only older app c
   const event = { waitUntil: (promise: Promise<unknown>) => { work = promise } }
   listeners.get('install')!(event)
   await work
-  expect(addAll).toHaveBeenCalledWith(['/index.html', '/assets/app.js'])
+  // A plain path would let the browser fill the new cache from its HTTP cache, with an old page (#175).
+  expect(addAll).toHaveBeenCalledWith(['/index.html', '/assets/app.js'].map((url) => expect.objectContaining({ url, init: { cache: 'reload' } })))
   listeners.get('activate')!(event)
   await work
   expect(caches.delete).toHaveBeenCalledExactlyOnceWith('natatorio-shell-old')

@@ -22,6 +22,7 @@ import {
   STAFF_RESET_PATH,
   STAFF_ROSTER_PATH,
   STAFF_ROSTER_VIEW_PATH,
+  STAFF_STATISTICS_PATH,
   STAFF_SCHEDULE_PATH,
   STAFF_TEAM_PATH,
   STAFF_TERMS_PATH,
@@ -38,6 +39,7 @@ import { AthleteRoster } from './roster/AthleteRoster'
 import { StaffRoster } from './roster/StaffRoster'
 import { ActiveSessions } from './sessions/ActiveSessions'
 import { SessionDetail } from './sessions/SessionDetail'
+import { StaffStatistics } from './statistics/StaffStatistics'
 import { StaffTeam } from './team/StaffTeam'
 import { StaffSchedule } from './schedule/StaffSchedule'
 import { AcademicTerms } from './terms/AcademicTerms'
@@ -69,6 +71,7 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
     terms: STAFF_TERMS_PATH,
     roster: STAFF_ROSTER_PATH,
     backups: STAFF_BACKUPS_PATH,
+    statistics: STAFF_STATISTICS_PATH,
     accounts: STAFF_ACCOUNTS_PATH,
     auditLog: STAFF_AUDIT_PATH,
     schedules: STAFF_SCHEDULE_PATH,
@@ -118,6 +121,8 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   if (path === STAFF_NOTICES_PATH) return <NoticesScreen shell={shell} admin={admin} />
   if (path === STAFF_INFORMATION_PATH) return <InformationScreen shell={shell} admin={admin} />
   if (visitId !== null) return <SessionDetail key={visitId} shell={shell} sessionId={visitId} />
+
+  if (path === STAFF_STATISTICS_PATH) return <StaffStatistics shell={shell} />
 
   const { notice, ...shellProps } = shell
   return (

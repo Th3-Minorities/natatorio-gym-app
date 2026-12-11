@@ -47,6 +47,7 @@ export type DashboardNavigation = {
   roster: string
   /** A-16 (#86). */
   backups: string
+  statistics: string
   /** A-08 (#27). */
   accounts: string
   /** A-13 (#69). */
@@ -173,7 +174,7 @@ export function DashboardShell({
               { label: general.schedules, icon: Clock, href: navigation?.schedules },
               { label: general.notices, icon: Megaphone, href: navigation?.notices },
               { label: general.information, icon: Info, strokeWidth: 2, href: navigation?.information },
-              { label: general.statistics, icon: ChartColumn },
+              { label: general.statistics, icon: ChartColumn, href: navigation?.statistics },
             ]}
           />
           {/* Only Administrators see these (REQ-NF-10). The backend still checks every action (REQ-F-52). */}

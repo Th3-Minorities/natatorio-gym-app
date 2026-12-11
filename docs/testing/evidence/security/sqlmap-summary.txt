@@ -112,3 +112,54 @@
 [04:23:01] [WARNING] HTTP error codes detected during run:
 
 422 (Unprocessable Entity) - 270 times
+
+# Second run, 12/11/2026, main at f7bafd8, current addresses
+
+Signed-in check: GET /api/staff/me answers 200
+=== POST /api/staff/people/search search
+[02:52:36] [WARNING] heuristic (basic) test shows that (custom) POST parameter 'JSON search' might not be SQL injectable
+[02:52:49] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+[02:52:49] [WARNING] (custom) POST parameter 'JSON search' does not seem to be injectable
+=== POST /api/staff/roster/search search,status
+[02:52:51] [WARNING] heuristic (basic) test shows that (custom) POST parameter 'JSON search' might not be SQL injectable
+[02:53:10] [WARNING] (custom) POST parameter 'JSON search' does not seem to be injectable
+[02:53:10] [WARNING] heuristic (basic) test shows that (custom) POST parameter 'JSON status' might not be SQL injectable
+[02:53:36] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+[02:53:36] [WARNING] (custom) POST parameter 'JSON status' does not seem to be injectable
+=== GET /api/staff/sessions search
+[02:53:38] [WARNING] heuristic (basic) test shows that GET parameter 'search' might not be SQL injectable
+[02:53:47] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+[02:53:47] [WARNING] GET parameter 'search' does not seem to be injectable
+=== GET /api/staff/users search
+[02:53:49] [WARNING] heuristic (basic) test shows that GET parameter 'search' might not be SQL injectable
+[02:53:59] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+[02:53:59] [WARNING] GET parameter 'search' does not seem to be injectable
+=== GET /api/staff/audit-log action,account,from
+[02:54:01] [WARNING] heuristic (basic) test shows that GET parameter 'action' might not be SQL injectable
+[02:54:16] [WARNING] GET parameter 'action' does not seem to be injectable
+[02:54:16] [WARNING] heuristic (basic) test shows that GET parameter 'account' might not be SQL injectable
+[02:54:29] [WARNING] GET parameter 'account' does not seem to be injectable
+[02:54:29] [WARNING] heuristic (basic) test shows that GET parameter 'from' might not be SQL injectable
+[02:54:41] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+[02:54:41] [WARNING] GET parameter 'from' does not seem to be injectable
+=== POST /api/staff/check-in user_id
+[02:54:42] [WARNING] heuristic (basic) test shows that (custom) POST parameter 'JSON user_id' might not be SQL injectable
+[02:54:56] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+[02:54:56] [WARNING] (custom) POST parameter 'JSON user_id' does not seem to be injectable
+=== POST /api/staff/claims/lookup number
+[02:54:58] [WARNING] heuristic (basic) test shows that (custom) POST parameter 'JSON number' might not be SQL injectable
+[02:55:12] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+[02:55:12] [WARNING] (custom) POST parameter 'JSON number' does not seem to be injectable
+=== POST /api/staff/sign-in email,password
+[02:55:14] [WARNING] heuristic (basic) test shows that (custom) POST parameter 'JSON email' might not be SQL injectable
+[02:57:12] [WARNING] (custom) POST parameter 'JSON email' does not seem to be injectable
+[02:57:12] [WARNING] heuristic (basic) test shows that (custom) POST parameter 'JSON password' might not be SQL injectable
+[02:59:13] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+[02:59:13] [WARNING] (custom) POST parameter 'JSON password' does not seem to be injectable
+=== POST /api/user/sign-in email,password
+[02:59:15] [WARNING] heuristic (basic) test shows that (custom) POST parameter 'JSON email' might not be SQL injectable
+[02:59:26] [WARNING] (custom) POST parameter 'JSON email' does not seem to be injectable
+[02:59:27] [WARNING] heuristic (basic) test shows that (custom) POST parameter 'JSON password' might not be SQL injectable
+[03:01:35] [CRITICAL] all tested parameters do not appear to be injectable. Try to increase values for '--level'/'--risk' options if you wish to perform more tests. If you suspect that there is some kind of protection mechanism involved (e.g. WAF) maybe you could try to use option '--tamper' (e.g. '--tamper=space2comment') and/or switch '--random-agent'
+[03:01:35] [WARNING] (custom) POST parameter 'JSON password' does not seem to be injectable
+Signed-in check after the runs: GET /api/staff/me answers 200
