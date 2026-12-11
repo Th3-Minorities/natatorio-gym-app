@@ -113,6 +113,17 @@ describe('StaffStatistics', () => {
     expect(chart.querySelectorAll('.statistics-chart__bar--peak')).toHaveLength(2)
   })
 
+  it('shows HTML in a sport name as plain text', async () => {
+    const sport = '<img src=x onerror="alert(1)">'
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      JSON.stringify({ ...weekly, sports: [{ sport, visits: 30 }] }),
+      { headers: { 'Content-Type': 'application/json' } },
+    )))
+    openStatistics()
+    expect(await screen.findByText(sport)).toBeInTheDocument()
+    expect(document.querySelector('img[src="x"]')).toBeNull()
+  })
+
   it('highlights the busiest positive days and does not highlight an empty period', async () => {
     const visits = weekly.days.map((day, index) => ({ ...day, visits: index < 2 ? 12 : 0 }))
     const fetchMock = vi.fn()

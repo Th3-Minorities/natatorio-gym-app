@@ -170,6 +170,35 @@ class StatisticsDownloadTest extends TestCase
         $this->download('format=pdf&period=decade')->assertStatus(422)->assertJsonPath('error.code', 'validation_failed');
     }
 
+    public function test_injection_text_in_every_filter_is_a_validation_error(): void
+    {
+        $clean = ['format' => 'pdf', 'period' => 'custom', 'start_date' => '2026-12-07', 'end_date' => '2026-12-08'];
+        $payloads = ["2026-12-07'; DROP TABLE facility_sessions; --", '<script>alert(1)</script>'];
+        $rules = ['format' => 'in', 'period' => 'in', 'date' => 'date_format', 'start_date' => 'date_format', 'end_date' => 'date_format'];
+        foreach ($rules as $field => $rule) {
+            foreach ($payloads as $payload) {
+                $response = $this->download(http_build_query([...$clean, $field => $payload]));
+
+                $response->assertUnprocessable()->assertJsonPath('error.code', 'validation_failed')
+                    ->assertJsonPath("error.details.$field.0", $rule);
+                $this->assertStringNotContainsString('script', $response->getContent());
+            }
+        }
+        // The table is still there and a clean request still gives the file.
+        $this->assertDatabaseCount('facility_sessions', 4);
+        $this->download(http_build_query($clean))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_html_in_a_sport_is_shown_as_text_in_the_pdf(): void
+    {
+        $this->visit('2026-12-08 09:00', ['authorization_type' => 'athlete', 'member_group' => null, 'sport' => '<script>alert(1)</script>']);
+
+        $html = $this->page('period=week');
+
+        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $html);
+        $this->assertStringNotContainsString('<script>', $html);
+    }
+
     public function test_a_date_between_terms_has_no_file(): void
     {
         AcademicTerm::factory()->create(['starts_on' => '2026-08-10', 'ends_on' => '2026-12-18']);
