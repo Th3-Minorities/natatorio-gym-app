@@ -567,7 +567,8 @@ async function goOnline(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
 }
 
-const ROSTER_LIST = /\/api\/staff\/roster(\?.*)?$/
+// A-05 and S-05 load the list with POST /staff/roster/search, so the student number stays out of the address.
+const ROSTER_LIST = /\/api\/staff\/roster\/search$/
 
 const SERVER_ERROR = { status: 500, json: { error: { code: 'server_error' } } }
 
