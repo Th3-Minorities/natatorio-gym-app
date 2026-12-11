@@ -123,8 +123,8 @@ test('an Administrator adds, edits, withdraws and reinstates an athlete', async 
   await expectNoViolations(page)
   await sendAndExpectOk(page, withdraw.getByRole('button', { name: 'Retirar atleta' }), 'POST', /\/withdraw$/)
 
-  // A withdrawn athlete leaves the default list; both filters on shows them with Restituir, which has focus.
-  await page.getByRole('button', { name: 'Retirado' }).click()
+  // A withdrawn athlete leaves the default list; Retirados shows them with Restituir, which has focus.
+  await page.getByRole('button', { name: 'Retirados' }).click()
   const reinstateButton = page.getByRole('button', { name: `Restituir, ${name}` })
   await expect(reinstateButton).toBeVisible()
   await reinstateButton.click()
@@ -136,6 +136,7 @@ test('an Administrator adds, edits, withdraws and reinstates an athlete', async 
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Motivo obligatorio').fill('Retiro por error en la prueba E2E')
   await sendAndExpectOk(page, dialog.getByRole('button', { name: 'Restituir' }), 'POST', /\/reinstate$/)
+  await page.getByRole('button', { name: 'Activos' }).click()
   await expect(row.getByRole('button', { name: `Retirar, ${name}` })).toBeVisible()
 })
 
