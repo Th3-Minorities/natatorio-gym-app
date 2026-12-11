@@ -2,7 +2,7 @@
 
 **Project:** UPRM Weight Gym Operations and Member-Access Platform
 
-**Version:** 0.33 draft, not approved
+**Version:** 0.34 draft, not approved
 
 **Authors:** Carlos J. Pepin Delgado, Pierre G Vales Torres, Viviana V Ramos Vivoni
 
@@ -46,12 +46,12 @@
 | See a User's waiver and emergency contact | No | Yes | Yes |
 | See the athlete roster, read only (REQ-F-49) | No | Yes | Yes |
 | Mark a photo as pending when it does not match the person (REQ-F-94) | No | Yes | Yes |
+| Enter paper log entries after an outage and void a wrong one (REQ-F-95) | No | Yes | Yes |
 | Add, edit and remove athletes by hand (REQ-F-49); academic terms; see the store sync and press "Sync now" (REQ-F-99) | No | No | Yes |
 | Schedules, closures, athletes-only slots, notices, facility information, the gym contact number | No | No | Yes |
 | Grant or revoke an authorization by hand, also to revoke a refunded membership (REQ-F-87, E-120); release a claimed Authorization Number | No | No | Yes |
 | Delete a User's account when the User asks in person (REQ-F-09) | No | No | Yes |
 | See the audit log (REQ-NF-39); invite Staff by email and deactivate staff accounts (REQ-F-88) | No | No | Yes |
-| Enter paper log entries after an outage (REQ-F-95) | No | No | Yes |
 | Download the athlete roster as Word or PDF (REQ-F-100) | No | No | Yes |
 | See the last backup, back up now, download a backup, restore a backup (REQ-NF-06) | No | No | Yes |
 | Download the statistics of a chosen period, including the term (REQ-F-101) | No | No | Yes |
@@ -97,6 +97,7 @@
 | Team | 2026-12-10 | Team decisions E-209 to E-215 (`team.md`): Caddy ends HTTPS in production with a Let's Encrypt certificate (REQ-NF-12, E-209); Docker Engine in development, CI and production (E-210); a restore redoes the staff changes made after the copy and keeps an active Administrator (REQ-NF-06, E-211); roster emails must be institutional and unique (REQ-F-51, E-212); the team keeps its server access after delivery (REQ-NF-23, REQ-NF-53, E-213); a closure can be corrected after it starts or ends (REQ-F-55, E-214); production holds real data only and the demo runs apart with fake data (REQ-NF-29, E-215). The Laravel reference moves to 13.x | 0.31 |
 | Team | 2026-12-11 | Team decision E-216 (`team.md`): in the statistics, paper log counts of people without an account add to the visits in the hour their time block starts, in the unclassified group, and not to distinct people or occupancy; the paper log switch starts on (REQ-F-61, REQ-F-95, E-216) | 0.32 |
 | Team | 2026-12-11 | Team decision E-142 changed (`team.md`): the statistics period is picked from a list, as the screen does, and the first version said buttons (REQ-F-61) | 0.33 |
+| Team | 2026-12-11 | Team decision E-218 (`team.md`): Staff, as well as Administrators, enter paper log entries after an outage and void a wrong one. REQ-F-95 also states the checks built in #87: an active authorization that day, no overlap with another visit, a void reason of at least 10 characters, and no entry or void on a day whose totals are already saved (REQ-F-95, REQ-NF-31, E-218) | 0.34 |
 
 </details>
 
@@ -330,7 +331,7 @@ Staff supervise use and handle exceptions (Proposal:210-212, 218). Acceptance cr
 | REQ-F-46 | Staff shall be able to do a Staff-assisted Check In for an authorized User who is present without a phone. It creates the same session and cannot bypass authorization, create a second active session, or be done for a paid member during an athletes-only period. To find a paid member, Staff search the person by name; no receipt or payment confirmation is needed. An athlete gives the student number. In both cases Staff compare the stored photo with the person. | N/A (in the Objective 2 test plan, Proposal:573) | High | Clear | Proposal:212, 573; Team decision (E-49, E-54) |
 | REQ-F-48 | Staff shall be able to check a person out at the desk. A check-out ends the session at the time of the exit and is the routine way a session ends. The session stores which staff account marked the exit, and a check-out writes no audit log entry (E-129). Staff shall also be able to end a session early, as a correction, and to void a session created by mistake. A void keeps the record, and the session stops counting in occupancy and analytics. Staff can check out, end or void only active sessions, so past sessions and past statistics do not change. Staff cannot extend a session or create one without authorization. | MVP | High | Clear. Team to decide later: who fixes a mistake found after the session ended | Proposal:210, 218; Team decision (E-80, E-115) |
 | REQ-F-94 | Staff shall be able to mark an account "photo pending" when the stored photo does not match the person at the door. While the mark is set, Check In is refused with its own cause code (REQ-F-33), also Staff-assisted Check In. The person uploads a new photo from their own phone; Staff do not take photos (G-34). This is the one case where a photo is replaced during an active authorization, an exception to REQ-F-26. The new photo does not clear the mark: Staff or an Administrator approve it on the person's detail screen, and only then can the person Check In (E-168). | N/A | Medium | Clear | Team decision (E-118, E-168) |
-| REQ-F-95 | After an outage, an Administrator shall be able to enter the entries of the paper log as manual entries, each with the person and the entry and exit times. People without an account are entered only as a count of visits for a time block, with no names, and are left out of distinct-people counts (E-132). Only Administrators can create them. Each manual entry writes an audit log entry that names who entered it (REQ-NF-39). Manual entries count in statistics and can be filtered out (REQ-F-61, E-216). An Administrator voids a wrong manual entry instead of deleting it; a voided entry does not count (E-146). While the app is down, Staff use the paper log and check payment by hand (REQ-NF-31). | N/A | Medium | Clear | Team decision (E-119) |
+| REQ-F-95 | After an outage, Staff and Administrators shall be able to enter the entries of the paper log as manual entries, each with the person and the entry and exit times (E-218). A visit for a person needs an active authorization of the term of that day, and it cannot overlap another visit of the same person. People without an account are entered only as a count of visits for a time block, with no names, and are left out of distinct-people counts (E-132). Each manual entry writes an audit log entry that names who entered it (REQ-NF-39). Manual entries count in statistics and can be filtered out (REQ-F-61, E-216). Staff and Administrators void a wrong manual entry instead of deleting it, with a reason of at least 10 characters that the audit log entry keeps; a voided entry does not count (E-146, E-218). An entry or a void on a day whose totals the 5-year cleanup already saved is refused, because a saved day is never counted again (E-133). While the app is down, Staff use the paper log and check payment by hand (REQ-NF-31). | N/A | Medium | Clear | Team decision (E-119, E-218) |
 
 ### 3.9 Athlete Roster
 
@@ -494,7 +495,7 @@ Attempt limits: REQ-F-07 (sign in), REQ-F-15 (athlete link requests), REQ-F-71 (
 | REQ-NF-28 | The location boundary, the accepted accuracy and the gym coordinates shall be set with tests inside and around the gym on iPhone and Android. | N/A | High | Pending: the team measures the values | Proposal:435, 458 |
 | REQ-NF-29 | The location boundary shall be configurable per environment. In production it shall never be more than 50 meters from the gym coordinates (REQ-NF-28). The December demo runs in a separate environment with the classroom boundary and fake data, on a team member's computer or the team's remote test machine; production holds real data only (E-215). | N/A | High | Clear. The 50 meters can change after the gym is measured; the classroom must be farther than 50 meters from the gym | Review gap; Team decision (E-42, E-215) |
 | REQ-NF-30 | The main flows of the User app shall pass on iPhone with Safari and Android with Chrome. The main flows of the dashboard shall pass on desktop Chrome, Edge, Firefox and Safari (one browser per engine: Chromium, Gecko, WebKit). Before each delivery a person checks by hand: Safari on a real iPhone with the app installed, Chrome on Android, Samsung Internet and the browser on the front desk computer (E-192). Desktop browsers are not a target for the User app (E-189). | N/A | High | Clear | Proposal:464; Team decision (E-189, E-192) |
-| REQ-NF-31 | When the system is down, Staff shall use the paper log and check payment by hand. Up to one week down is acceptable. When the app is back, an Administrator enters the paper entries (REQ-F-95). | N/A | Medium | Clear | Review gap; Team decision (E-119) |
+| REQ-NF-31 | When the system is down, Staff shall use the paper log and check payment by hand. Up to one week down is acceptable. When the app is back, Staff or an Administrator enters the paper entries (REQ-F-95). | N/A | Medium | Clear | Review gap; Team decision (E-119, E-218) |
 
 ## 7. Internationalization and Localization Requirements
 
@@ -570,7 +571,7 @@ Attempt limits: REQ-F-07 (sign in), REQ-F-15 (athlete link requests), REQ-F-71 (
 | Gym ID | Screen in the PWA with name, photo, authorization, an "Athlete" or "Member" tag, Check In status, the Check In time (no countdown, E-129) and a moving clock. No code or QR |
 | HTTPS | Encrypted HTTP |
 | Manual authorization | Authorization an Administrator grants by hand, until the end of a chosen term, for order errors (REQ-F-87). It counts as a paid member for every rule |
-| Manual entry | Paper log entry that an Administrator types into the app after an outage, with the person and the times (REQ-F-95) |
+| Manual entry | Paper log entry that Staff or an Administrator types into the app after an outage, with the person and the times (REQ-F-95) |
 | MVP | Minimum Viable Product: scope validated first (Proposal:295) |
 | Paid member | User with a term membership paid in WooCommerce |
 | Photo pending | Mark Staff set on an account whose photo does not match the person. Check In is refused until the person uploads a new photo (REQ-F-94) |

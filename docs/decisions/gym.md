@@ -42,7 +42,7 @@ Also asked in cti.md: M-16 (who may have administrator access to the server).
 | Affects | REQ-NF-31 Uptime target and manual procedure |
 | Feature | 6.4 Other Quality Attributes |
 | Why we ask | There is no offline Check In. REQ-NF-31 needs both a backup procedure and an uptime target. |
-| Answer | Staff go back to the paper log and check payment by hand. Up to one week down is acceptable. When the app is back, Administrators enter the paper entries as manual entries (team.md, E-119). |
+| Answer | Staff go back to the paper log and check payment by hand. Up to one week down is acceptable. When the app is back, Administrators enter the paper entries as manual entries (team.md, E-119). Changed on 2026-12-11 by E-218: Staff enter them too. |
 | Answered by | Athletic Activities meeting and team |
 | Date | 2026-11-04 |
 

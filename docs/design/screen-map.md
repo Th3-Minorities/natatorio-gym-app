@@ -148,7 +148,8 @@ flowchart TD
   S03 -->|"check the roster"| S05
   S05 -->|"Check in"| S03
   S01 -->|"menu"| SH["C-02, C-03, C-04, C-05"]
-  S01 -->|"Administrators only: menu items"| ADM["A-04 to A-17<br/>diagram 5"]
+  S01 -->|"menu: Manual entries"| A17["A-17 Manual entries<br/>from the paper log,<br/>add and void"]
+  S01 -->|"Administrators only: menu items"| ADM["A-04 to A-16<br/>diagram 5"]
   S01 -->|"Sign out, or account deactivated"| N11
 ```
 
@@ -159,6 +160,7 @@ flowchart TD
 - Staff use S-05 to check an athlete with no open session (REQ-F-45) and to find a student number before an assisted Check In. S-05 has no add, edit, remove or import: those stay on A-05.
 - "Check in" opens S-03 with the student number filled in (E-81). Staff and the Administrator see the student number in full on every screen they use.
 - Staff can void only active sessions. S-01 lists them and there is no list of past sessions (E-80).
+- Staff open A-17 from the menu to enter the paper log after an outage and to void a wrong manual entry (E-218, REQ-F-95). A-17 keeps its A ID.
 - Staff have no account settings screen. How a Staff member changes their own password or recovers a forgotten one is not decided (`admin-flows.md` gap 1).
 - The dashboard does not change color during the athletes-only period (E-76).
 
@@ -180,13 +182,13 @@ flowchart TD
   S01 --> AD13["A-13 Audit log"]
   S01 --> AD15["A-15 Staff accounts<br/>invite, deactivate"]
   S01 --> AD16["A-16 Backups"]
-  S01 --> AD17["A-17 Manual entries<br/>from the paper log"]
   AD06 -->|"result saved"| AD07
 ```
 
 **About this diagram:** an Administrator signs in with their own staff account and lands on the same dashboard as Staff. The menu also shows the Administrator items, and the backend allows each action by role (REQ-F-52, E-114). There is no PIN dialog, no closing warning, no Lock button and no "Administrator mode" bar.
 
 - A-03 stays removed and the IDs A-04 to A-13 do not change (E-102). A-01, A-02 and A-14 are removed (E-114). A-15 to A-17 are new: staff accounts (REQ-F-88), backups (REQ-NF-06) and manual entries (REQ-F-95).
+- A-17 is not in this diagram: Staff and Administrators reach it from the same menu item, drawn in diagram 4 (E-218).
 - A-09 is not a menu item. It opens from a secondary link next to the search in A-08, because a release starts from a number, not from a person.
 - Every Administrator screen shows a notice when no term covers today, and every error names that reason (E-85).
 - Unsaved input on an Administrator form is no longer lost to a PIN timeout (`admin-flows.md` section 2).
@@ -328,9 +330,9 @@ Device: "Phone" means designed for a phone first. "Desk" means the gym mostly us
 | A-14 | Removed | None | A-14: removed (E-114). There is no PIN, password-with-PIN or recovery code to manage | Not a screen | Desk | REQ-F-89, REQ-NF-48 (Removed) |
 | A-15 | Staff accounts | Administrator | List staff accounts with role and status; invite a Staff member by email (name, email); deactivate an account with confirm (REQ-F-88). Accounts are never deleted | Loading. Empty: only the first Administrator. Error: email already used by a staff account. Special: deactivated accounts stay in the list, marked; an invited account shows "invited" until the person sets a password (`admin-flows.md` section 4). No connection: actions disabled | Desk | REQ-F-52, F-88, NF-39 |
 | A-16 | Backups | Administrator | The date of the last backup; Back up now; Download a backup; Restore a backup already on the server, with confirm. Two backups are kept (E-198) | Loading. Empty: no backup yet. Error: backup or restore failed. Special: the restore asks to type RESTAURAR and says it replaces everything saved after that backup, audit log entries included (the newer entries are first exported to a CSV file), closes every session and empties the cache (E-199); a downloaded backup holds all personal data and photos. No connection: actions disabled | Desk | REQ-NF-06 |
-| A-17 | Manual entries | Administrator | Enter a paper log entry after an outage: find the person, type the entry time and the exit time (E-119). People without an account are entered only as a count for a time block, for example 3 visits on Tuesday from 2 to 4, with no names (E-132) | Loading. Empty: no manual entries yet. Error: exit before entry; overlaps another session of the person; a count of zero visits or a block that ends before it starts. Special: each entry writes an audit log entry with who entered it (REQ-NF-39); entries count in statistics and can be filtered out (REQ-F-61); counts are part of the visit totals and left out of distinct-people counts. No connection: actions disabled | Desk | REQ-F-95, F-61, NF-39 |
+| A-17 | Manual entries | Staff, Administrator | Enter a paper log entry after an outage: find the person, type the entry time and the exit time (E-119). People without an account are entered only as a count for a time block, for example 3 visits on Tuesday from 2 to 4, with no names (E-132). Void a wrong entry with a reason (E-146). Staff use it too, because they wrote the paper log (E-218) | Loading. Empty: no manual entries yet. Error: exit before entry; overlaps another visit of the person; the person had no active authorization that day; a count of zero visits or a block that ends before it starts; the day's totals are already saved (E-133); the entry is already void; a void reason under 10 characters. Special: each add and each void writes an audit log entry with who did it (REQ-NF-39); a voided entry stays in the list, marked, with its reason; entries count in statistics and can be filtered out (REQ-F-61); counts are part of the visit totals and left out of distinct-people counts. No connection: actions disabled | Desk | REQ-F-95, F-61, NF-39 |
 
-Every A screen also shows "No connection: actions disabled" and Loading, as in diagram 7.
+Every A screen also shows "No connection: actions disabled" and Loading, as in diagram 7. A-17 is listed here for its ID, but Staff use it too (E-218).
 
 ## 9. Role table coverage
 
@@ -366,7 +368,7 @@ Each action of the SRS Overview role table and the screen where it happens.
 | Delete a User's account when the User asks | A-08 |
 | See the audit log | A-13 |
 | Invite Staff by email, deactivate staff accounts | A-15 |
-| Enter paper log entries after an outage | A-17 |
+| Enter paper log entries after an outage and void a wrong one | A-17 (Staff and Administrators, E-218) |
 | Back up now, download or restore a backup | A-16 |
 | Download the statistics of a chosen period | C-05 (Administrators) |
 | Download the athlete roster | A-05 |
@@ -532,7 +534,7 @@ Decided (team, 2026-10-17): B (E-77), with a persistent top banner for the whole
 | E-116 | Diagram 4. Staff (S-05); 8. Inventory S-05, A-05 |
 | E-117 | Diagram 1. Public screens; 8. Inventory N-10, S-04 (removed) |
 | E-118 | Diagram 4. Staff; 8. Inventory U-01, U-02, S-02, S-03 |
-| E-119 | Diagram 5. Administrator; 8. Inventory A-17 |
+| E-119 | Diagram 4. Staff; 8. Inventory A-17 |
 | E-121 | 8. Inventory C-05 |
 | E-198, E-199 | Diagram 5. Administrator; 8. Inventory A-16 |
 | E-124 | Diagram 1. Public screens; 8. Inventory N-11 |
@@ -544,5 +546,6 @@ Decided (team, 2026-10-17): B (E-77), with a persistent top banner for the whole
 | E-183 | Diagrams 1 and 6; 8. Inventory N-01, C-02, C-03, A-11; 9. Coverage; Gap 5 |
 | E-184 | Diagram 1; 8. Inventory N-01 and N-03; Gap 13 |
 | E-120 | 8. Inventory A-08 |
+| REQ-F-95, E-146, E-218 | Diagram 4. Staff (A-17); 8. Inventory A-17; 9. Coverage |
 
 </details>
