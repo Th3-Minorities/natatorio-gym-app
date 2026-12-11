@@ -19,7 +19,8 @@ export type Person = {
   new_photo_id?: string | null
   has_photo: boolean
   active_session: { id: number; started_at: string } | null
-  masked_email?: string | null
+  /** Only in a search's matches, in full (E-219). */
+  email?: string | null
 }
 
 export function PersonCard({ person, photo, newPhoto, extra, photoAction, onPhotoSettled, showLoadingCaption }: {

@@ -49,6 +49,8 @@ export type DashboardNavigation = {
   roster: string
   /** A-16 (#86). */
   backups: string
+  /** A-17, for both roles (#87, E-218). */
+  manualEntries?: string
   statistics: string
   /** A-08 (#27). */
   accounts: string
@@ -196,6 +198,8 @@ export function DashboardShell({
               { label: staff.activeSessions, icon: Activity, accent: true, href: navigation?.activeSessions },
               { label: staff.searchPerson, icon: Search, accent: true, href: navigation?.findPerson },
               { label: staff.athleteRoster, icon: Users, href: navigation?.athleteRoster },
+              // A-17: Staff and Administrators enter the paper log after an outage (E-218).
+              { label: staff.manualEntries, icon: NotebookPen, href: navigation?.manualEntries },
             ]}
           />
           <NavSection
@@ -221,7 +225,6 @@ export function DashboardShell({
                 { label: admin.accounts, icon: UserCog, href: navigation?.accounts },
                 { label: admin.staffAccounts, icon: ShieldCheck, strokeWidth: 2, href: navigation?.staffAccounts },
                 { label: admin.backups, icon: Database, href: navigation?.backups },
-                { label: admin.manualEntries, icon: NotebookPen },
                 { label: admin.auditLog, icon: ScrollText, href: navigation?.auditLog },
               ]}
             />

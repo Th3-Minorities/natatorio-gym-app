@@ -174,8 +174,6 @@ These parts come in a later version, and this manual will be updated with their 
 - **Notices** and **Information:** the gym's notices and information.
 - **Audit log** and **Statistics**.
 
-Until then, keep the paper log sheets the staff give you.
-
 ## If something fails
 
 ### What to check
@@ -222,4 +220,4 @@ For network, domain, web port or email problems, copy this message, fill it in a
 > Thank you,
 > [Your name], Department of Athletic Activities, [phone]
 
-When the app is back, check that **Active sessions** loads and tell the staff they can stop using the paper log.
+When the app is back, check that **Active sessions** loads and tell the staff they can stop using the paper log. Then the staff, or you, enter the sheets in **Manual entries** (see the [staff manual](staff.en.md#enter-the-paper-log-in-the-app)).

@@ -174,8 +174,6 @@ Estas partes llegan en una próxima versión, y este manual se actualizará con 
 - **Avisos** e **Información:** los avisos y la información del gimnasio.
 - **Registro de auditoría** y **Estadísticas**.
 
-Mientras tanto, guarda las hojas de papel que te entregue el personal.
-
 ## Si algo falla
 
 ### Qué revisar
@@ -222,4 +220,4 @@ Para problemas de red, dominio, puertos web o correo, copia este mensaje, compl�
 > Gracias,
 > [Tu nombre], Departamento de Actividades Atléticas, [teléfono]
 
-Cuando la app vuelva, revisa en **Sesiones activas** que todo cargue y avisa al personal que pueden dejar la hoja de papel.
+Cuando la app vuelva, revisa en **Sesiones activas** que todo cargue y avisa al personal que pueden dejar la hoja de papel. Después el personal, o tú, pasan las hojas a **Entradas manuales** (ver el [manual del personal](staff.es.md#pasar-la-hoja-de-papel-a-la-app)).

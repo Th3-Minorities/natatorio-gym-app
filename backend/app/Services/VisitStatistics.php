@@ -190,7 +190,8 @@ class VisitStatistics
         return FacilitySession::query()->where('status', '!=', 'void')
             ->whereNotNull('entered_by_staff_account_id')
             ->where('started_at', '>=', $from)->where('started_at', '<', $until)->count()
-            + (int) ManualVisitCount::query()->where('starts_at', '>=', $from)->where('starts_at', '<', $until)->sum('visits');
+            + (int) ManualVisitCount::query()->whereNull('voided_at')
+                ->where('starts_at', '>=', $from)->where('starts_at', '<', $until)->sum('visits');
     }
 
     /**
@@ -273,7 +274,7 @@ class VisitStatistics
         }
 
         // People without an account: visits in the hour their time block starts, with no group, person or occupancy.
-        $counts = ! $paper || $liveTime >= $throughTime ? [] : ManualVisitCount::query()
+        $counts = ! $paper || $liveTime >= $throughTime ? [] : ManualVisitCount::query()->whereNull('voided_at')
             ->where('starts_at', '>=', $liveFrom->toIso8601String())
             ->where('starts_at', '<', $through->toIso8601String())
             ->get(['starts_at', 'visits']);

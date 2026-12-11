@@ -369,7 +369,7 @@ class UserAccessTest extends TestCase
         ]);
     }
 
-    public function test_a_claimed_number_shows_its_account_masked_email_and_claim_time(): void
+    public function test_a_claimed_number_shows_its_account_email_and_claim_time(): void
     {
         $authorization = $this->paid();
         $authorization->forceFill(['created_at' => '2026-11-04 10:42:00'])->save();
@@ -379,7 +379,7 @@ class UserAccessTest extends TestCase
             ->assertJsonPath('claim.number', 'AX7K2P')
             ->assertJsonPath('claim.term', 'Agosto - diciembre 2026')
             ->assertJsonPath('claim.name', 'Mariela Torres Rivera')
-            ->assertJsonPath('claim.masked_email', 'm***s@example.edu')
+            ->assertJsonPath('claim.email', 'mariela.torres@example.edu')
             ->assertJsonPath('claim.claimed_at', $authorization->fresh()->created_at->toIso8601String())
             ->assertJsonPath('claim.releasable', true);
         $this->asAdmin('GET', '/api/staff/users?search=Mariela')->assertOk()
