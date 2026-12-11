@@ -530,7 +530,7 @@ Decided by the team on 2026-10-17 and 2026-10-19; D10 to D12 on 2026-10-20; D13 
 **D19. Store sync instead of a file import (E-127).** Decided (team, 2026-11-04): the `imports` table records each sync run from the WooCommerce API. No new table.
 - Why: the run counts and the rejected rows still need a home, and the columns already fit. Renaming the table is optional and left to the migration author.
 
-**D20. Daily totals for statistics (E-133).** Decided (team, 2026-11-05; changed 2026-12-10): the 5-year cleanup writes one `daily_visit_totals` row per day, with counts only, in the same transaction and just before it deletes that day's first visits. It never rewrites or deletes a saved row.
+**D20. Daily totals for statistics (E-133).** Decided (team, 2026-11-05; changed 2026-12-10): the 5-year cleanup writes one `daily_visit_totals` row per day, with counts only, in the same transaction and just before it deletes that day's first visits. It never rewrites or deletes a saved row. Each row keeps the counts with and without the paper log, so reports can leave the paper log out (E-216).
 - Why: visits are deleted 5 years after they happen (E-131), and the department wants statistics forever. Counts carry no personal data. Counting at the last moment takes in every late paper log entry and void, and a failed count stops the deletion.
 
 **D21. Waiver version and current photo only (E-134, E-135).** Decided (team, 2026-11-05): `waiver_acceptances.waiver_version` stores the version of the text accepted. When a new-term photo is saved, the earlier authorizations' photo files are deleted, the term photo and any photo waiting for approval, and both paths are set to NULL. A roster record with `removed_at` is deleted 5 years later (E-136).
