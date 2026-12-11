@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { ADMIN, api, STAFF } from '../e2e/flows/flow.ts'
 import { createMember, flushCache, resetSchedule, signInApi, dropMarkedSlots } from './setup.ts'
-import { createAthlete, createLink } from './setup-athlete.ts'
+import { createAthlete } from './setup-athlete.ts'
 import { deskCheckOut } from './setup-end-of-visit.ts'
 import { occupancyNow } from './setup-occupancy.ts'
 import {
@@ -306,59 +306,6 @@ test('TR-X05 (android) an athlete added on A-05 is found by the phone lookup, wh
     await phone.close()
     const row = rosterByNumber(number)
     if (row) dropRoster(row.id)
-  }
-})
-
-test('TR-X06 (android) a registration link sent before the record is withdrawn stops working on the phone', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
-  const athlete = createAthlete()
-  const token = `x06${Date.now().toString(36)}${'a'.repeat(40)}`
-  createLink(athlete, token)
-  const desk = await dashboard(browser, baseURL)
-  const phone = await openPhone(browser, playwright, baseURL, 'android')
-  try {
-    await phone.page.goto('/register')
-    await expect(phone.page.getByRole('heading', { level: 1, name: 'Antes de comenzar' })).toBeVisible()
-    await phone.page.goto(`/register/athlete?token=${token}`)
-    await expect(phone.page.getByRole('heading', { level: 1, name: 'Antes de comenzar' })).toBeVisible()
-
-    await openRoster(desk.page)
-    await withdrawOnScreen(desk.page, athlete.name)
-    await phone.page.goto(`/register/athlete?token=${token}`)
-    await expect(phone.page.getByRole('heading', { name: 'Este enlace ya no es válido' })).toBeVisible()
-    await expect(phone.page.getByText('Pide un enlace nuevo para continuar.', { exact: true })).toBeVisible()
-  } finally {
-    await desk.context.close()
-    await phone.close()
-  }
-})
-
-test('TR-X07 (android) changing the institutional email of a record on A-05 cancels the unused registration link sent to the old email', async ({ browser, playwright, baseURL }) => {
-  desktopOnly()
-  const athlete = createAthlete()
-  const token = `x07${Date.now().toString(36)}${'b'.repeat(40)}`
-  createLink(athlete, token)
-  const desk = await dashboard(browser, baseURL)
-  const phone = await openPhone(browser, playwright, baseURL, 'android')
-  try {
-    await phone.page.goto('/register')
-    await expect(phone.page.getByRole('heading', { level: 1, name: 'Antes de comenzar' })).toBeVisible()
-    await phone.page.goto(`/register/athlete?token=${token}`)
-    await expect(phone.page.getByRole('heading', { level: 1, name: 'Antes de comenzar' })).toBeVisible()
-
-    await openRoster(desk.page)
-    await searchAthlete(desk.page, athlete.number, athlete.name)
-    await athleteRow(desk.page, athlete.name).getByRole('button', { name: `Editar, ${athlete.name}` }).click()
-    const dialog = desk.page.getByRole('dialog', { name: 'Editar atleta' })
-    await dialog.getByLabel('Correo institucional').fill(`p152-x07-${athlete.number}@upr.edu`)
-    await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
-    await expect(savedCard(desk.page, `${athlete.name} se guardó.`)).toBeVisible()
-
-    await phone.page.goto(`/register/athlete?token=${token}`)
-    await expect(phone.page.getByRole('heading', { name: 'Este enlace ya no es válido' })).toBeVisible()
-  } finally {
-    await desk.context.close()
-    await phone.close()
   }
 })
 

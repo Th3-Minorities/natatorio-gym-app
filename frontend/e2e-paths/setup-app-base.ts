@@ -11,9 +11,6 @@ export function only(devices: string) {
   test.skip(!devices.includes(device), `this path runs on ${devices}`)
 }
 
-/** The tab the install help preselects for this project: the iPhone user agent opens the iPhone tab, everything else Android. */
-export const defaultTab = () => (test.info().project.name === 'iphone' ? 'iPhone' : 'Android')
-
 export type PromptOutcome = 'accepted' | 'dismissed' | 'refused'
 
 /**
@@ -92,6 +89,3 @@ export async function expectTexts(page: Page, texts: string[]) {
   for (const text of texts) await expect(page.getByText(text, { exact: true })).toBeVisible()
 }
 
-export async function expectNoTexts(page: Page, texts: string[]) {
-  for (const text of texts) await expect(page.getByText(text, { exact: true })).toHaveCount(0)
-}

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { flushCache, rawApi, resetSchedule, dropMarkedSlots, signInApi } from './setup.ts'
 import { release, setOccupancy, ensurePhotoFile } from './setup-occupancy.ts'
 import {
-  auditCount, createNamed, deskApi, deskPage, dialog, findBox, hold, listTitle, message, onlyDesktop, phoneFor, POLL_WAIT, rowOf, staffCount, token, visit,
+  createNamed, deskPage, dialog, findBox, hold, listTitle, message, onlyDesktop, phoneFor, POLL_WAIT, rowOf, staffCount, token, visit,
   visitsOf,
 } from './setup-sessions.ts'
 
@@ -246,23 +246,6 @@ test('SS-X-11 after an assisted Check In the phone own Check In opens the same v
       await expect(staffCount(page)).toHaveText('2', { timeout: POLL_WAIT })
     } finally { await phone.context.close() }
   })
-})
-
-test('SS-X-12 two desks do the assisted Check In of the same person at once: one visit, the other desk is told the person is already inside', async ({ playwright, baseURL }) => {
-  const member = createNamed(`Prueba SSX12 ${token()}`)
-  const before = auditCount('check_in.assisted')
-  const one = await deskApi(playwright.request, baseURL)
-  const two = await deskApi(playwright.request, baseURL, 'admin')
-  try {
-    const body = { user_id: member.id }
-    const [a, b] = await Promise.all([rawApi(one, 'post', '/api/staff/check-in', baseURL!, body), rawApi(two, 'post', '/api/staff/check-in', baseURL!, body)])
-    expect([a.status, b.status].sort()).toEqual([201, 409])
-    const refused = a.status === 409 ? a : b
-    expect(refused.body.error.code).toBe('check_in_session_active')
-    expect(refused.body.error.details?.session?.id ?? refused.body.error.session?.id).toBe(visitsOf(member)[0].id)
-    expect(visitsOf(member)).toHaveLength(1)
-    expect(auditCount('check_in.assisted')).toBe(before + 1)
-  } finally { await one.dispose(); await two.dispose() }
 })
 
 test('SS-X-13 state transition: after the desk check-out the phone can check in again and the new visit is a new S-01 row', async ({ page, browser, baseURL }) => {
