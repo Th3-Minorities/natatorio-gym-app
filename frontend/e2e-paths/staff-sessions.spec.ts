@@ -215,8 +215,9 @@ test('SS-40 S-02 of a paid student: identity, authorization, term, waiver, emerg
   await expect(page.locator('.session-card__head .team-chip')).toHaveText('Activa')
   await expect(page.getByText('Tiempo dentro', { exact: true })).toBeVisible()
   for (const name of ['Marcar salida', 'Terminar antes', 'Anular']) await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
-  await expect(page.getByText('¿La foto no corresponde a la persona?')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Marcar foto pendiente' })).toBeVisible()
+  // Since #265 "Marcar foto pendiente" sits under the photo in the person card, with no question above it.
+  await expect(page.locator('.person-card').getByRole('button', { name: 'Marcar foto pendiente' })).toBeVisible()
+  await expect(page.getByText('¿La foto no corresponde a la persona?')).toHaveCount(0)
   await expect(page.getByAltText('Foto de identificación')).toBeVisible()
 })
 
@@ -322,8 +323,8 @@ test('SS-60 the menu opens S-03 with the start state', async ({ page, baseURL })
   await page.getByRole('navigation', { name: 'Menú del dashboard' }).getByRole('link', { name: 'Buscar persona' }).click()
   await expect(page).toHaveURL(/\/staff\/buscar$/)
   await expect(heading1(page, 'Buscar persona y Check in asistido')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Busca a la persona' })).toBeVisible()
-  await expect(page.getByText('Socios: busca por nombre. Atletas: usa el número de estudiante completo. Después de buscar podrás verificar su identidad.')).toBeVisible()
+  // #265 removed the start title; the hint under the search stays.
+  await expect(page.getByText('Socios: busca por nombre. Atletas: usa el número de estudiante completo.', { exact: true })).toBeVisible()
   await expect(findBox(page)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Buscar', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Ver roster' })).toHaveAttribute('href', '/staff/roster')
