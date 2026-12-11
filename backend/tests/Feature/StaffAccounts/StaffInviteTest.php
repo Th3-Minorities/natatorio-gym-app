@@ -228,4 +228,21 @@ class StaffInviteTest extends TestCase
         $this->fromThePwa()->getJson('/api/staff/accounts')->assertUnauthorized();
         $this->fromThePwa()->postJson('/api/staff/accounts', [])->assertUnauthorized();
     }
+
+    // Was path SA-57. The 256 character name is refused in ::the_inputs_are_checked_on_the_server.
+    public function test_a_name_of_255_characters_is_invited(): void
+    {
+        $name = str_repeat('a', 255);
+        $this->invite(['name' => $name])->assertCreated()->assertJsonPath('account.name', $name);
+    }
+
+    // Was path SA-61.
+    public function test_the_eleventh_invitation_in_a_minute_must_wait(): void
+    {
+        for ($i = 1; $i <= 10; $i++) {
+            $this->invite(['email' => "persona{$i}@example.edu"])->assertCreated();
+        }
+        $this->invite(['email' => 'persona11@example.edu'])->assertTooManyRequests()->assertJsonPath('error.code', 'too_many_requests');
+        $this->assertSame(0, StaffAccount::query()->where('email', 'persona11@example.edu')->count());
+    }
 }

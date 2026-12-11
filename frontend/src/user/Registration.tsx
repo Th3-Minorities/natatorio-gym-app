@@ -421,18 +421,18 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
   const a = t.athlete
   const phone = linkPhone || privacy?.contact_number || ''
   const help = (className: string) => phone ? <a href={`tel:${phone}`} className={`button ${className} user-action`}>{t.unavailable.help(phone)}</a> : null
-  const linkStatus = (back: string, title: string, intro: string, children: ReactNode, offlineText?: string) =>
+  const linkStatus = (back: string, title: string, intro: string | null, children: ReactNode, offlineText?: string) =>
     <div className="registration registration--step registration--status">
       <UserPage large back={back} offline={offline} offlineText={offlineText}>
-        <div className="registration-intro"><h1 tabIndex={-1}>{title}</h1><p>{intro}</p></div>{children}
+        <div className="registration-intro"><h1 tabIndex={-1}>{title}</h1>{intro && <p>{intro}</p>}</div>{children}
       </UserPage>
     </div>
   if (path === '/register/athlete') {
     const newLink = <a href="/register" className="button button--primary user-action">{a.newLink}</a>
     const signIn = (variant: string) => <a href="/sign-in" className={`button button--${variant} user-action`}>{t.student.signIn}</a>
-    if (linkState === 'expired') return linkStatus('/register', a.expiredTitle, a.expiredIntro, <>
+    if (linkState === 'expired') return linkStatus('/register', a.expiredTitle, null, <>
       <UserNotice title={a.expiredNotice} danger>{a.expiredDetail}</UserNotice>{newLink}{help('button--link')}</>)
-    if (linkState === 'invalid') return linkStatus('/register', a.invalidTitle, a.expiredIntro, <>{newLink}{help('button--link')}</>)
+    if (linkState === 'invalid') return linkStatus('/register', a.invalidTitle, null, <>{newLink}{help('button--link')}</>)
     if (linkState === 'used') return linkStatus('/register', a.usedTitle, a.usedIntro, <>
       {signIn('primary')}<a href="/register" className="button button--secondary user-action">{t.backToRegistration}</a></>)
     if (linkState === 'replaced') return linkStatus('/register', a.replacedTitle, a.replacedIntro, <>

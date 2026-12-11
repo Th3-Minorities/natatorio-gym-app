@@ -67,7 +67,6 @@ describe('N-02', () => {
   it('shows the main Figma copy and accessible fields', () => {
     open()
     expectAccessLayout()
-    expect(screen.getByText('Ingresa a tu cuenta para continuar.')).toBeInTheDocument()
     expect(screen.getByLabelText('Correo electrónico')).toHaveAttribute('autocomplete', 'username')
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('autocomplete', 'current-password')
     expect(screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' })).toHaveAttribute('href', '/recover-password')
@@ -405,8 +404,9 @@ describe('U-03 and U-05', () => {
       settings: screen.getByRole('link', { name: /Ajustes/ }).getAttribute('href'),
     })
     expect(links()).toEqual({ install: '/install', privacy: '/account/privacy', settings: '/account/settings' })
-    expect(screen.getByRole('link', { name: /Instalar app/ })).toHaveTextContent('Cómo instalar en tu teléfono')
-    expect(screen.getByRole('link', { name: /Privacidad/ })).toHaveTextContent('Consulta el aviso de privacidad')
+    // The row title is enough: no line under it repeats it.
+    expect(screen.getByRole('link', { name: /Instalar app/ })).toHaveTextContent(/^Instalar app$/)
+    expect(screen.getByRole('link', { name: /Privacidad/ })).toHaveTextContent(/^Privacidad$/)
     act(() => { fireEvent(window, new Event('offline')) })
     expect(await screen.findByText('Sin conexión · Datos no actualizados')).toBeInTheDocument()
     expect(links()).toEqual({ install: '/install', privacy: '/account/privacy', settings: '/account/settings' })

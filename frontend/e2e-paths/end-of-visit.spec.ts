@@ -1,14 +1,15 @@
-import { expect, test, type APIRequest, type APIRequestContext, type Browser, type Page } from '@playwright/test'
+import { expect, test, type APIRequest, type Browser, type Page } from '@playwright/test'
 import { api, fakeLocation, INSIDE, signInUser } from '../e2e/flows/flow.ts'
 import {
-  addClosure, addPeriod, backdateOpenVisit, createMember, deleteSlot, dropMarkedSlots, flushCache, rawApi, resetSchedule, sessionCount, signInApi,
+  addClosure, backdateOpenVisit, createMember, deleteSlot, dropMarkedSlots, flushCache, resetSchedule, sessionCount, signInApi,
   type MemberOptions,
 } from './setup.ts'
-import { ageVisit, closeDue, endUserVisit, release, setOccupancy } from './setup-occupancy.ts'
+import { ageVisit, release, setOccupancy } from './setup-occupancy.ts'
 import {
-  addClosureAt, auditEntries, checkInApi, checkOutRaw, closureEffective, createStaffAccount, deskCheckOut, deskSignIn, minutesOfDay,
-  moveVisitToPastTermEnd, phoneTime, sessionRow, startPeriodNow,
+  checkInApi, checkOutRaw, deskCheckOut, deskSignIn, minutesOfDay,
+  moveVisitToPastTermEnd,
 } from './setup-end-of-visit.ts'
+import { only } from './devices.ts'
 
 // #152 path tests for flow 6, End of a visit. One test per built path (EV-01 to EV-47). The staff screen is
 // not built, so the desk is the API. The closure rows end other users' visits and sit at the end of the file.
@@ -21,13 +22,6 @@ test.beforeAll(() => {
 })
 test.afterAll(() => dropMarkedSlots())
 
-const ABBREVIATION: Record<string, string> = { desktop: 'D', 'desktop-firefox': 'D', 'desktop-webkit': 'D', android: 'A', iphone: 'I' }
-/** Limits a row to the devices listed (D desktop, A Android, I iPhone). API rows run once, on desktop. */
-function only(devices: string) {
-  const device = ABBREVIATION[test.info().project.name]
-  test.skip(!devices.includes(device), `this path runs on ${devices}`)
-}
-
 const HOLD = '.check-in-hold'
 const READY = '¿Listo para entrenar?'
 const POLL_WAIT = 40_000
@@ -35,7 +29,6 @@ const DESK_REASON = 'Tu salida fue registrada por el personal.'
 const AUTO_REASON = 'La sesión se cerró automáticamente.'
 const CLOSED_REASON = 'La sesión terminó por cierre del gimnasio.'
 const PHONE_TIME = /^\d{1,2}:\d{2} [ap]\. m\.$/
-const HOUR = 3_600_000
 
 const lead = (page: Page) => page.locator('.check-in-lead')
 const times = (page: Page) => page.locator('.check-in-id__time')
@@ -96,15 +89,6 @@ async function startVisit(page: Page, baseURL: string | undefined, options: Memb
   return { member, id }
 }
 
-/** A member with an open visit that lives in its own API context (another person's phone, or no phone at all). */
-async function apiVisit(request: APIRequest, baseURL: string | undefined, options: MemberOptions = {}) {
-  const member = createMember(options)
-  const context = await request.newContext({ baseURL })
-  await signInApi(context, baseURL!, member)
-  const id = await checkInApi(context, baseURL)
-  return { member, id, context }
-}
-
 async function openCard(page: Page) {
   await page.goto('/check-in')
   await expect(active(page)).toBeVisible()
@@ -144,7 +128,7 @@ async function openVisitId(page: Page, baseURL: string | undefined): Promise<num
 
 // ------------------------------------------------------------------------------- desk check-out reaches the phone
 
-test('EV-01 a desk check-out ends the visit on the phone after a reload', async ({ page, baseURL, playwright }) => {
+test('EV-01 a desk check-out ends the visit on the phone after a reload', { tag: '@main' }, async ({ page, baseURL, playwright }) => {
   only('AI')
   const { id } = await startVisit(page, baseURL)
   await openCard(page)
@@ -229,24 +213,9 @@ test('EV-07 a phone that was closed and reopened shows the ended view', async ({
   await expectEnded(reopened)
 })
 
-test('EV-08 an athlete sees the ended view with the Atleta tag and the sport', async ({ page, baseURL, playwright }) => {
-  only('AI')
-  await endedByDesk(page, baseURL, playwright.request, { kind: 'athlete', sport: 'Voleibol' })
-  await expect(page.getByText('Voleibol', { exact: true })).toBeVisible()
-  await expect(page.locator('.check-in--athlete')).toBeVisible()
-  await expect(page.getByText('Estudiante', { exact: true })).toHaveCount(0)
-})
-
-test('EV-09 an employee sees the ended view tagged Miembro with no group line', async ({ page, baseURL, playwright }) => {
-  only('AI')
-  await endedByDesk(page, baseURL, playwright.request, { group: 'employee' })
-  await expect(page.getByText('Estudiante', { exact: true })).toHaveCount(0)
-  await expect(page.getByText(/Empleado/)).toHaveCount(0)
-})
-
 // ------------------------------------------------------------------------------------------------ Continuar
 
-test('EV-10 Continuar returns to the ready screen with the hold button', async ({ page, baseURL, playwright }) => {
+test('EV-10 Continuar returns to the ready screen with the hold button', { tag: '@main' }, async ({ page, baseURL, playwright }) => {
   only('AI')
   await endedByDesk(page, baseURL, playwright.request)
   await continuar(page).click()
@@ -343,162 +312,7 @@ test('EV-17 a visit checked out in the same second shows a duration of at most t
   } finally { await desk.context.dispose() }
 })
 
-// ------------------------------------------------------------------------------ desk check-out at the 2-hour edge
-
-test('EV-18 a desk check-out just inside the two hours succeeds and the phone shows the desk reason', async ({ page, baseURL, playwright }) => {
-  only('AI')
-  const desk = await deskSignIn(playwright.request, baseURL)
-  try {
-    const { id } = await startVisit(page, baseURL)
-    ageVisit(id, '1 hour 59 minutes 50 seconds')
-    const answer = await checkOutRaw(desk, id)
-    expect(answer.status, JSON.stringify(answer.body)).toBe(200)
-    expect(answer.body.session.status).toBe('checked_out')
-    expect(answer.body.session.end_reason).toBe('checked_out')
-  } finally { await desk.context.dispose() }
-  await page.goto('/check-in')
-  await expectEnded(page)
-})
-
-test('EV-19 a desk check-out at exactly two hours is refused and the phone shows the automatic close', async ({ page, baseURL, playwright }) => {
-  only('AI')
-  const desk = await deskSignIn(playwright.request, baseURL)
-  try {
-    const { id } = await startVisit(page, baseURL)
-    ageVisit(id, '2 hours')
-    const answer = await checkOutRaw(desk, id)
-    expect(answer.status, JSON.stringify(answer.body)).toBe(409)
-    expect(answer.body.error.code).toBe('check_out_session_not_active')
-  } finally { await desk.context.dispose() }
-  await page.goto('/check-in')
-  await expectEnded(page, { reason: AUTO_REASON })
-})
-
-test('EV-20 a second check-out is refused and keeps the first end time and the first desk account', async ({ page, baseURL, playwright }) => {
-  only('AI')
-  const { id } = await startVisit(page, baseURL)
-  const first = await deskSignIn(playwright.request, baseURL, 'staff')
-  const second = await deskSignIn(playwright.request, baseURL, 'admin')
-  try {
-    expect((await checkOutRaw(first, id)).status).toBe(200)
-    const stored = sessionRow(id)
-    const answer = await checkOutRaw(second, id)
-    expect(answer.status).toBe(409)
-    expect(answer.body.error.code).toBe('check_out_session_not_active')
-    const after = sessionRow(id)
-    expect(after.by).toBe(stored.by)
-    expect(after.ended).toBe(stored.ended)
-    expect(after.status).toBe('checked_out')
-    await page.goto('/check-in')
-    await expectEnded(page)
-    await expect(times(page).nth(1)).toHaveText(phoneTime(stored.ended! * 1000))
-  } finally { await first.context.dispose(); await second.context.dispose() }
-})
-
-test('EV-21 Staff and Administrator can both check out and neither writes an audit entry', async ({ baseURL, playwright }) => {
-  only('A')
-  const first = await apiVisit(playwright.request, baseURL)
-  const second = await apiVisit(playwright.request, baseURL)
-  try {
-    const before = auditEntries()
-    await deskCheckOut(playwright.request, baseURL, first.id, 'staff')
-    await deskCheckOut(playwright.request, baseURL, second.id, 'admin')
-    expect(auditEntries()).toBe(before)
-    expect(sessionRow(first.id).status).toBe('checked_out')
-    expect(sessionRow(second.id).status).toBe('checked_out')
-  } finally { await first.context.dispose(); await second.context.dispose() }
-})
-
-test('EV-22 a guest and a member cookie are refused as unauthenticated', async ({ baseURL, playwright }) => {
-  only('A')
-  const visit = await apiVisit(playwright.request, baseURL)
-  const guest = await playwright.request.newContext({ baseURL })
-  try {
-    for (const context of [guest, visit.context]) {
-      const answer = await rawApi(context, 'post', `/api/staff/sessions/${visit.id}/check-out`, baseURL!)
-      expect(answer.status).toBe(401)
-      expect(answer.body.error.code).toBe('unauthenticated')
-    }
-    expect(sessionRow(visit.id).status).toBe('active')
-  } finally { await guest.dispose(); await visit.context.dispose() }
-})
-
-test('EV-23 a deactivated Staff account can no longer check out', async ({ baseURL, playwright }) => {
-  only('A')
-  const visit = await apiVisit(playwright.request, baseURL)
-  const account = createStaffAccount()
-  const desk = await deskSignIn(playwright.request, baseURL, account)
-  const admin = await deskSignIn(playwright.request, baseURL, 'admin')
-  try {
-    const deactivate = await rawApi(admin.context, 'post', `/api/staff/accounts/${account.id}/deactivate`, baseURL!)
-    expect(deactivate.status, JSON.stringify(deactivate.body)).toBe(200)
-    const answer = await checkOutRaw(desk, visit.id)
-    expect([401, 403]).toContain(answer.status)
-    expect(sessionRow(visit.id).status).toBe('active')
-  } finally { await desk.context.dispose(); await admin.context.dispose(); await visit.context.dispose() }
-})
-
-test('EV-24 invalid ids are refused before any visit changes', async ({ baseURL, playwright }) => {
-  only('A')
-  const visit = await apiVisit(playwright.request, baseURL)
-  const desk = await deskSignIn(playwright.request, baseURL)
-  try {
-    const cases: [string, number, string][] = [
-      ['999999999', 404, 'not_found'], ['abc', 404, 'not_found'], ['0', 422, 'validation_failed'], ['999999999999999999999', 422, 'validation_failed'],
-    ]
-    for (const [id, status, code] of cases) {
-      const answer = await checkOutRaw(desk, id)
-      expect(answer.status, id).toBe(status)
-      expect(answer.body.error.code, id).toBe(code)
-    }
-    expect(sessionRow(visit.id).status).toBe('active')
-  } finally { await desk.context.dispose(); await visit.context.dispose() }
-})
-
-test('EV-25 two simultaneous check-outs give one success and one refusal with one end time', async ({ baseURL, playwright }) => {
-  only('A')
-  const visit = await apiVisit(playwright.request, baseURL)
-  const one = await deskSignIn(playwright.request, baseURL, 'staff')
-  const two = await deskSignIn(playwright.request, baseURL, 'staff')
-  try {
-    const answers = await Promise.all([checkOutRaw(one, visit.id), checkOutRaw(two, visit.id)])
-    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409])
-    const row = sessionRow(visit.id)
-    expect(row.status).toBe('checked_out')
-    expect(row.ended).not.toBeNull()
-  } finally { await one.context.dispose(); await two.context.dispose(); await visit.context.dispose() }
-})
-
 // --------------------------------------------------------------------------------------- the 2-hour close
-
-test('EV-26 a visit past two hours is shown as automatically closed before the scheduler runs', async ({ page, baseURL }) => {
-  only('AI')
-  const { id } = await startVisit(page, baseURL)
-  ageVisit(id, '2 hours 5 minutes')
-  const row = sessionRow(id)
-  await page.goto('/check-in')
-  await expectEnded(page, { reason: AUTO_REASON })
-  await expect(times(page).nth(0)).toHaveText(phoneTime(row.started * 1000))
-  await expect(times(page).nth(1)).toHaveText(phoneTime(row.started * 1000 + 2 * HOUR))
-  await expect(duration(page)).toHaveText('02:00:00')
-})
-
-test('EV-27 the scheduler after the close changes nothing on the phone and leaves ended_at empty', async ({ page, baseURL }) => {
-  only('AI')
-  const { id } = await startVisit(page, baseURL)
-  ageVisit(id, '2 hours 5 minutes')
-  await page.goto('/check-in')
-  await expectEnded(page, { reason: AUTO_REASON })
-  const exit = await times(page).nth(1).textContent()
-  closeDue()
-  await page.reload()
-  await expectEnded(page, { reason: AUTO_REASON })
-  await expect(times(page).nth(1)).toHaveText(exit!)
-  await expect(duration(page)).toHaveText('02:00:00')
-  const row = sessionRow(id)
-  expect(row.status).toBe('expired')
-  expect(row.ended).toBeNull()
-})
 
 test('EV-28 a card open at 1:59:40 becomes the ended view within one poll after the two hours', async ({ page, baseURL }) => {
   only('AI')
@@ -511,69 +325,7 @@ test('EV-28 a card open at 1:59:40 becomes the ended view within one poll after 
   await expect(duration(page)).toHaveText('02:00:00')
 })
 
-test('EV-29 five seconds before the two hours the card is still active', async ({ page, baseURL }) => {
-  only('AI')
-  const { id } = await startVisit(page, baseURL)
-  await page.goto('/account')
-  await expect(page.getByRole('heading', { level: 1, name: 'Mi cuenta' })).toBeVisible()
-  ageVisit(id, '1 hour 59 minutes 55 seconds')
-  await nav(page).getByRole('link', { name: 'Check-in' }).click()
-  await expect(active(page)).toBeVisible()
-  await expect(duration(page)).toHaveText(/^01:59:5\d$/)
-})
-
-test('EV-30 a Check In right after the two-hour close starts a new visit with no conflict', async ({ page, baseURL }) => {
-  only('AI')
-  const { member, id } = await startVisit(page, baseURL)
-  ageVisit(id, '2 hours 5 minutes')
-  await page.goto('/check-in')
-  await expectEnded(page, { reason: AUTO_REASON })
-  await continuar(page).click()
-  await expectReady(page)
-  await hold(page)
-  await expectGymId(page)
-  const next = await openVisitId(page, baseURL)
-  expect(next).not.toBeNull()
-  expect(next).not.toBe(id)
-  expect(sessionCount(member)).toBe(2)
-})
-
-// ------------------------------------------------------------------------------ closures that do not end the visit
-
-test('EV-32 a closure scheduled for later leaves the visit active', async ({ page, baseURL }) => {
-  only('AI')
-  const { id } = await startVisit(page, baseURL)
-  const closure = addClosureAt(60, 120)
-  try {
-    await page.goto('/check-in')
-    await expect(active(page)).toBeVisible()
-    expect(sessionRow(id).status).toBe('active')
-  } finally { deleteSlot(closure) }
-})
-
-test('EV-33 a closure that was over before the visit began leaves it active', async ({ page, baseURL }) => {
-  only('AI')
-  const { id } = await startVisit(page, baseURL)
-  const closure = addClosureAt(-180, -120, -180)
-  try {
-    await page.goto('/check-in')
-    await expect(active(page)).toBeVisible()
-    expect(sessionRow(id).status).toBe('active')
-  } finally { deleteSlot(closure) }
-})
-
 // ------------------------------------------------------------------------------------------------- end of term
-
-test('EV-35 a visit that began on the last evening of a past term is shown as closed at midnight', async ({ page, baseURL }) => {
-  only('AI')
-  const { id } = await startVisit(page, baseURL)
-  moveVisitToPastTermEnd(id)
-  await page.goto('/check-in')
-  await expectEnded(page, { reason: CLOSED_REASON })
-  await expect(times(page).nth(0)).toHaveText(/^11:30 p\. m\.$/)
-  await expect(times(page).nth(1)).toHaveText(/^12:00 a\. m\.$/)
-  await expect(duration(page)).toHaveText('00:30:00')
-})
 
 test('EV-36 an athlete whose visit ended with the term sees the athlete view and can still Check In', async ({ page, baseURL }) => {
   only('AI')
@@ -588,41 +340,7 @@ test('EV-36 an athlete whose visit ended with the term sees the athlete view and
   await expectGymId(page)
 })
 
-// ----------------------------------------------------------------------------- corrections written by staff (DB)
-
-test('EV-37 a visit staff ended early shows the desk reason', async ({ page, baseURL }) => {
-  only('AI')
-  const { member } = await startVisit(page, baseURL)
-  endUserVisit(member.id, 'ended_early')
-  await page.goto('/check-in')
-  await expectEnded(page)
-})
-
-test('EV-38 a voided visit is not shown as ended', async ({ page, baseURL }) => {
-  only('AI')
-  const { member } = await startVisit(page, baseURL)
-  endUserVisit(member.id, 'void')
-  await page.goto('/check-in')
-  await expectReady(page)
-  await expect(page.getByText('Tu visita ha terminado', { exact: true })).toHaveCount(0)
-})
-
 // ----------------------------------------------------------------------------------------------- other effects
-
-test('EV-39 an athletes-only period that starts during the visit does not cut it', async ({ page, baseURL }) => {
-  only('AI')
-  await startVisit(page, baseURL)
-  const period = addPeriod(10, 130)
-  try {
-    await openCard(page)
-    await expect(page.locator('.check-in-notice')).toContainText('Próximo horario exclusivo de atletas')
-    startPeriodNow(period)
-    await visibilityPoll(page)
-    await expect(page.locator('.check-in-notice')).toContainText('Horario exclusivo de atletas')
-    await expect(page.locator('.check-in-notice')).not.toContainText('Próximo')
-    await expect(active(page)).toBeVisible()
-  } finally { deleteSlot(period) }
-})
 
 test('EV-40 signing out and in again keeps the visit open and the desk can still end it', async ({ page, baseURL, playwright }) => {
   only('AI')
@@ -658,41 +376,6 @@ test('EV-41 with a second phone, the desk check-out ends the visit on the new ph
   } finally { await other.context.close() }
 })
 
-test('EV-42 a desk check-out of one person does not touch another person inside', async ({ page, baseURL, playwright, browser }) => {
-  only('AI')
-  await withOccupancy(3, async () => {
-    const { id } = await startVisit(page, baseURL)
-    const athlete = createMember({ kind: 'athlete' })
-    const other = await secondPhone(browser, baseURL)
-    try {
-      await signInApi(other.page.request, baseURL!, athlete)
-      await checkInApi(other.page.request, baseURL)
-      await other.page.goto('/check-in')
-      await expect(active(other.page)).toBeVisible()
-      await page.goto('/check-in')
-      await expect(active(page)).toBeVisible()
-      await deskCheckOut(playwright.request, baseURL, id)
-      await page.reload()
-      await expectEnded(page)
-      await other.page.reload()
-      await expect(active(other.page)).toBeVisible()
-      await other.page.goto('/gym')
-      await expect(gymCount(other.page)).toHaveText('4')
-    } finally { await other.context.close() }
-  })
-})
-
-test('EV-43 the count on Gimnasio falls by one after a desk check-out', async ({ page, baseURL, playwright }) => {
-  only('AI')
-  await withOccupancy(2, async () => {
-    const { id } = await startVisit(page, baseURL)
-    await page.goto('/gym')
-    await expect(gymCount(page)).toHaveText('3')
-    await deskCheckOut(playwright.request, baseURL, id)
-    await expect(gymCount(page)).toHaveText('2', { timeout: POLL_WAIT })
-  })
-})
-
 test('EV-44 a failed refresh on Continuar keeps the ended view and shows the offline state', async ({ page, baseURL, playwright }) => {
   only('AI')
   await endedByDesk(page, baseURL, playwright.request)
@@ -715,72 +398,10 @@ test('EV-46 the tab bar leads away and back and the ended view returns until Con
   await expectReady(page)
 })
 
-test('EV-47 every visit that already ended refuses a second check-out and stays as it was', async ({ baseURL, playwright }) => {
-  only('A')
-  const desk = await deskSignIn(playwright.request, baseURL)
-  const contexts: APIRequestContext[] = []
-  try {
-    const rows: [string, number][] = []
-    const make = async () => { const visit = await apiVisit(playwright.request, baseURL); contexts.push(visit.context); return visit }
-    const expired = await make(); ageVisit(expired.id, '2 hours 5 minutes'); rows.push(['expired', expired.id])
-    const checkedOut = await make(); await deskCheckOut(playwright.request, baseURL, checkedOut.id); rows.push(['checked_out', checkedOut.id])
-    const closed = await make(); moveVisitToPastTermEnd(closed.id); closeDue(); rows.push(['closed', closed.id])
-    const early = await make(); endUserVisit(early.member.id, 'ended_early'); rows.push(['ended_early', early.id])
-    const voided = await make(); endUserVisit(voided.member.id, 'void'); rows.push(['void', voided.id])
-    const before = auditEntries()
-    for (const [label, id] of rows) {
-      const stored = sessionRow(id)
-      const answer = await checkOutRaw(desk, id)
-      expect(answer.status, label).toBe(409)
-      expect(answer.body.error.code, label).toBe('check_out_session_not_active')
-      expect(sessionRow(id), label).toEqual(stored)
-    }
-    expect(auditEntries()).toBe(before)
-    expect(rows.map(([label, id]) => label === 'expired' ? 'expired' : sessionRow(id).status)).toEqual(['expired', 'checked_out', 'closed', 'ended_early', 'void'])
-  } finally {
-    await desk.context.dispose()
-    for (const context of contexts) await context.dispose()
-  }
-})
-
 // ------------------------------------------------------------------------------------------------------------
 // Closure rows come last: a running closure ends every other open visit that began before it.
 
 test.describe('closures', () => {
-  test('EV-31 a closure that starts during the visit ends it at the closure time', async ({ page, baseURL }) => {
-    only('AI')
-    const { member } = await startVisit(page, baseURL)
-    backdateOpenVisit(member, 10)
-    const closure = addClosure()
-    try {
-      const effective = closureEffective(closure)
-      await page.goto('/check-in')
-      await expectEnded(page, { reason: CLOSED_REASON })
-      await expect(times(page).nth(1)).toHaveText(phoneTime(effective))
-      await expect(duration(page)).toHaveText(/^00:0[4-6]:\d{2}$/)
-    } finally { deleteSlot(closure) }
-  })
-
-  test('EV-34 during the closure Check In says the gym is closed, and after it the Gym ID opens', async ({ page, baseURL }) => {
-    only('AI')
-    const { member } = await startVisit(page, baseURL)
-    backdateOpenVisit(member, 10)
-    const closure = addClosure()
-    try {
-      await page.goto('/check-in')
-      await expectEnded(page, { reason: CLOSED_REASON })
-      // The scheduler materializes the close within a minute; without it, deleting the closure would bring the visit back.
-      closeDue()
-      await continuar(page).click()
-      await expectReady(page)
-      await hold(page)
-      await expect(page.getByRole('heading', { name: 'El gimnasio está cerrado', exact: true })).toBeVisible()
-    } finally { deleteSlot(closure) }
-    await page.reload()
-    await expectReady(page)
-    await hold(page)
-    await expectGymId(page)
-  })
 
   test('EV-45 an English account sees the three end reasons in English', async ({ page, baseURL, playwright }) => {
     only('AI')

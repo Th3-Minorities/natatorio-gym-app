@@ -1,3 +1,8 @@
+From 2026-12-11, a load test result counts only when it was run with tests/load/vm-limits.yml: the CTI VM's resources
+(4 vCPU and 7.7 GB of RAM, the static pool of 8 PHP-FPM workers, the mem_limit of each service in docker-compose.yml),
+the app in production mode after "php artisan optimize", and k6 on CPUs the stack does not use. The runs on the whole
+6-core Dell further down are kept as history and are not comparable with it.
+
 Host: Dell worker, Intel Core i5-8400 at 2.80 GHz, 6 cores, WSL 2 Ubuntu 24.04
 Docker Engine 29.10.1: 6 CPUs, 19.5 GiB (docker info; no .wslconfig limits)
 The CTI VM, for comparison: 4 vCPU, 7.7 GB RAM
@@ -28,3 +33,18 @@ stress runs (8 workers running; similar figures in all runs):
   cgroup memory.current of the container at most 59.8 to 65.8 MB (what mem_limit counts)
   no growth over the 5-minute peak and stress runs
 mem_limit math: 8 workers x memory_limit 128M = 1024M worst case, plus 512M for the master, shared code and Imagick = 1536m.
+
+Runs for #30 (2026-12-11, branch 30-integration-load-tests), same host and settings as above (static 8 workers):
+  race.js, 3 runs: results/race.txt. Load average 13 to 15 before the runs (other worker stacks).
+  stress, 1 run: results/stress-2.txt. Load average 15.7 before and 37.0 after (other worker stacks ran at the same
+  time). Check In p95 335 ms. After the run the API occupancy was 103 and the database had 103 active visits that had
+  not ended (3 seeded plus the 100 users). The HTML report was not saved: k6 could not write to the results folder.
+
+Runs for the performance changes (2026-12-11, branch performance-quick-wins), the first with tests/load/vm-limits.yml.
+Same Dell as above; other worker stacks were up but idle (load average 0.5 to 3 before each run), and the Dell runs other
+work, so differences of a few tens of milliseconds are noise. Before: origin/main a9c3ba2. After: this branch, with
+"php artisan optimize" and OPcache in production mode. A fresh seed before each run. After every run the sessions-per-user
+query of the k6 headers returned no rows.
+  stress, Check In p95: before 94 ms, after 89 ms (results/stress-vm-before.txt, stress-vm-after.txt). Occupancy 3 -> 103.
+  race.js, p95 of all requests in runs 1, 2, 3: before 2.80, 3.03, 2.77 s; after 2.34, 1.39, 2.37 s
+  (results/race-vm-before.txt, race-vm-after.txt). Every check passed in all six runs.

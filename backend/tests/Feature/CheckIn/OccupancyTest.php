@@ -7,8 +7,10 @@ use App\Models\FacilitySession;
 use App\Models\ScheduleSlot;
 use App\Models\StaffAccount;
 use App\Models\User;
+use App\Support\Answers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\CallsTheApiFromThePwa;
 use Tests\TestCase;
 
@@ -47,6 +49,31 @@ class OccupancyTest extends TestCase
 
         $this->getJson('/api/user/occupancy')->assertOk()
             ->assertExactJson(['count' => 2, 'max' => 40, 'updated_at' => now()->toISOString(), 'gym' => 'closed']);
+    }
+
+    public function test_the_same_answer_is_kept_for_5_seconds(): void
+    {
+        $this->signIn();
+        $this->travelTo(now()->startOfSecond());
+        $first = $this->getJson('/api/user/occupancy')->assertOk()->json('updated_at');
+
+        $this->travel(4)->seconds();
+        $this->assertSame($first, $this->getJson('/api/user/occupancy')->json('updated_at'));
+        $this->travel(2)->seconds();
+        $this->assertSame(now()->toISOString(), $this->getJson('/api/user/occupancy')->json('updated_at'));
+    }
+
+    public function test_an_answer_worked_out_before_a_change_was_saved_is_not_used(): void
+    {
+        $this->signIn();
+        // Worked out by a request that read the visits while a Check In was being saved, and kept after it.
+        $before = ['count' => 7, 'max' => 40, 'updated_at' => now()->toISOString(), 'gym' => 'closed'];
+        Answers::store()->put('occupancy', ['at' => microtime(true) - 1, 'value' => $before], 5);
+        $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 7);
+
+        Answers::changed(Answers::SESSIONS);
+
+        $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 0);
     }
 
     public function test_a_closure_that_started_drops_out_before_the_scheduler_runs(): void
@@ -89,5 +116,52 @@ class OccupancyTest extends TestCase
         config(['check_in.occupancy_max' => 60]);
         $this->signIn();
         $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('max', 60);
+    }
+
+    // Was path GI-30.
+    public function test_an_athlete_visit_counts_like_a_member_visit(): void
+    {
+        $this->signIn();
+        FacilitySession::factory()->startedMinutesAgo(10)->create();
+        FacilitySession::factory()->startedMinutesAgo(10)->athlete()->create();
+
+        $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 2);
+    }
+
+    // Was path GI-38.
+    public function test_a_visit_one_second_before_the_two_hours_is_still_counted(): void
+    {
+        $this->signIn();
+        $this->freezeTime();
+        $startedAt = now()->subHours(2)->addSecond();
+        FacilitySession::factory()->create(['started_at' => $startedAt, 'ends_at' => $startedAt->copy()->addHours(2)]);
+
+        $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 1);
+    }
+
+    // #192: the database keeps whole seconds, so a Check In at 12:00:00.6 is saved as 12:00:01.
+    public function test_a_check_in_rounded_up_to_the_next_second_counts_at_once(): void
+    {
+        $this->signIn();
+        $this->travelTo(now()->startOfSecond()->addMilliseconds(800));
+        $session = FacilitySession::factory()->startedMinutesAgo(30)->create();
+        $startedAt = now()->subMilliseconds(200);
+        DB::table('facility_sessions')->where('id', $session->id)->update([
+            'started_at' => $startedAt->format('Y-m-d H:i:s.uP'),
+            'ends_at' => $startedAt->copy()->addHours(2)->format('Y-m-d H:i:s.uP'),
+        ]);
+        $this->assertTrue($session->fresh()->started_at->gt(now()), 'The saved time is after now, as in #192.');
+
+        $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 1);
+    }
+
+    // Was path GI-56.
+    public function test_two_people_who_start_at_the_same_moment_both_count(): void
+    {
+        $this->signIn();
+        $this->freezeTime();
+        FacilitySession::factory()->count(2)->create(['started_at' => now(), 'ends_at' => now()->addHours(2)]);
+
+        $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 2);
     }
 }

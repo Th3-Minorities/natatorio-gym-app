@@ -86,7 +86,7 @@ export function NoticesScreen({ shell, admin }: { shell: ShellProps; admin: bool
   )
 
   return (
-    <DashboardShell {...shellProps} title={t.noticesTitle} description={admin ? t.noticesDescription : t.noticesLead} action={admin ? createButton : undefined}>
+    <DashboardShell {...shellProps} title={t.noticesTitle} action={admin ? createButton : undefined}>
       {shellNotice}
       {editing?.kind === 'form' && (
         <NoticeDialog notice={editing.notice} onClose={() => setEditing(null)} onSaved={() => done(t.saved)} onError={(error) => session.reportError(error)} />

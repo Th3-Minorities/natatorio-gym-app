@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs'
-import { expect, test, devices, type BrowserContext, type Page, type TestInfo } from '@playwright/test'
-import { MEMBER, signInUser } from '../e2e/flows/flow.ts'
-import { clearSessions, createOrder, createUser, fixtures, flushLimiter, jpegInfo, setStoreUrl, setTermEnd, termEnd, type OrderOptions } from './setup-registration.ts'
+
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
+
+import { createOrder, flushLimiter, type OrderOptions } from './setup-registration.ts'
 
 // #152 path tests for paid member registration (ids PR-xx). Each test creates its own
 // orders with tinker on the test stack (TEST_PROJECT), so rows are independent and can run in any order, on every device.
@@ -128,13 +128,8 @@ async function noHorizontalScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 }
 
-/** A second person on another phone, or after sign out: same browser, empty cookies. */
-async function freshSession(page: Page) {
-  await page.context().clearCookies()
-}
-
 test.describe('paid member registration paths', () => {
-  test('PR-01 a paid member registers from Welcome and reaches Check In', async ({ page }, info) => {
+  test('PR-01 a paid member registers from Welcome and reaches Check In', { tag: '@main' }, async ({ page }, info) => {
     onlyOn(info, A, I)
     const order = createOrder('PR')
     await page.goto('/welcome')
@@ -302,108 +297,11 @@ test.describe('paid member registration paths', () => {
     await expect(page).toHaveURL(/\/welcome$/)
   })
 
-  test('PR-10 the number ignores letter case and surrounding spaces', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    await toPassword(page, order.number.toLowerCase())
-    await expect(page.getByText(`¡Hola, ${order.name}!`)).toBeVisible()
-    await freshSession(page)
-    await toPassword(page, ` ${order.number} `)
-    await expect(page.getByText(`¡Hola, ${order.name}!`)).toBeVisible()
-  })
-
-  test('PR-11 an order from an expired term gets the generic unavailable answer', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    flushLimiter()
-    await openIdentify(page)
-    await lookup(page, 'VENCIDO')
-    await expectUnavailable(page)
-    await expect(page.getByRole('link', { name: 'Ayuda: 265-3866' })).toHaveAttribute('href', 'tel:265-3866')
-  })
-
-  test('PR-12 an order already used gets the same answer as an expired one', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    flushLimiter()
-    await openIdentify(page)
-    await lookup(page, 'USADO01')
-    await expectUnavailable(page)
-    await expect(page).toHaveURL(/\/register\/identify$/)
-    await expect(page.getByText(/ya (se )?(usó|usado|reclam)/i)).toHaveCount(0)
-  })
-
-  test('PR-13 an unknown number gets the same answer', async ({ page }, info) => {
+  test('PR-13 an unknown number gets the same answer', { tag: '@main' }, async ({ page }, info) => {
     onlyOn(info, A, I)
     flushLimiter()
     await openIdentify(page)
     await lookup(page, 'ZZZZZZ')
-    await expectUnavailable(page)
-  })
-
-  test('PR-14 a cancelled order gets the same answer', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    flushLimiter()
-    const order = createOrder('PR', { status: 'cancelled' })
-    await openIdentify(page)
-    await lookup(page, order.number)
-    await expectUnavailable(page)
-  })
-
-  test('PR-15 an order paid at the start of the term is valid, one second earlier is not', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    flushLimiter()
-    const valid = createOrder('PR', { paidAt: 'term-start' })
-    const early = createOrder('PR', { paidAt: 'before-term-start' })
-    await toPassword(page, valid.number)
-    await freshSession(page)
-    await openIdentify(page)
-    await lookup(page, early.number)
-    await expectUnavailable(page)
-  })
-
-  test('PR-16 an order is valid until the last day of the term and not the day after', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    flushLimiter()
-    const original = termEnd()
-    const order = createOrder('PR')
-    try {
-      setTermEnd('today')
-      await toPassword(page, order.number)
-      setTermEnd('yesterday')
-      await freshSession(page)
-      await openIdentify(page)
-      await lookup(page, order.number)
-      await expectUnavailable(page)
-    } finally { setTermEnd(original) }
-  })
-
-  test('PR-17 an order of a term that has not started gets the generic answer', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    flushLimiter()
-    const order = createOrder('PR', { term: 'next' })
-    await openIdentify(page)
-    await lookup(page, order.number)
-    await expectUnavailable(page)
-  })
-
-  test('PR-18 a number of 20 characters is looked up, one of 21 is a validation error', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    flushLimiter()
-    await openIdentify(page)
-    await lookup(page, 'A'.repeat(20))
-    await expectUnavailable(page)
-    await lookup(page, 'A'.repeat(21))
-    await expect(page.getByText('Algunos campos necesitan corrección.').first()).toBeVisible()
-    await expect(numberField(page)).toBeEditable()
-    await expect(next(page)).toBeEnabled()
-  })
-
-  test('PR-19 eight and ten digit numbers are looked up as authorization numbers', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    flushLimiter()
-    await openIdentify(page)
-    await lookup(page, '80200000')
-    await expectUnavailable(page)
-    await lookup(page, '8020000012')
     await expectUnavailable(page)
   })
 
@@ -427,40 +325,6 @@ test.describe('paid member registration paths', () => {
     await expect(page).toHaveURL(/\/register\/identify$/)
     await expect(page.getByText('Algo salió mal de nuestro lado. Intenta más tarde.')).toHaveCount(0)
     expect(dialogs).toEqual([])
-  })
-
-  test('PR-21 a number whose email already has an account asks to sign in and stays unclaimed', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    createUser(order.email)
-    await openIdentify(page)
-    await lookup(page, order.number)
-    const [local] = order.email.split('@')
-    await expect(page.getByRole('heading', { level: 1, name: 'Ya tienes una cuenta' })).toBeVisible()
-    await expect(page.getByText(`${local[0]}***${local.at(-1)}@example.com`, { exact: true })).toBeVisible()
-    await expect(page.getByText('Todavía no hemos usado tu número ni vinculado tu registro.')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Iniciar sesión' })).toBeVisible()
-    await page.getByRole('button', { name: 'Volver al registro' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Registro', exact: true })).toBeVisible()
-  })
-
-  test('PR-22 the store buttons show only when the store link is set', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    try {
-      setStoreUrl('https://example.com/tienda')
-      await openIdentify(page)
-      const links = page.getByRole('link', { name: 'Comprar membresía' })
-      await expect(links).toHaveCount(2)
-      for (const link of await links.all()) {
-        await expect(link).toHaveAttribute('target', '_blank')
-        await expect(link).toHaveAttribute('href', 'https://example.com/tienda')
-      }
-      await expect(page.getByText('¿No tienes membresía?')).toBeVisible()
-      setStoreUrl(null)
-      await openIdentify(page)
-      await expect(page.getByRole('link', { name: 'Comprar membresía' })).toHaveCount(0)
-      await expect(page.getByText('¿No tienes membresía?')).toHaveCount(0)
-    } finally { setStoreUrl(null) }
   })
 
   test('PR-23 offline the number step disables Continuar and keeps the number', async ({ page }, info) => {
@@ -492,32 +356,6 @@ test.describe('paid member registration paths', () => {
     await expect(numberField(page)).toHaveValue('PR24TEST')
   })
 
-  test('PR-25 the 11th failed lookup is rate limited with a wait time, and works again after the limiter resets', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    flushLimiter()
-    try {
-      await openIdentify(page)
-      for (let attempt = 1; attempt <= 10; attempt += 1) {
-        const answered = page.waitForResponse((response) => response.url().endsWith('/registration/lookup'))
-        await lookup(page, `ZZ25${attempt}`)
-        expect((await answered).status(), `failure ${attempt}`).toBe(422)
-        await expectUnavailable(page)
-      }
-      const limited = page.waitForResponse((response) => response.url().endsWith('/registration/lookup'))
-      await lookup(page, 'ZZ2511')
-      const response = await limited
-      expect(response.status()).toBe(429)
-      expect(Number(response.headers()['retry-after'])).toBeGreaterThan(0)
-      await expect(page.getByText(/^Intenta de nuevo a las \d{1,2}:\d{2}/).first()).toBeVisible()
-      await expect(next(page)).toBeDisabled()
-
-      flushLimiter()
-      const order = createOrder('PR')
-      await freshSession(page)
-      await toPassword(page, order.number)
-    } finally { flushLimiter() }
-  })
-
   test('PR-26 tapping Continuar twice sends one lookup', async ({ page }, info) => {
     onlyOn(info, A, I)
     const order = createOrder('PR')
@@ -528,13 +366,6 @@ test.describe('paid member registration paths', () => {
     await next(page).dblclick()
     await expect(page).toHaveURL(/\/register\/password$/)
     expect(lookups).toBe(1)
-  })
-
-  test('PR-27 a signed-in visitor cannot open the registration', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    await signInUser(page, MEMBER.email, MEMBER.password)
-    await page.goto('/register')
-    await expect(page.getByText('No pudimos mostrar el aviso', { exact: true })).toBeVisible()
   })
 
   test('PR-28 a valid password moves on and the show buttons reveal both fields', async ({ page }, info) => {
@@ -554,26 +385,6 @@ test.describe('paid member registration paths', () => {
     await expect(page).toHaveURL(/\/register\/photo$/)
   })
 
-  test('PR-29 a password of 9 characters is refused, 10 is accepted', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    await toPassword(page, order.number)
-    await setPassword(page, '123456789a'.slice(0, 9))
-    await expect(page.getByText('Usa al menos 10 caracteres.')).toBeVisible()
-    await expect(page).toHaveURL(/\/register\/password$/)
-    await setPassword(page, '123456789a')
-    await expect(page).toHaveURL(/\/register\/photo$/)
-  })
-
-  test('PR-30 a confirmation that differs is refused', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    await toPassword(page, order.number)
-    await setPassword(page, PASSWORD, `${PASSWORD}x`)
-    await expect(page.getByText('Las contraseñas deben coincidir.')).toBeVisible()
-    await expect(page).toHaveURL(/\/register\/password$/)
-  })
-
   test('PR-31 a password of 255 characters is accepted and the 256th is not typed', async ({ page }, info) => {
     onlyOn(info, A, I)
     const long = 'p'.repeat(255)
@@ -588,31 +399,6 @@ test.describe('paid member registration paths', () => {
     await fillContact(page)
     await create(page).click()
     await expect(page).toHaveURL(/\/install\?registered$/)
-  })
-
-  test('PR-32 a password of 5 emoji (10 UTF-16 units) goes back to the password step with the server message', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    await toContact(page, order.number, { password: '😀😀😀😀😀' })
-    await fillContact(page)
-    await create(page).click()
-    await expect(page).toHaveURL(/\/register\/password$/)
-    await expect(page.getByText('Usa al menos 10 caracteres.').first()).toBeVisible()
-  })
-
-  test('PR-33 a compromised password goes back to the password step and the error clears on edit', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    await page.route('**/api/user/registration/complete', (route) => route.fulfill({
-      status: 422, json: { error: { code: 'validation_failed', details: { password: ['password'] } } },
-    }))
-    await toContact(page, order.number, { password: 'password12345' })
-    await fillContact(page)
-    await create(page).click()
-    await expect(page).toHaveURL(/\/register\/password$/)
-    await expect(page.getByText('Esta contraseña apareció en una filtración. Elige otra.')).toBeVisible()
-    await page.getByLabel('Contraseña', { exact: true }).fill('otra frase distinta')
-    await expect(page.getByText('Esta contraseña apareció en una filtración. Elige otra.')).toHaveCount(0)
   })
 
   test('PR-34 a photo is taken or chosen on the camera input and shows a preview', async ({ page }, info) => {
@@ -680,14 +466,6 @@ test.describe('paid member registration paths', () => {
     await expect(page.getByRole('button', { name: 'Subir foto' })).toBeVisible()
   })
 
-  test('PR-39 JPEG and PNG photos are accepted', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const { smallJpeg } = fixtures()
-    await register(page, { file: photo('foto.jpg', smallJpeg, 'image/jpeg') })
-    await freshSession(page)
-    await register(page, { file: photo('foto.png') })
-  })
-
   test('PR-40 a photo of exactly 10 MB is accepted, one byte more is refused before sending', async ({ page }, info) => {
     onlyOn(info, A, I)
     const order = createOrder('PR')
@@ -698,72 +476,6 @@ test.describe('paid member registration paths', () => {
     await expect(page.getByText('La foto supera 10 MB')).toBeVisible()
     await expect(page.getByText('Elige una foto de hasta 10 MB o vuelve a tomarla. Tus otros datos se conservan.')).toBeVisible()
     await expect(next(page)).toBeDisabled()
-  })
-
-  test('PR-42 a GIF, a PDF and a text file renamed .jpg are refused as a wrong format', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    const wrong = [
-      photo('a.jpg', Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64'), 'image/jpeg'),
-      photo('b.jpg', Buffer.from('%PDF-1.4 1 0 obj << /Type /Catalog >> endobj trailer << /Root 1 0 R >> %%EOF'), 'image/jpeg'),
-      photo('c.jpg', Buffer.from('esto es solo texto'), 'image/jpeg'),
-    ]
-    await toContact(page, order.number, { file: wrong[0] })
-    await fillContact(page)
-    for (const [index, file] of wrong.entries()) {
-      const answered = page.waitForResponse((response) => response.url().endsWith('/registration/complete'))
-      if (index === 0) await create(page).click()
-      else {
-        await page.getByTestId('upload-input').setInputFiles(file)
-        await page.getByRole('button', { name: 'Reintentar' }).click()
-      }
-      expect((await answered).status(), file.name).toBe(422)
-      await expect(page.getByRole('heading', { level: 1, name: 'Revisa tu foto' })).toBeVisible()
-      await expect(page.getByRole('alert')).toContainText('Formato no permitido')
-      await expect(page.getByRole('alert')).toContainText('Elige un archivo JPEG, PNG o HEIC. Tus otros datos siguen en esta página.')
-    }
-  })
-
-  test('PR-43 an empty photo file is refused by the server', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    await toContact(page, order.number, { file: photo('a.jpg', Buffer.alloc(0), 'image/jpeg') })
-    await fillContact(page)
-    await create(page).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Revisa tu foto' })).toBeVisible()
-    await expect(page.getByRole('alert')).toContainText(/Formato no permitido|Tu foto no se pudo procesar/)
-  })
-
-  test('PR-44 a corrupt image is refused and the number is still free for a good photo', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    const corrupt = Buffer.concat([PNG.subarray(0, 33), Buffer.from('garbage-after-the-header-'.repeat(8))])
-    await toContact(page, order.number, { file: photo('rota.png', corrupt) })
-    await fillContact(page)
-    await create(page).click()
-    await expect(page.getByRole('alert')).toContainText('Tu foto no se pudo procesar')
-    await expect(page.getByRole('alert')).toContainText('Elige otra foto o vuelve a tomarla. Formatos: JPEG, PNG o HEIC (máx. 10 MB).')
-    await page.getByTestId('upload-input').setInputFiles(photo('buena.png'))
-    await page.getByRole('button', { name: 'Reintentar' }).click()
-    await expect(page).toHaveURL(/\/install\?registered$/)
-  })
-
-  test('PR-45 a large JPEG with EXIF is stored resized, light, upright and without EXIF', async ({ page, baseURL }, info) => {
-    onlyOn(info, A, I)
-    test.setTimeout(300_000)
-    const { bigJpegPath } = fixtures()
-    expect(readFileSync(bigJpegPath).length).toBeLessThanOrEqual(10485760)
-    await register(page, { file: { name: 'grande.jpg', mimeType: 'image/jpeg', buffer: readFileSync(bigJpegPath) } })
-    const stored = await apiGet(page, '/api/user/photo', baseURL ?? '')
-    expect(stored.status()).toBe(200)
-    expect(stored.headers()['content-type']).toContain('image/jpeg')
-    const body = await stored.body()
-    const info2 = jpegInfo(body)
-    expect(info2.jpeg).toBe(true)
-    expect(Math.max(info2.width, info2.height)).toBeLessThanOrEqual(1200)
-    expect(body.length).toBeLessThanOrEqual(512 * 1024)
-    expect(info2.exif).toBe(false)
-    expect(info2.height, 'upright: the original is 6000x4000 with orientation 6').toBeGreaterThan(info2.width)
   })
 
   test('PR-46 Crear cuenta names each missing field and each error clears when its field is edited', async ({ page }, info) => {
@@ -818,97 +530,12 @@ test.describe('paid member registration paths', () => {
     await expect(page.getByLabel('Teléfono')).toHaveValue('787-555-0100')
   })
 
-  test('PR-48 the contact name rejects spaces, stops at 255 characters and accepts accents', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    await toContact(page, order.number)
-    await fillContact(page, ' ')
-    await create(page).click()
-    await expect(page.getByText('Escribe el nombre de tu contacto.')).toBeVisible()
-    await page.getByLabel('Nombre completo').fill('n'.repeat(256))
-    expect((await page.getByLabel('Nombre completo').inputValue()).length).toBe(255)
-    await create(page).click()
-    await expect(page).toHaveURL(/\/install\?registered$/)
-
-    await freshSession(page)
-    await register(page, { name: 'José Ñandú' })
-  })
-
-  test('PR-49 a phone with 6 digits or no digits is refused by the server, 7 digits is accepted', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    await toContact(page, order.number)
-    await fillContact(page, 'Contacto de Prueba', '555010')
-    await create(page).click()
-    await expect(page.getByText('Escribe un número de teléfono válido.')).toBeVisible()
-    await expect(page).toHaveURL(/\/register\/contact$/)
-    await page.getByLabel('Teléfono').fill('(((((((')
-    await create(page).click()
-    await expect(page.getByText('Escribe un número de teléfono válido.')).toBeVisible()
-    await expect(page).toHaveURL(/\/register\/contact$/)
-    await page.getByLabel('Teléfono').fill('5550100')
-    await create(page).click()
-    await expect(page).toHaveURL(/\/install\?registered$/)
-  })
-
-  test('PR-50 four phone formats are accepted and letters are refused', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    await toContact(page, order.number)
-    await fillContact(page, 'Contacto de Prueba', 'abc-555-0100')
-    await create(page).click()
-    await expect(page.getByText('Escribe un número de teléfono válido.')).toBeVisible()
-    await page.getByLabel('Teléfono').fill('+1 (787) 555-0100')
-    await create(page).click()
-    await expect(page).toHaveURL(/\/install\?registered$/)
-    for (const phone of ['787 555 0100', '787.555.0100', '787-555-0100']) {
-      await freshSession(page)
-      await register(page, { phone })
-    }
-  })
-
   test('PR-51 a phone of 30 digits is accepted and the 31st is not typed', async ({ page }, info) => {
     onlyOn(info, A, I)
     const order = createOrder('PR')
     await toContact(page, order.number)
     await fillContact(page, 'Contacto de Prueba', '7'.repeat(31))
     expect((await page.getByLabel('Teléfono').inputValue()).length).toBe(30)
-    await create(page).click()
-    await expect(page).toHaveURL(/\/install\?registered$/)
-  })
-
-  test('PR-52 a waiver that fails to load blocks the account and can be retried', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    await page.route('**/api/user/registration/waiver**', (route) => route.fulfill({ status: 503, json: { error: { code: 'server_error' } } }))
-    await toPhoto(page, order.number)
-    await choosePhoto(page)
-    await next(page).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'No pudimos cargar el relevo' })).toBeVisible()
-    await expect(page.getByText('Intenta de nuevo antes de crear tu cuenta.')).toBeVisible()
-    await expect(page.getByText('Tus datos se conservan')).toBeVisible()
-    await expect(page.getByText('No podemos guardar el registro sin mostrar el relevo y recibir tu aceptación.')).toBeVisible()
-    await expect(create(page)).toHaveCount(0)
-    await page.unroute('**/api/user/registration/waiver**')
-    await page.getByRole('button', { name: 'Reintentar' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Relevo y contacto de emergencia' })).toBeVisible()
-    await expect(create(page)).toBeEnabled()
-  })
-
-  test('PR-53 a stale waiver version reloads the waiver and the form can be sent again', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    await toContact(page, order.number)
-    await fillContact(page)
-    await page.route('**/api/user/registration/complete', (route) => route.fulfill({
-      status: 422, json: { error: { code: 'validation_failed', details: { waiver_version: ['in'] } } },
-    }), { times: 1 })
-    const reloaded = page.waitForRequest((request) => request.url().includes('/registration/waiver') && request.method() === 'GET')
-    await create(page).click()
-    await reloaded
-    await expect(page).toHaveURL(/\/register\/contact$/)
-    await expect(create(page)).toBeEnabled()
-    await expect(page.getByLabel('Nombre completo')).toHaveValue('Contacto de Prueba')
     await create(page).click()
     await expect(page).toHaveURL(/\/install\?registered$/)
   })
@@ -957,47 +584,6 @@ test.describe('paid member registration paths', () => {
     expect(completes).toBe(1)
   })
 
-  test('PR-57 when someone else claims the number first the second person goes back to the number step', async ({ page, browser, baseURL }, info) => {
-    onlyOn(info, A, I)
-    flushLimiter()
-    const order = createOrder('PR')
-    await toContact(page, order.number)
-    await fillContact(page)
-    const other: BrowserContext = await browser.newContext({ ...devices['Pixel 7'], baseURL, serviceWorkers: 'block' })
-    try {
-      const phone = await other.newPage()
-      await toContact(phone, order.number, { password: 'otra frase larga para el segundo registro' })
-      await fillContact(phone, 'Otro Contacto', '787-555-0111')
-      await create(phone).click()
-      await expect(phone).toHaveURL(/\/install\?registered$/)
-    } finally { await other.close() }
-    await create(page).click()
-    await expect(page).toHaveURL(/\/register\/identify$/)
-    await expectUnavailable(page)
-  })
-
-  test('PR-58 an account created for the email meanwhile sends the person to the existing account screen', async ({ page }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    await toContact(page, order.number)
-    await fillContact(page)
-    createUser(order.email)
-    await create(page).click()
-    await expect(page).toHaveURL(/\/register\/identify$/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Ya tienes una cuenta' })).toBeVisible()
-  })
-
-  test('PR-59 a lost privacy acceptance returns to the privacy notice and creates nothing', async ({ page, baseURL }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    await toContact(page, order.number)
-    await fillContact(page)
-    clearSessions()
-    await create(page).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Antes de comenzar' })).toBeVisible()
-    expect((await apiGet(page, '/api/user/me', baseURL ?? '')).status()).toBe(401)
-  })
-
   test('PR-60 a rate limited save stays on the contact step with a wait time', async ({ page, baseURL }, info) => {
     onlyOn(info, A, I)
     flushLimiter()
@@ -1013,26 +599,7 @@ test.describe('paid member registration paths', () => {
     } finally { flushLimiter() }
   })
 
-  test('PR-61 a retry after a lost save response ends at the install help with one account', async ({ page, baseURL }, info) => {
-    onlyOn(info, A, I)
-    const order = createOrder('PR')
-    await toContact(page, order.number)
-    await fillContact(page)
-    await page.route('**/api/user/registration/complete', async (route) => {
-      await route.fetch()
-      await route.fulfill({ status: 500, json: { error: { code: 'server_error' } } })
-    }, { times: 1 })
-    await create(page).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'No pudimos crear tu cuenta' })).toBeVisible()
-    await page.getByRole('button', { name: 'Volver a mi foto' }).click()
-    await next(page).click()
-    await create(page).click()
-    await expect(page).toHaveURL(/\/install\?registered$/)
-    const me = await apiGet(page, '/api/user/me', baseURL ?? '')
-    expect((await me.json()).email).toBe(order.email)
-  })
-
-  test('PR-62 the install help on iPhone lists the Safari steps and Continuar goes to Check In', async ({ page }, info) => {
+  test('PR-62 the install help on iPhone lists the Safari steps and Continuar goes to Check In', { tag: '@main' }, async ({ page }, info) => {
     onlyOn(info, I)
     await register(page)
     await expect(page.getByRole('heading', { level: 1, name: 'Instala la app' })).toBeVisible()
@@ -1092,19 +659,6 @@ test.describe('paid member registration paths', () => {
     await expect(page.getByText('Acceso vigente · Término actual')).toBeVisible()
     await expect(page.getByRole('link', { name: /Instalar app/ })).toBeVisible()
     await expect(page.getByText('Soy atleta')).toHaveCount(0)
-  })
-
-  test('PR-66 signing in on a second device replaces the first one', async ({ page, browser, baseURL }, info) => {
-    onlyOn(info, A, I)
-    const order = await register(page)
-    const second = await browser.newContext({ ...devices['Pixel 7'], baseURL, serviceWorkers: 'block' })
-    try {
-      const phone = await second.newPage()
-      await signInUser(phone, order.email, order.password)
-    } finally { await second.close() }
-    await page.goto('/account')
-    await expect(page).toHaveURL(/\/sign-in$/)
-    await expect(page.getByText('Iniciaste sesión en otro dispositivo', { exact: true })).toBeVisible()
   })
 
   test('PR-68 the whole registration runs in English when English is chosen on Welcome', async ({ page, baseURL }, info) => {

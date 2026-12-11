@@ -253,4 +253,32 @@ class StaffSignInTest extends TestCase
     {
         $this->fromThePwa()->postJson('/api/staff/sign-out')->assertUnauthorized();
     }
+
+    // Was path SA-06. The letter case is checked in ::the_email_is_matched_whatever_its_case.
+    public function test_spaces_around_the_email_are_trimmed(): void
+    {
+        StaffAccount::factory()->create(['email' => 'luis@example.com']);
+
+        $this->fromThePwa()
+            ->postJson('/api/staff/sign-in', ['email' => '  luis@example.com  ', 'password' => 'password'])
+            ->assertOk();
+    }
+
+    // Was path SA-08.
+    public function test_an_email_of_255_characters_reaches_the_password_check_and_256_is_a_validation_error(): void
+    {
+        $email = fn (int $length) => str_repeat('a', $length - strlen('@example.com')).'@example.com';
+
+        $this->fromThePwa()->postJson('/api/staff/sign-in', ['email' => $email(255), 'password' => 'password'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'staff_credentials_invalid');
+        $this->fromThePwa()->postJson('/api/staff/sign-in', ['email' => $email(256), 'password' => 'password'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'validation_failed')->assertJsonPath('error.details.email', ['max']);
+    }
+
+    // Was path SA-09.
+    public function test_an_email_without_an_at_sign_gets_the_wrong_password_answer(): void
+    {
+        $this->fromThePwa()->postJson('/api/staff/sign-in', ['email' => 'luis', 'password' => 'password'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'staff_credentials_invalid');
+    }
 }

@@ -165,6 +165,8 @@ npm run test:e2e  # browser test through the proxy at http://localhost:8080
 
 The dev server sends `/api` to the proxy, so the stack must be up. The browser only sees one origin, which keeps login cookies working. Before the first `test:e2e`, run `npx playwright install chromium` once.
 
+The browser path tests (`npm run test:e2e:paths`) need a stack of their own. How to start it, how to run them, and where each path runs are in the [test plan](docs/testing/test-plan.md#how-to-run-it).
+
 To check the shared pieces and the dashboard shell against Figma, open <http://localhost:5173/component-preview.html> and <http://localhost:5173/dashboard-preview.html> on the dev server. How to use them is in the [frontend base](docs/design/frontend-base.md).
 
 GitHub runs `.github/workflows/frontend.yml` on every pull request: lint, build, page tests, and the browser test against the full stack.
@@ -211,10 +213,11 @@ Before you start you need:
 
 3. Create the first Administrator with the command the script prints at the end. It shows the password once. To do it in step 2 instead, set `ADMIN_NAME` and `ADMIN_EMAIL` before the command (`ADMIN_NAME="Full name" ADMIN_EMAIL=name@upr.edu bash install.sh app ...`): the script creates the Administrator and prints the password once on your terminal. If an active Administrator already exists, it says so and goes on.
 
-4. Fill in the store values: with `sudo`, edit `~/app/backend/.env` and set `WOOCOMMERCE_URL`, `WOOCOMMERCE_CONSUMER_KEY` and `WOOCOMMERCE_CONSUMER_SECRET`. Then apply them:
+4. Fill in the store values: with `sudo`, edit `~/app/backend/.env` and set `WOOCOMMERCE_URL`, `WOOCOMMERCE_CONSUMER_KEY` and `WOOCOMMERCE_CONSUMER_SECRET`. Then apply them. The app reads its settings from a cache that the script builds, so build it again and start a new app container:
 
    ```bash
-   cd ~/app && docker compose -f docker-compose.yml -f ~/deploy/prod.yml up -d
+   cd ~/app && docker compose -f docker-compose.yml -f ~/deploy/prod.yml run --rm --no-deps app php artisan optimize
+   docker compose -f docker-compose.yml -f ~/deploy/prod.yml up -d --force-recreate app
    ```
 
 To check it worked: the script ends with `App is up`, and `https://gimnasiopesas.uprm.edu` opens the app with no certificate warning.
@@ -227,9 +230,9 @@ cd ~/app && docker compose -f docker-compose.yml -f ~/deploy/prod.yml ps
 
 A test machine that the internet cannot reach gets no certificate from Let's Encrypt, and `mail.uprm.edu` does not take its mail. Install it with `TLS_INTERNAL=1 MAIL_MAILER=log bash install.sh app <domain>`: Caddy makes its own certificate (browsers warn about it), and emails are only written to the app log (`docker compose -f docker-compose.yml -f ~/deploy/prod.yml logs app`).
 
-Mail settings live in `~/app/.env`: `MAIL_MAILER` (`smtp` or `log`), `MAIL_HOST` and `MAIL_PORT`. After a change, run `docker compose -f docker-compose.yml -f ~/deploy/prod.yml up -d` in `~/app`.
+Mail settings live in `~/app/.env`: `MAIL_MAILER` (`smtp` or `log`), `MAIL_HOST` and `MAIL_PORT`. After a change, run the two commands of step 4 in `~/app`.
 
-HSTS starts at one day (`max-age=86400` in `~/edge/Caddyfile`), so a certificate problem in the first weeks does not lock browsers out for long. Once HTTPS has worked for a few weeks, change it to `max-age=31536000` (one year) and run `docker compose restart` in `~/edge`. A Caddyfile written by hand may have no such line: add `header Strict-Transport-Security "max-age=86400"` inside the site block, then run `docker compose restart` in `~/edge`.
+HSTS starts at one day (`max-age=86400` in `~/edge/Caddyfile`), so a certificate problem in the first weeks does not lock browsers out for long. Once HTTPS has worked for a few weeks, change it to `max-age=31536000` (one year) and run `docker compose restart` in `~/edge`. A Caddyfile written by hand may have no such line: add `header Strict-Transport-Security "max-age=86400"` inside the site block, then run `docker compose restart` in `~/edge`. The same for compression: if the update says the Caddyfile does not compress answers, add `encode zstd gzip` inside the site block.
 
 Docker versions: `system` locks the Docker packages, so `dnf update` never moves Docker to a new version on its own. To move to a newer one, on purpose:
 
@@ -267,7 +270,7 @@ If the server is lost, set up a new one from the last copy downloaded from the B
    bash install.sh restore backup-2026-12-05-140000.tar.enc gimnasiopesas.uprm.edu
    ```
 
-   It asks for the copy's password first, so a wrong password stops it before anything is installed. Then it installs the app as in step 2 and loads the copy: the data, the photos and the staff accounts. Everyone signs in with the password they had when the copy was made. Nobody needs a new Administrator.
+   It asks for the copy's password first, so a wrong password stops it before anything is installed. Type it at that prompt, never as `BACKUP_PASSWORD=... bash install.sh`: a password in the command stays in the shell history. Then it installs the app as in step 2 and loads the copy: the data, the photos and the staff accounts. Everyone signs in with the password they had when the copy was made. Nobody needs a new Administrator.
 4. Fill in the store values as in step 4.
 
 It works only on a server with no accounts yet. On a server in use, restore a copy from the Backups screen.

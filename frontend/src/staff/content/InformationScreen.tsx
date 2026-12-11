@@ -73,7 +73,7 @@ export function InformationScreen({ shell, admin }: { shell: ShellProps; admin: 
   }
 
   return (
-    <DashboardShell {...shellProps} title={t.informationTitle} description={admin ? t.informationDescription : t.informationLead}>
+    <DashboardShell {...shellProps} title={t.informationTitle}>
       {notice}
       {editing?.kind === 'topic' && (
         <TopicDialog topic={editing.topic} onClose={() => setEditing(null)}

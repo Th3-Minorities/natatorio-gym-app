@@ -16,13 +16,14 @@ export default defineConfig({
     serviceWorkers: 'block',
     trace: 'retain-on-failure',
   },
-  // Preserve the project names used by the device guards.
-  // Mixed flows select devices per row, including dashboard effects on phone users.
+  // desktop (Chrome) and android run every path. Edge, Firefox, Safari and iPhone run only the main flows, the rows
+  // tagged @main (E-191). The device guards in e2e-paths/devices.ts read these project names.
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'desktop-firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'desktop-webkit', use: { ...devices['Desktop Safari'] } },
     { name: 'android', use: { ...devices['Pixel 7'] } },
-    { name: 'iphone', use: { ...devices['iPhone 13'] } },
+    { name: 'desktop-edge', use: { ...devices['Desktop Edge'], channel: 'msedge' }, grep: /@main/ },
+    { name: 'desktop-firefox', use: { ...devices['Desktop Firefox'] }, grep: /@main/ },
+    { name: 'desktop-webkit', use: { ...devices['Desktop Safari'] }, grep: /@main/ },
+    { name: 'iphone', use: { ...devices['iPhone 13'] }, grep: /@main/ },
   ],
 })

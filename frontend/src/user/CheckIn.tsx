@@ -244,7 +244,7 @@ export function CheckIn({ profile, reloadProfile, ended }: { profile: UserProfil
     heading.current?.focus()
   }, [view])
 
-  const lead = view === 'exclusive' ? t.nextAccess : problem ? t.review : t.ready
+  const lead = view === 'exclusive' ? t.nextAccess : problem ? null : t.ready
   const message = !problem ? null : problem === 'failed' ? {
     title: failure.until ? user.waitTitle : user.sendErrorTitle,
     text: failure.until ? user.waitText(dates.time(failure.until)) : errorMessage(texts, failure.code, failure.status),
@@ -267,7 +267,7 @@ export function CheckIn({ profile, reloadProfile, ended }: { profile: UserProfil
       detail={athlete ? status?.sport : status?.member_group === 'student' ? t.student : null} /> : <>
     <h1 ref={heading} tabIndex={-1}>{user.checkIn}</h1>
     {view !== 'loading' && <>
-      <p className="check-in-lead">{progress ? t.processing : lead}</p>
+      {(progress || lead) && <p className="check-in-lead">{progress ? t.processing : lead}</p>}
       <Identity profile={profile} athlete={athlete} authorized={Boolean(profile?.authorization) && problem !== 'authorization'} />
     </>}
     {message && <>
@@ -415,7 +415,7 @@ function Confirmed({ profile, athlete, startedAt, heading, detail, period, now, 
     {!offline && <><img className="check-in-waves check-in-waves--top" src={lastSession ? athlete ? endedAthleteTop : endedMemberTop : wavesTop} alt="" />
     <img className="check-in-waves check-in-waves--bottom" src={lastSession ? athlete ? endedAthleteBottom : endedMemberBottom : wavesBottom} alt="" /></>}
     <h1 ref={heading} tabIndex={-1}>{user.checkIn}</h1>
-    <p className="check-in-lead">{lastSession ? t.visitEnded : offline ? t.restoreCard : registered ? t.confirmed : t.activeLead}</p>
+    {(lastSession || offline || registered) && <p className="check-in-lead">{lastSession ? t.visitEnded : offline ? t.restoreCard : t.confirmed}</p>}
     <div className="check-in-id">
       <img className="check-in-id__waves" src={lastSession ? athlete ? endedAthleteId : endedMemberId : idWaves} alt="" />
       <p className="check-in-id__state">{lastSession ? <DoorOpen aria-hidden="true" /> : <Check aria-hidden="true" />}<span>{lastSession ? t.sessionEnded : offline ? t.invalidNow : t.sessionActive}</span></p>

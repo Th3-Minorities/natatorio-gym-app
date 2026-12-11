@@ -3,11 +3,13 @@
 namespace Tests\Feature\Database;
 
 use App\Models\Authorization;
+use App\Models\StaffAccount;
 use App\Models\User;
 use Database\Seeders\FakeDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Concerns\CallsTheApiFromThePwa;
 use Tests\TestCase;
@@ -25,6 +27,29 @@ class DatabaseSeederTest extends TestCase
         'users', 'roster_records', 'email_links', 'waiver_acceptances', 'authorizations',
         'sign_in_sessions', 'facility_sessions', 'manual_visit_counts', 'daily_visit_totals',
     ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // The seeder writes placeholder photos; keep them off the real photo volume.
+        Storage::fake('local');
+    }
+
+    public function test_staff_see_a_photo_for_every_seeded_person_with_one(): void
+    {
+        $this->seed();
+
+        $paths = Authorization::query()->whereNotNull('photo_path')->pluck('photo_path');
+        $this->assertNotEmpty($paths);
+        foreach ($paths as $path) {
+            Storage::disk('local')->assertExists($path);
+        }
+
+        $member = User::query()->where('email', FakeDataSeeder::CHECK_IN_EMAIL)->firstOrFail();
+        $staff = StaffAccount::query()->where('email', 'staff@example.com')->firstOrFail();
+        $response = $this->actingAs($staff, 'staff')->fromThePwa()->get("/api/staff/people/{$member->id}/photo")->assertOk();
+        $this->assertSame('image/jpeg', $response->headers->get('Content-Type'));
+    }
 
     public function test_every_data_model_table_gets_rows(): void
     {

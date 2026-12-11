@@ -23,8 +23,7 @@ class EnsureUserSessionIsCurrent
             throw new ApiException('unauthenticated', 401);
         }
 
-        // Re-read the row: a second device or a password reset may have revoked this session.
-        $user->refresh();
+        // The guard read the row for this request: a second device or a password reset may have revoked this session.
         if ($user->deleted_at !== null || $user->current_session_id === null) {
             throw new ApiException('user_session_replaced', 401);
         }

@@ -4,6 +4,7 @@ namespace Tests\Feature\Terms;
 
 use App\Models\AcademicTerm;
 use App\Models\AuditLogEntry;
+use App\Models\Authorization;
 use App\Models\StaffAccount;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -252,5 +253,27 @@ class AcademicTermsTest extends TestCase
             ->assertNotFound();
 
         $this->assertSame(0, AcademicTerm::query()->count());
+    }
+
+    // Was path TR-N03. Month 13 is refused in ::the_fields_are_checked; 31 February is a day that does not exist.
+    public function test_a_day_that_does_not_exist_is_refused(): void
+    {
+        $this->asAdmin('POST', '/api/staff/terms', ['name' => 'Febrero', 'starts_on' => '2027-02-01', 'ends_on' => '2027-02-31'])
+            ->assertUnprocessable()->assertJsonPath('error.details.ends_on', ['date_format']);
+        $this->assertSame(0, AcademicTerm::query()->count());
+    }
+
+    // Was path TR-N05. The row and the log entry are checked in ::an_administrator_edits_a_term_and_the_log_keeps_both_versions.
+    public function test_shortening_a_term_with_authorizations_is_allowed_and_they_stay_active(): void
+    {
+        $term = $this->term('Agosto - diciembre 2026', '2026-08-10', '2026-12-18');
+        $authorization = Authorization::factory()->create(['academic_term_id' => $term->id]);
+
+        $this->asAdmin('PATCH', "/api/staff/terms/{$term->id}", ['name' => 'Agosto - diciembre 2026', 'starts_on' => '2026-08-10', 'ends_on' => '2026-11-10'])
+            ->assertOk()->assertJsonPath('term.ends_on', '2026-11-10');
+
+        $this->assertSame('active', $authorization->fresh()->status);
+        $this->assertSame($term->id, $authorization->fresh()->academic_term_id);
+        $this->assertSame($authorization->id, $authorization->user->currentAuthorization()?->id);
     }
 }

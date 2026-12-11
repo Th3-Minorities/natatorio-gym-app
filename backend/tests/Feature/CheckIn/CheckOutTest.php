@@ -173,4 +173,16 @@ class CheckOutTest extends TestCase
     {
         $this->assertTrue($endedAt->betweenIncluded($before->copy()->subSecond(), $after->copy()->addSecond()));
     }
+
+    // Was path EV-18.
+    public function test_a_check_out_just_inside_the_two_hours_succeeds(): void
+    {
+        // Check-out reads the database clock, so the start is set back from it with a ten second margin.
+        $startedAt = Carbon::parse(DB::selectOne('SELECT clock_timestamp() AS time')->time)->subHours(2)->addSeconds(10);
+        $session = FacilitySession::factory()->create(['started_at' => $startedAt, 'ends_at' => $startedAt->copy()->addHours(2)]);
+
+        $this->actingAs(StaffAccount::factory()->create(), 'staff')->fromThePwa()
+            ->postJson("/api/staff/sessions/{$session->id}/check-out")
+            ->assertOk()->assertJsonPath('session.status', 'checked_out')->assertJsonPath('session.end_reason', 'checked_out');
+    }
 }
