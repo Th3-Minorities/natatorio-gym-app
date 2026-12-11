@@ -12,6 +12,7 @@ import {
   STAFF_ACCOUNTS_PATH,
   STAFF_AUDIT_PATH,
   STAFF_BACKUPS_PATH,
+  STAFF_MANUAL_PATH,
   STAFF_FIND_PATH,
   STAFF_FORGOT_PATH,
   STAFF_INFORMATION_PATH,
@@ -33,6 +34,7 @@ import { ReleaseNumber } from './accounts/ReleaseNumber'
 import { UserAccounts } from './accounts/UserAccounts'
 import { AuditLog } from './audit/AuditLog'
 import { Backups } from './backups/Backups'
+import { ManualEntries } from './manual/ManualEntries'
 import { InformationScreen } from './content/InformationScreen'
 import { NoticesScreen } from './content/NoticesScreen'
 import { AthleteRoster } from './roster/AthleteRoster'
@@ -71,6 +73,7 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
     terms: STAFF_TERMS_PATH,
     roster: STAFF_ROSTER_PATH,
     backups: STAFF_BACKUPS_PATH,
+    manualEntries: STAFF_MANUAL_PATH,
     statistics: STAFF_STATISTICS_PATH,
     accounts: STAFF_ACCOUNTS_PATH,
     auditLog: STAFF_AUDIT_PATH,
@@ -115,6 +118,8 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   if (path === STAFF_FIND_PATH) return <FindPerson shell={shell} />
   // S-05, the read-only roster, for both roles (#26).
   if (path === STAFF_ROSTER_VIEW_PATH) return <StaffRoster shell={shell} />
+  // A-17, the paper log after an outage, for both roles (#87, E-218).
+  if (path === STAFF_MANUAL_PATH) return <ManualEntries shell={shell} />
   // C-02 for both roles; Administrators also edit it there (A-10, #199).
   if (path === STAFF_SCHEDULE_PATH) return <StaffSchedule shell={shell} admin={admin} />
   // C-03 and C-04 for both roles; Administrators get the editors A-11 and A-12 on the same screens (#200).
