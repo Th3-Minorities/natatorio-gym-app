@@ -46,9 +46,10 @@ posts = [('POST', 'api/staff/people/search', {'search': 'ana'}), ('POST', 'api/s
          ('POST', 'api/staff/claims/lookup', {'number': 'A123'}),
          ('PUT', 'api/user/emergency-contact', {'emergency_contact_name': 'Ana', 'emergency_contact_phone': '787-555-0100'}),
          ('PATCH', 'api/user/locale', {'locale': 'es'}), ('POST', 'api/user/renewal/lookup', {'authorization_number': 'A123'})]
-sent = {u for _, u, _ in posts}
-skipped = [f"{r['method'].split('|')[0]} {r['uri']}" for r in routes
-           if (r['method'].split('|')[0] != 'GET' or r['uri'] == 'api/sanctum/csrf-cookie') and r['uri'] not in sent]
+sent = {(m, u) for m, u, _ in posts}
+excluded = re.compile(r'api/(staff|user)/sign-(in|out)|api/staff/backups/|api/user/account')  # excludePaths below
+skipped = [f"{m} {r['uri']}" for r in routes for m in [r['method'].split('|')[0]]
+           if (m != 'GET' or r['uri'] == 'api/sanctum/csrf-cookie' or excluded.match(r['uri'])) and (m, r['uri']) not in sent]
 for m, u, b in posts:
     d = {'url': f'{B}/{u}', 'method': m}
     if b is not None: d['data'] = json.dumps(b)
