@@ -79,6 +79,8 @@ El servidor corre lo que está en `main`. Después de unir el cambio, en el serv
 bash ~/app/deploy/install.sh update
 ```
 
-Hace un respaldo, pone la app en mantenimiento, baja el código nuevo, corre las migraciones y vuelve a abrir la app. Para volver a una versión anterior, y lo que hacer si un paso falla, lee "Update and roll back" en el [README](../../README.md#update-and-roll-back).
+Hace un respaldo, pone la app en mantenimiento, baja el código nuevo, corre las migraciones y vuelve a abrir la app. Guarda tus propios cambios a los ajustes del servidor y solo actualiza los que todavía tienen un valor viejo por defecto, y muestra cada cambio. Para volver a una versión anterior, y lo que hacer si un paso falla, lee "Update and roll back" en el [README](../../README.md#update-and-roll-back).
+
+Si se pierde el servidor, `bash install.sh restore <copia> <dominio>` monta un servidor nuevo con la última copia descargada de la pantalla de Respaldos, con su contraseña. Los pasos están en "Restore on a new server" en el [README](../../README.md#restore-on-a-new-server).
 
 Avisa a los Administradores antes de publicar: la app queda en mantenimiento mientras corre la actualización.
