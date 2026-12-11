@@ -186,6 +186,8 @@ caddyfile() {
     printf '\t%s\n' "# Browsers use only HTTPS for this site from now on. One day to start: once HTTPS has worked for a few weeks," \
         "# raise it to max-age=31536000 (one year) and run \"docker compose restart\" in this folder." \
         'header Strict-Transport-Security "max-age=86400"' \
+        "# Compressed answers (zstd or gzip, whichever the browser takes)." \
+        "encode zstd gzip" \
         "reverse_proxy 127.0.0.1:$port"
     echo "}"
 }
@@ -222,6 +224,12 @@ code_setup() {
 # testing) should not stop the install, so the build gets a second try.
 build() {
     dc build || { echo "The build failed. Trying once more in 30 seconds, in case a download failed."; sleep 30; dc build; }
+}
+
+# Laravel's config, route, event and view caches, built from the code and .env of now. After a hand edit of backend/.env,
+# run this again (README, "Production (CTI VM)").
+optimize() {
+    dc run --rm --no-deps app php artisan optimize </dev/null
 }
 
 health() {
@@ -293,6 +301,7 @@ EOF
 
     code_setup
     dc run --rm --no-deps app sh -c 'grep -q "^APP_KEY=." .env || php artisan key:generate --force' </dev/null
+    optimize
     dc up -d --wait db
     dc run --rm app php artisan migrate --force </dev/null
     dc up -d --wait
@@ -395,6 +404,13 @@ edge_update() {
     elif ! grep -q 'Strict-Transport-Security' "$file"; then
         echo "Left $file as it is (it has changes of its own). It has no HSTS header: README, Production, says how to add it."
     fi
+    # A Caddyfile from before compression: the line goes in after the first site line, and the rest stays as it is.
+    if ! grep -qE '^[[:space:]]*encode([[:space:]]|$)' "$file"; then
+        [ -f "$file.bak-$STAMP" ] || cp -p "$file" "$file.bak-$STAMP"
+        sed -i '0,/{[[:space:]]*$/s//{\n\tencode zstd gzip/' "$file"
+        echo "Changed $file: compressed answers (encode zstd gzip)."
+        changed=1
+    fi
     if grep -qE '^[[:space:]]*- \./Caddyfile:/etc/caddy/Caddyfile:ro[[:space:]]*$' "$EDGE_DIR/compose.yml"; then
         cp -p "$EDGE_DIR/compose.yml" "$EDGE_DIR/compose.yml.bak-$STAMP"
         sed -i -E 's#(\./Caddyfile:/etc/caddy/Caddyfile:ro)[[:space:]]*$#\1,z#' "$EDGE_DIR/compose.yml"
@@ -461,9 +477,12 @@ update_rest() {
     config_update
     build
     code_setup
+    optimize
     dc run --rm app php artisan migrate --force </dev/null
     # Before "up --wait": the health check fails in maintenance.
     dc run --rm --no-deps app php artisan up </dev/null
+    # A new app container: in production OPcache never checks the PHP files, so the running one would keep the old code.
+    dc up -d --wait --no-deps --force-recreate app
     dc up -d --wait
     dc exec -T app sh -c 'touch /var/www/backups/.w && rm /var/www/backups/.w' </dev/null \
         || { dc exec -T app php artisan down </dev/null || true

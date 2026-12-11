@@ -1,10 +1,11 @@
-import { StrictMode } from 'react'
+import { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { UserEntry } from './user/UserApp'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { LoadingState } from './components/States'
 import { I18nProvider } from './i18n'
-import { StaffApp } from './staff/StaffApp'
+import { StaffApp } from './staff/lazyStaffApp'
 import { isStaffPath } from './staff/staffPath'
 import { listenForInstall } from './user/installPrompt'
 import './styles/base.css'
@@ -16,7 +17,9 @@ createRoot(document.getElementById('root')!).render(
     <I18nProvider>
       <ErrorBoundary>
         {isStaffPath(window.location.pathname) ? (
-          <StaffApp />
+          <Suspense fallback={<LoadingState />}>
+            <StaffApp />
+          </Suspense>
         ) : (
           <UserEntry>
             <App />

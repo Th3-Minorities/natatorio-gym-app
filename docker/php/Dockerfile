@@ -38,6 +38,8 @@ COPY --from=composer /usr/bin/composer /usr/bin/composer
 # PHP errors go to the container logs, never to the client: production settings, plus ours.
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 COPY app.ini "$PHP_INI_DIR/conf.d/zz-app.ini"
+# OPcache checks the PHP files for changes unless the entrypoint says production (app.ini).
+ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS=1
 COPY pool.conf /usr/local/etc/php-fpm.d/zz-pool.conf
 COPY entrypoint.sh /usr/local/bin/app-entrypoint
 ENTRYPOINT ["sh", "/usr/local/bin/app-entrypoint"]

@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Models\FacilitySession;
 use App\Models\StaffAccount;
 use App\Models\User;
+use App\Support\Answers;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
@@ -126,6 +127,7 @@ class FacilitySessions
                 'checked_out_by_staff_account_id' => $staff->id,
                 'updated_at' => $now->format('Y-m-d H:i:s.uP'),
             ]);
+            Answers::changed(Answers::SESSIONS);
 
             // The columns are timestamptz(0): answer with the stored value, not the sub-second clock reading.
             return $session->refresh();
@@ -153,6 +155,7 @@ class FacilitySessions
                 'ended_at' => DB::raw('LEAST(clock_timestamp(), ends_at)'),
                 'updated_at' => $now->format('Y-m-d H:i:s.uP'),
             ]);
+            Answers::changed(Answers::SESSIONS);
             $log->record($status === 'void' ? 'session.void' : 'session.end_early', $session,
                 ['status' => 'active'], ['status' => $status], null, $staff);
 

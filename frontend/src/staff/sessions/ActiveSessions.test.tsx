@@ -10,7 +10,9 @@ import { apiError, callsTo, fakeApi, goOffline, goOnline, json, lorena, offline,
 
 const t = es.activeSessions
 const gym = es.gym
-const OCCUPANCY = '/api/staff/occupancy'
+// The count comes with the list of who is inside, in one request.
+const OCCUPANCY = '/api/staff/sessions'
+const withCount = (count: object) => json({ sessions: [], occupancy: count })
 const occupancy = { count: 18, max: 40, updated_at: '2026-11-07T17:07:24Z', gym: 'open' }
 
 beforeEach(() => {
@@ -36,8 +38,7 @@ function autoRefreshOf(fetchMock: ReturnType<typeof fakeApi>, path: string) {
 function openScreen(routes: Parameters<typeof fakeApi>[0] = {}, account: object = lorena) {
   const fetchMock = fakeApi({
     '/api/staff/me': () => json(account),
-    [OCCUPANCY]: () => json(occupancy),
-    '/api/staff/sessions': () => json({ sessions: [] }),
+    [OCCUPANCY]: () => withCount(occupancy),
     ...routes,
   })
   render(<StaffApp />)
@@ -69,7 +70,7 @@ describe('S-01 occupancy', () => {
     ['closed', t.gymState.closed],
     ['athletes_only', t.gymState.athletes_only],
   ])('names the %s state in the same place', async (state, text) => {
-    openScreen({ [OCCUPANCY]: () => json({ ...occupancy, gym: state }) })
+    openScreen({ [OCCUPANCY]: () => withCount({ ...occupancy, gym: state }) })
     expect(await screen.findByText(text)).toBeInTheDocument()
     expect(screen.queryByText(t.gymState.open)).not.toBeInTheDocument()
   })
@@ -110,9 +111,10 @@ describe('S-01 occupancy', () => {
   it('says when there is no connection', async () => {
     openScreen({ [OCCUPANCY]: offline })
 
-    expect(await screen.findByText(gym.offline)).toBeInTheDocument()
-    expect(screen.getByText(t.staleChip)).toBeInTheDocument()
-    expect(screen.getByText(t.offlineText)).toBeInTheDocument()
+    const card = await screen.findByRole('region', { name: t.inside })
+    expect(await within(card).findByText(gym.offline)).toBeInTheDocument()
+    expect(within(card).getByText(t.staleChip)).toBeInTheDocument()
+    expect(within(card).getByText(t.offlineText)).toBeInTheDocument()
   })
 
   it('draws the offline state of 122:2983 once: title, chip, why and the last update', async () => {

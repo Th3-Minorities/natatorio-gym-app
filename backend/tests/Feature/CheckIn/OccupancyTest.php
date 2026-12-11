@@ -7,6 +7,7 @@ use App\Models\FacilitySession;
 use App\Models\ScheduleSlot;
 use App\Models\StaffAccount;
 use App\Models\User;
+use App\Support\Answers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\Concerns\CallsTheApiFromThePwa;
@@ -47,6 +48,31 @@ class OccupancyTest extends TestCase
 
         $this->getJson('/api/user/occupancy')->assertOk()
             ->assertExactJson(['count' => 2, 'max' => 40, 'updated_at' => now()->toISOString(), 'gym' => 'closed']);
+    }
+
+    public function test_the_same_answer_is_kept_for_5_seconds(): void
+    {
+        $this->signIn();
+        $this->travelTo(now()->startOfSecond());
+        $first = $this->getJson('/api/user/occupancy')->assertOk()->json('updated_at');
+
+        $this->travel(4)->seconds();
+        $this->assertSame($first, $this->getJson('/api/user/occupancy')->json('updated_at'));
+        $this->travel(2)->seconds();
+        $this->assertSame(now()->toISOString(), $this->getJson('/api/user/occupancy')->json('updated_at'));
+    }
+
+    public function test_an_answer_worked_out_before_a_change_was_saved_is_not_used(): void
+    {
+        $this->signIn();
+        // Worked out by a request that read the visits while a Check In was being saved, and kept after it.
+        $before = ['count' => 7, 'max' => 40, 'updated_at' => now()->toISOString(), 'gym' => 'closed'];
+        Answers::store()->put('occupancy', ['at' => microtime(true) - 1, 'value' => $before], 5);
+        $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 7);
+
+        Answers::changed(Answers::SESSIONS);
+
+        $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 0);
     }
 
     public function test_a_closure_that_started_drops_out_before_the_scheduler_runs(): void

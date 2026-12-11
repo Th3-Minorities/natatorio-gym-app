@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\FacilitySession;
 use App\Services\OpeningDays;
+use App\Support\Answers;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -35,9 +36,12 @@ class UserStatisticsController extends Controller
             'today' => [
                 'date' => $today->toDateString(),
                 'closed' => $closedToday,
-                'hours' => $closedToday ? [] : $this->todayHours($today, $now, $opening[$today->dayOfWeekIso] ?? null),
+                // The same for every User: kept 2 minutes, and the pattern of past weeks 1 hour (App\Support\Answers).
+                'hours' => $closedToday ? [] : Answers::remember('user_statistics_today:'.$today->toDateString(), 120,
+                    [Answers::SCHEDULE], fn () => $this->todayHours($today, $now, $opening[$today->dayOfWeekIso] ?? null)),
             ],
-            'pattern' => $this->pattern($today, $opening, $closed),
+            'pattern' => Answers::remember('user_statistics_pattern:'.$today->toDateString(), 3600,
+                [Answers::SCHEDULE], fn () => $this->pattern($today, $opening, $closed)),
         ]);
     }
 
