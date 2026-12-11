@@ -23,7 +23,9 @@ export function InstallHelp() {
   const { prompt, installed: accepted } = useSyncExternalStore(subscribe, installState)
   const [standalone] = useState(isInstalled)
   const installed = standalone || accepted
-  const [platform, setPlatform] = useState<Platform>(() => /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'iphone' : 'android')
+  // iPad Safari reports itself as a Mac; only the iPad has a touch screen.
+  const [platform, setPlatform] = useState<Platform>(() => /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'iphone' : 'android')
   const tabs = useRef<Record<Platform, HTMLButtonElement | null>>({ iphone: null, android: null })
   // Right after registration (E-165) every exit leads to Check In; from Mi cuenta it returns there.
   const [done] = useState(() => new URLSearchParams(window.location.search).has('registered') ? '/check-in' : '/account')
