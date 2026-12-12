@@ -176,7 +176,7 @@ describe('wrong email or password (4039:3871)', () => {
 describe('too many tries (4039:3942)', () => {
   it('says when to try again, in Puerto Rico time, and blocks the button until then', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    vi.setSystemTime(new Date('2026-11-05T14:40:00Z')) // 10:40 a. m. in Puerto Rico
+    vi.setSystemTime(new Date('2026-11-05T14:40:00Z')) // 10:40 AM in Puerto Rico
     renderSignIn(failing(new ApiError('too_many_requests', 429, undefined, 300)))
     fill()
 
@@ -185,7 +185,7 @@ describe('too many tries (4039:3942)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(t.waitTitle)
     expect(screen.getByRole('alert')).not.toHaveClass('notice--error')
     // Exactly as in Figma: one period, even though the time already ends in "m.".
-    expect(screen.getByRole('alert')).toHaveTextContent(/Intenta de nuevo a las 10:45 a\. m\.$/)
+    expect(screen.getByRole('alert')).toHaveTextContent(/Intenta de nuevo a las 10:45 AM\.$/)
     expectBlocked(screen.getByRole('button', { name: t.submit }))
 
     await act(() => vi.advanceTimersByTimeAsync(300_000))

@@ -123,7 +123,7 @@ A backup is a copy of all the app's data and photos. To manage them, click **Bac
 
 The app makes a backup on its own every 2 weeks, at 2:00 AM, and keeps the 2 most recent copies on the server. The screen says when the last backup was made.
 
-If the server is lost, those copies are lost too. So **every Friday, download a copy** and keep it outside the server.
+If the server's disk is lost, the copies kept only there are lost with it. So **every Friday, download a copy** with **Download** and keep it on your computer, outside the server.
 
 ### Make a backup now
 
@@ -151,12 +151,13 @@ Restoring replaces **everything** saved after that copy. Do it only if the data 
 When it finishes:
 
 - Every session is closed, yours too. Sign in again.
+- In **Backups**, the notice **Restored the backup from** and the copy's date shows at the top right. If something failed, **Restore failed** shows instead.
+- Password reset links sent before stop working. Anyone who needs one asks for a new one with **Forgot your password?**
 - The audit log entries made after the copy are saved in a separate file on the server.
-- The screen may show three lists: **Accounts deactivated again**, **Accounts that must request a new password** and **Accounts that stay as Staff**. Tell those people. The ones on the second list get in with **Forgot your password?** The ones on the third list lost the Administrator role after the copy, so they stay as Staff.
 
 ## Schedules
 
-The Administrator loads the gym's hours in **Schedules**, in the menu: the weekly hours, closures and special hours. Without hours, the app shows the gym as closed.
+The Administrator loads the gym's hours in **Schedules**, in the menu: the weekly hours, closures and special hours. Without hours, the app shows the gym as closed. If the gym has no weekly hours, the install loads the semester hours, and the Administrator changes them in **Schedules**.
 
 In January the gym opens to everyone. In the app, that only means loading the regular weekly hours in **Schedules**.
 

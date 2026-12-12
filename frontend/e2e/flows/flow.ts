@@ -15,9 +15,10 @@ export const COARSE = { latitude: 18.211, longitude: -67.141, accuracy: 500 }
 export const DENIED = 1
 
 /**
- * Waits for the answer to a Check In attempt that reached the API. The seeded hours (FakeDataSeeder::content) are Monday to
- * Friday 6:00 to 22:00 Puerto Rico time, and Saturday 8:00 to 12:00 for athletes only. Outside them the API refuses before it
- * looks at the location, so the rest of the test cannot run: it checks the refusal is right for the clock, then skips.
+ * Waits for the answer to a Check In attempt that reached the API. The seeded hours (LoadBaseSchedule::SLOTS) are Monday to
+ * Friday 6:00 to 21:00 Puerto Rico time, with athletes-only periods (Monday, Wednesday and Friday 6:00 to 8:00, Tuesday and
+ * Thursday 10:00 to 12:00, every weekday 19:00 to 21:00). Outside them the API refuses before it looks at the location, so
+ * the rest of the test cannot run: it checks the refusal is right for the clock, then skips.
  */
 export async function unlessClosed(page: Page, expected: Locator) {
   const closed = page.getByRole('heading', { name: 'El gimnasio está cerrado' })
@@ -25,16 +26,16 @@ export async function unlessClosed(page: Page, expected: Locator) {
   await expect(expected.or(closed).or(athletes).first()).toBeVisible()
   if (await closed.isVisible()) {
     expect(seededHoursOpen(), 'the API answered closed inside the seeded hours').toBe(false)
-    test.skip(true, 'The gym is closed now (seeded hours: Monday to Friday 6:00 to 22:00, Puerto Rico time).')
+    test.skip(true, 'The gym is closed now (seeded hours: Monday to Friday 6:00 to 21:00, Puerto Rico time).')
   }
-  test.skip(await athletes.isVisible(), 'Athletes-only period now (seeded Saturday 8:00 to 12:00): members cannot Check In.')
+  test.skip(await athletes.isVisible(), 'Athletes-only period now (seeded semester schedule): members cannot Check In.')
 }
 
 function seededHoursOpen(now = new Date()): boolean {
   const local = new Date(now.getTime() - 4 * 3_600_000)
   const day = local.getUTCDay()
   const hour = local.getUTCHours()
-  return day >= 1 && day <= 5 && hour >= 6 && hour < 22
+  return day >= 1 && day <= 5 && hour >= 6 && hour < 21
 }
 
 /** Replaces the browser's location with a fixed one, or with a permission error code, read at each Check In. */

@@ -211,14 +211,21 @@ caddy_log() {
 }
 
 # Sign-in, reset and invitation links carry ?token= and ?email=, and the Referer header repeats them, so the log never writes them.
+# REQ-NF-21 does not list full IP addresses, so the log keeps only the first 16 bits of IPv4 and 32 of IPv6.
 caddy_log_format() {
     printf '\t\t%s\n' "# The links in emails carry a token and an email: the log does not keep them (query values and the Referer header)." "format filter {"
     printf '\t\t\t%s\n' "wrap json" "fields {"
+    caddy_log_ip_mask
     printf '\t\t\t\t%s\n' "request>uri query {"
     printf '\t\t\t\t\t%s\n' "delete token" "delete email"
     printf '\t\t\t\t%s\n' "}" "request>headers>Referer delete"
     printf '\t\t\t%s\n' "}"
     printf '\t\t%s\n' "}"
+}
+
+caddy_log_ip_mask() {
+    printf '\t\t\t\t%s\n' "# Only part of the visitor's IP address: 1.2.3.4 is kept as 1.2.0.0." \
+        "request>remote_ip ip_mask 16 32" "request>client_ip ip_mask 16 32"
 }
 
 edge_compose() {
@@ -335,6 +342,8 @@ EOF
     optimize
     dc up -d --wait db
     dc run --rm app php artisan migrate --force </dev/null
+    # The semester weekly hours, only when there are none yet (never the demo seed).
+    dc run --rm app php artisan schedule:load-base </dev/null
     dc up -d --wait
     health
 
@@ -468,6 +477,15 @@ edge_update() {
         echo "Changed $file: the access log no longer keeps tokens and emails of links."
         caddyfile_changed=1
     fi
+    # A filter without the IP mask (written by an earlier copy of this script): the mask goes in after its "fields {" line.
+    if grep -qE '^[[:space:]]*format[[:space:]]+filter([[:space:]]|$)' "$file" && ! grep -q 'ip_mask' "$file" \
+        && grep -qE '^[[:space:]]*fields[[:space:]]*\{[[:space:]]*$' "$file"; then
+        [ -f "$file.bak-$STAMP" ] || cp -p "$file" "$file.bak-$STAMP"
+        { sed -n '0,/^[[:space:]]*fields[[:space:]]*{[[:space:]]*$/p' "$file"; caddy_log_ip_mask; sed '0,/^[[:space:]]*fields[[:space:]]*{[[:space:]]*$/d' "$file"; } > "$file.new"
+        cat "$file.new" > "$file" && rm -f "$file.new"
+        echo "Changed $file: the access log keeps only part of each IP address."
+        caddyfile_changed=1
+    fi
     # A Caddyfile Caddy cannot read would stop the HTTPS front: then the old copy goes back.
     if [ -n "$caddyfile_changed" ] && ! (cd "$EDGE_DIR" && docker compose run --rm caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile </dev/null >/dev/null 2>&1); then
         cp -p "$file.bak-$STAMP" "$file"
@@ -543,6 +561,7 @@ update_rest() {
     code_setup
     optimize
     dc run --rm app php artisan migrate --force </dev/null
+    dc run --rm app php artisan schedule:load-base </dev/null
     # A new app container while still in maintenance: in production OPcache never checks the PHP files, so the old one
     # would answer with old code from the new files. No --wait: the health check fails in maintenance.
     dc up -d --no-deps --force-recreate app

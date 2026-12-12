@@ -78,6 +78,23 @@ class RosterRecordsTest extends TestCase
             ->assertJsonPath('error.details.status', ['in']);
     }
 
+    /** The numbers under the A-05 title count the whole roster, whatever the filter or search shows. */
+    public function test_administrators_get_the_withdrawn_and_sport_counts(): void
+    {
+        $this->athlete(['sport' => 'Voleibol']);
+        $this->athlete(['sport' => 'voleibol']);
+        $this->athlete(['sport' => 'Natación']);
+        // A withdrawn athlete's sport does not count.
+        $this->athlete(['sport' => 'Judo', 'removed_at' => now()]);
+
+        $this->asAdmin('POST', '/api/staff/roster/search', ['status' => 'withdrawn', 'search' => 'nadie'])->assertOk()
+            ->assertJsonPath('athletes', [])
+            ->assertJsonPath('active_count', 3)->assertJsonPath('withdrawn_count', 1)->assertJsonPath('sport_count', 2);
+
+        $this->as(StaffAccount::factory()->create(), 'POST', '/api/staff/roster/search')->assertOk()
+            ->assertJsonMissingPath('withdrawn_count')->assertJsonMissingPath('sport_count');
+    }
+
     public function test_search_matches_part_of_the_name_in_any_case_or_the_student_number(): void
     {
         $alina = $this->athlete(self::ATHLETE);

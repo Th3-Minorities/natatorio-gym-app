@@ -27,9 +27,9 @@ const darel = {
 
 const ROSTER_PATH = '/api/staff/roster/search'
 
-/** The reloads of the list with both filters on. */
+/** The reloads of the list with Retirados on. */
 const allCalls = (fetchMock: ReturnType<typeof fakeApi>) =>
-  callsTo(fetchMock, ROSTER_PATH).filter(([, body]) => (body as { status?: string }).status === 'all')
+  callsTo(fetchMock, ROSTER_PATH).filter(([, body]) => (body as { status?: string }).status === 'withdrawn')
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token; path=/'
@@ -41,14 +41,15 @@ afterEach(() => {
   window.history.pushState(null, '', '/')
 })
 
-/** Opens A-05 with both filters on, so active and withdrawn athletes show. */
+/** Opens A-05 on Retirados. */
 async function openScreen(routes: Parameters<typeof fakeApi>[0] = {}) {
   let list: object[] = [alina, darel]
   const fetchMock = fakeApi({
     '/api/staff/me': () => json(lorena),
     [`POST ${ROSTER_PATH}`]: bySearch({
       active: () => json({ athletes: [alina], active_count: 1 }),
-      all: () => json({ athletes: list, active_count: 1 }),
+      // The fake answers Retirados with both athletes, so the actions of both show in one list.
+      withdrawn: () => json({ athletes: list, active_count: 1 }),
     }),
     ...routes,
   })

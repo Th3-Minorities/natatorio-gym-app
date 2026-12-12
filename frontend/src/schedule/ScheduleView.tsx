@@ -16,13 +16,8 @@ export function ScheduleView({ schedule, actions }: { schedule: Schedule; action
   const locale = useLocale()
   const format = useDateFormat()
   const weeklyId = useId()
-  const datedId = useId()
 
   const weekly = [...schedule.weekly].sort((a, b) => WEEK_ORDER.indexOf(a.weekday) - WEEK_ORDER.indexOf(b.weekday) || a.start_time.localeCompare(b.start_time))
-  const sameDay = (slot: DatedSlot) => format.date(slot.starts_at) === format.date(slot.ends_at)
-  const when = (slot: DatedSlot) => sameDay(slot)
-    ? `${format.date(slot.starts_at)}, ${format.timeRange(slot.starts_at, slot.ends_at)}`
-    : t.range(`${format.date(slot.starts_at)}, ${format.time(slot.starts_at)}`, `${format.date(slot.ends_at)}, ${format.time(slot.ends_at)}`)
 
   return (
     <div className="schedule">
@@ -47,24 +42,40 @@ export function ScheduleView({ schedule, actions }: { schedule: Schedule; action
         )}
       </section>
 
-      <section aria-labelledby={datedId}>
-        <h2 className="schedule-title" id={datedId}>{t.datedTitle}</h2>
-        {schedule.dated.length === 0 ? <p className="schedule-empty">{t.noDated}</p> : (
-          <ul className="schedule-list">
-            {schedule.dated.map((slot) => (
-              <li key={slot.id} className={`schedule-item schedule-item--${slot.type}`}>
-                <div className="schedule-item__main">
-                  <span className="schedule-item__day">{t.types[slot.type]}</span>
-                  <span>{when(slot)}</span>
-                  {slotText(slot, locale) && <span className="schedule-item__text">{slotText(slot, locale)}</span>}
-                </div>
-                {actions && <SlotButtons slot={slot} label={`${t.types[slot.type]}, ${format.date(slot.starts_at)}`} actions={actions} />}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <DatedSection schedule={schedule} actions={actions} />
     </div>
+  )
+}
+
+/** The dated changes that are not over yet, shared by C-02's phone timeline and the editor. */
+export function DatedSection({ schedule, actions }: { schedule: Schedule; actions?: SlotActions }) {
+  const t = useMessages().schedule
+  const locale = useLocale()
+  const format = useDateFormat()
+  const datedId = useId()
+  const sameDay = (slot: DatedSlot) => format.date(slot.starts_at) === format.date(slot.ends_at)
+  const when = (slot: DatedSlot) => sameDay(slot)
+    ? `${format.date(slot.starts_at)}, ${format.timeRange(slot.starts_at, slot.ends_at)}`
+    : t.range(`${format.date(slot.starts_at)}, ${format.time(slot.starts_at)}`, `${format.date(slot.ends_at)}, ${format.time(slot.ends_at)}`)
+
+  return (
+    <section aria-labelledby={datedId}>
+      <h2 className="schedule-title" id={datedId}>{t.datedTitle}</h2>
+      {schedule.dated.length === 0 ? <p className="schedule-empty">{t.noDated}</p> : (
+        <ul className="schedule-list">
+          {schedule.dated.map((slot) => (
+            <li key={slot.id} className={`schedule-item schedule-item--${slot.type}`}>
+              <div className="schedule-item__main">
+                <span className="schedule-item__day">{t.types[slot.type]}</span>
+                <span>{when(slot)}</span>
+                {slotText(slot, locale) && <span className="schedule-item__text">{slotText(slot, locale)}</span>}
+              </div>
+              {actions && <SlotButtons slot={slot} label={`${t.types[slot.type]}, ${format.date(slot.starts_at)}`} actions={actions} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 
