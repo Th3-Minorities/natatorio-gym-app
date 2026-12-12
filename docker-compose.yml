@@ -47,6 +47,8 @@ services:
       # can run with SELinux enforcing. Where SELinux is off (Windows, macOS, Ubuntu) it changes nothing.
       - ./backend:/var/www/html:z
       - private_photos:/var/www/private
+      # The machine guide's exercise set and GIFs (#201). Not in git: each computer and the server copy media/ in by hand.
+      - ./media:/var/www/media:ro,z
     environment:
       # Local setup runs before PHP-FPM. Production must set APP_ENV=production.
       BOOTSTRAP_ENV: ${APP_ENV:-local}
