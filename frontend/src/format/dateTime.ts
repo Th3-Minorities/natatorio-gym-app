@@ -68,6 +68,17 @@ export function formatTimeRange(start: DateInput, end: DateInput, locale: Locale
   return plainSpaces(range).replace(/\s*–\s*/, '–')
 }
 
+/** "5 nov 2026 – 11 nov 2026", or one date when both ends are the same day. Intl's own range writes "5 – 11 de nov de 2026" in es-PR, not the short form. */
+export function formatDateRange(start: DateInput, end: DateInput, locale: Locale): string {
+  const [from, to] = [formatDate(start, locale), formatDate(end, locale)]
+  return from === to ? from : `${from} – ${to}`
+}
+
+/** "12,345.25" in both languages, the Puerto Rico form. */
+export function formatNumber(value: number, locale: Locale, maximumFractionDigits = 2): string {
+  return new Intl.NumberFormat(INTL_LOCALE[locale], { maximumFractionDigits }).format(value)
+}
+
 /** "Hoy" or "Today" for a time from today in Puerto Rico, otherwise the short date. */
 export function formatDay(value: DateInput, locale: Locale, now: Date = new Date()): string {
   return puertoRicoDay(value) === puertoRicoDay(now) ? messages[locale].dates.today : formatDate(value, locale)
@@ -89,6 +100,8 @@ export function useDateFormat() {
     dateTime: (value: DateInput, now?: Date) => formatDateTime(value, locale, now),
     day: (value: DateInput, now?: Date) => formatDay(value, locale, now),
     timeRange: (start: DateInput, end: DateInput) => formatTimeRange(start, end, locale),
+    dateRange: (start: DateInput, end: DateInput) => formatDateRange(start, end, locale),
+    number: (value: number) => formatNumber(value, locale),
     /** A time that ends a sentence: "2:04 a. m", so the sentence's own period does not make "a. m..". */
     timeBeforePeriod: (value: DateInput) => formatTime(value, locale).replace(/\.$/, ''),
   }

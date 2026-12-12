@@ -18,7 +18,7 @@ import { UserStatistics } from './UserStatistics'
 import { UserAccess } from './UserAccess'
 import { Registration } from './Registration'
 import { AccountHeading, OfflineBanner, UserLoading, UserNotice, UserPage } from './ui'
-import { PrivacyNoticeCard } from './PrivacyNoticeCard'
+import { PrivacyNoticeCard, PrivacyNoticeError } from './PrivacyNoticeCard'
 import { storedPrivacy, storePrivacy, type Privacy } from './privacyNotice'
 import { useConnection } from './useConnection'
 import { storedLocale, storeLocale } from './deviceLocale'
@@ -87,7 +87,8 @@ const USER_ROUTES: Record<string, Route> = {
   '/register/waiver': register,
   '/reset-password': access('reset'),
   '/schedule': { protected: true, render: (c) => <Schedule ended={c.ended} /> },
-  '/statistics': { protected: true, render: (c) => <UserStatistics ended={c.ended} /> },
+  '/statistics': { protected: true, render: (c) => <UserStatistics ended={c.ended}
+    athlete={(c.profile?.authorization?.type ?? c.profile?.account_type) === 'athlete'} /> },
   '/sign-in': access('sign-in'),
   '/welcome': { render: (c) => <Welcome locale={c.deviceLocale} chooseLocale={c.chooseLocale} /> },
 }
@@ -359,27 +360,34 @@ function AccountPrivacy() {
   const { user: t, registration } = useMessages()
   const [notice, setNotice] = useState<Privacy | null>(storedPrivacy)
   const [settled, setSettled] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let current = true
     const load = () => apiRequest<Privacy>('/privacy').then((fresh) => {
       if (!current) return
       storePrivacy(fresh)
       setNotice(fresh)
-    }).catch(() => { /* Offline or failed: the saved notice, or the draft frame, stays. */ }).finally(() => { if (current) setSettled(true) })
+      setFailed(false)
+    }).catch((error: unknown) => {
+      // Offline: the saved notice, or the draft frame, stays. Only an answer from the server that is an error shows the card.
+      if (current && error instanceof ApiError && error.code !== 'offline') setFailed(true)
+    }).finally(() => { if (current) setSettled(true) })
     void load()
     window.addEventListener('online', load)
     return () => { current = false; window.removeEventListener('online', load) }
-  }, [])
+  }, [attempt])
 
   return <>
     <div className="user-account-intro">
       <AccountHeading title={registration.privacy} back="/account" backLabel={t.returnToAccount} />
       <p>{t.privacyAccountLanguage}</p>
     </div>
-    {notice || settled ? <>
-      <PrivacyNoticeCard draft={notice?.draft ?? true} />
-      <p className="user-caption">{t.privacyOfflineCaption}</p>
-    </> : <UserLoading detail={registration.loading} />}
+    {failed ? <PrivacyNoticeError back="/account" onRetry={() => { setFailed(false); setSettled(false); setAttempt((count) => count + 1) }} />
+      : notice || settled ? <>
+        <PrivacyNoticeCard draft={notice?.draft ?? true} />
+        <p className="user-caption">{t.privacyOfflineCaption}</p>
+      </> : <UserLoading detail={registration.loading} />}
   </>
 }
 

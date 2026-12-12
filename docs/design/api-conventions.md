@@ -6,7 +6,7 @@ Rules every backend route follows, so errors and routes look the same across fea
 
 **On this page**
 
-[Routes](#1-routes) · [Errors](#2-error-format) · [Database](#3-database-work-laravel-defaults-versus-our-data-model) · [Commands](#4-commands) · [CI](#5-ci) · [Staff sign-in](#6-staff-sign-in-roles-and-the-audit-log) · [Staff accounts](#7-staff-accounts-invitations-and-password-reset) · [Check-out](#8-check-out-and-session-end)
+[Routes](#1-routes) · [Errors](#2-error-format) · [Database](#3-database-work-laravel-defaults-versus-our-data-model) · [Commands](#4-commands) · [CI](#5-ci) · [Staff sign-in](#6-staff-sign-in-roles-and-the-audit-log) · [Staff accounts](#7-staff-accounts-invitations-and-password-reset) · [Check-out](#8-check-out-and-session-end) · [Terms and roster](#9-academic-terms-and-athlete-roster) · [Manual entries](#10-manual-entries-from-the-paper-log)
 
 </nav>
 
@@ -20,6 +20,7 @@ Rules every backend route follows, so errors and routes look the same across fea
 - `/api` responses are never cached by the service worker (REQ-NF-26).
 - The Administrator's lookup of a claimed Authorization Number (A-09) is `POST /api/staff/claims/lookup` with `number` in the JSON body, like `POST /api/user/registration/lookup`, and not a `GET` with the number in the address: nginx logs full URLs and the browser keeps them in its history. Administrators only (`auth:staff`, `staff.active`, `role:admin`). A-08 hands the number to A-09 in the browser history entry, not in `/staff/cuentas/liberar`.
 - The same rule holds for the two searches that take a student number: S-03's search is `POST /api/staff/people/search` with `search` in the JSON body, and the roster list that S-05 and A-05 search is `POST /api/staff/roster/search` with `status` and `search` in the body. Neither has a `GET` form. Both are for Staff and Administrators. S-05 hands the student number to S-03 in the browser history entry, not in `/staff/buscar`.
+- Searches by name or email follow it too: S-01's search is `POST /api/staff/sessions/search` (`GET /api/staff/sessions` is the plain list and takes no search), and A-08's is `POST /api/staff/users/search`, both with `search` in the JSON body.
 
 ### Health check
 
@@ -98,6 +99,7 @@ Laravel ships its own tables and names. Some of them clash with `data-model.md`.
 - **`users` migration.** Laravel's default (`0001_01_01_000000_create_users_table.php`) adds `name`, `email_verified_at` and `remember_token`, and a plain unique index on `email`. Our model has no name and no email verification, and it needs `locale`, `current_session_id`, `last_signed_in_at`, `deleted_at` and a unique index on `lower(email)`. Nothing is in production yet, so edit that migration in place instead of adding a second one that alters it.
 - **Sessions table.** Laravel calls it `sessions`. Our model calls it `sign_in_sessions`, so it is never confused with `facility_sessions` (the gym visits, open until check-out or 2 hours, E-115). Rename it in the migration **and** set `SESSION_TABLE=sign_in_sessions`, or sign in breaks. Never name a table plain `sessions`.
 - **Framework tables we keep.** `migrations`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs` and `password_reset_tokens`. `data-model.md` lists most of them. Laravel also creates `cache_locks` and `job_batches`. Do not reuse these names for our own tables.
+- **Migration file names.** Create them with `php artisan make:migration`, which stamps the current second, instead of typing a date with `000001`: two branches that typed the same prefix run in the order of the rest of the name. Never rename a migration that may have run in production: the `migrations` table keeps the file name, so Laravel would run it again.
 - **No `personal_access_tokens`.** That table is for Sanctum API tokens. We use Sanctum cookies (context.md), so do not publish that migration.
 - **Time zones.** Laravel runs in `America/Puerto_Rico` (`config/app.php`, REQ-NF-37), so `today()`, `now()` and scheduled task times are Puerto Rico times. Puerto Rico has no daylight saving time. Do not change it back to UTC: from 8 PM to midnight, UTC is already the next day. The PostgreSQL connection uses the same zone (`config/database.php`), because Laravel sends dates without a zone: if the two ever differ, every `timestamptz` is saved hours off. `TimezoneTest` checks both. Laravel also writes a date in the zone of the Carbon it receives, without converting, so a UTC date from the API (`...Z`) would be saved 4 hours late. Every model uses the `SavesDatesInAppTimezone` trait to convert first (`ModelDatesTest` checks that each model has it). The trait does not cover a Carbon passed as a query value, as in `where('starts_at', '>', $carbon)`: convert it first with `->setTimezone(config('app.timezone'))`. In the database, `$table->timestamps()` makes `timestamp` columns without a time zone in PostgreSQL. The model says `timestamptz`, so use `timestampsTz()`, `timestampTz()` and `softDeletesTz()`.
 - **Model names.** Laravel guesses the table from the model class. Every model in the data model guesses right (checked: `FacilityInformation` becomes `facility_information`, `AuditLogEntry` becomes `audit_log_entries`). A new model with a different name may not, so set `$table` when in doubt.
@@ -335,7 +337,7 @@ One list, entered by hand (E-116). An athlete is `{"id", "name", "sport", "stude
 
 | Route | Who | Body | Answer |
 |---|---|---|---|
-| `POST /api/staff/roster/search` | Staff and Administrators | `status` (`active`, `withdrawn` or `all`, `active` by default), `search`, both optional and in the JSON body | `200` with `athletes` by name, `active_count` and `total_count` (every athlete, whatever the filter; for Staff only the active ones). Staff always get the active athletes, whatever `status` says. `search` matches part of the name, in any case, or part of the student number |
+| `POST /api/staff/roster/search` | Staff and Administrators | `status` (`active`, `withdrawn` or `all`, `active` by default), `search`, both optional and in the JSON body | `200` with `athletes` by name, `active_count` and `total_count` (every athlete, whatever the filter; for Staff only the active ones). Administrators also get `withdrawn_count` and `sport_count` (sports of the active athletes, in any case), for the numbers under the A-05 title. Staff always get the active athletes, whatever `status` says. `search` matches part of the name, in any case, or part of the student number |
 | `POST /api/staff/roster` | Administrators | `name`, `sport`, `student_number`, `institutional_email` | `201` with the new `athlete` |
 | `POST /api/staff/roster/paste/review` | Administrators | `sport`, `rows` (the pasted text) | `200` with `rows` and `counts`. It saves nothing. See Roster paste |
 | `POST /api/staff/roster/paste` | Administrators | `sport`, `rows`, the `counts` the review returned and `update` (optional: the `line` of each `different` row to update) | `201` with `saved` (the new athletes), `updated` (the updated athletes), `rows` and `counts`. See Roster paste |
@@ -403,3 +405,33 @@ The save reads `rows` again inside a lock on the roster table and counts them ag
 - PhpWord writes the Word file and Dompdf the PDF. Every value is escaped, and Dompdf loads nothing from outside the page and runs no code.
 - The PWA asks with `Accept: application/json`, so a refusal still comes back as an error code.
 - A download changes nothing, so it writes no audit entry.
+
+## 10. Manual entries from the paper log
+
+Set up in GitHub issue #87. Requirements: REQ-F-95, REQ-F-61, REQ-NF-39.
+
+### Manual entries
+
+Staff and Administrators call these routes (`auth:staff`, `staff.active`, `role:staff,admin`, E-218). A manual entry is either a visit of a person with an account, saved as a facility session with `entered_by_staff_account_id` set (data-model D18), or a count of visits by people without an account, saved in `manual_visit_counts` (E-132). There is no delete route: a wrong entry is voided (E-146).
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/staff/manual-entries` | | `200` with `entries`: the 200 newest of both kinds, the latest start first |
+| `POST /api/staff/manual-entries` | `kind` (`person` or `count`), `user_id` (only for `person`), `visits` (only for `count`, 1 to 500), `date` (`YYYY-MM-DD`), `start` and `end` (`HH:MM`, Puerto Rico time) | `201` with `entry`: `{"id", "kind"}` |
+| `POST /api/staff/manual-entries/visits/{id}/void` | `reason`, 10 to 1000 characters | `200` with `{"voided": true}` |
+| `POST /api/staff/manual-entries/counts/{id}/void` | `reason`, 10 to 1000 characters | `200` with `{"voided": true}` |
+
+Each entry is `{"id", "kind", "starts_at", "ends_at", "person", "visits", "status", "entered_by", "void_reason"}`. `person` is `{"name", "email"}` for a visit and `null` for a count. A deleted account has a `null` name and email, and its visit still counts (REQ-F-61). `visits` is set only for a count. `status` is `recorded` or `void`. `entered_by` is the name of the staff account that entered it, and `void_reason` comes from the audit log entry of the void.
+
+A visit takes the person's active authorization in the term that covers `date`, with its type, member group and sport, and gets `status` `checked_out`. A voided visit gets `status` `void`, and a voided count gets `voided_at`. Neither counts in any statistic.
+
+| Status | Code | When |
+|---|---|---|
+| 422 | `validation_failed` | A field breaks the rules above, for example `end: ["after"]` when the exit is not after the entry, `end: ["before_or_equal"]` when the exit is in the future, or `reason: ["min"]` |
+| 404 | `not_found` | The `user_id` has no account or the account is deleted, or the id to void is not a manual entry |
+| 409 | `manual_entry_no_authorization` | The person has no active authorization in a term that covers `date` |
+| 409 | `manual_entry_overlap` | The visit overlaps another visit of the same person. The one-visit-at-a-time constraint gives this answer |
+| 409 | `manual_entry_already_void` | The entry is already void, for example because someone else voided it first |
+| 409 | `manual_entry_day_saved` | The day is on or before the last day whose totals the 5-year cleanup saved (E-133). The cleanup never counts a saved day again, so the entry or the void would never reach the statistics. Applies to an add and to a void |
+
+The audit log gets `manual_entry.add`, with the times (and the number of visits for a count), and `manual_entry.void`, with the reason and the status before and after. Each entry names the staff account that did it (REQ-NF-39).

@@ -110,6 +110,12 @@ system() {
     dnf versionlock add "${DOCKER_PACKAGES[@]}" >/dev/null
     echo "Docker packages locked at: $(rpm -q "${DOCKER_PACKAGES[@]}" | tr '\n' ' ')"
 
+    # Security updates of the system install by themselves once a day (Docker keeps its locked version). A new kernel
+    # takes effect at the next reboot, which stays a decision for whoever runs the server.
+    dnf install -y dnf-automatic
+    sed -i -e 's/^upgrade_type *=.*/upgrade_type = security/' -e 's/^apply_updates *=.*/apply_updates = yes/' /etc/dnf/automatic.conf
+    systemctl enable --now dnf-automatic.timer
+
     # Containers get SELinux labels: each one sees only its own files and the folders shared with it (":z" in the compose files).
     local conf=/etc/docker/daemon.json
     mkdir -p /etc/docker
@@ -187,9 +193,32 @@ caddyfile() {
         "# raise it to max-age=31536000 (one year) and run \"docker compose restart\" in this folder." \
         'header Strict-Transport-Security "max-age=86400"' \
         "# Compressed answers (zstd or gzip, whichever the browser takes)." \
-        "encode zstd gzip" \
-        "reverse_proxy 127.0.0.1:$port"
+        "encode zstd gzip"
+    caddy_log
+    printf '\t%s\n' "reverse_proxy 127.0.0.1:$port"
     echo "}"
+}
+
+# The access log of the site. Caddy rolls the file itself, so it never fills the disk.
+caddy_log() {
+    printf '\t%s\n' "# Access log, one JSON line per request, in the caddy_data volume: docker compose exec caddy tail /data/access.log" \
+        "# Caddy starts a new file at 10 MB and keeps 10 old ones, none older than 90 days." "log {"
+    printf '\t\t%s\n' "output file /data/access.log {"
+    printf '\t\t\t%s\n' "roll_size 10MiB" "roll_keep 10" "roll_keep_for 2160h"
+    printf '\t\t%s\n' "}"
+    caddy_log_format
+    printf '\t%s\n' "}"
+}
+
+# Sign-in, reset and invitation links carry ?token= and ?email=, and the Referer header repeats them, so the log never writes them.
+caddy_log_format() {
+    printf '\t\t%s\n' "# The links in emails carry a token and an email: the log does not keep them (query values and the Referer header)." "format filter {"
+    printf '\t\t\t%s\n' "wrap json" "fields {"
+    printf '\t\t\t\t%s\n' "request>uri query {"
+    printf '\t\t\t\t\t%s\n' "delete token" "delete email"
+    printf '\t\t\t\t%s\n' "}" "request>headers>Referer delete"
+    printf '\t\t\t%s\n' "}"
+    printf '\t\t%s\n' "}"
 }
 
 edge_compose() {
@@ -197,7 +226,7 @@ edge_compose() {
 name: edge
 services:
   caddy:
-    image: caddy:2.11.9-alpine
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: always
     network_mode: host
     volumes:
@@ -212,9 +241,10 @@ EOF
 }
 
 # Packages, then the folders PHP writes to (folders only: the tracked files inside keep their owner).
-# As root in a throwaway container, because the code belongs to the user.
+# As root in a throwaway container, because the code belongs to the user. The app service drops every capability, so
+# this container gets back only the ones root needs to write and chown the user's files.
 code_setup() {
-    dc run --rm --no-deps -u root app sh -c "composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
+    dc run --rm --no-deps -u root --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER app sh -c "composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
         && chown -R www-data:www-data vendor /var/www/backups && chmod 700 /var/www/backups \
         && find storage bootstrap/cache -type d -exec chown www-data:www-data {} + \
         && chown www-data:www-data .env && chmod 600 .env" </dev/null
@@ -223,7 +253,8 @@ code_setup() {
 # The build downloads packages from several sites; one of them failing for a moment (pecl.php.net answered 504 once in
 # testing) should not stop the install, so the build gets a second try.
 build() {
-    dc build || { echo "The build failed. Trying once more in 30 seconds, in case a download failed."; sleep 30; dc build; }
+    # --pull: the base images come from the registry, not from an old local copy.
+    dc build --pull || { echo "The build failed. Trying once more in 30 seconds, in case a download failed."; sleep 30; dc build --pull; }
 }
 
 # Laravel's config, route, event and view caches, built from the code and .env of now. After a hand edit of backend/.env,
@@ -304,6 +335,8 @@ EOF
     optimize
     dc up -d --wait db
     dc run --rm app php artisan migrate --force </dev/null
+    # The semester weekly hours, only when there are none yet (never the demo seed).
+    dc run --rm app php artisan schedule:load-base </dev/null
     dc up -d --wait
     health
 
@@ -416,6 +449,27 @@ edge_update() {
             echo "Left $file as it is (it has changes of its own). It does not compress answers: README, Production, says how to add it."
         fi
     fi
+    # A Caddyfile from before the access log: the log block goes in after the site line, like the compression line above.
+    if ! grep -qE '^[[:space:]]*log([[:space:]]|$)' "$file"; then
+        if sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$file" | head -n 1 | grep -qE '^[^ ({]+ \{$'; then
+            [ -f "$file.bak-$STAMP" ] || cp -p "$file" "$file.bak-$STAMP"
+            # Written back into the same file, so it keeps its owner, mode and SELinux label.
+            { sed -n '0,/{[[:space:]]*$/p' "$file"; caddy_log; sed '0,/{[[:space:]]*$/d' "$file"; } > "$file.new"
+            cat "$file.new" > "$file" && rm -f "$file.new"
+            echo "Changed $file: access log with rotation (/data/access.log in the caddy_data volume)."
+            caddyfile_changed=1
+        else
+            echo "Left $file as it is (it has changes of its own). It has no access log: copy the log block of caddy_log() in this script into the site."
+        fi
+    fi
+    # A log block without the filter (written by an earlier copy of this script): the filter goes in after the "log {" line.
+    if grep -qE '^[[:space:]]*log[[:space:]]*\{[[:space:]]*$' "$file" && ! grep -qE '^[[:space:]]*format([[:space:]]|$)' "$file"; then
+        [ -f "$file.bak-$STAMP" ] || cp -p "$file" "$file.bak-$STAMP"
+        { sed -n '0,/^[[:space:]]*log[[:space:]]*{[[:space:]]*$/p' "$file"; caddy_log_format; sed '0,/^[[:space:]]*log[[:space:]]*{[[:space:]]*$/d' "$file"; } > "$file.new"
+        cat "$file.new" > "$file" && rm -f "$file.new"
+        echo "Changed $file: the access log no longer keeps tokens and emails of links."
+        caddyfile_changed=1
+    fi
     # A Caddyfile Caddy cannot read would stop the HTTPS front: then the old copy goes back.
     if [ -n "$caddyfile_changed" ] && ! (cd "$EDGE_DIR" && docker compose run --rm caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile </dev/null >/dev/null 2>&1); then
         cp -p "$file.bak-$STAMP" "$file"
@@ -491,6 +545,7 @@ update_rest() {
     code_setup
     optimize
     dc run --rm app php artisan migrate --force </dev/null
+    dc run --rm app php artisan schedule:load-base </dev/null
     # A new app container while still in maintenance: in production OPcache never checks the PHP files, so the old one
     # would answer with old code from the new files. No --wait: the health check fails in maintenance.
     dc up -d --no-deps --force-recreate app
@@ -532,8 +587,17 @@ restore() {
     count=$(dc exec -T app php artisan tinker --execute 'echo "\nCOUNT:".(App\Models\StaffAccount::count() + App\Models\User::count())."\n";' </dev/null | sed -n 's/^COUNT://p')
     [ "$count" = 0 ] || die "this server already has accounts. To go back to a copy on a server in use, use Restore on the Backups screen."
 
-    dc exec -T app sh -c "cat > /var/www/backups/$name.partial && mv /var/www/backups/$name.partial /var/www/backups/$name" < "$tmp/$name"
+    # The copy is stored encrypted with this server's APP_KEY, like every copy the app makes: the plain tar waits only
+    # while it is encrypted, then it is deleted (also when the encryption fails).
     local out
+    dc exec -T app sh -c "cat > /var/www/backups/$name.plain" < "$tmp/$name"
+    # shellcheck disable=SC2016 # PHP code, not shell.
+    out=$(dc exec -T app php artisan tinker --execute '$b = app(App\Services\Backups::class); $f = $b->folder()."/'"$name"'";
+        $o = fopen("$f.partial", "wb");
+        try { $b->writeEncrypted("$f.plain", config("app.key"), $o); } finally { fclose($o); }
+        rename("$f.partial", $f); echo "\nSTORED_OK\n";' </dev/null 2>&1) || true
+    dc exec -T app rm -f "/var/www/backups/$name.plain" "/var/www/backups/$name.partial" </dev/null
+    grep -qx 'STORED_OK' <<<"$out" || { printf '%s\n' "$out" >&2; die "the copy could not be stored encrypted in $BACKUP_DIR; nothing was restored"; }
     # The same restore as the Restore button: database, photos, sessions closed, then migrations for newer code.
     # shellcheck disable=SC2016 # PHP code, not shell.
     out=$(dc exec -T app php artisan tinker --execute '$b = app(App\Services\Backups::class); $b->start("restore", "'"$name"'");

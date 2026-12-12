@@ -73,9 +73,9 @@ class StaffAssistedCheckInTest extends TestCase
             ->assertJsonPath('people.0.student_number', '802612345')
             ->assertJsonPath('people.0.type', 'athlete')
             ->assertJsonPath('people.0.authorization.current', true)
-            ->assertJsonPath('people.0.active_session', null);
+            ->assertJsonPath('people.0.active_session', null)
+            ->assertJsonPath('people.0.email', 'camila@example.com');
 
-        $this->assertStringNotContainsString('camila@example.com', $response->getContent());
         $this->assertArrayNotHasKey('emergency_contact', $response->json('people.0'), 'Only S-02 shows it.');
     }
 
@@ -84,9 +84,9 @@ class StaffAssistedCheckInTest extends TestCase
         $luis = $this->person('Luis Méndez', Authorization::factory()->paid()->create());
         $this->person('Elena Santiago', Authorization::factory()->paid()->create(), 'elena@example.com');
 
-        // Two people can share a name, so each match carries the email, masked as on every Staff screen (E-72, 4288:1573).
+        // Two people can share a name, so each match carries the email, in full for Staff (E-219, 4288:1573).
         $this->send('POST', '/api/staff/people/search', ['search' => 'méndez'])->assertOk()->assertJsonPath('people.*.user_id', [$luis->id])
-            ->assertJsonPath('people.0.masked_email', 'p***n@example.com');
+            ->assertJsonPath('people.0.email', 'person@example.com');
     }
 
     // Was path SS-69.
@@ -300,6 +300,9 @@ class StaffAssistedCheckInTest extends TestCase
     {
         $camila = $this->athlete();
         $first = FacilitySession::factory()->athlete()->startedMinutesAgo(min(30, (int) today()->diffInMinutes(now())))->create(['user_id' => $camila->id]);
+        // The test runs in one transaction, so its now() stays put while the clock moves on, like a Check In whose
+        // transaction began before the check-out. A full second apart, the rounded times always differ.
+        usleep(1_000_000);
         $this->send('POST', "/api/staff/sessions/{$first->id}/check-out")->assertOk();
         $this->flushSession();
 

@@ -45,6 +45,14 @@ class DailyVisitTotalsTest extends TestCase
             'visits' => 3, 'entered_by_staff_account_id' => $staff->id,
             'created_at' => CarbonImmutable::parse('2026-12-07 16:00', 'America/Puerto_Rico'),
         ]);
+        // A count typed wrong and voided does not count (E-146).
+        ManualVisitCount::factory()->create([
+            'starts_at' => CarbonImmutable::parse('2026-12-07 16:00', 'America/Puerto_Rico'),
+            'ends_at' => CarbonImmutable::parse('2026-12-07 17:00', 'America/Puerto_Rico'),
+            'visits' => 7, 'entered_by_staff_account_id' => $staff->id,
+            'created_at' => CarbonImmutable::parse('2026-12-07 17:00', 'America/Puerto_Rico'),
+            'voided_at' => CarbonImmutable::parse('2026-12-07 17:05', 'America/Puerto_Rico'),
+        ]);
         // Typed months later, so it is deleted later, but the day is counted with it.
         $late = $this->visit('2026-12-07 11:00', ['entered_by_staff_account_id' => $staff->id, 'created_at' => '2027-03-01 09:00']);
         $this->visit('2026-12-10 08:00');

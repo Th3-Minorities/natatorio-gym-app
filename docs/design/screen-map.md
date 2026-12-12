@@ -148,7 +148,8 @@ flowchart TD
   S03 -->|"check the roster"| S05
   S05 -->|"Check in"| S03
   S01 -->|"menu"| SH["C-02, C-03, C-04, C-05"]
-  S01 -->|"Administrators only: menu items"| ADM["A-04 to A-17<br/>diagram 5"]
+  S01 -->|"menu: Manual entries"| A17["A-17 Manual entries<br/>from the paper log,<br/>add and void"]
+  S01 -->|"Administrators only: menu items"| ADM["A-04 to A-16<br/>diagram 5"]
   S01 -->|"Sign out, or account deactivated"| N11
 ```
 
@@ -159,6 +160,7 @@ flowchart TD
 - Staff use S-05 to check an athlete with no open session (REQ-F-45) and to find a student number before an assisted Check In. S-05 has no add, edit, remove or import: those stay on A-05.
 - "Check in" opens S-03 with the student number filled in (E-81). Staff and the Administrator see the student number in full on every screen they use.
 - Staff can void only active sessions. S-01 lists them and there is no list of past sessions (E-80).
+- Staff open A-17 from the menu to enter the paper log after an outage and to void a wrong manual entry (E-218, REQ-F-95). A-17 keeps its A ID.
 - Staff have no account settings screen. How a Staff member changes their own password or recovers a forgotten one is not decided (`admin-flows.md` gap 1).
 - The dashboard does not change color during the athletes-only period (E-76).
 
@@ -180,13 +182,13 @@ flowchart TD
   S01 --> AD13["A-13 Audit log"]
   S01 --> AD15["A-15 Staff accounts<br/>invite, deactivate"]
   S01 --> AD16["A-16 Backups"]
-  S01 --> AD17["A-17 Manual entries<br/>from the paper log"]
   AD06 -->|"result saved"| AD07
 ```
 
 **About this diagram:** an Administrator signs in with their own staff account and lands on the same dashboard as Staff. The menu also shows the Administrator items, and the backend allows each action by role (REQ-F-52, E-114). There is no PIN dialog, no closing warning, no Lock button and no "Administrator mode" bar.
 
 - A-03 stays removed and the IDs A-04 to A-13 do not change (E-102). A-01, A-02 and A-14 are removed (E-114). A-15 to A-17 are new: staff accounts (REQ-F-88), backups (REQ-NF-06) and manual entries (REQ-F-95).
+- A-17 is not in this diagram: Staff and Administrators reach it from the same menu item, drawn in diagram 4 (E-218).
 - A-09 is not a menu item. It opens from a secondary link next to the search in A-08, because a release starts from a number, not from a person.
 - Every Administrator screen shows a notice when no term covers today, and every error names that reason (E-85).
 - Unsaved input on an Administrator form is no longer lost to a PIN timeout (`admin-flows.md` section 2).
@@ -295,7 +297,7 @@ Device: "Phone" means designed for a phone first. "Desk" means the gym mostly us
 | C-02 | Schedules | User, Staff, Administrator, signed in (E-183) | Regular hours, special hours, closures, athletes-only slots; "open now" or "closed now" | Loading. Empty: "no schedule published". Error. No connection: loaded content stays with "not current, updated at TIME" (SM-6) | Both | REQ-F-55, F-58, NF-37, NF-38 |
 | C-03 | Notices | User, Staff, Administrator, signed in (E-183) | Current maintenance notices and updates | Loading. Empty: "no notices". Error. No connection: loaded content stays with "not current, updated at TIME" (SM-6) | Both | REQ-F-55, F-58 |
 | C-04 | Facility information | User, Staff, Administrator | Rules, towel, footwear (the machines are in the machine guide, REQ-F-104) | Loading. Empty per topic. Error. No connection: loaded content stays with "not current, updated at TIME" (SM-6). No QR code (E-194) | Both | REQ-F-55, F-58 |
-| C-05 | Analytics | User, Staff, Administrator | A User sees today (occupancy now, visits per hour, the peak hour and the quietest hour) and a weekly pattern: day buttons for Monday to Sunday and, for the chosen day, the average occupancy in each opening hour over the last 4 weeks, with the quiet and busy hours named in text by the C-01 levels. With less than 2 weeks of data the pattern says there is not enough data yet (E-208). Staff and Administrators see the full version: period picker with buttons for day, week, month, term and year plus a free date range (E-142), and metrics (a) to (g) of REQ-F-61: visits per day and per hour with the peak hour, athletes against student members and employee members, visits per sport. Manual authorizations count as paid members for every rule (E-126); how they show is to confirm. Administrators also see a button to download the chosen period as PDF or Excel (REQ-F-101, E-141); the end-of-term summary is this download with the term chosen (E-144). Other roles have no download | Loading. Empty: zeros, not an error. Error. No connection: charts already loaded stay with "not current, updated at TIME" (SM-6) | Both | REQ-F-61, F-101, NF-37, NF-38 |
+| C-05 | Analytics | User, Staff, Administrator | A User sees today (occupancy now, visits per hour, the peak hour and the quietest hour) and a weekly pattern: day buttons for Monday to Sunday and, for the chosen day, the average occupancy in each opening hour over the last 4 weeks, with the quiet and busy hours named in text by the C-01 levels. With less than 2 weeks of data the pattern says there is not enough data yet (E-208). Staff and Administrators see the full version: a period list with day, week, month, term and year plus a free date range (E-142), a switch that leaves the paper log out (E-216), and metrics (a) to (g) of REQ-F-61: visits per day and per hour with the peak hour, athletes against student members and employee members, visits per sport. Manual authorizations count as paid members for every rule (E-126); how they show is to confirm. Administrators also see a button to download the chosen period as PDF or Excel (REQ-F-101, E-141); the end-of-term summary is this download with the term chosen (E-144). Other roles have no download | Loading. Empty: zeros, not an error. Error. No connection: charts already loaded stay with "not current, updated at TIME" (SM-6) | Both | REQ-F-61, F-101, NF-37, NF-38 |
 | C-06 | Language setting | Users and staff accounts | Spanish or English for every text. User registration saves the Welcome choice without another language step (E-174); it can be changed later in U-03 preferences. No button in the top bar of the User app (E-64). The gym dashboard may have one (E-104) | Special: one language per account, saved on the account for Users and for each staff account, so a change applies on every computer (E-64); page `lang` changes with the texts. On the dashboard the control may be a setting and/or a button in the dashboard top bar; the wireframe picks the placement (E-104). Before an account exists, N-01 has a Spanish / English switch, Spanish by default; N-03 and N-05 save that choice to the account without asking again (E-174) | Both | REQ-NF-33, NF-34, NF-35, NF-36 |
 
 ### Staff (also reachable by the Administrator)
@@ -320,7 +322,7 @@ Device: "Phone" means designed for a phone first. "Desk" means the gym mostly us
 | A-06 | Removed | None | A-06: removed (E-127). The ID stays in this table so the other A IDs keep their numbers. There is no file to upload; the Store sync screen is A-07 | Not a screen | Desk | REQ-F-31 (Removed) |
 | A-07 | Store sync | Administrator | See when the last sync ran and its counts (orders created, updated, revoked and skipped), the skipped orders with their reason, and press "Sync now". The read-only key is not shown or edited here: it lives in the server's environment file (E-127) | Loading: sync running, button busy. Empty: no sync yet. Error: the store did not answer, so nothing changed; the screen shows the error and the date of the last good sync. Special: a skipped order shows its reason (outside every term, Authorization Number used by another order, invalid field). No connection: Sync now disabled. Layout: wireframe | Desk | REQ-F-22, F-28, F-29, F-30, F-98, F-99, NF-39 |
 | A-08 | Accounts | Administrator | Find an account by name or email; see authorizations; grant manual, revoke (each with a reason; revoke is also how a refunded membership is handled, because refunds are made in the payment gateway portal and the store never shows them, E-120); delete on the User's request after the Administrator confirmed in person, with identification, at the gym (E-89) | Loading. Empty: no match. Error: grant refused (term ended, or the person already has an active authorization in that term, E-94); reason missing or shorter than 10 characters, free text written to the audit log (E-86); delete refused with an active authorization. Special: a manual authorization counts as a paid member for every rule (E-126); the User is asked for the term photo on U-02 before Check In (E-69) | Desk | REQ-F-09, F-87, NF-39 |
-| A-09 | Release Authorization Number | Administrator | Type the number; see account, masked email, claim time; confirm. The confirmation text says that releasing a number never deletes the account: only that authorization and both its photos go, the term photo and any new photo waiting for approval (E-106) | Loading. Empty: number not claimed. Special: the release deletes only that authorization and both its photos (the term photo and any new photo waiting for approval); the account, its other authorizations and its history stay, also when the claim created the account and it was the account's only authorization. The person signs in, sees U-07 and can claim the correct number (E-87, E-106, admin D12) | Desk | REQ-F-74, NF-39 |
+| A-09 | Release Authorization Number | Administrator | Type the number; see account, email, claim time; confirm. The confirmation text says that releasing a number never deletes the account: only that authorization and both its photos go, the term photo and any new photo waiting for approval (E-106) | Loading. Empty: number not claimed. Special: the release deletes only that authorization and both its photos (the term photo and any new photo waiting for approval); the account, its other authorizations and its history stay, also when the claim created the account and it was the account's only authorization. The person signs in, sees U-07 and can claim the correct number (E-87, E-106, admin D12) | Desk | REQ-F-74, NF-39 |
 | A-10 | Schedules editor | Administrator | Regular hours, special hours, closures, athletes-only slots, Spanish and English text. Each slot repeats weekly or has a concrete date: the regular schedule is written once and exceptions are separate entries (E-90) | Loading. Empty. Error: Spanish text missing. Slot list pending G-28 | Desk | REQ-F-55, F-58, F-82, NF-39 |
 | A-11 | Notices editor | Administrator | Create, edit, delete notices in Spanish and English. A help text warns against sensitive data (E-66). Readers must sign in (E-183) | Loading. Empty. Error: Spanish text missing | Desk | REQ-F-55, F-58 |
 | A-12 | Facility information editor | Administrator | Edit rules, towel, footwear, machines, equipment instructions; edit the gym contact number (E-66) | Loading. Error: Spanish text missing; contact number empty or invalid | Desk | REQ-F-55, F-58 |
@@ -328,9 +330,9 @@ Device: "Phone" means designed for a phone first. "Desk" means the gym mostly us
 | A-14 | Removed | None | A-14: removed (E-114). There is no PIN, password-with-PIN or recovery code to manage | Not a screen | Desk | REQ-F-89, REQ-NF-48 (Removed) |
 | A-15 | Staff accounts | Administrator | List staff accounts with role and status; invite a Staff member by email (name, email); deactivate an account with confirm (REQ-F-88). Accounts are never deleted | Loading. Empty: only the first Administrator. Error: email already used by a staff account. Special: deactivated accounts stay in the list, marked; an invited account shows "invited" until the person sets a password (`admin-flows.md` section 4). No connection: actions disabled | Desk | REQ-F-52, F-88, NF-39 |
 | A-16 | Backups | Administrator | The date of the last backup; Back up now; Download a backup; Restore a backup already on the server, with confirm. Two backups are kept (E-198) | Loading. Empty: no backup yet. Error: backup or restore failed. Special: the restore asks to type RESTAURAR and says it replaces everything saved after that backup, audit log entries included (the newer entries are first exported to a CSV file), closes every session and empties the cache (E-199); a downloaded backup holds all personal data and photos. No connection: actions disabled | Desk | REQ-NF-06 |
-| A-17 | Manual entries | Administrator | Enter a paper log entry after an outage: find the person, type the entry time and the exit time (E-119). People without an account are entered only as a count for a time block, for example 3 visits on Tuesday from 2 to 4, with no names (E-132) | Loading. Empty: no manual entries yet. Error: exit before entry; overlaps another session of the person; a count of zero visits or a block that ends before it starts. Special: each entry writes an audit log entry with who entered it (REQ-NF-39); entries count in statistics and can be filtered out (REQ-F-61); counts are part of the visit totals and left out of distinct-people counts. No connection: actions disabled | Desk | REQ-F-95, F-61, NF-39 |
+| A-17 | Manual entries | Staff, Administrator | Enter a paper log entry after an outage: find the person, type the entry time and the exit time (E-119). People without an account are entered only as a count for a time block, for example 3 visits on Tuesday from 2 to 4, with no names (E-132). Void a wrong entry with a reason (E-146). Staff use it too, because they wrote the paper log (E-218) | Loading. Empty: no manual entries yet. Error: exit before entry; overlaps another visit of the person; the person had no active authorization that day; a count of zero visits or a block that ends before it starts; the day's totals are already saved (E-133); the entry is already void; a void reason under 10 characters. Special: each add and each void writes an audit log entry with who did it (REQ-NF-39); a voided entry stays in the list, marked, with its reason; entries count in statistics and can be filtered out (REQ-F-61); counts are part of the visit totals and left out of distinct-people counts. No connection: actions disabled | Desk | REQ-F-95, F-61, NF-39 |
 
-Every A screen also shows "No connection: actions disabled" and Loading, as in diagram 7.
+Every A screen also shows "No connection: actions disabled" and Loading, as in diagram 7. A-17 is listed here for its ID, but Staff use it too (E-218).
 
 ## 9. Role table coverage
 
@@ -366,7 +368,7 @@ Each action of the SRS Overview role table and the screen where it happens.
 | Delete a User's account when the User asks | A-08 |
 | See the audit log | A-13 |
 | Invite Staff by email, deactivate staff accounts | A-15 |
-| Enter paper log entries after an outage | A-17 |
+| Enter paper log entries after an outage and void a wrong one | A-17 (Staff and Administrators, E-218) |
 | Back up now, download or restore a backup | A-16 |
 | Download the statistics of a chosen period | C-05 (Administrators) |
 | Download the athlete roster | A-05 |
@@ -532,7 +534,7 @@ Decided (team, 2026-10-17): B (E-77), with a persistent top banner for the whole
 | E-116 | Diagram 4. Staff (S-05); 8. Inventory S-05, A-05 |
 | E-117 | Diagram 1. Public screens; 8. Inventory N-10, S-04 (removed) |
 | E-118 | Diagram 4. Staff; 8. Inventory U-01, U-02, S-02, S-03 |
-| E-119 | Diagram 5. Administrator; 8. Inventory A-17 |
+| E-119 | Diagram 4. Staff; 8. Inventory A-17 |
 | E-121 | 8. Inventory C-05 |
 | E-198, E-199 | Diagram 5. Administrator; 8. Inventory A-16 |
 | E-124 | Diagram 1. Public screens; 8. Inventory N-11 |
@@ -544,5 +546,6 @@ Decided (team, 2026-10-17): B (E-77), with a persistent top banner for the whole
 | E-183 | Diagrams 1 and 6; 8. Inventory N-01, C-02, C-03, A-11; 9. Coverage; Gap 5 |
 | E-184 | Diagram 1; 8. Inventory N-01 and N-03; Gap 13 |
 | E-120 | 8. Inventory A-08 |
+| REQ-F-95, E-146, E-218 | Diagram 4. Staff (A-17); 8. Inventory A-17; 9. Coverage |
 
 </details>

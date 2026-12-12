@@ -13,8 +13,8 @@ const name = 'Camila Rivera Santiago'
 const PEOPLE_PATH = '/api/staff/people/search'
 const PEOPLE = `POST ${PEOPLE_PATH}`
 const NUMBER = '802612345'
-const luis = { ...camila, user_id: 8, name: 'Luis Méndez', student_number: null, type: 'student', sport: null, masked_email: 'l***z@upr.edu' }
-const luis2 = { ...luis, user_id: 9, name: 'Luis Méndez Rivera', masked_email: 'l***4@upr.edu' }
+const luis = { ...camila, user_id: 8, name: 'Luis Méndez', student_number: null, type: 'student', sport: null, email: 'luis.mendez@upr.edu' }
+const luis2 = { ...luis, user_id: 9, name: 'Luis Méndez Rivera', email: 'luis.mendez4@upr.edu' }
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token; path=/'
@@ -142,7 +142,7 @@ describe('S-03 assisted Check In', () => {
     await search('Luis Méndez', { [PEOPLE]: () => json({ people: [luis, luis2] }) })
 
     expect(await screen.findByRole('heading', { name: t.selectTitle })).toBeInTheDocument()
-    expect(screen.getByText('Luis Méndez · l***z@upr.edu')).toBeInTheDocument()
+    expect(screen.getByText('Luis Méndez · luis.mendez@upr.edu')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: t.selectOne('Luis Méndez Rivera') }))
 
     expect(await screen.findByRole('heading', { name: 'Luis Méndez Rivera' })).toBeInTheDocument()

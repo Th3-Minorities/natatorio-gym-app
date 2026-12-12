@@ -215,7 +215,7 @@ class SessionsAndStatisticsTablesTest extends TestCase
 
         $this->assertSame(12, $count->fresh()->visits);
         $this->assertSame(
-            ['id', 'starts_at', 'ends_at', 'visits', 'entered_by_staff_account_id', 'created_at', 'updated_at'],
+            ['id', 'starts_at', 'ends_at', 'visits', 'entered_by_staff_account_id', 'created_at', 'updated_at', 'voided_at'],
             Schema::getColumnListing('manual_visit_counts'),
         );
     }

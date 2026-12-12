@@ -123,7 +123,7 @@ A backup is a copy of all the app's data and photos. To manage them, click **Bac
 
 The app makes a backup on its own every 2 weeks, at 2:00 AM, and keeps the 2 most recent copies on the server. The screen says when the last backup was made.
 
-If the server is lost, those copies are lost too. So **every Friday, download a copy** and keep it outside the server.
+If the server's disk is lost, the copies kept only there are lost with it. So **every Friday, download a copy** with **Download** and keep it on your computer, outside the server.
 
 ### Make a backup now
 
@@ -151,12 +151,13 @@ Restoring replaces **everything** saved after that copy. Do it only if the data 
 When it finishes:
 
 - Every session is closed, yours too. Sign in again.
+- In **Backups**, the notice **Restored the backup from** and the copy's date shows at the top right. If something failed, **Restore failed** shows instead.
+- Password reset links sent before stop working. Anyone who needs one asks for a new one with **Forgot your password?**
 - The audit log entries made after the copy are saved in a separate file on the server.
-- The screen may show three lists: **Accounts deactivated again**, **Accounts that must request a new password** and **Accounts that stay as Staff**. Tell those people. The ones on the second list get in with **Forgot your password?** The ones on the third list lost the Administrator role after the copy, so they stay as Staff.
 
 ## Schedules
 
-The Administrator loads the gym's hours in **Schedules**, in the menu: the weekly hours, closures and special hours. Without hours, the app shows the gym as closed.
+The Administrator loads the gym's hours in **Schedules**, in the menu: the weekly hours, closures and special hours. Without hours, the app shows the gym as closed. If the gym has no weekly hours, the install loads the semester hours, and the Administrator changes them in **Schedules**.
 
 In January the gym opens to everyone. In the app, that only means loading the regular weekly hours in **Schedules**.
 
@@ -173,8 +174,6 @@ These parts come in a later version, and this manual will be updated with their 
 - Release an authorization number that was already used on an account.
 - **Notices** and **Information:** the gym's notices and information.
 - **Audit log** and **Statistics**.
-
-Until then, keep the paper log sheets the staff give you.
 
 ## If something fails
 
@@ -222,4 +221,4 @@ For network, domain, web port or email problems, copy this message, fill it in a
 > Thank you,
 > [Your name], Department of Athletic Activities, [phone]
 
-When the app is back, check that **Active sessions** loads and tell the staff they can stop using the paper log.
+When the app is back, check that **Active sessions** loads and tell the staff they can stop using the paper log. Then the staff, or you, enter the sheets in **Manual entries** (see the [staff manual](staff.en.md#enter-the-paper-log-in-the-app)).

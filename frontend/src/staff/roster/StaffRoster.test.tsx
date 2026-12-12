@@ -118,7 +118,7 @@ describe('S-05 athlete roster, read only', () => {
     expect(screen.getByText(t.loadingText)).toBeInTheDocument()
     expect(container.querySelectorAll('.sessions-skeleton span')).toHaveLength(3)
     // The bars are inside the loading card, not below it.
-    expect(screen.getByRole('status').querySelectorAll('.sessions-skeleton span')).toHaveLength(3)
+    expect((screen.getByText(t.loadingText).closest('[role="status"]') as HTMLElement).querySelectorAll('.sessions-skeleton span')).toHaveLength(3)
   })
 
   it('says when the roster has no athletes', async () => {

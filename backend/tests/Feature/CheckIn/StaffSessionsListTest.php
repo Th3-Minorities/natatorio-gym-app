@@ -9,6 +9,7 @@ use App\Models\StaffAccount;
 use App\Models\User;
 use App\Models\WaiverAcceptance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -27,6 +28,13 @@ class StaffSessionsListTest extends TestCase
     {
         parent::setUp();
         $this->travelTo(now()->startOfSecond());
+    }
+
+    /** S-01's search: a POST with the name in the body, so it stays out of the access logs. */
+    private function searchAs(string $search): TestResponse
+    {
+        return $this->actingAs(StaffAccount::factory()->create(), 'staff')->fromThePwa()
+            ->postJson('/api/staff/sessions/search', ['search' => $search]);
     }
 
     private function asStaff(string $uri, string $role = 'staff'): TestResponse
@@ -81,7 +89,7 @@ class StaffSessionsListTest extends TestCase
         $occupancy = $this->asStaff('/api/staff/occupancy')->assertOk()->json();
         $this->assertSame(2, $occupancy['count']);
         $this->assertSame($occupancy, $this->asStaff('/api/staff/sessions')->assertOk()->json('occupancy'));
-        $this->assertSame($occupancy, $this->asStaff('/api/staff/sessions?search=Luis')->assertOk()->json('occupancy'));
+        $this->assertSame($occupancy, $this->searchAs('Luis')->assertOk()->json('occupancy'));
     }
 
     public function test_the_list_and_occupancy_agree(): void
@@ -95,14 +103,30 @@ class StaffSessionsListTest extends TestCase
         $this->assertSame($listed, $this->asStaff('/api/staff/occupancy')->json('count'));
     }
 
+    // #192: a Check In saved as the next whole second shows in the list and in the count at once.
+    public function test_the_list_and_occupancy_agree_right_after_a_check_in_rounded_up(): void
+    {
+        $this->travelTo(now()->addMilliseconds(800));
+        $visit = $this->visit('Ana Torres', 30);
+        $startedAt = now()->subMilliseconds(200);
+        DB::table('facility_sessions')->where('id', $visit->id)->update([
+            'started_at' => $startedAt->format('Y-m-d H:i:s.uP'),
+            'ends_at' => $startedAt->copy()->addHours(2)->format('Y-m-d H:i:s.uP'),
+        ]);
+
+        $this->asStaff('/api/staff/sessions')->assertOk()->assertJsonCount(1, 'sessions');
+        $this->flushSession();
+        $this->asStaff('/api/staff/occupancy')->assertOk()->assertJsonPath('count', 1);
+    }
+
     public function test_search_matches_part_of_the_name_in_any_case(): void
     {
         $camila = $this->visit('Camila Rivera Santiago', 30);
         $this->visit('Luis Méndez', 10);
 
-        $this->asStaff('/api/staff/sessions?search=RIVERA')->assertJsonPath('sessions.*.id', [$camila->id]);
+        $this->searchAs('RIVERA')->assertJsonPath('sessions.*.id', [$camila->id]);
         $this->flushSession();
-        $this->asStaff('/api/staff/sessions?search='.urlencode('  camila  '))->assertJsonPath('sessions.*.id', [$camila->id]);
+        $this->searchAs('  camila  ')->assertJsonPath('sessions.*.id', [$camila->id]);
     }
 
     public function test_search_wildcards_and_quotes_match_only_themselves(): void
@@ -111,13 +135,13 @@ class StaffSessionsListTest extends TestCase
 
         foreach (['%', '_', "' OR 1=1 --"] as $text) {
             $this->flushSession();
-            $this->asStaff('/api/staff/sessions?search='.urlencode($text))->assertOk()->assertJsonPath('sessions', []);
+            $this->searchAs($text)->assertOk()->assertJsonPath('sessions', []);
         }
     }
 
     public function test_the_search_is_checked(): void
     {
-        $this->asStaff('/api/staff/sessions?search='.str_repeat('a', 256))->assertUnprocessable()
+        $this->searchAs(str_repeat('a', 256))->assertUnprocessable()
             ->assertJsonPath('error.code', 'validation_failed')->assertJsonPath('error.details.search', ['max']);
     }
 
@@ -173,12 +197,20 @@ class StaffSessionsListTest extends TestCase
     }
 
     // Was path SS-24.
+    public function test_a_name_in_the_address_does_not_search(): void
+    {
+        $this->visit('Camila Rivera', 30);
+        $this->visit('Luis Méndez', 10);
+
+        $this->asStaff('/api/staff/sessions?search=Camila')->assertOk()->assertJsonCount(2, 'sessions');
+    }
+
     public function test_a_search_of_only_spaces_does_not_filter(): void
     {
         $this->visit('Camila Rivera', 30);
         $this->visit('Luis Méndez', 10);
 
-        $this->asStaff('/api/staff/sessions?search='.urlencode('   '))->assertOk()->assertJsonCount(2, 'sessions');
+        $this->searchAs('   ')->assertOk()->assertJsonCount(2, 'sessions');
     }
 
     // Was path SS-26.
@@ -190,7 +222,7 @@ class StaffSessionsListTest extends TestCase
         $authorization = Authorization::factory()->athlete($record)->create(['user_id' => $user->id]);
         FacilitySession::factory()->athlete()->startedMinutesAgo(20)->create(['user_id' => $user->id, 'authorization_id' => $authorization->id]);
 
-        $this->asStaff('/api/staff/sessions?search=802123456')->assertOk()->assertJsonPath('sessions', []);
+        $this->searchAs('802123456')->assertOk()->assertJsonPath('sessions', []);
     }
 
     // Was path SS-27. The 256 character search is refused in ::the_search_is_checked.
@@ -198,6 +230,6 @@ class StaffSessionsListTest extends TestCase
     {
         $this->visit('Camila Rivera', 30);
 
-        $this->asStaff('/api/staff/sessions?search='.str_repeat('a', 255))->assertOk()->assertJsonPath('sessions', []);
+        $this->searchAs(str_repeat('a', 255))->assertOk()->assertJsonPath('sessions', []);
     }
 }

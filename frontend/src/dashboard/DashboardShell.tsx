@@ -22,6 +22,7 @@ import {
 import { useId, useState, type ReactNode } from 'react'
 import { useMessages } from '../i18n'
 import { Brand } from './Brand'
+import { ConfirmationRegion } from './confirmationRegion'
 import { MyAccountDialog } from './MyAccountDialog'
 import './dashboard.css'
 
@@ -49,6 +50,8 @@ export type DashboardNavigation = {
   roster: string
   /** A-16 (#86). */
   backups: string
+  /** A-17, for both roles (#87, E-218). */
+  manualEntries?: string
   statistics: string
   /** A-08 (#27). */
   accounts: string
@@ -145,6 +148,8 @@ type DashboardShellProps = {
   /** Without a title (no screen built yet), the page still has a heading for screen readers, hidden on screen. */
   title?: string
   description?: string
+  /** Shown under the title, such as A-05's numbers. The buttons then line up with the title's top. */
+  summary?: ReactNode
   /** The page's main button, top right. */
   action?: ReactNode
   /** A link back to the screen this page opened from, above the title. */
@@ -158,6 +163,7 @@ export function DashboardShell({
   navigation,
   title,
   description,
+  summary,
   action,
   back,
   children,
@@ -174,6 +180,7 @@ export function DashboardShell({
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose
   const navId = useId()
   const [viewingAccount, setViewingAccount] = useState(false)
+  const [confirmations, setConfirmations] = useState<HTMLElement | null>(null)
 
   return (
     <div className={collapsed ? 'shell shell--collapsed' : 'shell'}>
@@ -199,6 +206,8 @@ export function DashboardShell({
               { label: staff.activeSessions, icon: Activity, accent: true, href: navigation?.activeSessions },
               { label: staff.searchPerson, icon: Search, accent: true, href: navigation?.findPerson },
               { label: staff.athleteRoster, icon: Users, href: navigation?.athleteRoster },
+              // A-17: Staff and Administrators enter the paper log after an outage (E-218).
+              { label: staff.manualEntries, icon: NotebookPen, href: navigation?.manualEntries },
             ]}
           />
           <NavSection
@@ -224,7 +233,6 @@ export function DashboardShell({
                 { label: admin.accounts, icon: UserCog, href: navigation?.accounts },
                 { label: admin.staffAccounts, icon: ShieldCheck, strokeWidth: 2, href: navigation?.staffAccounts },
                 { label: admin.backups, icon: Database, href: navigation?.backups },
-                { label: admin.manualEntries, icon: NotebookPen },
                 { label: admin.auditLog, icon: ScrollText, href: navigation?.auditLog },
               ]}
             />
@@ -266,14 +274,17 @@ export function DashboardShell({
       {viewingAccount && <MyAccountDialog account={account} onClose={() => setViewingAccount(false)} />}
 
       <main className="page" id="dashboard-content" tabIndex={-1}>
+        {/* Confirmations float here (SavedCard). On the page before any text, so the text is announced (WCAG 4.1.3). */}
+        <div className="toast-region" role="status" ref={setConfirmations} />
         {title ? (
-          <div className="page__top">
+          <div className={summary ? 'page__top page__top--summary' : 'page__top'}>
             <div className="page__heading">
               {back}
               <h1 className="page__title" tabIndex={-1}>
                 {title}
               </h1>
               {description && <p className="page__description">{description}</p>}
+              {summary}
             </div>
             {action && <div className="page__action">{action}</div>}
           </div>
@@ -282,7 +293,9 @@ export function DashboardShell({
             {texts.brandName}
           </h1>
         )}
-        <div className="page__content">{children}</div>
+        <div className="page__content">
+          <ConfirmationRegion.Provider value={confirmations}>{children}</ConfirmationRegion.Provider>
+        </div>
       </main>
     </div>
   )

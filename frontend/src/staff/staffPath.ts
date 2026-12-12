@@ -37,6 +37,9 @@ export const STAFF_ACCOUNTS_PATH = '/staff/cuentas'
 /** A-16, the Administrator's backups screen (#86). */
 export const STAFF_BACKUPS_PATH = '/staff/respaldos'
 
+/** A-17, the manual entries from the paper log, for Staff and Administrators (#87, E-218). */
+export const STAFF_MANUAL_PATH = '/staff/entradas-manuales'
+
 /** C-05, the dashboard entry for utilization analytics (#29). */
 export const STAFF_STATISTICS_PATH = '/staff/estadisticas'
 

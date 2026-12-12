@@ -30,11 +30,12 @@ If you see **Account deactivated**, ask an Administrator to check your access.
 
 ## The menu
 
-The menu on the left has three screens for the staff:
+The menu on the left has four screens for the staff:
 
 - **Active sessions:** who is inside now. It is the first screen after you sign in.
 - **Find a person:** to check in someone who does not have their phone.
 - **Athlete roster:** the list of athletes, read only.
+- **Manual entries:** to enter the paper log in the app after it was down.
 
 The **General** items (Schedules, Notices, Information, Statistics) do not open yet.
 
@@ -127,8 +128,28 @@ While the app does not work, record each entry by hand, as before the app:
    - the date,
    - the entry time,
    - the exit time.
-3. Keep the sheets and give them to an Administrator when the app is back.
-
-Give the sheets to an Administrator, who keeps them.
+3. Keep the sheets. When the app is back, enter them in the app (see below), then give them to an Administrator, who keeps them.
 
 The app can be down for up to one week without causing a serious problem. If it takes longer, the Administrator follows the "If something fails" section of the [Administrator manual](admin.en.md).
+
+### Enter the paper log in the app
+
+When the app is back, copy each line of the sheets:
+
+1. Open **Manual entries** in the menu and click **New entry**.
+2. If the person has an account in the app, pick **With account**. Type their name or student number and pick them from the list.
+3. For people with no account, pick **Without account** and enter only how many came in that time block, with no names.
+4. Fill in the date and the times, and click **Save**.
+
+Keep in mind:
+
+- A person with an account needs active access on that day. If the app says they had none, enter them with **Without account**.
+- A visit cannot overlap another visit of the same person.
+- Each entry and each void is written to the audit log with your name.
+
+### Void a wrong entry
+
+1. In **Manual entries**, find the entry and click **Void**.
+2. Write the reason, at least 10 characters, and click **Void entry**.
+
+The entry stays in the list as voided and stops counting in the statistics. Nothing is deleted.

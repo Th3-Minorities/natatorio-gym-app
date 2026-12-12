@@ -1,6 +1,6 @@
-FROM composer:2.8.12 AS composer
+FROM composer:2.8.12@sha256:5248900ab8b5f7f880c2d62180e40960cd87f60149ec9a1abfd62ac72a02577c AS composer
 
-FROM php:8.3.36-fpm-bookworm
+FROM php:8.3.36-fpm-bookworm@sha256:d7677e2a3c1579fbe52848cc446bc24860187c876c383a43b7d4b8e06dce537e
 
 # git lets Composer fall back to cloning a package when GitHub fails to serve its zip.
 RUN apt-get update \
@@ -15,6 +15,8 @@ RUN apt-get update \
     && pecl install imagick-3.8.1 \
     && docker-php-ext-enable imagick \
     && rm -rf /var/lib/apt/lists/* /tmp/pear
+# Only the coders the photos need (JPEG, PNG, HEIC/HEIF); every other format is refused before it is parsed.
+COPY policy.xml /etc/ImageMagick-6/policy.xml
 
 # zip and gd for PhpWord, which writes the Word roster download (REQ-F-100): a .docx is a zip file, and
 # PhpWord 1.4, the first with a fixed phpoffice/math (CVE-2025-48882), needs gd.

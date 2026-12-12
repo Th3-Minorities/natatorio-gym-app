@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
+import { Search } from 'lucide-react'
 import { ApiError, apiRequest } from '../../api/client'
 import { Button, EmptyState, ErrorState, LoadingState, OfflineState } from '../../components'
 import { DashboardShell } from '../../dashboard/DashboardShell'
@@ -28,7 +29,13 @@ export type Athlete = {
   status: 'active' | 'withdrawn'
 }
 
-type Roster = { athletes: Athlete[]; active_count: number; total_count: number }
+type Roster = {
+  athletes: Athlete[]
+  active_count: number
+  total_count: number
+  withdrawn_count: number
+  sport_count: number
+}
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'offline' } | { status: 'ready'; roster: Roster; search: string }
 
@@ -49,8 +56,8 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
   const online = useConnection()
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  // Activo and Retirado can be on together (4007:2301); one always stays on.
-  const [filters, setFilters] = useState({ active: true, withdrawn: false })
+  // Layout K (team, 2026-12-11): Activos or Retirados, one at a time.
+  const [status, setStatus] = useState<'active' | 'withdrawn'>('active')
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<Editing | null>(null)
@@ -80,7 +87,6 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
   }, [pasting])
 
   const report = useEffectEvent((error: unknown) => session.reportError(error))
-  const status = filters.active && filters.withdrawn ? 'all' : filters.active ? 'active' : 'withdrawn'
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(query.trim()), SEARCH_DELAY)
@@ -109,13 +115,6 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
   function retry() {
     setLoad({ status: 'loading' })
     setAttempt((n) => n + 1)
-  }
-
-  function toggle(filter: 'active' | 'withdrawn') {
-    setFilters((current) => {
-      const next = { ...current, [filter]: !current[filter] }
-      return next.active || next.withdrawn ? next : current
-    })
   }
 
   function open(athlete: Athlete | null) {
@@ -164,8 +163,65 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
     </Button>
   )
 
+  const downloadButton = (
+    <Button
+      variant="secondary"
+      aria-disabled={!online || undefined}
+      onClick={() => {
+        if (!online) return
+        setSaved('')
+        setDownloading(true)
+      }}
+    >
+      {t.download}
+    </Button>
+  )
+
+  const pasteButton = (
+    <Button
+      variant="secondary"
+      aria-disabled={!online || undefined}
+      onClick={() => {
+        if (!online) return
+        setSaved('')
+        setPasting(true)
+      }}
+    >
+      {t.paste}
+    </Button>
+  )
+
+  // The roster's numbers under the title, with no boxes (layout K); the first rule is green.
+  const summary = load.status === 'ready' && (
+    <dl className="roster-strip">
+      {(
+        [
+          [t.filterActive, load.roster.active_count],
+          [t.filterWithdrawn, load.roster.withdrawn_count],
+          [t.sports, load.roster.sport_count],
+        ] as const
+      ).map(([label, count]) => (
+        <div key={label} className="roster-strip__item">
+          <dt className="roster-strip__label">{label}</dt>
+          <dd className="roster-strip__count">{count}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+
   return (
-    <DashboardShell {...shellProps} title={t.title}>
+    <DashboardShell
+      {...shellProps}
+      title={t.title}
+      summary={summary || undefined}
+      action={
+        <>
+          {downloadButton}
+          {pasteButton}
+          {addButton}
+        </>
+      }
+    >
       {notice}
       {editing && (
         <AthleteDialog
@@ -202,37 +258,10 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
           onError={(error) => session.reportError(error)}
         />
       )}
-      <div className="roster-context">
-        <TermStatus noTermText={t.noTermText} />
-        <div className="roster-context__actions">
-          <Button
-            variant="secondary"
-            aria-disabled={!online || undefined}
-            onClick={() => {
-              if (!online) return
-              setSaved('')
-              setDownloading(true)
-            }}
-          >
-            {t.download}
-          </Button>
-          <Button
-            variant="secondary"
-            aria-disabled={!online || undefined}
-            onClick={() => {
-              if (!online) return
-              setSaved('')
-              setPasting(true)
-            }}
-          >
-            {t.paste}
-          </Button>
-          {addButton}
-        </div>
-      </div>
+      <TermStatus noTermText={t.noTermText} />
       {/* One live region that is always on the page: a region added together with its text is often not read (WCAG 4.1.3). */}
       <div className="team-live" role="status">
-        {saved && <SavedCard text={saved} />}
+        {saved && <SavedCard text={saved} onClose={() => setSaved('')} />}
         {load.status === 'ready' && !online && (
           <section className="state">
             <h2 className="state__title">{texts.states.offlineTitle}</h2>
@@ -254,46 +283,47 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
         return <OfflineState online={online} onRetry={retry} />
     }
 
-    const { athletes, active_count: activeCount } = load.roster
+    const { athletes } = load.roster
 
     return (
       <>
-        <p className="team-summary">{t.activeCount(activeCount)}</p>
-
-        <div className="roster-tools">
-          <div className="field roster-search">
-            <label className="field__label" htmlFor={searchId}>
-              {t.search}
-            </label>
-            <input
-              id={searchId}
-              className="field__input"
-              type="search"
-              autoComplete="off"
-              placeholder={t.searchHint}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
+        {/* Search, filter and table in one panel (layout K). */}
+        <div className="roster-panel">
+          <div className="roster-panel__tools">
+            <div className="roster-find">
+              {/* The mockup draws no label; screen readers still get "Buscar atleta". */}
+              <label className="visually-hidden" htmlFor={searchId}>
+                {t.search}
+              </label>
+              <Search className="roster-find__icon" size={16} strokeWidth={1.5} aria-hidden="true" />
+              <input
+                id={searchId}
+                className="field__input roster-find__input"
+                type="search"
+                autoComplete="off"
+                placeholder={t.searchHint}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </div>
+            <div className="roster-segments" role="group" aria-label={t.columns.status}>
+              {(['active', 'withdrawn'] as const).map((filter) => (
+                <button
+                  key={filter}
+                  type="button"
+                  className="roster-segment"
+                  aria-pressed={status === filter}
+                  onClick={() => setStatus(filter)}
+                >
+                  {filter === 'active' ? t.filterActive : t.filterWithdrawn}
+                </button>
+              ))}
+            </div>
           </div>
-          {(['active', 'withdrawn'] as const).map((filter) => (
-            <Button
-              key={filter}
-              variant={filters[filter] ? 'primary' : 'secondary'}
-              className="roster-filter"
-              aria-pressed={filters[filter]}
-              onClick={() => toggle(filter)}
-            >
-              {filter === 'active' ? t.filterActive : t.filterWithdrawn}
-            </Button>
-          ))}
+
+          {athletes.length === 0 ? empty() : table(athletes)}
         </div>
 
-        {athletes.length === 0 ? empty() : table(athletes)}
-
-        <section className="team-note">
-          <h2 className="team-note__title">{t.noteTitle}</h2>
-          <p className="team-note__text">{t.noteText}</p>
-        </section>
       </>
     )
   }
