@@ -5,7 +5,8 @@ import { DatedSection } from '../schedule/ScheduleView'
 import { slotText, weeklyMoment, type Schedule, type WeeklySlot } from '../schedule/useSchedule'
 import '../schedule/schedule.css'
 
-// C-02 on the phone (team, 2026-12-11): one card per weekday as a timeline, today first with the time now.
+// C-02 on the phone (team, 2026-12-11): one card per weekday as a timeline, today first with the time now,
+// grey with "Cerrado" when the gym is closed at that moment.
 
 type Segment = { start: string; end: string; slot: WeeklySlot; first: boolean }
 
@@ -54,18 +55,18 @@ export function ScheduleTimeline({ schedule }: { schedule: Schedule }) {
 
   return (
     <div className="schedule">
-      <p className={`schedule-state schedule-state--${schedule.state}`}>{t.state[schedule.state]}</p>
-
       <section aria-labelledby={weeklyId}>
-        <h2 className="schedule-title" id={weeklyId}>{t.weeklyTitle}</h2>
+        <h2 className="visually-hidden" id={weeklyId}>{t.weeklyTitle}</h2>
         {days.length === 0 ? <p className="schedule-empty">{t.emptyText}</p> : (
           <ul className="schedule-list">
             {days.map(({ day, parts }) => {
               const isToday = day === weekday
               const nowAt = isToday ? parts.findIndex((p) => minutes(p.start) > minute) : -2
-              const nowMark = <li className="timeline-now"><span className="timeline-now__dot" aria-hidden="true" />{t.now(format.shortTime(now))}<span className="timeline-now__line" aria-hidden="true" /></li>
+              // Closed now: before the first piece, after the last, or in a gap between two.
+              const closed = !parts.some((p) => minutes(p.start) <= minute && minute < minutes(p.end))
+              const nowMark = <li className={`timeline-now${closed ? ' timeline-now--closed' : ''}`}><span className="timeline-now__dot" aria-hidden="true" />{(closed ? t.nowClosed : t.now)(format.shortTime(now))}<span className="timeline-now__line" aria-hidden="true" /></li>
               return (
-                <li key={day} className={`timeline-day${isToday ? ' timeline-day--today' : ''}`}>
+                <li key={day} className="timeline-day">
                   <h3 className="timeline-day__name">{t.weekdays[day]}{isToday && <span className="timeline-day__today">{today}</span>}</h3>
                   <ul className="timeline">
                     {parts.map((part, i) => (

@@ -49,13 +49,13 @@ describe('C-02 Schedules', () => {
     expect(screen.getByRole('link', { name: es.userStatistics.back })).toHaveAttribute('href', '/gym')
   })
 
-  it('shows the state, the week and the coming closure to a User without an authorization', async () => {
+  it('shows the week and the coming closure, without the state chip, to a User without an authorization', async () => {
     await open()
 
-    expect(await screen.findByText(t.state.closed)).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: t.weeklyTitle })).getByText('Lunes')).toBeInTheDocument()
+    expect(within(await screen.findByRole('region', { name: t.weeklyTitle })).getByText('Lunes')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: t.datedTitle })).getByText('Cerrado por Navidad.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: new RegExp(`^${t.edit}`) })).not.toBeInTheDocument()
+    expect(screen.queryByText(t.state.closed)).not.toBeInTheDocument()
   })
 
   it('shows each day as a timeline, today first with the time now, and no update line', async () => {
@@ -76,8 +76,32 @@ describe('C-02 Schedules', () => {
       expect([...today.querySelectorAll('.timeline > li')].map((row) => row.textContent))
         .toEqual(['6 AM - 2 PM', 'Ahora 1:30 PM', '2 PM - 4 PMSolo atletasNatación', '4 PM - 10 PM'])
       expect(within(days[1].closest('li') as HTMLElement).queryByText(/Ahora/)).not.toBeInTheDocument()
-      expect(screen.getByText(t.state.athletes_only)).toBeInTheDocument()
+      expect(today.querySelector('.timeline-now--closed')).toBeNull()
+      expect(screen.queryByText(t.state.athletes_only)).not.toBeInTheDocument()
       expect(screen.queryByText(/Actualizado/)).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['2026-12-09T03:00:00Z', ['6 AM - 10 PM', 'Ahora 11 PM · Cerrado']], // after the last piece
+    ['2026-12-08T09:00:00Z', ['Ahora 5 AM · Cerrado', '6 AM - 10 PM']], // before the first
+    ['2026-12-08T18:30:00Z', ['6 AM - 2 PM', 'Ahora 2:30 PM · Cerrado', '3 PM - 10 PM']], // in a gap
+  ])('marks the time now as closed, in grey, at %s', async (time, rows) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(time))
+    const tuesday = time === '2026-12-08T18:30:00Z'
+      ? [{ id: 3, type: 'regular_hours', weekday: 2, start_time: '06:00', end_time: '14:00', text_es: null, text_en: null },
+        { id: 4, type: 'regular_hours', weekday: 2, start_time: '15:00', end_time: '22:00', text_es: null, text_en: null }]
+      : [{ id: 3, type: 'regular_hours', weekday: 2, start_time: '06:00', end_time: '22:00', text_es: null, text_en: null }]
+    answer = async () => new Response(JSON.stringify({ ...schedule, dated: [], weekly: tuesday }))
+    try {
+      await open()
+
+      const today = (await screen.findByRole('heading', { level: 3, name: /Martes/ })).closest('li') as HTMLElement
+      expect([...today.querySelectorAll('.timeline > li')].map((row) => row.textContent)).toEqual(rows)
+      expect(today.querySelector('.timeline-now--closed')).not.toBeNull()
     } finally {
       vi.useRealTimers()
     }
@@ -108,7 +132,7 @@ describe('C-02 Schedules', () => {
     fail = false
     fireEvent.click(screen.getByRole('button', { name: es.states.retry }))
 
-    expect(await screen.findByText(t.state.closed)).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: t.datedTitle })).toBeInTheDocument()
   })
 
   it('shows the no connection state when the first load cannot leave the phone', async () => {

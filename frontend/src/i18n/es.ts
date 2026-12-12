@@ -242,6 +242,7 @@ export const es = {
     emptyText: 'Cuando la administración publique el horario, aparecerá aquí.',
     state: { open: 'Abierto ahora', athletes_only: 'Solo atletas ahora', closed: 'Cerrado ahora' },
     now: (time: string) => `Ahora ${time}`,
+    nowClosed: (time: string) => `Ahora ${time} · Cerrado`,
     weeklyTitle: 'Horario semanal',
     datedTitle: 'Próximos cambios',
     noDated: 'No hay cierres ni horarios especiales próximos.',

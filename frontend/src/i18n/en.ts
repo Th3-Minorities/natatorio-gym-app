@@ -233,6 +233,7 @@ export const en: Messages = {
     emptyText: 'When the administration publishes the schedule, it will show here.',
     state: { open: 'Open now', athletes_only: 'Athletes only now', closed: 'Closed now' },
     now: (time: string) => `Now ${time}`,
+    nowClosed: (time: string) => `Now ${time} · Closed`,
     weeklyTitle: 'Weekly schedule',
     datedTitle: 'Upcoming changes',
     noDated: 'No upcoming closures or special hours.',
