@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\ApiException;
 use App\Models\User;
+use App\Services\SignInThrottle;
 use App\Services\UserSessions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,12 +19,15 @@ class UserPasswordController extends Controller
     public function email(Request $request): JsonResponse
     {
         $input = $request->validate(['email' => ['required', 'string', 'email', 'max:255']]);
-        dispatch(function () use ($input) {
-            $user = $this->account($input['email']);
-            if ($user !== null) {
-                Password::broker()->sendResetLink(['email' => $user->email]);
-            }
-        })->afterResponse();
+        // Past 5 requests an hour for one email (known or not) no mail is sent, and the answer stays the same.
+        if ((new SignInThrottle('user-sign-in'))->allowResetEmail($input['email'])) {
+            dispatch(function () use ($input) {
+                $user = $this->account($input['email']);
+                if ($user !== null) {
+                    Password::broker()->sendResetLink(['email' => $user->email]);
+                }
+            })->afterResponse();
+        }
 
         // Includes broker throttling: neither the answer nor a status reveals an account.
         return response()->json(['status' => 'received']);
@@ -61,6 +65,9 @@ class UserPasswordController extends Controller
                 throw new ApiException('user_reset_link_invalid', 422);
             }
         });
+
+        // The owner proved the email with the link: the sign-in failures and the wait end.
+        (new SignInThrottle('user-sign-in'))->clearAfterReset($input['email']);
 
         return response()->noContent();
     }
