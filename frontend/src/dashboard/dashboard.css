@@ -1,9 +1,27 @@
 /* Dashboard shell, measured from Figma MOCKUPS-GYM "Dashboard / Shell" (98:5): 256px sidebar, 32px page padding. */
 
 .shell {
+  position: relative;
   display: flex;
   min-height: 100vh;
   background: var(--background);
+}
+
+/* The sidebar card sticks to the window; this green band under it runs the full page height, so a long page
+   (or a full-page capture) never shows an empty strip below the card. Same place, width and radius as the card. */
+.shell::before {
+  content: '';
+  position: absolute;
+  top: var(--spacing-16);
+  bottom: var(--spacing-16);
+  left: var(--spacing-16);
+  width: 256px;
+  border-radius: 20px;
+  background: var(--hero);
+}
+
+.shell--collapsed::before {
+  width: 124px;
 }
 
 /* Only visible while it has keyboard focus (WCAG 2.4.1). */
@@ -43,7 +61,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .sidebar {
+  .sidebar,
+  .shell::before {
     transition: width 150ms ease;
   }
 }
@@ -557,6 +576,10 @@
 @media (max-width: 40rem) {
   .shell {
     flex-direction: column;
+  }
+
+  .shell::before {
+    content: none;
   }
 
   .sidebar,
