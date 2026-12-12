@@ -157,13 +157,10 @@ export function MachinesScreen({ shell, admin }: { shell: ShellProps; admin: boo
     }
     return (
       <div className="machines-edit">
-        <p className="machines-edit__mode">
-          <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />
-          {t.editMode}
-        </p>
         {!online && <p className="machines-edit__offline">{t.offlineText}</p>}
         <ProblemNotice problem={problem} tone="error" />
         <div className="machines-toolbar">
+          <p className="machines-toolbar__hint">{t.editHint}</p>
           <Button className="machines-add-button" aria-disabled={!online || saving || undefined} onClick={() => online && !saving && setAdding(true)}>
             <Plus size={18} strokeWidth={2} aria-hidden="true" />
             {t.add}

@@ -102,7 +102,7 @@ describe('the Administrator edits the machines', () => {
       [`PUT ${MACHINES}`]: () => json({ machines: [curl, row, bike] }),
     })
     fireEvent.click(await screen.findByRole('button', { name: t.edit }))
-    expect(screen.getByText(t.editMode)).toBeInTheDocument()
+    expect(screen.getByText(t.editHint)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: t.removeLabel('Machine Chest Press') }))
     expect(cards()).toHaveLength(1)
@@ -132,7 +132,7 @@ describe('the Administrator edits the machines', () => {
 
     expect(await screen.findByText(t.saved)).toBeInTheDocument()
     expect(callsTo(fetchMock, MACHINES).filter(([method]) => method === 'PUT')).toEqual([['PUT', { ids: [curl.id, row.id, bike.id] }]])
-    expect(screen.queryByText(t.editMode)).not.toBeInTheDocument()
+    expect(screen.queryByText(t.editHint)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t.removeLabel('Machine Biceps Curl') })).not.toBeInTheDocument()
   })
 
@@ -175,7 +175,7 @@ describe('the Administrator edits the machines', () => {
     fireEvent.click(screen.getByRole('button', { name: t.cancel }))
 
     expect(cards()).toHaveLength(2)
-    expect(screen.queryByText(t.editMode)).not.toBeInTheDocument()
+    expect(screen.queryByText(t.editHint)).not.toBeInTheDocument()
     expect(callsTo(fetchMock, MACHINES).filter(([method]) => method === 'PUT')).toHaveLength(0)
     await waitFor(() => expect(screen.getByRole('button', { name: t.edit })).toHaveFocus())
   })
@@ -191,7 +191,7 @@ describe('the Administrator edits the machines', () => {
     fireEvent.click(screen.getByRole('button', { name: t.save }))
 
     expect(await screen.findByText(es.errors.server_error)).toBeInTheDocument()
-    expect(screen.getByText(t.editMode)).toBeInTheDocument()
+    expect(screen.getByText(t.editHint)).toBeInTheDocument()
     expect(cards()).toHaveLength(1)
   })
 
@@ -203,6 +203,6 @@ describe('the Administrator edits the machines', () => {
     expect(edit).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(edit)
 
-    expect(screen.queryByText(t.editMode)).not.toBeInTheDocument()
+    expect(screen.queryByText(t.editHint)).not.toBeInTheDocument()
   })
 })

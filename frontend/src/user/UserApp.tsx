@@ -13,6 +13,7 @@ import { Gym } from './Gym'
 import { MyVisits } from './MyVisits'
 import { PhotoUpdate } from './PhotoUpdate'
 import { GymInformation, GymNotices } from './GymContent'
+import { GymMachine, GymMachines } from './Machines'
 import { Schedule } from './Schedule'
 import { UserStatistics } from './UserStatistics'
 import { UserAccess } from './UserAccess'
@@ -74,6 +75,9 @@ const USER_ROUTES: Record<string, Route> = {
   '/check-in': { protected: true, render: (c) => <CheckIn profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} /> },
   '/gym': { protected: true, render: (c) => <Gym ended={c.ended} /> },
   '/gym/information': { protected: true, render: (c) => <GymInformation ended={c.ended} /> },
+  // The machine guide (#201): the list, and one machine's page (/gym/machine?id=...).
+  '/gym/machine': { protected: true, render: (c) => <GymMachine ended={c.ended} /> },
+  '/gym/machines': { protected: true, render: (c) => <GymMachines ended={c.ended} /> },
   '/gym/notices': { protected: true, render: (c) => <GymNotices ended={c.ended} /> },
   '/install': { render: () => <InstallHelp /> },
   '/privacy': register,

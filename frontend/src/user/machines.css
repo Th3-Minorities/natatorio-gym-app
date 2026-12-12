@@ -1,0 +1,50 @@
+/* The machine guide on the phone (#201), after the team's mockup (2026-12-11): the Gimnasio cards, borders and type. */
+
+.machine-guide__search { display: flex; align-items: center; gap: var(--spacing-8); min-height: var(--user-control-height); padding: 0 var(--spacing-12); border: var(--user-border-width) solid var(--border-input); border-radius: var(--spacing-12); background: var(--surface); color: var(--muted-foreground); }
+.machine-guide__search:focus-within { outline: 2px solid var(--hero); outline-offset: 1px; }
+.machine-guide__search svg { width: var(--spacing-20); height: var(--spacing-20); flex: none; }
+.machine-guide__search input { flex: 1; min-width: 0; height: var(--user-control-height); border: 0; background: none; color: var(--foreground); font: inherit; font-size: var(--user-body-size); outline: none; }
+
+/* The zones scroll sideways on a narrow phone instead of wrapping into many rows. */
+.machine-guide__zones { display: flex; gap: var(--spacing-8); margin: 0 calc(-1 * var(--spacing-4)); padding: var(--spacing-4); overflow-x: auto; scrollbar-width: none; }
+.machine-guide__zones button { flex: none; min-height: 2.25rem; padding: 0 var(--spacing-16); border: var(--user-border-width) solid var(--border-input); border-radius: 999rem; background: var(--surface); color: var(--foreground); font: inherit; font-size: var(--user-label-size); cursor: pointer; }
+.machine-guide__zones button[aria-pressed='true'] { border-color: var(--hero); background: var(--hero); color: var(--primary-foreground); font-weight: var(--user-weight-semibold); }
+.machine-guide__zones button:focus-visible { outline: 2px solid var(--hero); outline-offset: 2px; }
+
+.machine-guide__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-8); margin: 0; padding: 0; list-style: none; }
+.machine-guide__grid > li { display: flex; }
+.machine-guide__card { display: flex; flex: 1; flex-direction: column; align-items: center; gap: var(--spacing-8); padding: var(--spacing-12); border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-20); background: var(--surface); color: var(--hero); text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+.machine-guide__card:focus-visible { outline: 2px solid var(--hero); outline-offset: 2px; }
+.machine-guide__name { font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--user-weight-semibold); }
+
+/* The set's GIFs are 180 x 180 on white. */
+.machine-guide__gif { display: block; width: 100%; max-width: 180px; height: auto; aspect-ratio: 1; border-radius: var(--spacing-12); background: #ffffff; object-fit: contain; }
+.machine-guide__gif--large { max-width: none; border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-20); }
+.machine-guide__gif--missing { display: flex; align-items: center; justify-content: center; background: var(--user-sage-soft); color: var(--muted-foreground); }
+.machine-guide__gif--missing svg { width: 2.5rem; height: 2.5rem; }
+
+.machine-guide__empty { color: var(--muted-foreground); }
+.machine-guide .user-account-heading h1 { overflow-wrap: anywhere; }
+
+.machine-guide__section { display: flex; flex-direction: column; gap: var(--spacing-8); margin-top: var(--spacing-8); }
+.gym .machine-guide__section h2 { color: var(--hero); font-size: var(--user-title-size); line-height: var(--user-title-line); font-weight: var(--user-weight-bold); }
+
+.machine-guide__steps { margin: 0; padding: 0; list-style: none; border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-20); background: var(--surface); }
+.machine-guide__steps li { display: flex; align-items: flex-start; gap: var(--spacing-12); padding: var(--spacing-12) var(--spacing-16); }
+.machine-guide__steps li + li { border-top: var(--user-border-width) solid var(--border); }
+/* The number lines up with the first line of its step, in the Gimnasio green. */
+.machine-guide__step-number { min-width: 1.25rem; flex: none; color: var(--hero); font-size: var(--user-body-size); line-height: var(--user-body-line); font-weight: var(--user-weight-bold); font-variant-numeric: tabular-nums; }
+.gym .machine-guide__steps p { font-size: var(--user-body-size); line-height: var(--user-body-line); color: var(--foreground); }
+
+.machine-guide__muscles { display: flex; flex-direction: column; gap: var(--spacing-12); padding: var(--spacing-16); border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-20); background: var(--surface); }
+.machine-guide__body { display: flex; justify-content: center; gap: var(--spacing-16); }
+.machine-guide__body figure { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-4); width: min(42%, 9rem); margin: 0; }
+.machine-guide__body figcaption { color: var(--muted-foreground); font-size: var(--spacing-12); }
+.machine-guide__muscle-list { display: flex; flex-direction: column; gap: var(--spacing-12); margin: 0; padding-top: var(--spacing-12); border-top: var(--user-border-width) solid var(--border); }
+.machine-guide__muscle-list > div { display: flex; flex-direction: column; gap: var(--spacing-4); }
+.machine-guide__muscle-list dt { display: flex; align-items: center; gap: var(--spacing-8); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: var(--user-caption-line); font-weight: var(--user-weight-semibold); }
+.machine-guide__muscle-names { margin: 0; color: var(--foreground); font-size: var(--user-body-size); line-height: var(--user-body-line); }
+.machine-guide__muscle-names--main { color: var(--hero); font-weight: var(--user-weight-semibold); }
+/* The same reds as the drawing, so the list reads as its key. */
+.machine-guide__key { width: 0.625rem; height: 0.625rem; flex: none; border-radius: 2px; background: #f0a8a0; }
+.machine-guide__key--main { background: #c8372d; }

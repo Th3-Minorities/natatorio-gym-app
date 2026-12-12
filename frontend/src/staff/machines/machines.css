@@ -86,20 +86,6 @@
   gap: var(--spacing-12);
 }
 
-/* "Modo edición", in the amber of the "Invitado" chip. */
-.machines-edit__mode {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: var(--spacing-8);
-  margin: 0;
-  padding: var(--spacing-4) var(--spacing-12);
-  border-radius: 999px;
-  background: var(--chip-invited);
-  color: var(--chip-invited-foreground);
-  font-weight: var(--weight-medium);
-}
-
 .machines-edit__offline,
 .machines-edit__empty {
   margin: 0;
@@ -109,6 +95,7 @@
 .machines-toolbar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--spacing-8);
   padding: var(--spacing-12);
   border: 1px solid var(--border);
@@ -119,6 +106,16 @@
 /* Wider than the other dialogs, so three choices fit in a row. */
 .modal:has(.machines-dialog) {
   width: min(40rem, calc(100vw - 2 * var(--spacing-16)));
+}
+
+/* What the edit mode does, on the left; the buttons on the right. */
+.machines-toolbar__hint {
+  flex: 1 1 16rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .machines-dialog__head {
