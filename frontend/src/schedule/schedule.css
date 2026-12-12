@@ -25,7 +25,13 @@
 /* C-02 on the phone (team, 2026-12-11): each day a timeline card, today first with the time now. */
 .timeline-day { padding: 14px var(--spacing-16); border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
 .timeline-day__name { display: flex; align-items: center; gap: var(--spacing-8); margin: 0; color: var(--hero); font-size: var(--spacing-16); font-weight: var(--user-weight-bold); }
-.timeline-day__today { padding: 1px var(--spacing-8); border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: var(--spacing-12); }
+.timeline-days { display: flex; gap: 6px; margin-bottom: var(--spacing-12); }
+.timeline-days button { flex: 1; min-width: 0; min-height: var(--user-touch); padding: var(--spacing-8) 0; border: 1px solid var(--border); border-radius: var(--spacing-12); background: var(--surface); color: var(--foreground); font: inherit; font-size: var(--user-label-size); font-weight: var(--user-weight-semibold); cursor: pointer; }
+.timeline-days button[aria-pressed="true"] { border-color: var(--hero); background: var(--hero); color: var(--primary-foreground); }
+.timeline-days button:focus-visible { outline: 2px solid var(--hero); outline-offset: 2px; }
+.timeline-days small { display: block; height: var(--spacing-12); color: var(--primary); font-size: 10px; font-weight: var(--user-weight-bold); line-height: var(--spacing-12); }
+/* "Hoy" on the dark selected button: the mockup's light green, 7.1:1 on --hero. */
+.timeline-days button[aria-pressed="true"] small { color: #cfe3c9; }
 .timeline { margin: 14px 0 var(--spacing-4) 6px; padding: 0 0 0 var(--spacing-16); list-style: none; border-left: 3px solid var(--border); }
 .timeline-item { position: relative; display: flex; flex-direction: column; padding: 6px 0; overflow-wrap: anywhere; }
 /* The light green dot of the open hours; no token is this green. */
