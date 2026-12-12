@@ -52,7 +52,7 @@ describe('C-02 Schedules', () => {
   it('shows the week and the coming closure, without the state chip, to a User without an authorization', async () => {
     await open()
 
-    expect(within(await screen.findByRole('region', { name: t.weeklyTitle })).getByText('Lunes')).toBeInTheDocument()
+    expect(within(await screen.findByRole('region', { name: t.weeklyTitle })).getByRole('heading', { level: 3, name: 'Lunes' })).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: t.datedTitle })).getByText('Cerrado por Navidad.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: new RegExp(`^${t.edit}`) })).not.toBeInTheDocument()
     expect(screen.queryByText(t.state.closed)).not.toBeInTheDocument()
@@ -74,17 +74,19 @@ describe('C-02 Schedules', () => {
       await open()
 
       const group = await screen.findByRole('group', { name: es.userStatistics.dayGroup })
-      expect(within(group).getAllByRole('button').map((button) => button.textContent?.trim())).toEqual(['Lun', 'Hoy Mar'])
-      expect(within(group).getByRole('button', { name: 'Hoy Mar' })).toHaveAttribute('aria-pressed', 'true')
+      // Short names on screen, full names for screen readers.
+      expect(within(group).getAllByRole('button').map((button) => button.querySelector('[aria-hidden]')?.textContent)).toEqual(['Lun', 'Mar'])
+      expect(within(group).getAllByRole('button').map((button) => button.textContent?.trim())).toEqual(['LunLunes', 'Hoy MarMartes'])
+      expect(within(group).getByRole('button', { name: 'Hoy Martes' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(/^Martes$/)
       expect(rows()).toEqual(['Ahora 1:30 PM', '6:00 AM - 2:00 PM', '2:00 PM - 4:00 PMSolo atletasNatación', '4:00 PM - 10:00 PM'])
       expect(document.querySelector('.timeline-now--closed')).toBeNull()
       expect(screen.queryByText(t.state.athletes_only)).not.toBeInTheDocument()
       expect(screen.queryByText(/Actualizado/)).not.toBeInTheDocument()
 
-      fireEvent.click(within(group).getByRole('button', { name: 'Lun' }))
+      fireEvent.click(within(group).getByRole('button', { name: 'Lunes' }))
 
-      expect(within(group).getByRole('button', { name: 'Lun' })).toHaveAttribute('aria-pressed', 'true')
+      expect(within(group).getByRole('button', { name: 'Lunes' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(/^Lunes$/)
       expect(rows()).toEqual(['5:00 AM - 6:00 AMSolo atletas', '6:00 AM - 10:00 PM'])
     } finally {
@@ -115,8 +117,8 @@ describe('C-02 Schedules', () => {
       await open()
 
       const group = await screen.findByRole('group', { name: es.userStatistics.dayGroup })
-      expect(within(group).getAllByRole('button').map((button) => button.textContent?.trim())).toEqual(['Lun', 'Mar'])
-      expect(within(group).getByRole('button', { name: 'Lun' })).toHaveAttribute('aria-pressed', 'true')
+      expect(within(group).getByRole('button', { name: 'Lunes' })).toHaveAttribute('aria-pressed', 'true')
+      expect(within(group).getByRole('button', { name: 'Martes' })).toBeInTheDocument()
       expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(/^Lunes$/)
       expect(screen.queryByText(/Ahora/)).not.toBeInTheDocument()
     } finally {
@@ -147,13 +149,47 @@ describe('C-02 Schedules', () => {
     }
   })
 
+  it('marks the time now as closed inside the weekly hours when a closure covers today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-08T17:30:00Z')) // Tuesday 1:30 PM in Puerto Rico
+    const closure = { id: 9, type: 'closure', starts_at: '2026-12-08T04:00:00.000000Z', ends_at: '2026-12-09T04:00:00.000000Z', text_es: 'Mantenimiento.', text_en: null }
+    answer = async () => new Response(JSON.stringify({ ...schedule, state: 'closed', dated: [closure], weekly: week }))
+    try {
+      await open()
+
+      await screen.findByRole('group', { name: es.userStatistics.dayGroup })
+      expect(rows()).toEqual(['Ahora 1:30 PM · Cerrado', '6:00 AM - 2:00 PM', '2:00 PM - 4:00 PMSolo atletasNatación', '4:00 PM - 10:00 PM'])
+      expect(document.querySelector('.timeline-now--closed')).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['2026-12-08T13:00:00Z', 'Ahora 9:00 AM · Cerrado'], // regular hours, but today's special hours start at 10
+    ['2026-12-08T15:00:00Z', 'Ahora 11:00 AM'], // inside the special hours
+  ])('follows today\'s special hours instead of the weekly ones at %s', async (time, mark) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(time))
+    const special = { id: 9, type: 'special_hours', starts_at: '2026-12-08T14:00:00.000000Z', ends_at: '2026-12-08T18:00:00.000000Z', text_es: null, text_en: null }
+    answer = async () => new Response(JSON.stringify({ ...schedule, dated: [special], weekly: week }))
+    try {
+      await open()
+
+      await screen.findByRole('group', { name: es.userStatistics.dayGroup })
+      expect(rows()).toContain(mark)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('shows the Spanish text to an English reader when there is no English text', async () => {
     profile = { ...member, locale: 'en' }
     await open()
 
     expect(await screen.findByRole('heading', { level: 1, name: en.schedule.title })).toBeInTheDocument()
     expect(await screen.findByText('Cerrado por Navidad.')).toBeInTheDocument()
-    expect(screen.getByText('Monday')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Monday' })).toBeInTheDocument()
   })
 
   it('says when nothing is published', async () => {

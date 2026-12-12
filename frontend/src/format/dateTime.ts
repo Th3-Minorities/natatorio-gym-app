@@ -66,15 +66,9 @@ export function formatHour(hour: number, locale: Locale): string {
   return format(`2026-01-05T${String(hour % 24).padStart(2, '0')}:00:00-04:00`, locale, { hour: 'numeric', hour12: true })
 }
 
-
-/** "1:30 PM", "2:00 PM": always with minutes, AM or PM in capitals (team, 2026-12-11). For C-02 and time ranges. */
-export function formatShortTime(value: DateInput, locale: Locale): string {
-  return formatTime(value, locale)
-}
-
 /** "2:00 PM - 4:00 PM" or "5:30 PM - 7:00 PM" in both languages: minutes always, AM or PM on both ends (team, 2026-12-11). */
 export function formatTimeRange(start: DateInput, end: DateInput, locale: Locale): string {
-  return `${formatShortTime(start, locale)} - ${formatShortTime(end, locale)}`
+  return `${formatTime(start, locale)} - ${formatTime(end, locale)}`
 }
 
 /** "5 nov 2026 – 11 nov 2026", or one date when both ends are the same day. Intl's own range writes "5 – 11 de nov de 2026" in es-PR, not the short form. */
@@ -109,7 +103,6 @@ export function useDateFormat() {
     dateTime: (value: DateInput, now?: Date) => formatDateTime(value, locale, now),
     day: (value: DateInput, now?: Date) => formatDay(value, locale, now),
     timeRange: (start: DateInput, end: DateInput) => formatTimeRange(start, end, locale),
-    shortTime: (value: DateInput) => formatShortTime(value, locale),
     dateRange: (start: DateInput, end: DateInput) => formatDateRange(start, end, locale),
     number: (value: number) => formatNumber(value, locale),
     /** A time that ends a sentence, without a final period of its own. */

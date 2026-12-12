@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { I18nProvider } from '../i18n'
-import { formatDate, formatDateRange, formatDateTime, formatDayMonth, formatHour, formatNumber, formatShortTime, formatTime, formatTimeRange, useDateFormat } from './dateTime'
+import { formatDate, formatDateRange, formatDateTime, formatDayMonth, formatHour, formatNumber, formatTime, formatTimeRange, useDateFormat } from './dateTime'
 
 // REQ-NF-38 (E-152): the short form of each language, as in the Figma wireframes.
 // REQ-NF-37: in Puerto Rico time. The API sends UTC (docs/design/api-conventions.md).
@@ -67,13 +67,6 @@ describe('formatTimeRange', () => {
     expect(formatTimeRange('2026-12-08T10:00:00Z', '2026-12-09T02:00:00Z', 'es')).toBe('6:00 AM - 10:00 PM')
     expect(formatTimeRange('2026-12-08T21:30:00Z', '2026-12-08T23:00:00Z', 'es')).toBe('5:30 PM - 7:00 PM')
     expect(formatTimeRange('2026-12-08T18:00:00Z', '2026-12-08T20:00:00Z', 'en')).toBe('2:00 PM - 4:00 PM')
-  })
-})
-
-describe('formatShortTime', () => {
-  it('drops ":00" only on the hour', () => {
-    expect(formatShortTime('2026-12-08T17:30:00Z', 'es')).toBe('1:30 PM')
-    expect(formatShortTime('2026-12-08T17:00:00Z', 'en')).toBe('1:00 PM')
   })
 })
 

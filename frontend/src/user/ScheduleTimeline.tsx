@@ -29,10 +29,33 @@ function segments(slots: WeeklySlot[]): Segment[] {
   return result
 }
 
-/** The weekday and minute of the day in Puerto Rico. */
+const PR_PARTS = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Puerto_Rico', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+/** The weekday, calendar day and minute of the day in Puerto Rico. */
 function puertoRicoNow(now: Date) {
-  const pr = new Date(now.toLocaleString('en-US', { timeZone: 'America/Puerto_Rico' }))
-  return { weekday: pr.getDay(), minute: pr.getHours() * 60 + pr.getMinutes() }
+  const part = Object.fromEntries(PR_PARTS.formatToParts(now).map((p) => [p.type, p.value]))
+  return { weekday: WEEKDAYS.indexOf(part.weekday), day: `${part.year}-${part.month}-${part.day}`, minute: Number(part.hour) * 60 + Number(part.minute) }
+}
+
+/**
+ * Whether the gym is closed at now, as the server's GymSchedule::status decides it: a closure, or no regular hours,
+ * special hours or athletes-only period, closes it; special hours replace that day's regular hours. Worked out here
+ * every minute from the weekly and dated slots, since the screen loads the schedule (and its state) only once.
+ */
+function closedAt(schedule: Schedule, now: Date): boolean {
+  const today = puertoRicoNow(now)
+  const special = schedule.dated.some((s) => s.type === 'special_hours' && puertoRicoNow(new Date(s.starts_at)).day === today.day)
+  const periods = [
+    ...schedule.weekly
+      .filter((s) => s.weekday === today.weekday && !(special && s.type === 'regular_hours'))
+      .map((s) => ({ type: s.type as string, starts_at: `${today.day}T${s.start_time}:00-04:00`, ends_at: `${today.day}T${s.end_time}:00-04:00` })),
+    ...schedule.dated,
+  ]
+  const covering = (...types: string[]) => periods.some((p) => types.includes(p.type) && Date.parse(p.starts_at) <= now.getTime() && now.getTime() < Date.parse(p.ends_at))
+  return covering('closure') || !covering('athletes_only', 'regular_hours', 'special_hours')
 }
 
 export function ScheduleTimeline({ schedule }: { schedule: Schedule }) {
@@ -65,11 +88,12 @@ export function ScheduleTimeline({ schedule }: { schedule: Schedule }) {
             {days.map(({ day }) => (
               <button key={day} type="button" aria-pressed={day === shown.day} onClick={() => setPicked(day)}>
                 <small>{day === weekday ? today : ''}</small>{' '}
-                {shortDays[WEEK_ORDER.indexOf(day)]}
+                <span aria-hidden="true">{shortDays[WEEK_ORDER.indexOf(day)]}</span>
+                <span className="visually-hidden">{t.weekdays[day]}</span>
               </button>
             ))}
           </div>
-          <TimelineDay day={shown.day} parts={shown.parts} now={shown.day === weekday ? { time: now, minute } : null} />
+          <TimelineDay day={shown.day} parts={shown.parts} now={shown.day === weekday ? { time: now, minute, closed: closedAt(schedule, now) } : null} />
         </>}
       </section>
 
@@ -79,16 +103,15 @@ export function ScheduleTimeline({ schedule }: { schedule: Schedule }) {
 }
 
 /** One day's card; with now, the time now sits above the piece it falls in, or grey with "Cerrado" when the gym is closed. */
-function TimelineDay({ day, parts, now }: { day: number; parts: Segment[]; now: { time: Date; minute: number } | null }) {
+function TimelineDay({ day, parts, now }: { day: number; parts: Segment[]; now: { time: Date; minute: number; closed: boolean } | null }) {
   const t = useMessages().schedule
   const locale = useLocale()
   const format = useDateFormat()
-  // Open now: the time sits right above the piece it falls in. Closed (before the first piece, after the last, or in a
-  // gap): it sits where it falls between them.
+  // The time sits right above the piece it falls in, or where it falls between pieces. Open or closed comes from the
+  // whole schedule (closures and special hours included), not from the pieces.
   const inside = now ? parts.findIndex((p) => minutes(p.start) <= now.minute && now.minute < minutes(p.end)) : -1
-  const closed = now !== null && inside === -1
-  const nowAt = !now ? -2 : closed ? parts.findIndex((p) => minutes(p.start) > now.minute) : inside
-  const nowMark = now && <li className={`timeline-now${closed ? ' timeline-now--closed' : ''}`}><span className="timeline-now__dot" aria-hidden="true" />{(closed ? t.nowClosed : t.now)(format.shortTime(now.time))}<span className="timeline-now__line" aria-hidden="true" /></li>
+  const nowAt = !now ? -2 : inside !== -1 ? inside : parts.findIndex((p) => minutes(p.start) > now.minute)
+  const nowMark = now && <li className={`timeline-now${now.closed ? ' timeline-now--closed' : ''}`}><span className="timeline-now__dot" aria-hidden="true" />{(now.closed ? t.nowClosed : t.now)(format.time(now.time))}<span className="timeline-now__line" aria-hidden="true" /></li>
 
   return (
     <div className="timeline-day">
