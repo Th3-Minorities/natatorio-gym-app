@@ -1094,8 +1094,7 @@ export const es = {
     noVisits: 'No hay visitas en este período.',
     // A custom range loads nothing until Apply.
     pickRange: 'Elige las fechas y pulsa Aplicar para ver el rango.',
-    // SM-6: the time the figures on screen arrived; without a connection they stay, marked as not current.
-    updated: (time: string) => `Actualizado a las ${time}`,
+    // SM-6: without a connection the figures stay, marked as not current with the time they arrived.
     stale: (time: string) => time ? `No actualizado · Actualizado a las ${time}` : 'No actualizado',
     unclassified: 'Sin clasificar',
     noSports: 'No hay visitas por deporte en este período.',
