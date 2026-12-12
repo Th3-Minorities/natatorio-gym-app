@@ -39,13 +39,19 @@ class StoreSync
 
     public function __construct(private AuditLog $audit) {}
 
-    /** @param  'scheduled'|'sync_now'|'lookup'  $kind */
-    public function run(string $kind, ?StaffAccount $by = null, ?Carbon $modifiedAfter = null): Import
+    /**
+     * A lookup is one ask inside a time budget: it never waits for a running sync and reads one page within $seconds.
+     *
+     * @param  'scheduled'|'sync_now'|'lookup'  $kind
+     */
+    public function run(string $kind, ?StaffAccount $by = null, ?Carbon $modifiedAfter = null, float $seconds = 30): Import
     {
         $lookup = $kind === 'lookup';
         $lock = Cache::lock('store-sync', 300);
         try {
-            $lock->block($lookup ? 2 : 15);
+            if ($lookup ? ! $lock->get() : ! $lock->block(15)) {
+                throw new LockTimeoutException;
+            }
         } catch (LockTimeoutException) {
             throw new StoreSyncFailed('store_sync_running');
         }
@@ -59,7 +65,7 @@ class StoreSync
                 if ($modifiedAfter !== null) {
                     $query['modified_after'] = $modifiedAfter->utc()->format('Y-m-d\TH:i:s');
                 }
-                $orders = $this->orders($key, $secret, $query, $lookup ? 2 : 30);
+                $orders = $this->orders($key, $secret, $query, $seconds, $lookup);
             } catch (StoreSyncFailed $failure) {
                 $connection?->forceFill(['last_error' => $failure->errorCode, 'last_error_at' => now()])->save();
                 $this->record('store_sync.failed', $by, null, null, ['kind' => $kind, 'error' => $failure->errorCode]);
@@ -96,7 +102,7 @@ class StoreSync
     }
 
     /** @return list<mixed> */
-    private function orders(#[\SensitiveParameter] string $key, #[\SensitiveParameter] string $secret, array $query, int $timeout): array
+    private function orders(#[\SensitiveParameter] string $key, #[\SensitiveParameter] string $secret, array $query, float $timeout, bool $onePage): array
     {
         $orders = [];
         for ($page = 1; ; $page++) {
@@ -109,7 +115,7 @@ class StoreSync
             }
             array_push($orders, ...$batch);
             $lastPage = $response->header('X-WP-TotalPages');
-            if (count($batch) < self::PER_PAGE || ($lastPage !== '' && $page >= (int) $lastPage)) {
+            if ($onePage || count($batch) < self::PER_PAGE || ($lastPage !== '' && $page >= (int) $lastPage)) {
                 return $orders;
             }
             if ($page >= self::MAX_PAGES) {
@@ -118,7 +124,7 @@ class StoreSync
         }
     }
 
-    private function get(#[\SensitiveParameter] string $key, #[\SensitiveParameter] string $secret, array $query, int $timeout): Response
+    private function get(#[\SensitiveParameter] string $key, #[\SensitiveParameter] string $secret, array $query, float $timeout): Response
     {
         $url = rtrim((string) config('services.woocommerce.url'), '/');
         if (! Str::startsWith($url, 'https://')) {

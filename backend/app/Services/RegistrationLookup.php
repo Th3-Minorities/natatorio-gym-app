@@ -93,10 +93,10 @@ class RegistrationLookup
             $this->ensureAllowed($request);
             $started = hrtime(true);
             try {
-                return $this->findAllowed(Str::upper($number), $request);
+                return $this->findAllowed(Str::upper($number), $request, $started);
             } finally {
-                // Only unknown numbers ask the store (REQ-F-97), so every answer waits the same floor and its time does not
-                // tell which numbers exist (#25). ponytail: a store answer slower than the floor still shows; raise the floor.
+                // Only unknown numbers ask the store (REQ-F-97), so every answer waits the same floor and its time does
+                // not tell which numbers exist (#25). The store ask has its own budget below the floor.
                 $left = $this->floorMicroseconds() - intdiv(hrtime(true) - $started, 1000);
                 if ($left > 0) {
                     usleep($left);
@@ -135,12 +135,14 @@ class RegistrationLookup
         }
     }
 
-    private function findAllowed(string $number, Request $request): ImportedMembership
+    private function findAllowed(string $number, Request $request, int $started): ImportedMembership
     {
         $membership = ImportedMembership::query()->whereRaw('upper(authorization_number) = ?', [$number])->first();
         if ($membership === null) {
             try {
-                $membership = $this->store->find($number);
+                // The store ends 300 ms before the floor, which leaves time to save what it sent and still answer on time.
+                $budget = max(0.2, $this->floorMicroseconds() / 1e6 - (hrtime(true) - $started) / 1e9 - 0.3);
+                $membership = $this->store->find($number, $budget);
             } catch (StoreSyncFailed) {
                 // The store did not answer: try again later, or call the gym (REQ-F-97, REQ-F-73).
                 throw new ApiException('registration_store_unavailable', 503, ['contact_number' => [$this->contactNumber()]]);

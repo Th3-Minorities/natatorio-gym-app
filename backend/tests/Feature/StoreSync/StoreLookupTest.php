@@ -67,14 +67,17 @@ class StoreLookupTest extends TestCase
     public function test_a_number_the_store_does_not_have_either_is_denied_like_before(): void
     {
         $this->connectTheStore();
+        Import::factory()->create(['file_name' => 'scheduled']);
         $this->storeAnswers([$this->withNumber(1, 'OTHER1')]);
 
         $this->lookup('NOPE99')->assertUnprocessable()->assertJsonPath('error.code', 'registration_number_unavailable');
+        Http::assertSentCount(1);
     }
 
     public function test_when_the_store_does_not_answer_the_person_is_told_to_try_later_with_the_contact_number(): void
     {
         $this->connectTheStore();
+        Import::factory()->create(['file_name' => 'scheduled']);
         Setting::query()->create(['name' => 'contact_phone', 'value' => '787-555-0199']);
         Http::fake(fn () => throw new ConnectionException('timed out'));
 
@@ -92,6 +95,56 @@ class StoreLookupTest extends TestCase
 
         $this->lookup('NEW1')->assertUnprocessable()->assertJsonPath('error.code', 'registration_number_unavailable');
         Http::assertNothingSent();
+    }
+
+    public function test_before_any_sync_has_run_the_store_is_not_asked(): void
+    {
+        $this->connectTheStore();
+        Http::fake();
+
+        $this->lookup('NEW1')->assertUnprocessable()->assertJsonPath('error.code', 'registration_number_unavailable');
+        Http::assertNothingSent();
+    }
+
+    public function test_a_slow_store_still_answers_within_the_floor_and_asks_one_page_with_a_timeout_below_it(): void
+    {
+        config(['registration.lookup_floor_milliseconds' => 1000]);
+        $this->connectTheStore();
+        Import::factory()->create(['file_name' => 'scheduled']);
+        $timeouts = [];
+        Http::fake(['store.test/*' => function (Request $request, array $options) use (&$timeouts) {
+            $timeouts[] = $options['timeout'];
+            usleep(600_000);
+
+            // A full page that says more pages follow: the lookup still stops here.
+            return Http::response(array_map(fn ($id) => $this->order($id, ['status' => 'pending']), range(1, 100)), 200, ['X-WP-TotalPages' => '3']);
+        }]);
+
+        $started = microtime(true);
+        $this->lookup('NOPE99')->assertUnprocessable();
+        $elapsed = microtime(true) - $started;
+
+        $this->assertGreaterThanOrEqual(1.0, $elapsed);
+        $this->assertLessThanOrEqual(1.3, $elapsed);
+        $this->assertCount(1, $timeouts);
+        $this->assertLessThanOrEqual(0.7, $timeouts[0]);
+        $this->assertGreaterThan(0.4, $timeouts[0]);
+    }
+
+    public function test_a_running_sync_is_not_waited_for(): void
+    {
+        $this->connectTheStore();
+        Import::factory()->create(['file_name' => 'scheduled']);
+        Http::fake();
+        $lock = Cache::lock('store-sync', 30);
+        $this->assertTrue($lock->get());
+
+        $started = microtime(true);
+        $this->lookup('NEW1')->assertStatus(503)->assertJsonPath('error.code', 'registration_store_unavailable');
+
+        $this->assertLessThan(0.5, microtime(true) - $started);
+        Http::assertNothingSent();
+        $lock->release();
     }
 
     public function test_a_fourth_lookup_at_the_same_time_gets_429_before_any_read(): void

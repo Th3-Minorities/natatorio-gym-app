@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CallsTheApiFromThePwa;
 use Tests\TestCase;
@@ -167,7 +168,7 @@ class PaidRegistrationTest extends TestCase
     public function test_missing_number_uses_the_store_interface_without_network(): void
     {
         $this->acknowledge();
-        $this->mock(MembershipStore::class)->shouldReceive('find')->once()->with('NEW')->andReturn(null);
+        $this->mock(MembershipStore::class)->shouldReceive('find')->once()->with('NEW', Mockery::type('float'))->andReturn(null);
         $this->postJson('/api/user/registration/lookup', ['authorization_number' => 'new'])->assertUnprocessable();
         Http::assertNothingSent();
     }
@@ -175,7 +176,7 @@ class PaidRegistrationTest extends TestCase
     public function test_an_order_imported_by_the_store_adapter_is_checked_before_returning_its_masked_email(): void
     {
         $this->acknowledge();
-        $this->mock(MembershipStore::class)->shouldReceive('find')->once()->with('NEW')
+        $this->mock(MembershipStore::class)->shouldReceive('find')->once()->with('NEW', Mockery::type('float'))
             ->andReturnUsing(fn () => $this->membership(['authorization_number' => 'new']));
         $this->postJson('/api/user/registration/lookup', ['authorization_number' => 'new'])
             ->assertOk()->assertJsonPath('masked_email', 'c***@upr.edu');
@@ -334,7 +335,7 @@ class PaidRegistrationTest extends TestCase
     public function test_ten_digits_are_looked_up_as_an_authorization_number(): void
     {
         $this->acknowledge();
-        $this->mock(MembershipStore::class)->shouldReceive('find')->once()->with('1234567890')
+        $this->mock(MembershipStore::class)->shouldReceive('find')->once()->with('1234567890', Mockery::type('float'))
             ->andReturnUsing(fn () => $this->membership(['authorization_number' => '1234567890']));
         $this->postJson('/api/user/registration/lookup', ['authorization_number' => '1234567890'])
             ->assertOk()->assertJsonPath('state', 'ready');
@@ -589,7 +590,7 @@ class PaidRegistrationTest extends TestCase
     public function test_eight_digits_are_looked_up_as_an_authorization_number(): void
     {
         $this->acknowledge();
-        $this->mock(MembershipStore::class)->shouldReceive('find')->once()->with('12345678')
+        $this->mock(MembershipStore::class)->shouldReceive('find')->once()->with('12345678', Mockery::type('float'))
             ->andReturnUsing(fn () => $this->membership(['authorization_number' => '12345678']));
         $this->postJson('/api/user/registration/lookup', ['authorization_number' => '12345678'])
             ->assertOk()->assertJsonPath('state', 'ready');
