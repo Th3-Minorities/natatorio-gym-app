@@ -72,7 +72,7 @@ describe('downloading the roster', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(saved).toEqual([{ href: 'blob:roster', download: 'roster-atletas-2026-11-08.docx', onPage: true }])
     expect(document.querySelector('a[download]')).toBeNull()
-    expect(screen.getByRole('status')).toHaveTextContent(t.downloaded)
+    expect(document.querySelector('.toast-region[role="status"]')).toHaveTextContent(t.downloaded)
     expect(callsTo(fetchMock, '/api/staff/roster/download?format=docx')).toHaveLength(1)
   })
 

@@ -137,6 +137,7 @@ export const es = {
     installApp: 'Instalar app',
     privacyRow: 'Privacidad', scrollForMore: 'Desliza para ver más',
     privacyAccountLanguage: 'Se muestra en el idioma de tu cuenta.', privacyOfflineCaption: 'Este aviso también está disponible sin conexión.',
+    privacyErrorDetail: 'Intenta de nuevo.',
     offlineBanner: 'Sin conexión', noSavedData: 'Sin datos guardados', noSavedDataDetail: 'Conéctate para cargar tu cuenta.',
     visits: 'Mis visitas', visitsDetail: 'Consulta tu historial',
     loadingVisits: 'Cargando tus visitas…',
@@ -998,15 +999,26 @@ export const es = {
     claimedAt: (date: string) => `Reclamado: ${date} (Puerto Rico)`,
     keepsTitle: 'La cuenta nunca se elimina',
     keepsText:
-      'Se eliminarán solo esta autorización y su foto del término. La cuenta, sus otras autorizaciones y su historial se conservan, incluso si esta era su única autorización.',
+      'Se eliminarán solo esta autorización y sus fotos. La cuenta, sus otras autorizaciones y su historial se conservan, incluso si esta era su única autorización.',
     freeText: (number: string) =>
       `${number} quedará disponible para reclamarse de nuevo. Si la persona se queda sin autorización, podrá iniciar sesión y reclamar el número correcto.`,
     cancel: 'Cancelar',
     confirm: 'Liberar autorización',
+    // "Confirmar liberación", Figma 108:1987: opens from "Liberar autorización".
+    confirmTitle: 'Confirmar liberación',
+    confirmWho: (number: string, name: string) => (name ? `${number} · ${name}` : number),
+    confirmKeeps: 'La cuenta nunca se elimina.',
+    confirmText:
+      'Se eliminarán solo esta autorización y sus fotos. La cuenta, sus otras autorizaciones y su historial se conservan, aunque esta sea su única autorización.',
+    confirmButton: 'Confirmar liberación',
     unclaimedTitle: 'Número sin reclamar',
     unclaimedText: 'No hay una autorización que liberar. Verifica el número o busca otro.',
     findAnother: 'Buscar otro número',
-    released: 'Número liberado.',
+    // "Autorización liberada", Figma 108:2027.
+    releasedTitle: 'Autorización liberada',
+    releasedLead: (number: string) => `${number} está disponible para reclamarse de nuevo.`,
+    releasedText: (name: string) =>
+      `Se eliminaron esa autorización y sus fotos. La cuenta de ${name} se conserva. Puede iniciar sesión y reclamar el número correcto.`,
   },
 
   // S-05 "Roster de atletas" read only, for Staff and Administrators: Figma 121:3383 and the states 4265:2957, 122:3214,
@@ -1290,6 +1302,10 @@ export const es = {
       'roster.withdraw': 'Retirar atleta',
       'staff.sign_in': 'Inicio de sesión',
       'staff.sign_out': 'Cierre de sesión',
+      'staff.sign_in_failed': 'Inicio de sesión fallido',
+      'staff.sign_in_locked': 'Inicio de sesión bloqueado',
+      'user.sign_in_failed': 'Inicio de sesión fallido de miembro',
+      'user.sign_in_locked': 'Inicio de sesión bloqueado de miembro',
       'staff.invite': 'Invitación enviada',
       'staff.invite_resend': 'Invitación reenviada',
       'staff.invite_accept': 'Invitación aceptada',
