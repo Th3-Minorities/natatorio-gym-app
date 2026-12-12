@@ -12,6 +12,7 @@ use App\Models\StaffAccount;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Testing\TestResponse;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -202,6 +203,8 @@ class StatisticsDownloadTest extends TestCase
         $clean = ['format' => 'pdf', 'period' => 'custom', 'start_date' => '2026-12-07', 'end_date' => '2026-12-08'];
         $payloads = ["2026-12-07'; DROP TABLE facility_sessions; --", '<script>alert(1)</script>'];
         $rules = ['format' => 'in', 'period' => 'in', 'date' => 'date_format', 'start_date' => 'date_format', 'end_date' => 'date_format', 'paper' => 'in'];
+        // 13 downloads in a row: more than the export limit, which ApiRateLimitTest covers.
+        $this->withoutMiddleware(ThrottleRequests::class);
         foreach ($rules as $field => $rule) {
             foreach ($payloads as $payload) {
                 $response = $this->download(http_build_query([...$clean, $field => $payload]));
