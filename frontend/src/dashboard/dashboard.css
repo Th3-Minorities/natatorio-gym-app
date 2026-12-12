@@ -462,8 +462,25 @@
 
 .page__top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-24);
+}
+
+/* Tables use the full width beside the menu, up to about 1584px on very wide screens. */
+.page__top,
+.page__content {
+  width: 100%;
+  max-width: var(--dash-content-max);
+}
+
+.page__top--summary {
+  align-items: flex-start;
+}
+
+.page__action {
+  display: flex;
+  gap: var(--spacing-12);
 }
 
 .page__heading {
@@ -480,9 +497,9 @@
 
 .page__title {
   color: var(--foreground);
-  font-size: 24px;
+  font-size: var(--dash-title);
   font-weight: 700;
-  line-height: 35px;
+  line-height: 1.25;
 }
 
 /* Takes focus after a menu click, so a screen reader starts from the new page; not a control. */
@@ -491,9 +508,44 @@
 }
 
 .page__description {
+  max-width: var(--dash-prose-max);
   color: var(--muted-foreground);
-  font-size: 15px;
-  line-height: 22px;
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
+}
+
+/* The shared buttons, fields, notices and modals at the dashboard's size; the User app keeps its own. */
+.page .button,
+.page .choice__option {
+  min-height: var(--dash-control);
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
+}
+
+.page .field__input {
+  height: var(--dash-control);
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
+}
+
+.page .field__input--area {
+  height: auto;
+  min-height: calc(var(--dash-control) * 2);
+}
+
+.page .field__label,
+.page .field__error,
+.page .notice,
+.page .state__detail,
+.page .modal__text {
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
+}
+
+.page .notice__text,
+.page .state__detail,
+.page .modal__text {
+  max-width: var(--dash-prose-max);
 }
 
 .page__content {

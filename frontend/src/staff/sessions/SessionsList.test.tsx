@@ -82,13 +82,13 @@ describe('S-01 list', () => {
   })
 
   it('searches by name and says when nobody matches', async () => {
-    const fetchMock = openList({ [`${SESSIONS}?search=Daniela`]: sessions([]) })
+    const fetchMock = openList({ [`POST ${SESSIONS}/search`]: sessions([]) })
     await screen.findByRole('table', { name: t.tableTitle })
 
     fireEvent.change(screen.getByRole('searchbox', { name: t.search }), { target: { value: 'Daniela' } })
 
     expect(await screen.findByText(t.noMatchText('Daniela'))).toBeInTheDocument()
-    expect(callsTo(fetchMock, `${SESSIONS}?search=Daniela`)).toHaveLength(1)
+    expect(callsTo(fetchMock, `${SESSIONS}/search`)).toEqual([['POST', { search: 'Daniela' }]])
   })
 
   it('says when nobody is inside', async () => {
@@ -197,7 +197,7 @@ describe('S-01 list', () => {
   })
 
   it('clears the search from the empty result, and puts the cursor back in the box (122:3020)', async () => {
-    openList({ [`${SESSIONS}?search=Daniela`]: sessions([]) })
+    openList({ [`POST ${SESSIONS}/search`]: sessions([]) })
     await screen.findByRole('table', { name: t.tableTitle })
     const box = screen.getByRole('searchbox', { name: t.search })
     fireEvent.change(box, { target: { value: 'Daniela' } })

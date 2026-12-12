@@ -12,6 +12,7 @@ use App\Models\WaiverAcceptance;
 use App\Services\AuditLog;
 use App\Services\CheckIns;
 use App\Services\VisitStatistics;
+use App\Support\Answers;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -104,6 +105,7 @@ class ManualEntryController extends Controller
             $this->refuseSavedDay($row->started_at->toImmutable());
             $row->forceFill(['status' => 'void'])->save();
             $log->record('manual_entry.void', $row, ['status' => 'checked_out'], ['status' => 'void'], $reason);
+            Answers::changed(Answers::MANUAL_ENTRIES);
         });
 
         return response()->json(['voided' => true]);
@@ -120,6 +122,7 @@ class ManualEntryController extends Controller
             $this->refuseSavedDay($row->starts_at->toImmutable());
             $row->forceFill(['voided_at' => now()])->save();
             $log->record('manual_entry.void', $row, ['voided' => false], ['voided' => true], $reason);
+            Answers::changed(Answers::MANUAL_ENTRIES);
         });
 
         return response()->json(['voided' => true]);
@@ -160,6 +163,7 @@ class ManualEntryController extends Controller
                 $log->record('manual_entry.add', $session, null, [
                     'started_at' => $start->toIso8601String(), 'ended_at' => $end->toIso8601String(),
                 ]);
+                Answers::changed(Answers::MANUAL_ENTRIES);
 
                 return $session;
             });
@@ -182,6 +186,7 @@ class ManualEntryController extends Controller
             $log->record('manual_entry.add', $count, null, [
                 'starts_at' => $start->toIso8601String(), 'ends_at' => $end->toIso8601String(), 'visits' => $visits,
             ]);
+            Answers::changed(Answers::MANUAL_ENTRIES);
 
             return $count;
         });
