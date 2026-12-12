@@ -1,7 +1,7 @@
 import { messages, useLocale, type Locale } from '../i18n'
 
 // REQ-NF-38 (E-152): dates and times in the short form of each language, as in the Figma wireframes.
-// Spanish "5 nov 2026, 8:30 a. m.", English "Nov 5, 2026, 8:30 AM"; a time from today shows "Hoy" or "Today".
+// Spanish "5 nov 2026, 8:30 AM", English "Nov 5, 2026, 8:30 AM"; a time from today shows "Hoy" or "Today".
 // REQ-NF-37: always in Puerto Rico time, whatever the device's time zone.
 
 const TIME_ZONE = 'America/Puerto_Rico'
@@ -27,8 +27,13 @@ function plainSpaces(text: string): string {
   return text.replace(/[  ]/g, ' ')
 }
 
+/** Spanish "a. m." and "p. m." as "AM" and "PM", as in English, in every time (team, 2026-12-11). */
+function upperPeriod(text: string): string {
+  return text.replace(/a\. m\./, 'AM').replace(/p\. m\./, 'PM')
+}
+
 function format(value: DateInput, locale: Locale, options: Intl.DateTimeFormatOptions): string {
-  return plainSpaces(new Intl.DateTimeFormat(INTL_LOCALE[locale], { ...options, timeZone: TIME_ZONE }).format(toDate(value)))
+  return upperPeriod(plainSpaces(new Intl.DateTimeFormat(INTL_LOCALE[locale], { ...options, timeZone: TIME_ZONE }).format(toDate(value))))
 }
 
 /** The calendar day in Puerto Rico, to compare days (2026-11-05). */
@@ -51,21 +56,19 @@ export function formatDayMonth(value: DateInput, locale: Locale): string {
     .join(' ')
 }
 
-/** "9:28 a. m." or "9:28 AM". */
+/** "9:28 AM" in both languages. */
 export function formatTime(value: DateInput, locale: Locale, seconds = false): string {
   return format(value, locale, { hour: 'numeric', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}), hour12: true })
 }
 
-/** The hour of the day in Puerto Rico, 0 to 23, as "7 a. m." or "7 AM" (C-05, E-208). */
+/** The hour of the day in Puerto Rico, 0 to 23, as "7:00 AM", with minutes as every clock time (C-05, E-208, E-223). */
 export function formatHour(hour: number, locale: Locale): string {
-  return format(`2026-01-05T${String(hour % 24).padStart(2, '0')}:00:00-04:00`, locale, { hour: 'numeric', hour12: true })
+  return formatTime(`2026-01-05T${String(hour % 24).padStart(2, '0')}:00:00-04:00`, locale)
 }
 
-/** "2:00–4:00 p. m." or "2:00–4:00 PM", as drawn in the Check In notices (Figma 4097:267). */
+/** "2:00 PM - 4:00 PM" or "5:30 PM - 7:00 PM" in both languages: minutes always, AM or PM on both ends (team, 2026-12-11). */
 export function formatTimeRange(start: DateInput, end: DateInput, locale: Locale): string {
-  const range = new Intl.DateTimeFormat(INTL_LOCALE[locale], { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: TIME_ZONE })
-    .formatRange(toDate(start), toDate(end))
-  return plainSpaces(range).replace(/\s*–\s*/, '–')
+  return `${formatTime(start, locale)} - ${formatTime(end, locale)}`
 }
 
 /** "5 nov 2026 – 11 nov 2026", or one date when both ends are the same day. Intl's own range writes "5 – 11 de nov de 2026" in es-PR, not the short form. */
@@ -84,7 +87,7 @@ export function formatDay(value: DateInput, locale: Locale, now: Date = new Date
   return puertoRicoDay(value) === puertoRicoDay(now) ? messages[locale].dates.today : formatDate(value, locale)
 }
 
-/** "5 nov 2026, 8:30 a. m.", or "Hoy, 10:42 a. m." for a time from today in Puerto Rico. */
+/** "5 nov 2026, 8:30 AM", or "Hoy, 10:42 AM" for a time from today in Puerto Rico. */
 export function formatDateTime(value: DateInput, locale: Locale, now: Date = new Date()): string {
   return `${formatDay(value, locale, now)}, ${formatTime(value, locale)}`
 }
@@ -102,7 +105,7 @@ export function useDateFormat() {
     timeRange: (start: DateInput, end: DateInput) => formatTimeRange(start, end, locale),
     dateRange: (start: DateInput, end: DateInput) => formatDateRange(start, end, locale),
     number: (value: number) => formatNumber(value, locale),
-    /** A time that ends a sentence: "2:04 a. m", so the sentence's own period does not make "a. m..". */
+    /** A time that ends a sentence, without a final period of its own. */
     timeBeforePeriod: (value: DateInput) => formatTime(value, locale).replace(/\.$/, ''),
   }
 }

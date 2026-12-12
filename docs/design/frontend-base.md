@@ -59,12 +59,12 @@ return <p>{texts.states.loading}</p>
 
 ```tsx
 const dates = useDateFormat()
-dates.dateTime(visit.started_at) // "5 nov 2026, 8:30 a. m." or "Hoy, 10:42 a. m."
+dates.dateTime(visit.started_at) // "5 nov 2026, 8:30 AM" or "Hoy, 10:42 AM"
 dates.date(term.ends_on)          // "5 nov 2026"
-dates.time(visit.started_at)      // "9:28 a. m."
+dates.time(visit.started_at)      // "9:28 AM"
 ```
 
-The format follows Figma in each language (REQ-NF-38, E-152). English is `Nov 5, 2026, 8:30 AM` and `Today, 10:42 AM`. Every time is in Puerto Rico time, whatever the device says (REQ-NF-37). The API sends UTC, and these functions convert it.
+Dates follow Figma in each language (REQ-NF-38, E-152). Every clock time reads `8:30 AM` in both languages, always with minutes, hours alone included (`7:00 AM`, E-223). English is `Nov 5, 2026, 8:30 AM` and `Today, 10:42 AM`. Every time is in Puerto Rico time, whatever the device says (REQ-NF-37). The API sends UTC, and these functions convert it.
 
 ## 6. Shared pieces
 

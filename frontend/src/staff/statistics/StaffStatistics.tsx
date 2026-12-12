@@ -262,7 +262,7 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
   const [state, setState] = useState<{
     status: 'loading' | 'ready' | 'error' | 'offline' | 'noTerm'
     data?: PeriodStatistics
-    /** When the figures on screen arrived, for "Actualizado a las 9:30 a. m.". */
+    /** When the figures on screen arrived, for the stale notice. */
     updatedAt?: string
   }>({ status: 'loading' })
   const online = useConnection()
@@ -327,8 +327,7 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
 
   const offline = !online || state.status === 'offline'
   const updatedAt = state.updatedAt ? dates.time(state.updatedAt) : ''
-  const freshness = offline || state.status === 'error'
-    ? messages.statistics.stale(updatedAt) : messages.statistics.updated(updatedAt)
+  const freshness = offline || state.status === 'error' ? messages.statistics.stale(updatedAt) : undefined
 
   return (
     <DashboardShell {...shellProps} title={title} description={messages.statistics.description}>
@@ -423,7 +422,7 @@ function peakOf(rows: readonly Row[]): Highlight {
   return { value, labels: value > 0 ? rows.filter((row) => row.value === value).map((row) => row.label) : [] }
 }
 
-function StatisticsContent({ data, updating, freshness }: { data: PeriodStatistics; updating: boolean; freshness: string }) {
+function StatisticsContent({ data, updating, freshness }: { data: PeriodStatistics; updating: boolean; freshness?: string }) {
   const t = useMessages().statistics
   const dates = useDateFormat()
   const locale = useLocale() === 'en' ? 'en-US' : 'es-PR'
@@ -493,7 +492,7 @@ function StatisticsContent({ data, updating, freshness }: { data: PeriodStatisti
         </div>
         <div className="statistics-period__notes">
           <span className="statistics-period__scope">{data.paper ? t.withPaper(data.paper_visits) : t.withoutPaper(data.paper_visits)}</span>
-          <span className="statistics-period__updated" role="status">{freshness}</span>
+          {freshness && <span className="statistics-period__updated" role="status">{freshness}</span>}
         </div>
       </div>
 
