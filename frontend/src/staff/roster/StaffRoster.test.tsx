@@ -84,7 +84,7 @@ describe('S-05 athlete roster, read only', () => {
     await openScreen({ [ROSTER]: roster([camilaRow, inside]) })
 
     const row = (await screen.findByText(inside.name)).closest('tr')!
-    expect(within(row).getByText(/^Entrada: \d{1,2}:\d{2} [ap]\. m\.$/)).toBeInTheDocument()
+    expect(within(row).getByText(/^Entrada: \d{1,2}:\d{2} [AP]M$/)).toBeInTheDocument()
     expect(within(row).queryByRole('link')).not.toBeInTheDocument()
     expect(within(screen.getByText(camilaRow.name).closest('tr')!).getByRole('link')).toBeInTheDocument()
   })
@@ -159,7 +159,7 @@ describe('S-05 athlete roster, read only', () => {
 
     const panel = (await screen.findByRole('heading', { name: es.states.offlineTitle })).closest('section')!
     expect(within(panel).getByText(es.activeSessions.staleChip)).toBeInTheDocument()
-    expect(within(panel).getByText(/^Sin conexión\. Última actualización a las \d{1,2}:\d{2} [ap]\. m\.$/)).toBeInTheDocument()
+    expect(within(panel).getByText(/^Sin conexión\. Última actualización a las \d{1,2}:\d{2} [AP]M\.$/)).toBeInTheDocument()
     const search = within(panel).getByLabelText(t.offlineSearch)
     expect(search).toBeDisabled()
     expect(search).toHaveAttribute('placeholder', t.offlineSearchHint)

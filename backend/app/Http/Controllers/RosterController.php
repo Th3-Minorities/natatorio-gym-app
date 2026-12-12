@@ -49,6 +49,11 @@ class RosterController extends Controller
             ->orderBy('name')->orderBy('id')->get();
 
         $open = $this->openVisits($athletes, $sessions);
+        // The whole roster's counts, whatever the filter, in one query. Sports count the active athletes only.
+        $counts = RosterRecord::query()->toBase()->selectRaw('count(*) filter (where removed_at is null) as active,'
+            .' count(*) filter (where removed_at is not null) as withdrawn,'
+            .' count(distinct lower(sport)) filter (where removed_at is null) as sports')->first();
+        [$active, $withdrawn] = [(int) $counts->active, (int) $counts->withdrawn];
 
         return response()->json([
             // Staff read the roster to compare photos and start an assisted Check In (S-05): no email for them.
@@ -57,9 +62,11 @@ class RosterController extends Controller
                 // When the athlete's open visit started, so S-05 shows "Entrada registrada" instead of "Check in". Nothing else of the visit.
                 'active_session' => isset($open[$athlete->id]) ? ['started_at' => $open[$athlete->id]] : null,
             ])->all(),
-            'active_count' => RosterRecord::query()->whereNull('removed_at')->count(),
+            'active_count' => $active,
             // Lets A-05 tell a roster with no athletes from a filter that hides them all. Staff never learn how many are withdrawn.
-            'total_count' => RosterRecord::query()->when($request->user('staff')->role !== 'admin', fn (Builder $query) => $query->whereNull('removed_at'))->count(),
+            'total_count' => $admin ? $active + $withdrawn : $active,
+            // The numbers under the A-05 title.
+            ...($admin ? ['withdrawn_count' => $withdrawn, 'sport_count' => (int) $counts->sports] : []),
         ]);
     }
 

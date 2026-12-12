@@ -54,7 +54,7 @@ describe('S-01 occupancy', () => {
     const card = screen.getByRole('region', { name: t.inside })
     expect(await screen.findByText('18')).toBeInTheDocument()
     expect(card).toHaveTextContent(gym.moderate)
-    expect(card).toHaveTextContent(gym.updated('1:07:24 p. m.'))
+    expect(card).toHaveTextContent(gym.updated('1:07 PM'))
     expect(card).toHaveTextContent(t.closeRule)
     expect(card.querySelector('.staff-occupancy__bar > div')).toHaveStyle({ width: '45%' })
     expect(callsTo(fetchMock, OCCUPANCY)).toHaveLength(1)
@@ -143,7 +143,7 @@ describe('S-01 occupancy', () => {
     const status = within(card).getByRole('status')
     expect(status).toHaveTextContent(gym.offline)
     expect(within(status).getByText(t.staleChip)).toHaveClass('team-chip')
-    expect(within(card).getByText(`${es.checkIn.lastUpdate('1:07 p. m.')} ${t.offlineEnded}`)).toBeInTheDocument()
+    expect(within(card).getByText(`${es.checkIn.lastUpdate('1:07 PM')} ${t.offlineEnded}`)).toBeInTheDocument()
     expect(card).not.toHaveTextContent('18')
     // The sessions list does not say it again next to the card.
     expect(screen.getAllByText(t.offlineText)).toHaveLength(1)
