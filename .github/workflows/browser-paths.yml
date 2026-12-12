@@ -170,6 +170,8 @@ jobs:
           fi
           # shellcheck disable=SC2086
           npx playwright install --with-deps $browsers
+          # The roster download rows read the PDF with pdftotext (setup-terms.ts); only the full desktop run has them.
+          if [ "$PROJECT" = desktop ]; then sudo apt-get install -y --no-install-recommends poppler-utils; fi
       - name: Set User browser test credentials
         run: grep -E '^E2E_USER_(EMAIL|PASSWORD)=' ../backend/.env.example >> "$GITHUB_ENV"
 

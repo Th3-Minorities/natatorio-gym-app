@@ -29,7 +29,8 @@ export default defineConfig({
   // tagged @main (E-191). The device guards in e2e-paths/devices.ts read these project names.
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'android', use: { ...devices['Pixel 7'] } },
+    // A fake camera, so "Tomar foto" shows on a CI runner with no camera the same as on a laptop (AR-36, PR-34).
+    { name: 'android', use: { ...devices['Pixel 7'], launchOptions: { args: ['--use-fake-device-for-media-stream'] } } },
     { name: 'desktop-edge', use: { ...devices['Desktop Edge'], channel: 'msedge' }, grep: /@main/ },
     { name: 'desktop-firefox', use: { ...devices['Desktop Firefox'] }, grep: /@main/ },
     { name: 'desktop-webkit', use: { ...devices['Desktop Safari'] }, grep: /@main/ },
