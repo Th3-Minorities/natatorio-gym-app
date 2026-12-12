@@ -335,7 +335,7 @@ One list, entered by hand (E-116). An athlete is `{"id", "name", "sport", "stude
 
 | Route | Who | Body | Answer |
 |---|---|---|---|
-| `POST /api/staff/roster/search` | Staff and Administrators | `status` (`active`, `withdrawn` or `all`, `active` by default), `search`, both optional and in the JSON body | `200` with `athletes` by name, `active_count` and `total_count` (every athlete, whatever the filter; for Staff only the active ones). Staff always get the active athletes, whatever `status` says. `search` matches part of the name, in any case, or part of the student number |
+| `POST /api/staff/roster/search` | Staff and Administrators | `status` (`active`, `withdrawn` or `all`, `active` by default), `search`, both optional and in the JSON body | `200` with `athletes` by name, `active_count` and `total_count` (every athlete, whatever the filter; for Staff only the active ones). Administrators also get `withdrawn_count` and `sport_count` (sports of the active athletes, in any case), for the numbers under the A-05 title. Staff always get the active athletes, whatever `status` says. `search` matches part of the name, in any case, or part of the student number |
 | `POST /api/staff/roster` | Administrators | `name`, `sport`, `student_number`, `institutional_email` | `201` with the new `athlete` |
 | `POST /api/staff/roster/paste/review` | Administrators | `sport`, `rows` (the pasted text) | `200` with `rows` and `counts`. It saves nothing. See Roster paste |
 | `POST /api/staff/roster/paste` | Administrators | `sport`, `rows` and the `counts` the review returned | `201` with `saved` (the new athletes), `rows` and `counts`. See Roster paste |

@@ -37,7 +37,8 @@ const ROSTER_PATH = '/api/staff/roster/search'
 const ROSTER = `POST ${ROSTER_PATH}`
 
 function roster(athletes: object[], activeCount = 2, totalCount = Math.max(athletes.length, activeCount)) {
-  return () => json({ athletes, active_count: activeCount, total_count: totalCount })
+  return () =>
+    json({ athletes, active_count: activeCount, total_count: totalCount, withdrawn_count: totalCount - activeCount, sport_count: 2 })
 }
 
 beforeEach(() => {
@@ -87,15 +88,18 @@ describe('the roster screen', () => {
       expect(within(rows[1]).getByText(text)).toBeInTheDocument()
     }
     expect(within(rows[1]).getByRole('button', { name: `${t.edit}, Alina Mercado Cruz` })).toBeInTheDocument()
-    expect(screen.getByText(t.activeCount(2))).toBeInTheDocument()
+    // The numbers under the title: active, withdrawn and sports, each a term with its value.
+    const numbers = within(screen.getByRole('main')).getAllByRole('definition').map((value) => value.textContent)
+    expect(numbers).toEqual(['2', '0', '2'])
+    expect(screen.getAllByRole('term').map((label) => label.textContent)).toEqual([t.filterActive, t.filterWithdrawn, t.sports])
     // The roster is the same across terms, so it has no term chip.
     expect(screen.queryByText('Agosto - diciembre 2026')).not.toBeInTheDocument()
-    expect(screen.getByText(t.noteTitle)).toBeInTheDocument()
+    expect(screen.queryByText(t.noteTitle)).not.toBeInTheDocument()
   })
 
-  it('filters by Activo and Retirado, together or alone', async () => {
+  it('filters by Activos or Retirados, one at a time', async () => {
     const fetchMock = await openScreen({
-      [ROSTER]: bySearch({ active: roster([alina, jairo]), all: roster([alina, jairo, darel]), withdrawn: roster([darel]) }),
+      [ROSTER]: bySearch({ active: roster([alina, jairo]), withdrawn: roster([darel]) }),
     })
     await screen.findByRole('table', { name: t.tableTitle })
     const active = screen.getByRole('button', { name: t.filterActive })
@@ -105,20 +109,19 @@ describe('the roster screen', () => {
 
     fireEvent.click(withdrawn)
     expect(await screen.findByText('Darel Colón Vega')).toBeInTheDocument()
-    expect(screen.getByText('Alina Mercado Cruz')).toBeInTheDocument()
+    expect(screen.queryByText('Alina Mercado Cruz')).not.toBeInTheDocument()
     expect(within(screen.getByRole('table', { name: t.tableTitle })).getByText(t.status.withdrawn)).toBeInTheDocument()
-
-    fireEvent.click(active)
-    await waitFor(() => expect(screen.queryByText('Alina Mercado Cruz')).not.toBeInTheDocument())
     expect(active).toHaveAttribute('aria-pressed', 'false')
-
-    // The last pressed filter stays on: the list always shows something.
-    fireEvent.click(withdrawn)
     expect(withdrawn).toHaveAttribute('aria-pressed', 'true')
+
+    // Pressing the selected one again changes nothing.
+    fireEvent.click(withdrawn)
+    fireEvent.click(active)
+    expect(await screen.findByText('Alina Mercado Cruz')).toBeInTheDocument()
     expect(callsTo(fetchMock, ROSTER_PATH)).toEqual([
       ['POST', { status: 'active' }],
-      ['POST', { status: 'all' }],
       ['POST', { status: 'withdrawn' }],
+      ['POST', { status: 'active' }],
     ])
   })
 
@@ -149,7 +152,6 @@ describe('the roster screen', () => {
     await screen.findByRole('table', { name: t.tableTitle })
 
     fireEvent.click(screen.getByRole('button', { name: t.filterWithdrawn }))
-    fireEvent.click(screen.getByRole('button', { name: t.filterActive }))
 
     expect(await screen.findByText(es.states.empty)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: t.emptyTitle })).not.toBeInTheDocument()
