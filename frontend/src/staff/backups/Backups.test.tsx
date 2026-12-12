@@ -95,17 +95,17 @@ describe('the backups screen', () => {
     // The term does not change what Respaldos shows, so it has no term chip.
     expect(screen.queryByText('Agosto - diciembre 2026')).not.toBeInTheDocument()
     expect(screen.getByText(t.nextAutomatic)).toBeInTheDocument()
-    expect(screen.getByText('18 nov 2026 · 2:00 a. m.')).toBeInTheDocument()
+    expect(screen.getByText('18 nov 2026 · 2:00 AM')).toBeInTheDocument()
     expect(screen.getByText('2 de 2 conservadas')).toBeInTheDocument()
     const rows = within(screen.getByRole('table', { name: t.listTitle })).getAllByRole('row')
     expect(rows).toHaveLength(3)
-    expect(within(rows[1]).getByText('4 nov 2026 · 2:00 a. m.')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('4 nov 2026 · 2:00 AM')).toBeInTheDocument()
     expect(within(rows[1]).getByText(t.correct)).toBeInTheDocument()
     expect(within(rows[1]).getByText(t.databaseAndPhotos)).toBeInTheDocument()
     expect(within(rows[1]).getByText('1.28 GB')).toBeInTheDocument()
     expect(within(rows[2]).getByText('1.24 GB')).toBeInTheDocument()
-    expect(within(rows[1]).getByRole('button', { name: `${t.download}, 4 nov 2026 · 2:00 a. m.` })).toBeInTheDocument()
-    expect(within(rows[2]).getByRole('button', { name: `${t.restore}, 21 oct 2026 · 2:00 a. m.` })).toBeInTheDocument()
+    expect(within(rows[1]).getByRole('button', { name: `${t.download}, 4 nov 2026 · 2:00 AM` })).toBeInTheDocument()
+    expect(within(rows[2]).getByRole('button', { name: `${t.restore}, 21 oct 2026 · 2:00 AM` })).toBeInTheDocument()
     expect(screen.getByText(t.encryptedText)).toBeInTheDocument()
     expect(screen.getByText(t.replacesText)).toBeInTheDocument()
     expect(screen.getByText(t.footnote)).toBeInTheDocument()
@@ -123,8 +123,8 @@ describe('the backups screen', () => {
     await openScreen([status({ backups: [] })])
 
     expect(await screen.findByRole('heading', { name: t.emptyTitle })).toBeInTheDocument()
-    // One period after "a. m.", not two.
-    expect(screen.getByText('Próximo automático: 18 nov 2026, 2:00 a. m.')).toBeInTheDocument()
+    // One period after "AM", not two.
+    expect(screen.getByText('Próximo automático: 18 nov 2026, 2:00 AM.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: new RegExp(t.restore) })).not.toBeInTheDocument()
   })
@@ -151,7 +151,7 @@ describe('the backups screen', () => {
       await vi.advanceTimersByTimeAsync(3000)
     })
 
-    expect(await screen.findAllByText('18 nov 2026 · 10:15 a. m.')).toHaveLength(2)
+    expect(await screen.findAllByText('18 nov 2026 · 10:15 AM')).toHaveLength(2)
     expect(screen.queryByRole('heading', { name: t.runningTitle })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.backUpNow })).not.toHaveAttribute('aria-disabled')
   })
@@ -209,8 +209,8 @@ describe('the backups screen', () => {
     await openScreen([status({ failed_at: '2026-11-05T14:15:00.000000Z' })])
 
     expect(await screen.findByRole('heading', { name: t.failedTitle })).toBeInTheDocument()
-    expect(screen.getByText(t.failedLead('5 nov 2026', '10:15 a. m.'))).toBeInTheDocument()
-    expect(screen.getByText(t.failedText(2, '4 nov 2026, 2:00 a. m.'))).toBeInTheDocument()
+    expect(screen.getByText(t.failedLead('5 nov 2026', '10:15 AM'))).toBeInTheDocument()
+    expect(screen.getByText(t.failedText(2, '4 nov 2026, 2:00 AM'))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.retryBackup })).toBeInTheDocument()
   })
 
@@ -218,7 +218,7 @@ describe('the backups screen', () => {
     await openScreen([status({ backups: [], failed_at: '2026-11-05T14:15:00.000000Z' })])
 
     expect(await screen.findByRole('heading', { name: t.failedTitle })).toBeInTheDocument()
-    expect(screen.getByText(t.failedLead('5 nov 2026', '10:15 a. m.'))).toBeInTheDocument()
+    expect(screen.getByText(t.failedLead('5 nov 2026', '10:15 AM'))).toBeInTheDocument()
     expect(screen.getByText(t.failedNoCopy)).toBeInTheDocument()
     expect(screen.queryByText(/siguen disponibles/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.retryBackup })).toBeInTheDocument()
@@ -233,7 +233,7 @@ describe('the backups screen', () => {
     expect(screen.getByText(t.offlineLead)).toBeInTheDocument()
     expect(screen.getByText(t.offlineText)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.backUpNow })).toHaveAttribute('aria-disabled', 'true')
-    const download = screen.getByRole('button', { name: `${t.download}, 4 nov 2026 · 2:00 a. m.` })
+    const download = screen.getByRole('button', { name: `${t.download}, 4 nov 2026 · 2:00 AM` })
     expect(download).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(download)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -243,7 +243,7 @@ describe('the backups screen', () => {
 describe('the encrypted download', () => {
   async function openDownload(routes: Parameters<typeof fakeApi>[0] = {}) {
     const fetchMock = await openScreen([status()], routes)
-    fireEvent.click(await screen.findByRole('button', { name: `${t.download}, 4 nov 2026 · 2:00 a. m.` }))
+    fireEvent.click(await screen.findByRole('button', { name: `${t.download}, 4 nov 2026 · 2:00 AM` }))
     return { fetchMock, dialog: screen.getByRole('dialog', { name: t.downloadTitle }) }
   }
 
@@ -251,7 +251,7 @@ describe('the encrypted download', () => {
 
   it('asks for the password twice and refuses empty or different ones without calling the server', async () => {
     const { fetchMock, dialog } = await openDownload()
-    expect(within(dialog).getByText(t.copyOf('4 nov 2026', '2:00 a. m.'))).toBeInTheDocument()
+    expect(within(dialog).getByText(t.copyOf('4 nov 2026', '2:00 AM'))).toBeInTheDocument()
     expect(within(dialog).getByText(t.downloadText)).toBeInTheDocument()
 
     fireEvent.click(within(dialog).getByRole('button', { name: t.downloadConfirm }))
@@ -299,13 +299,13 @@ describe('the restore', () => {
 
   async function openRestore(answers: object[], routes: Parameters<typeof fakeApi>[0] = {}) {
     const fetchMock = await openScreen(answers, { [`POST ${RESTORE}`]: () => json({ running: true }, 202), ...routes })
-    fireEvent.click(await screen.findByRole('button', { name: `${t.restore}, 4 nov 2026 · 2:00 a. m.` }))
+    fireEvent.click(await screen.findByRole('button', { name: `${t.restore}, 4 nov 2026 · 2:00 AM` }))
     return { fetchMock, dialog: screen.getByRole('dialog', { name: t.restoreTitle }) }
   }
 
   it('works only once RESTAURAR is typed exactly', async () => {
     const { fetchMock, dialog } = await openRestore([status()])
-    expect(within(dialog).getByText(t.restoreLead('4 nov 2026', '2:00 a. m.'))).toBeInTheDocument()
+    expect(within(dialog).getByText(t.restoreLead('4 nov 2026', '2:00 AM'))).toBeInTheDocument()
     expect(within(dialog).getByText(t.restoreText)).toBeInTheDocument()
     const confirm = within(dialog).getByRole('button', { name: t.restoreConfirm })
 
@@ -364,7 +364,7 @@ describe('the restore', () => {
       [`POST ${RESTORE}`]: () => json({ running: true }, 202),
     })
     render(<StaffApp />)
-    fireEvent.click(await screen.findByRole('button', { name: `${t.restore}, 4 nov 2026 · 2:00 a. m.` }))
+    fireEvent.click(await screen.findByRole('button', { name: `${t.restore}, 4 nov 2026 · 2:00 AM` }))
     const dialog = screen.getByRole('dialog', { name: t.restoreTitle })
     fireEvent.change(within(dialog).getByLabelText(t.confirmLabel), { target: { value: 'RESTAURAR' } })
     fireEvent.click(within(dialog).getByRole('button', { name: t.restoreConfirm }))

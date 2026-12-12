@@ -131,7 +131,7 @@ export function UserStatistics({ ended, athlete }: { ended: (error: unknown) => 
   // The current hour is still running, so it cannot be the quietest yet.
   const quiet = extreme(ownRows.filter(({ hour }) => hour !== nowHour), 'min')
   const weekTop = Math.max(0, ...data.pattern.days.flatMap((item) => item.hours.map((hour) => hour.average)))
-  // Runs of hours at the same level, as "6 a. m. a 9 a. m.", for the text under the chart.
+  // Runs of hours at the same level, as "6 AM a 9 AM", for the text under the chart.
   const runs: Record<OccupancyLevel, string[]> = { low: [], moderate: [], high: [] }
   for (const [index, hour] of (day?.hours ?? []).entries()) {
     const current = level(hour.average)
