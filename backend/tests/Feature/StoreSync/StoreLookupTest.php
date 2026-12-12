@@ -123,7 +123,7 @@ class StoreLookupTest extends TestCase
         $this->connectTheStore();
         Http::fake();
 
-        $this->lookup('NEW1')->assertUnprocessable()->assertJsonPath('error.code', 'registration_number_unavailable');
+        $this->lookup('NEW1')->assertStatus(503)->assertJsonPath('error.code', 'registration_store_unavailable');
         Http::assertNothingSent();
     }
 
