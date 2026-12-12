@@ -335,6 +335,8 @@ EOF
     optimize
     dc up -d --wait db
     dc run --rm app php artisan migrate --force </dev/null
+    # The semester weekly hours, only when there are none yet (never the demo seed).
+    dc run --rm app php artisan schedule:load-base </dev/null
     dc up -d --wait
     health
 
@@ -543,6 +545,7 @@ update_rest() {
     code_setup
     optimize
     dc run --rm app php artisan migrate --force </dev/null
+    dc run --rm app php artisan schedule:load-base </dev/null
     # A new app container while still in maintenance: in production OPcache never checks the PHP files, so the old one
     # would answer with old code from the new files. No --wait: the health check fails in maintenance.
     dc up -d --no-deps --force-recreate app

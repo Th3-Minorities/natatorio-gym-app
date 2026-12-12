@@ -22,9 +22,9 @@
 .roster-strip__count {
   margin: 0;
   color: var(--foreground);
-  font-size: 22px;
+  font-size: var(--dash-title);
   font-weight: 700;
-  line-height: 28px;
+  line-height: 1.25;
 }
 
 .roster-strip__label {
@@ -86,14 +86,15 @@
 
 .roster-segment {
   min-width: 24px;
-  min-height: 32px;
+  /* The 3px track around the segments makes the whole control var(--dash-control) tall. */
+  min-height: calc(var(--dash-control) - 6px);
   padding: var(--spacing-4) var(--spacing-16);
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--muted-foreground);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--dash-text);
   font-weight: var(--weight-medium);
   cursor: pointer;
 }
@@ -122,11 +123,6 @@
   min-width: 240px;
 }
 
-/* Figma's columns: 185, 140, 155, 275, 105 and 228 pixels. */
-.roster-table {
-  min-width: 960px;
-}
-
 .roster-chip--active {
   background: var(--primary);
   color: var(--primary-foreground);
@@ -152,17 +148,17 @@
 .roster-meta {
   margin: 0;
   color: var(--foreground);
-  font-size: 15px;
+  font-size: var(--dash-text);
   font-weight: var(--weight-medium);
-  line-height: 22px;
+  line-height: var(--dash-line);
 }
 
 /* "Mínimo 10 caracteres." and the counter (101:1248, 101:1285). */
 .roster-reason-hint {
   margin: 0;
   color: var(--muted-foreground);
-  font-size: 14px;
-  line-height: 21px;
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
 }
 
 .roster-reason-hint--short {
@@ -192,23 +188,19 @@
 
 .roster-whole__title {
   color: var(--foreground);
-  font-size: 15px;
+  font-size: var(--dash-text);
   font-weight: var(--weight-medium);
-  line-height: 22px;
+  line-height: var(--dash-line);
 }
 
 .roster-whole__text {
   color: var(--foreground);
-  font-size: 15px;
-  line-height: 22px;
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
 }
 
 /* S-05 (Figma 121:3383): four columns, a search field 760 pixels wide with the read-only chip above the count at its right,
    and the note under the table. A-05 keeps its 480 pixel field. */
-.staff-roster-table {
-  min-width: 640px;
-}
-
 .roster-search.staff-roster-search {
   flex: 0 1 760px;
 }
@@ -222,8 +214,8 @@
 
 .roster-readonly__count {
   color: var(--muted-foreground);
-  font-size: 14px;
-  line-height: 21px;
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
 }
 
 /* "Entrada registrada" and its time, centered in the Acción column (4265:2957). */
@@ -293,8 +285,8 @@
 
 .staff-roster-card__meta {
   color: var(--muted-foreground);
-  font-size: 14px;
-  line-height: 21px;
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
 }
 
 .staff-roster-card .button {

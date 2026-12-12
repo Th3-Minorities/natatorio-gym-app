@@ -90,6 +90,33 @@ describe('C-05 for Users', () => {
     expect(fact(t.quietHour)).toBe(hour(8))
   })
 
+  describe('on a Tuesday with athletes-only hours from 10 to 12', () => {
+    beforeEach(() => {
+      const visits = [3, 5, 4, 2, 0, 6, 3, 1]
+      answer = async () => new Response(JSON.stringify({ ...stats, today: {
+        date: '2026-12-08', hour: 13, closed: false, athletes_only: [10, 11, 19, 20],
+        hours: visits.map((count, index) => ({ hour: 6 + index, visits: count })),
+      } }))
+    })
+
+    it('gives a member the peak and quietest hours only among the hours they may Check In', async () => {
+      await open()
+
+      expect(await screen.findByText(`${hour(10)}: ${t.entries(0)}`)).toBeInTheDocument()
+      expect(fact(t.peakHour)).toBe(hour(7))
+      expect(fact(t.quietHour)).toBe(hour(9))
+    })
+
+    it('gives an athlete the athletes-only hours too', async () => {
+      profile = { ...member, account_type: 'athlete', authorization: { type: 'athlete', term: 'Primer semestre' } }
+      await open()
+
+      expect(await screen.findByText(`${hour(10)}: ${t.entries(0)}`)).toBeInTheDocument()
+      expect(fact(t.peakHour)).toBe(hour(11))
+      expect(fact(t.quietHour)).toBe(hour(10))
+    })
+  })
+
   it('starts the week on today and names the usual levels in runs of hours', async () => {
     await open()
 
