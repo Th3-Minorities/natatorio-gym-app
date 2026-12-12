@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ApiError, apiRequest } from '../api/client'
 import { useConnection } from './useConnection'
 
-// The data of C-05 for Users (E-208, #29), shared by its own screen and the best-time section on Gimnasio.
+// The data of C-05 for Users (E-208, #29), shown by hour on Gimnasio.
 
 export type Stats = {
   max: number
@@ -17,7 +17,7 @@ export type Stats = {
 /** Below 2 whole weeks the averages say little, so the pattern is not shown (E-208). */
 export const MIN_WEEKS = 2
 
-/** Today keeps moving, so the screen asks again every minute while it is open and online. */
+/** Today keeps moving, so Gimnasio asks again every minute while it is open and online. */
 const REFRESH_MS = 60_000
 
 export function useUserStatistics(ended: (error: unknown) => boolean) {

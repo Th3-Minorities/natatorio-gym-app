@@ -15,7 +15,6 @@ import { PhotoUpdate } from './PhotoUpdate'
 import { GymInformation, GymNotices } from './GymContent'
 import { GymMachine, GymMachines } from './Machines'
 import { Schedule } from './Schedule'
-import { UserStatistics } from './UserStatistics'
 import { UserAccess } from './UserAccess'
 import { Registration } from './Registration'
 import { AccountHeading, OfflineBanner, UserLoading, UserNotice, UserPage } from './ui'
@@ -91,7 +90,6 @@ const USER_ROUTES: Record<string, Route> = {
   '/register/waiver': register,
   '/reset-password': access('reset'),
   '/schedule': { protected: true, render: (c) => <Schedule ended={c.ended} /> },
-  '/statistics': { protected: true, render: (c) => <UserStatistics ended={c.ended} /> },
   '/sign-in': access('sign-in'),
   '/welcome': { render: (c) => <Welcome locale={c.deviceLocale} chooseLocale={c.chooseLocale} /> },
 }

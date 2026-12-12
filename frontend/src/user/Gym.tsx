@@ -57,7 +57,6 @@ type Hour = { hour: number; usual?: number; today?: number }
  */
 function ByHour({ ended }: { ended: (error: unknown) => boolean }) {
   const t = useMessages().gym
-  const stats = useMessages().userStatistics
   const weekdays = useMessages().schedule.weekdays
   const dates = useDateFormat()
   const { data, problem, offline } = useUserStatistics(ended)
@@ -112,18 +111,18 @@ function ByHour({ ended }: { ended: (error: unknown) => boolean }) {
     {heading}
     <div className="gym-hours__panel">
       {/* A single chip is today alone, with nothing to choose. */}
-      {chips.length > 1 && <div className="gym-hours__days" role="group" aria-label={stats.dayGroup}>
+      {chips.length > 1 && <div className="gym-hours__days" role="group" aria-label={t.dayGroup}>
         {chips.map((item) => <button key={item} type="button" aria-pressed={weekday === item} onClick={() => setChosen(item)}
           className={item === todayWeekday ? 'is-today' : undefined}>
           {item === todayWeekday && <><span className="gym-hours__today">{t.today}</span>{' '}</>}
-          {stats.weekdays[item - 1]}
+          {t.days[item - 1]}
         </button>)}
       </div>}
-      {isToday && data.today.closed ? <p className="gym-hours__note">{stats.closedToday}</p>
-        : hours.length === 0 ? <p className="gym-hours__note">{isToday ? stats.noHoursToday : stats.closed}</p> : <>
+      {isToday && data.today.closed ? <p className="gym-hours__note">{t.closedToday}</p>
+        : hours.length === 0 ? <p className="gym-hours__note">{isToday ? t.noHoursToday : t.closedDay}</p> : <>
           {peak && <p className="gym-hours__peak"><span className="gym-hours__peak-mark" aria-hidden="true" />{t.peak} <strong>{dates.hour(peak.hour)}</strong></p>}
           <figure className={front ? 'gym-hours__chart' : 'gym-hours__chart is-usual-only'}>
-            <ol aria-label={front ? t.todayChart : stats.weekChart(dayName(weekday))}>
+            <ol aria-label={front ? t.todayChart : t.dayChart(dayName(weekday))}>
               {hours.map((row) => <li key={row.hour} className={[isToday && row.hour === nowHour && 'is-now', row === peak && 'is-peak'].filter(Boolean).join(' ') || undefined}
                 style={row === peak ? { '--peak': height(Math.max(behind ? row.usual ?? 0 : 0, row.today ?? 0)) } as CSSProperties : undefined}>
                 {behind && row.usual !== undefined && <span className="gym-hours__usual" aria-hidden="true" style={{ height: height(row.usual) }} />}

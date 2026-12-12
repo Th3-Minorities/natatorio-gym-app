@@ -1,0 +1,179 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { en } from '../i18n/en'
+import { formatHour } from '../format/dateTime'
+import { es } from '../i18n/es'
+import { UserApp } from './UserApp'
+
+// C-05 for Users: occupancy by hour on Gimnasio (E-208, #29).
+
+const t = es.gym
+const member = { name: 'Daniel Rivera', email: 'daniel@email.com', locale: 'es', authorization: null, updated_at: '2026-12-07T14:00:00Z' }
+const hour = (value: number, locale: 'es' | 'en' = 'es') => formatHour(value, locale)
+// Thursday 10 December, at 9 a.m. With a top of 60: under 20 is Baja, 20 to 40 Moderada, over 40 Alta.
+const stats = {
+  max: 60,
+  updated_at: '2026-12-10T13:00:00Z',
+  today: { date: '2026-12-10', hour: 9, closed: false, hours: [{ hour: 6, inside: 1 }, { hour: 7, inside: 3 }, { hour: 8, inside: 0 }, { hour: 9, inside: 0 }] },
+  pattern: {
+    weeks: 4,
+    days: [
+      { weekday: 1, enough: true, hours: [{ hour: 6, average: 1 }, { hour: 7, average: 1 }] },
+      { weekday: 2, enough: true, hours: [] },
+      { weekday: 3, enough: true, hours: [] },
+      { weekday: 4, enough: true, hours: [{ hour: 6, average: 2 }, { hour: 7, average: 25 }, { hour: 8, average: 45 }, { hour: 9, average: 10 }] },
+      { weekday: 5, enough: true, hours: [] },
+      { weekday: 6, enough: true, hours: [] },
+      { weekday: 7, enough: true, hours: [] },
+    ],
+  },
+}
+
+let answer: () => Promise<Response>
+let profile: object
+
+beforeEach(() => {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
+  profile = member
+  answer = async () => new Response(JSON.stringify(stats))
+  vi.stubGlobal('fetch', vi.fn((path: string) => {
+    if (path.endsWith('/user/me')) return Promise.resolve(new Response(JSON.stringify(profile)))
+    if (path.endsWith('/user/statistics')) return answer()
+    if (path.endsWith('/user/occupancy')) return Promise.resolve(new Response(JSON.stringify({ count: 12, max: 60, updated_at: '2026-12-10T13:00:00Z' })))
+    return Promise.resolve(new Response(null, { status: 204 }))
+  }))
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
+  vi.unstubAllGlobals()
+  window.history.replaceState({}, '', '/')
+})
+
+async function open(path = '/gym') {
+  window.history.replaceState({}, '', path)
+  render(<UserApp />)
+}
+
+describe('Occupancy by hour on Gimnasio', () => {
+  it('shows each day by hour on Gimnasio, with today over the usual on today\'s chip', async () => {
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    expect(await within(section).findByRole('list', { name: t.todayChart })).toBeInTheDocument()
+    // Only days with open hours get a chip, and "Hoy" sits on Thursday's, which opens chosen.
+    expect(within(within(section).getByRole('group', { name: t.dayGroup })).getAllByRole('button').map((button) => button.textContent)).toEqual(['Lun', 'Hoy Jue'])
+    expect(within(section).getByRole('button', { name: 'Hoy Jue' })).toHaveAttribute('aria-pressed', 'true')
+    // Today, 7 a. m. had the most people inside: 3 today against 25 on a usual Thursday.
+    expect(within(section).getByText(hour(7), { selector: 'strong' })).toBeInTheDocument()
+    expect(within(section).getByText(t.hourToday(hour(7), t.low, t.moderate))).toBeInTheDocument()
+    // The usual day behind can be turned off, and back on.
+    const usual = within(section).getByRole('button', { name: t.usual })
+    expect(usual).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(usual)
+    expect(usual).toHaveAttribute('aria-pressed', 'false')
+    expect(within(section).getByText(t.hourToday(hour(7), t.low))).toBeInTheDocument()
+    fireEvent.click(usual)
+    expect(within(section).getByText(t.hourToday(hour(7), t.low, t.moderate))).toBeInTheDocument()
+    // Today can be turned off too, to read a usual Thursday alone. The busiest hour is then the usual one.
+    const today = within(section).getByRole('button', { name: t.today })
+    fireEvent.click(today)
+    expect(today).toHaveAttribute('aria-pressed', 'false')
+    expect(within(section).getByRole('list', { name: t.dayChart('Jueves') })).toBeInTheDocument()
+    expect(within(section).getByText(t.hourUsual(hour(7), t.moderate))).toBeInTheDocument()
+    // Turning the usual day off as well brings today back, so the chart is never empty.
+    fireEvent.click(usual)
+    expect(today).toHaveAttribute('aria-pressed', 'true')
+    expect(usual).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(usual)
+    fireEvent.click(within(section).getByRole('button', { name: 'Lun' }))
+    expect(within(section).getByRole('list', { name: t.dayChart('Lunes') })).toBeInTheDocument()
+    expect(within(section).getByText(t.hourUsual(hour(6), t.low))).toBeInTheDocument()
+    // On another day the usual day is all there is, so it is not a switch.
+    expect(within(section).queryByRole('button', { name: t.usual })).not.toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: t.today })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /mejores horas/i })).not.toBeInTheDocument()
+  })
+
+  it('shows only today until there are 2 weeks of data', async () => {
+    answer = async () => new Response(JSON.stringify({ ...stats, pattern: { ...stats.pattern, weeks: 1 } }))
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    expect(await within(section).findByText(t.hourToday(hour(7), t.low))).toBeInTheDocument()
+    expect(within(section).queryByRole('group', { name: t.dayGroup })).not.toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: t.usual })).not.toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: t.today })).not.toBeInTheDocument()
+  })
+
+  it('says so before the gym opens today', async () => {
+    answer = async () => new Response(JSON.stringify({ ...stats, today: { date: '2026-12-10', hour: 5, closed: false, hours: [] } }))
+    await open()
+
+    // The usual Thursday still shows, so the day ahead can be read.
+    expect(await screen.findByText(t.hourUsual(hour(8), t.high))).toBeInTheDocument()
+  })
+
+  it('says the gym is closed today when Horarios closed it', async () => {
+    answer = async () => new Response(JSON.stringify({ ...stats, today: { date: '2026-12-10', hour: 9, closed: true, hours: [] } }))
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    expect(await within(section).findByText(t.closedToday)).toBeInTheDocument()
+    expect(within(section).queryByRole('list')).not.toBeInTheDocument()
+  })
+
+  it('marks no hour as running after closing', async () => {
+    answer = async () => new Response(JSON.stringify({
+      ...stats, today: { date: '2026-12-10', hour: 23, closed: false, hours: [{ hour: 20, inside: 2 }, { hour: 21, inside: 0 }] },
+    }))
+    await open()
+
+    const chart = await screen.findByRole('list', { name: t.todayChart })
+    expect(chart.querySelector('.is-now')).toBeNull()
+  })
+
+  it('asks again every minute', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await open()
+
+    await screen.findByRole('list', { name: t.todayChart })
+    const asked = () => vi.mocked(fetch).mock.calls.filter(([path]) => String(path).endsWith('/user/statistics')).length
+    const before = asked()
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+    await waitFor(() => expect(asked()).toBe(before + 1))
+  })
+
+  it('shows a placeholder until the numbers arrive', async () => {
+    answer = () => new Promise(() => {})
+    await open()
+
+    expect(await screen.findByRole('region', { name: t.byHour })).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('says when the numbers could not load', async () => {
+    answer = async () => new Response(JSON.stringify({ error: { code: 'server_error' } }), { status: 500 })
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    expect(await within(section).findByText(t.failed)).toBeInTheDocument()
+  })
+
+  it('leaves the chart out when it opens with no connection, since the card above says so', async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+    await open()
+
+    expect(await screen.findByRole('heading', { level: 1, name: es.user.gym })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: t.byHour })).not.toBeInTheDocument()
+  })
+
+  it('shows the chart in English', async () => {
+    profile = { ...member, locale: 'en' }
+    await open()
+
+    const section = await screen.findByRole('region', { name: en.gym.byHour })
+    expect(await within(section).findByRole('button', { name: 'Today Thu' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(section).getByText(en.gym.hourToday(hour(7, 'en'), en.gym.low, en.gym.moderate))).toBeInTheDocument()
+  })
+})
