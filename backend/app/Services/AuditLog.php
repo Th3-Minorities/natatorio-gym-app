@@ -43,6 +43,20 @@ class AuditLog
         ]);
     }
 
+    /**
+     * A failed sign-in or a lockout: nobody is signed in, so no staff account, but the IP address and the browser are
+     * kept. The email typed is never written (it may be a password typed in the wrong field); $subject is the account
+     * it matched, if any.
+     */
+    public function recordSignInAttempt(string $action, ?Model $subject = null, ?array $after = null): AuditLogEntry
+    {
+        return $this->write($action, $subject, null, $after, null, [
+            'staff_account_id' => null,
+            'ip_address' => $this->request->ip(),
+            'user_agent' => $this->request->userAgent(),
+        ]);
+    }
+
     /** An alert raised by the system itself, such as the global lookup limit (REQ-F-71). */
     public function recordSystem(
         string $action,

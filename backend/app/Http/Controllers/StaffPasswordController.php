@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\ApiException;
 use App\Models\StaffAccount;
 use App\Services\AuditLog;
+use App\Services\SignInThrottle;
 use Illuminate\Contracts\Auth\PasswordBroker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,12 +20,15 @@ class StaffPasswordController extends Controller
     public function email(Request $request): JsonResponse
     {
         $input = $request->validate(['email' => ['required', 'string', 'email', 'max:255']]);
-        dispatch(function () use ($input) {
-            $account = $this->account($input['email']);
-            if ($account !== null) {
-                $this->broker()->sendResetLink(['email' => $account->email]);
-            }
-        })->afterResponse();
+        // Past 5 requests an hour for one email (known or not) no mail is sent, and the answer stays the same.
+        if ((new SignInThrottle('staff-sign-in'))->allowResetEmail($input['email'])) {
+            dispatch(function () use ($input) {
+                $account = $this->account($input['email']);
+                if ($account !== null) {
+                    $this->broker()->sendResetLink(['email' => $account->email]);
+                }
+            })->afterResponse();
+        }
 
         // Sent after the answer, so neither the answer nor its timing reveals an account.
         return response()->json(['status' => 'received']);
@@ -63,6 +67,9 @@ class StaffPasswordController extends Controller
                 throw new ApiException('staff_reset_link_invalid', 422);
             }
         });
+
+        // The owner proved the email with the link: the sign-in failures and the wait end.
+        (new SignInThrottle('staff-sign-in'))->clearAfterReset($input['email']);
 
         return response()->noContent();
     }

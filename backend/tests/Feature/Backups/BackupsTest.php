@@ -47,6 +47,9 @@ class BackupsTest extends TestCase
 
     private array $ran = [];
 
+    /** What each "tar --extract" read. */
+    private array $extracted = [];
+
     /** Runs when pg_restore does, to break something in this test. */
     private ?\Closure $whenRestoring = null;
 
@@ -68,6 +71,9 @@ class BackupsTest extends TestCase
             }
             if ($command[0] === 'tar' && $command[1] === '--create') {
                 file_put_contents(substr($command[2], strlen('--file=')), 'database and photos');
+            }
+            if ($command[0] === 'tar' && $command[1] === '--extract') {
+                $this->extracted[] = file_get_contents(substr($command[2], strlen('--file=')));
             }
 
             if ($command[0] === 'pg_restore') {
@@ -95,6 +101,28 @@ class BackupsTest extends TestCase
         file_put_contents("{$this->folder}/backup-{$stamp}.tar", $content);
 
         return "backup-{$stamp}.tar";
+    }
+
+    /** A copy stored the way the app stores it now: encrypted with the app key. */
+    private function encryptedCopy(string $stamp, string $content): string
+    {
+        $name = $this->copy($stamp, $content);
+        $plain = "{$this->folder}/plain";
+        rename("{$this->folder}/{$name}", $plain);
+        $out = fopen("{$this->folder}/{$name}", 'wb');
+        app(Backups::class)->writeEncrypted($plain, config('app.key'), $out);
+        fclose($out);
+        unlink($plain);
+
+        return $name;
+    }
+
+    /** openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -pass pass:<password> */
+    private function decrypt(string $encrypted, string $password): string|false
+    {
+        $derived = hash_pbkdf2('sha256', $password, substr($encrypted, 8, 8), 600000, 48, true);
+
+        return openssl_decrypt(substr($encrypted, 16), 'aes-256-cbc', substr($derived, 0, 32), OPENSSL_RAW_DATA, substr($derived, 32, 16));
     }
 
     private function asAdmin(): static
@@ -1245,5 +1273,78 @@ class BackupsTest extends TestCase
         $entry = AuditLogEntry::query()->sole();
         $this->assertSame('backup.create', $entry->action);
         $this->assertNull($entry->staff_account_id);
+    }
+
+    public function test_each_stored_copy_is_encrypted_with_the_app_key(): void
+    {
+        $this->asAdmin()->postJson('/api/staff/backups')->assertStatus(202);
+
+        $stored = file_get_contents("{$this->folder}/backup-2026-11-18-101500.tar");
+        $this->assertStringStartsWith('Salted__', $stored);
+        $this->assertStringNotContainsString('database and photos', $stored);
+        $this->assertSame('database and photos', $this->decrypt($stored, config('app.key')));
+        $this->assertSame(['backup-2026-11-18-101500.tar'], array_values(array_filter(scandir($this->folder), fn ($f) => str_ends_with($f, '.tar'))), 'No plain tar is left behind.');
+    }
+
+    public function test_an_encrypted_copy_downloads_with_the_password_and_restores(): void
+    {
+        $content = random_bytes(70000);
+        $name = $this->encryptedCopy('2026-11-04-020000', $content);
+
+        $encrypted = $this->asAdmin()->postJson("/api/staff/backups/{$name}/download", [
+            'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
+        ])->assertOk()->streamedContent();
+        $this->assertSame($content, $this->decrypt($encrypted, self::PASSWORD));
+
+        $this->restoreNow($name);
+        $this->assertSame([$content, $content], $this->extracted, 'tar reads the decrypted copy.');
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.ok', true);
+    }
+
+    public function test_a_plain_copy_stored_before_encryption_still_restores(): void
+    {
+        $name = $this->copy('2026-11-04-020000', 'an old plain copy');
+
+        $this->restoreNow($name);
+
+        $this->assertSame(['an old plain copy', 'an old plain copy'], $this->extracted);
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.ok', true);
+    }
+
+    public function test_a_copy_encrypted_with_another_key_fails_the_restore_before_pg_restore(): void
+    {
+        $name = $this->encryptedCopy('2026-11-04-020000', 'a copy from another server');
+        $path = "{$this->folder}/{$name}";
+        // A wrong key opens the last block by chance one time in 256: write the copy again until it does not.
+        $plain = "{$this->folder}/plain";
+        do {
+            file_put_contents($plain, 'a copy from another server');
+            $out = fopen($path, 'wb');
+            app(Backups::class)->writeEncrypted($plain, 'base64:'.base64_encode(random_bytes(32)), $out);
+            fclose($out);
+        } while ($this->decrypt((string) file_get_contents($path), config('app.key')) !== false);
+        unlink($plain);
+
+        $this->restoreNow($name);
+
+        $this->assertNotContains('pg_restore', $this->ran);
+        $this->assertSame([], $this->restores);
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.name', $name)
+            ->assertJsonPath('last_restore.ok', false)->assertJsonPath('running', false);
+        $this->assertSame('backup.restore_failed', AuditLogEntry::query()->sole()->action);
+    }
+
+    public function test_a_corrupted_stored_copy_fails_the_restore_before_pg_restore(): void
+    {
+        $name = $this->encryptedCopy('2026-11-04-020000', random_bytes(5000));
+        $path = "{$this->folder}/{$name}";
+        file_put_contents($path, substr((string) file_get_contents($path), 0, -5));
+
+        $this->restoreNow($name);
+
+        $this->assertNotContains('pg_restore', $this->ran);
+        $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.name', $name)
+            ->assertJsonPath('last_restore.ok', false);
     }
 }
