@@ -6,9 +6,12 @@ use App\Models\AuditLogEntry;
 use App\Models\User;
 use App\Notifications\UserPasswordReset;
 use App\Services\SignInThrottle;
+use App\Support\IpKey;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Tests\Concerns\CallsTheApiFromThePwa;
@@ -114,7 +117,7 @@ class UserSignInThrottleTest extends TestCase
     public function test_a_failure_waits_for_the_ip_lock_and_still_answers_if_it_stays_taken(): void
     {
         // Real time on purpose: the wait for a lock is a sleep, and a frozen clock would never end it.
-        $lock = Cache::lock('user-sign-in:ip-bucket:ip:198.51.100.1:lock', 30);
+        $lock = Cache::lock('user-sign-in:ip-bucket:'.IpKey::for('198.51.100.1').':lock', 30);
         $this->assertTrue($lock->get());
 
         $started = microtime(true);
@@ -344,6 +347,71 @@ class UserSignInThrottleTest extends TestCase
             ->postJson('/api/user/password/email', ['email' => 'user@example.com'])->assertOk();
 
         $this->attempt(password: 'password', ip: '192.0.2.1')->assertStatus(429);
+    }
+
+    public function test_addresses_in_one_ipv6_64_share_the_ip_bucket(): void
+    {
+        $this->freezeTime();
+        $this->failAcrossEmails(50, '2001:db8:1:1::1');
+        $this->failAcrossEmails(50, '2001:db8:1:1:ffff:ffff:ffff:ffff', from: 50);
+
+        $this->attempt(ip: '2001:db8:1:1::2', password: 'password')->assertStatus(429);
+        $this->attempt(ip: '2001:db8:1:2::1', password: 'password')->assertOk();
+    }
+
+    public function test_one_ipv6_64_adds_at_most_20_failures_to_the_hard_limit(): void
+    {
+        $this->freezeTime();
+        foreach (['2001:db8:1:1::1', '2001:db8:1:1::2', '2001:db8:1:1::3'] as $ip) {
+            $this->recordFailures(20, $ip);
+        }
+        foreach (['2001:db8:1:2::1', '2001:db8:1:3::1', '2001:db8:1:4::1'] as $ip) {
+            $this->recordFailures(20, $ip);
+        }
+        $this->recordFailures(19, '2001:db8:1:5::1');
+
+        // The first /64 counted as 20, so the count is 99.
+        $this->assertFalse((new SignInThrottle('user-sign-in'))->passwordRefused('user@example.com'));
+        $this->recordFailures(1, '2001:db8:1:5::2');
+        $this->assertTrue((new SignInThrottle('user-sign-in'))->passwordRefused('user@example.com'));
+    }
+
+    public function test_the_ip_shares_expire_with_the_count(): void
+    {
+        $this->freezeTime();
+        $this->recordFailures(20, '198.51.100.1');
+        $this->travel(364)->days();
+        $this->recordFailures(1, '198.51.100.2');
+        // The count started a year ago, so it is gone; its shares must go with it.
+        $this->travel(2)->days();
+
+        for ($i = 1; $i <= 5; $i++) {
+            $this->recordFailures(20, "198.51.100.{$i}");
+        }
+        $this->assertTrue((new SignInThrottle('user-sign-in'))->passwordRefused('user@example.com'));
+    }
+
+    public function test_the_cache_table_holds_no_ip_and_no_plain_hash_of_one(): void
+    {
+        // The store production uses, so the keys and values land in the cache table.
+        config(['cache.default' => 'database']);
+        (fn () => $this->cache = Cache::store('database'))->call(app(RateLimiter::class));
+        $ips = ['198.51.100.7', '2001:db8:7:7::7'];
+        foreach ($ips as $ip) {
+            $this->attempt(ip: $ip)->assertUnprocessable();
+            $this->fromThePwa()->withServerVariables(['REMOTE_ADDR' => $ip])
+                ->postJson('/api/user/password/email', ['email' => 'user@example.com'])->assertOk();
+        }
+
+        $rows = DB::table('cache')->get(['key', 'value']);
+        $stored = $rows->map(fn ($row) => $row->key.' '.$row->value)->implode("\n");
+        // A share map, the IP bucket and the reset email count are there, keyed without the address.
+        $this->assertStringContainsString(IpKey::for('198.51.100.7'), $stored);
+        $this->assertStringContainsString(IpKey::for('2001:db8:7:7::7'), $stored);
+        foreach (array_merge($ips, ['20010db800070007']) as $value) {
+            $this->assertStringNotContainsString($value, $stored);
+            $this->assertStringNotContainsString(hash('sha256', $value), $stored);
+        }
     }
 
     private function resetPasswordOf(string $email): void

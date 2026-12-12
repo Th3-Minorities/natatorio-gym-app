@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\WaiverAcceptance;
 use App\Notifications\AthleteRegistrationLink;
 use App\Services\RegistrationPhoto;
+use App\Support\IpKey;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -177,7 +178,7 @@ class AthleteRegistrationTest extends TestCase
         $this->assertDatabaseCount('authorizations', 1);
         $this->assertDatabaseHas('authorizations', ['id' => $authorization->id, 'user_id' => $user->id, 'roster_record_id' => $record->id]);
         $this->assertDatabaseCount('email_links', 0);
-        $this->assertSame(1, RateLimiter::attempts('registration:ip:'.hash('sha256', '127.0.0.1')));
+        $this->assertSame(1, RateLimiter::attempts('registration:ip:'.IpKey::for('127.0.0.1')));
         $this->assertSame(1, RateLimiter::attempts('registration:global'));
     }
 
@@ -197,7 +198,7 @@ class AthleteRegistrationTest extends TestCase
         Notification::assertNothingSent();
         $this->assertDatabaseCount('email_links', 0);
         $this->assertDatabaseCount('authorizations', 1);
-        $this->assertSame(1, RateLimiter::attempts('registration:ip:'.hash('sha256', '127.0.0.1')));
+        $this->assertSame(1, RateLimiter::attempts('registration:ip:'.IpKey::for('127.0.0.1')));
         $this->assertSame(1, RateLimiter::attempts('registration:global'));
     }
 

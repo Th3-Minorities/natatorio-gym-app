@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\IpKey;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\Cache;
@@ -11,7 +12,8 @@ use Illuminate\Support\Facades\RateLimiter;
  * Failed sign-in counters per email and per IP (REQ-F-07). After 10 failures in an hour that email
  * waits, and each new lockout waits longer. An IP has a bucket of 100 failures that refills evenly over
  * a day, like Auth0's Suspicious IP Throttling. Counters live in the cache table and expire on
- * their own, so nothing personal stays once the wait ends (E-91).
+ * their own, so nothing personal stays once the wait ends (E-91). An IP is only ever stored as IpKey: a keyed hash, with
+ * IPv6 counted per /64 (REQ-NF-21).
  *
  * After 100 failed sign-ins in a row the password stops working until a password reset (NIST SP 800-63B-4,
  * 3.2.2). One IP adds at most 20 of those 100, so one address alone cannot lock a member out; its later failures
@@ -57,7 +59,8 @@ class SignInThrottle
     /** Refuses with 429 and Retry-After while the email waits or the IP has no failures left. */
     public function ensureNotLocked(string $email, ?string $ip): void
     {
-        $wait = max($this->secondsLeft($this->emailSubject($email)), $ip === null ? 0 : $this->ipSecondsLeft($ip));
+        $ipWait = $ip === null ? 0 : $this->ipSecondsLeft(IpKey::for($ip));
+        $wait = max($this->secondsLeft($this->emailSubject($email)), $ipWait);
 
         if ($wait > 0) {
             throw new ThrottleRequestsException(headers: ['Retry-After' => $wait]);
@@ -73,7 +76,7 @@ class SignInThrottle
     /** True while the IP has reset emails left this hour; the request counts, whether or not the account exists. */
     public function allowResetEmail(?string $ip): bool
     {
-        $key = $this->key('reset-emails', 'ip:'.($ip ?? 'none'));
+        $key = $this->key('reset-emails', IpKey::for($ip));
 
         return RateLimiter::attempt($key, self::RESET_EMAILS_PER_HOUR, static fn () => true, 3600);
     }
@@ -82,16 +85,19 @@ class SignInThrottle
     public function recordFailure(string $email, ?string $ip): array
     {
         $locked = [];
-        [$ipWasEmpty, $ipEmptied] = $ip === null ? [false, false] : $this->spendIpFailure($ip);
+        $ipKey = $ip === null ? null : IpKey::for($ip);
+        [$ipWasEmpty, $ipEmptied] = $ipKey === null ? [false, false] : $this->spendIpFailure($ipKey);
+        $subject = $this->emailSubject($email);
 
         // A blocked IP only gets here with requests sent at the same time, so they do not count toward the 100 in a row.
-        if (! $ipWasEmpty && ! $this->passwordRefused($email) && $this->takeIpShare($this->emailSubject($email), $ip)) {
-            $inARow = $this->key('consecutive', $this->emailSubject($email));
-            Cache::add($inARow, 0, self::HARD_LIMIT_MEMORY);
-            Cache::increment($inARow);
+        if (! $ipWasEmpty && ! $this->passwordRefused($email)) {
+            $inARow = $this->key('consecutive', $subject);
+            $newCount = Cache::add($inARow, 0, self::HARD_LIMIT_MEMORY);
+            if ($this->takeIpShare($subject, $ipKey, $newCount)) {
+                Cache::increment($inARow);
+            }
         }
 
-        $subject = $this->emailSubject($email);
         Cache::add($this->key('failures', $subject), 0, self::FAILURE_WINDOW);
 
         if (Cache::increment($this->key('failures', $subject)) >= self::MAX_FAILURES) {
@@ -125,23 +131,30 @@ class SignInThrottle
 
     /**
      * True while this IP has added fewer than 20 failures to the account's count, and counts this one.
-     * The shares are one map per account, keyed by a hash of the IP, so a right password or a reset clears them with one key.
+     * The shares are one map per account, keyed by IpKey, so a right password or a reset clears them with one key.
+     * A new count starts a new map, and the map expires with the count, so it never outlives the count it splits.
      */
-    private function takeIpShare(string $subject, ?string $ip): bool
+    private function takeIpShare(string $subject, ?string $ipKey, bool $newCount): bool
     {
-        if ($ip === null) {
+        $key = $this->key('consecutive-ips', $subject);
+        if ($ipKey === null) {
+            if ($newCount) {
+                Cache::forget($key);
+            }
+
             return true;
         }
 
-        $key = $this->key('consecutive-ips', $subject);
-        $take = static function () use ($key, $ip): bool {
-            $shares = Cache::get($key, []);
-            $hash = hash('sha256', $ip);
-            if (($shares[$hash] ?? 0) >= self::HARD_LIMIT_PER_IP) {
+        $take = static function () use ($key, $ipKey, $newCount): bool {
+            $map = $newCount ? null : Cache::get($key);
+            if (! isset($map['until'], $map['shares'])) {
+                $map = ['until' => now()->getTimestamp() + self::HARD_LIMIT_MEMORY, 'shares' => []];
+            }
+            if (($map['shares'][$ipKey] ?? 0) >= self::HARD_LIMIT_PER_IP) {
                 return false;
             }
-            $shares[$hash] = ($shares[$hash] ?? 0) + 1;
-            Cache::put($key, $shares, self::HARD_LIMIT_MEMORY);
+            $map['shares'][$ipKey] = ($map['shares'][$ipKey] ?? 0) + 1;
+            Cache::put($key, $map, max(1, $map['until'] - now()->getTimestamp()));
 
             return true;
         };
@@ -169,40 +182,40 @@ class SignInThrottle
      *
      * @return array{bool, bool} whether the bucket was already empty before this failure, and whether it is empty now
      */
-    private function spendIpFailure(string $ip): array
+    private function spendIpFailure(string $ipKey): array
     {
         // One failure at a time per IP, so parallel requests cannot read the same debt and each add to it.
         // If the lock stays taken for 2 seconds the failure is still counted, only without the lock.
         try {
-            return Cache::lock($this->key('ip-bucket', "ip:{$ip}").':lock', 5)->block(2, fn () => $this->addIpFailure($ip));
+            return Cache::lock($this->key('ip-bucket', $ipKey).':lock', 5)->block(2, fn () => $this->addIpFailure($ipKey));
         } catch (LockTimeoutException) {
-            return $this->addIpFailure($ip);
+            return $this->addIpFailure($ipKey);
         }
     }
 
     /** @return array{bool, bool} */
-    private function addIpFailure(string $ip): array
+    private function addIpFailure(string $ipKey): array
     {
         $step = self::IP_REFILL_SECONDS / self::IP_CAPACITY;
-        $wasEmpty = $this->ipSecondsLeft($ip) > 0;
-        $debt = min(self::IP_REFILL_SECONDS, $this->ipDebt($ip) + $step);
+        $wasEmpty = $this->ipSecondsLeft($ipKey) > 0;
+        $debt = min(self::IP_REFILL_SECONDS, $this->ipDebt($ipKey) + $step);
         // The entry goes away when the debt is paid, so nothing stays about an IP that stopped failing.
-        Cache::put($this->key('ip-bucket', "ip:{$ip}"), [$debt, now()->getTimestamp()], $debt);
+        Cache::put($this->key('ip-bucket', $ipKey), [$debt, now()->getTimestamp()], $debt);
 
         return [$wasEmpty, $debt > self::IP_REFILL_SECONDS - $step];
     }
 
-    private function ipDebt(string $ip): int
+    private function ipDebt(string $ipKey): int
     {
-        [$debt, $at] = Cache::get($this->key('ip-bucket', "ip:{$ip}"), [0, 0]);
+        [$debt, $at] = Cache::get($this->key('ip-bucket', $ipKey), [0, 0]);
 
         return max(0, $debt - (now()->getTimestamp() - $at));
     }
 
     /** Seconds until the IP has one failure to spend again. */
-    private function ipSecondsLeft(string $ip): int
+    private function ipSecondsLeft(string $ipKey): int
     {
-        return max(0, $this->ipDebt($ip) - (self::IP_REFILL_SECONDS - self::IP_REFILL_SECONDS / self::IP_CAPACITY));
+        return max(0, $this->ipDebt($ipKey) - (self::IP_REFILL_SECONDS - self::IP_REFILL_SECONDS / self::IP_CAPACITY));
     }
 
     private function secondsLeft(string $subject): int

@@ -279,6 +279,26 @@ class UserPasswordResetTest extends TestCase
         Notification::assertNotSentTo($users[5], UserPasswordReset::class);
     }
 
+    public function test_addresses_in_one_ipv6_64_share_the_reset_cap(): void
+    {
+        Cache::flush();
+        $this->freezeTime();
+        $users = User::factory()->count(7)->create();
+        // An IPv6 client can change the last 64 bits of its address at will.
+        foreach ($users->take(6) as $i => $user) {
+            $this->fromThePwa()->withServerVariables(['REMOTE_ADDR' => '2001:db8:20:20::'.($i + 1)])
+                ->postJson('/api/user/password/email', ['email' => $user->email])->assertOk()->assertExactJson(['status' => 'received']);
+            $this->forgetEarlierMailJobs();
+        }
+        Notification::assertSentTimes(UserPasswordReset::class, 5);
+        Notification::assertNotSentTo($users[5], UserPasswordReset::class);
+
+        $this->fromThePwa()->withServerVariables(['REMOTE_ADDR' => '2001:db8:20:21::1'])
+            ->postJson('/api/user/password/email', ['email' => $users[6]->email])->assertOk();
+        $this->forgetEarlierMailJobs();
+        Notification::assertSentTo($users[6], UserPasswordReset::class);
+    }
+
     public function test_one_ip_cannot_use_up_another_persons_reset_emails(): void
     {
         Cache::flush();
