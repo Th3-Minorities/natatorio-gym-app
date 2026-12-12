@@ -184,7 +184,10 @@ export const es = {
     updated: (time: string) => `Actualizado a las ${time}`, stale: (time?: string) => time ? `Dato no actualizado · Último dato a las ${time}` : 'Dato no actualizado',
     loading: 'Actualizando ocupación…', failed: 'No pudimos actualizar', offline: 'Sin conexión',
     schedules: 'Horarios', notices: 'Avisos', guide: 'Guía de máquinas', guideLead: 'Aprende a usar el equipo',
-    bestTime: 'Mejor horario para ir', byDay: 'Por día',
+    byHour: 'Ocupación por hora', peak: 'Hora pico', now: 'Ahora', usual: 'Lo normal', today: 'Hoy',
+    todayChart: 'Personas dentro por hora, hoy y lo normal',
+    hourToday: (hour: string, today: string, usual?: string) => usual ? `${hour}: hoy ${today}, lo normal ${usual}` : `${hour}: hoy ${today}`,
+    hourUsual: (hour: string, usual: string) => `${hour}: lo normal ${usual}`,
   },
   // The machine guide on the phone (#201): the list with a search and body zones, and one page per machine. Names
   // stay in English from the set; the zones, muscles and steps are translated (team choice, 2026-12-11).
@@ -252,10 +255,9 @@ export const es = {
     loadingText: 'Un momento.',
     now: 'Ocupación ahora',
     today: 'Hoy',
-    todayChart: 'Entradas por hora hoy',
+    todayChart: 'Personas dentro por hora hoy',
     peakHour: 'Hora pico',
     quietHour: 'Hora más tranquila',
-    entries: (count: number) => count === 1 ? '1 entrada' : `${count} entradas`,
     noHoursToday: 'Todavía no hay horas abiertas hoy.',
     closedToday: 'Hoy el gimnasio está cerrado.',
     week: 'Cada día de la semana',

@@ -9,7 +9,7 @@ import { AccountHeading, UserPage } from './ui'
 import './gym.css'
 import './userStatistics.css'
 
-// C-05 for Users (E-208, #29): today's Check Ins per hour and, for each day
+// C-05 for Users (E-208, #29): the people inside per hour today and, for each day
 // of the week, the usual occupancy per opening hour. Quiet and busy use the levels of the C-01 badge.
 
 /** Hours that share the highest (or lowest) value; none when every value is 0 for the highest. */
@@ -56,7 +56,7 @@ export function UserStatistics({ ended }: { ended: (error: unknown) => boolean }
   const enough = data.pattern.weeks >= MIN_WEEKS
   // After closing, today's last hour has ended, so no hour is running.
   const nowHour = data.today.hours.some(({ hour }) => hour === data.today.hour) ? data.today.hour : undefined
-  const todayRows = data.today.hours.map(({ hour, visits }) => ({ hour, value: visits }))
+  const todayRows = data.today.hours.map(({ hour, inside }) => ({ hour, value: inside }))
   const peak = extreme(todayRows, 'max')
   // The current hour is still running, so it cannot be the quietest yet.
   const quiet = extreme(todayRows.filter(({ hour }) => hour !== nowHour), 'min')
@@ -91,7 +91,7 @@ export function UserStatistics({ ended }: { ended: (error: unknown) => boolean }
         {/* With no Check In yet the chart would be all zeros, so today shows only the occupancy now. */}
         {todayRows.length === 0 ? <p>{t.noHoursToday}</p> : peak.length > 0 && <>
           <Bars label={t.todayChart} rows={todayRows} top={Math.max(1, ...todayRows.map((row) => row.value))} now={nowHour}
-            describe={(row) => `${hourLabel(row.hour)}: ${t.entries(row.value)}`} hourLabel={hourLabel} />
+            describe={(row) => `${hourLabel(row.hour)}: ${gym[level(row.value)]}`} hourLabel={hourLabel} />
           <dl className="user-statistics__facts">
             <div><dt>{t.peakHour}</dt><dd>{hourList(peak)}</dd></div>
             {quiet.length > 0 && <div><dt>{t.quietHour}</dt><dd>{hourList(quiet)}</dd></div>}
@@ -125,10 +125,8 @@ export function UserStatistics({ ended }: { ended: (error: unknown) => boolean }
 }
 
 /** Bars for one day. The bars are drawn for the eye; the list gives the same values to a screen reader. */
-export function Bars({ label, rows, top, now, describe, hourLabel, ends = false }: {
+function Bars({ label, rows, top, now, describe, hourLabel }: {
   label: string
-  /** In a narrow card only the first and last hours are written under the bars. */
-  ends?: boolean
   rows: { hour: number; value: number }[]
   top: number
   now?: number
@@ -143,10 +141,8 @@ export function Bars({ label, rows, top, now, describe, hourLabel, ends = false 
         <span className="visually-hidden">{describe(row)}</span>
       </li>)}
     </ol>
-    {ends ? <div className="user-statistics__axis user-statistics__axis--ends" aria-hidden="true">
-      <span>{hourLabel(rows[0].hour)}</span>{rows.length > 1 && <span>{hourLabel(rows[rows.length - 1].hour)}</span>}
-    </div> : <div className="user-statistics__axis" aria-hidden="true">
+    <div className="user-statistics__axis" aria-hidden="true">
       {rows.map((row, index) => <span key={row.hour}>{index % step === 0 ? hourLabel(row.hour) : ''}</span>)}
-    </div>}
+    </div>
   </figure>
 }

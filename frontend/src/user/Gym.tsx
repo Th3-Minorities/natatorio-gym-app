@@ -1,10 +1,9 @@
-import { Calendar, ChevronDown, Megaphone, TriangleAlert, Users, WifiOff } from 'lucide-react'
-import { useState } from 'react'
+import { Calendar, Megaphone, TriangleAlert, Users, WifiOff } from 'lucide-react'
+import { type CSSProperties, useState } from 'react'
 import { useDateFormat } from '../format/dateTime'
 import { useMessages } from '../i18n'
 import { occupancyLevel, occupancyPercent, useOccupancy } from '../occupancy/useOccupancy'
 import { UserPage } from './ui'
-import { Bars } from './UserStatistics'
 import { isoWeekday, MIN_WEEKS, useUserStatistics } from './userStatisticsData'
 import cableMachine from './assets/cable-machine.svg'
 import './gym.css'
@@ -17,7 +16,6 @@ export function Gym({ ended }: { ended: (error: unknown) => boolean }) {
 
   return <UserPage header={false} current="gym" offline={offline} className="gym">
     <h1 tabIndex={-1}>{user.gym}</h1>
-    {!offline && <p>{t.lead}</p>}
     <section className="gym-occupancy" aria-labelledby="occupancy-heading" aria-busy={!data && !problem && online}>
       <div className="gym-occupancy__heading"><h2 id="occupancy-heading">{t.title}</h2>{available && <Users aria-hidden="true" />}</div>
       {available && data ? <>
@@ -29,8 +27,8 @@ export function Gym({ ended }: { ended: (error: unknown) => boolean }) {
         <p className="gym-occupancy__problem" role="status">{offline ? t.offline : t.failed}</p>
         <p className="gym-caption">{t.stale(data ? dates.time(data.updated_at) : undefined)}</p>
       </> : <><div className="gym-occupancy__skeleton" aria-hidden="true" /><p role="status">{t.loading}</p></>}
+      <ByHour ended={ended} />
     </section>
-    <BestTime ended={ended} />
     {/* Horarios opens C-02 (#199). */}
     <div className="gym-shortcuts">
       <a href="/schedule"><Calendar aria-hidden="true" /><span>{t.schedules}</span></a>
@@ -49,56 +47,110 @@ export function Gym({ ended }: { ended: (error: unknown) => boolean }) {
 }
 
 
+/** One hour of the chart: the usual value behind, and today's in front when the day shown is today. */
+type Hour = { hour: number; usual?: number; today?: number }
+
 /**
- * C-05 on Gimnasio itself (team's design B, 2026-12-11): today's entries per hour beside the usual occupancy of a
- * chosen day, as on the statistics screen but in two small cards.
+ * C-05 on Gimnasio itself, inside the occupancy card (team's design, 2026-12-12). One chip per open day, with
+ * "Hoy" over today's. Every day shows its usual people inside per hour; today's chip also shows today's in front,
+ * so a glance says whether now is quieter or busier than usual. On today's chip either one can be turned off. The busiest hour is marked; the hour now is orange.
  */
-function BestTime({ ended }: { ended: (error: unknown) => boolean }) {
+function ByHour({ ended }: { ended: (error: unknown) => boolean }) {
   const t = useMessages().gym
   const stats = useMessages().userStatistics
   const weekdays = useMessages().schedule.weekdays
   const dates = useDateFormat()
   const { data, problem, offline } = useUserStatistics(ended)
   const [chosen, setChosen] = useState<number | null>(null)
+  // On today's chip either layer can be turned off, to read today alone or the usual day alone. One always stays on.
+  const [showUsual, setShowUsual] = useState(true)
+  const [showToday, setShowToday] = useState(true)
 
-  const note = (text: string) => <p className="gym-best__note">{text}</p>
-  // Offline the occupancy card above already says so; the cards here stay empty instead of repeating it.
-  const waiting = offline ? null : problem ? note(t.failed) : <div className="gym-best__skeleton" aria-hidden="true" />
-  const todayWeekday = data ? isoWeekday(data.today.date) : 1
+  // Offline the card above already says so, so nothing here repeats it.
+  if (!data && offline) return null
+  const heading = <h3 className="gym-hours__title" id="gym-hours-title"><span>{t.byHour}</span></h3>
+  if (!data) {
+    return <section className="gym-hours" aria-labelledby="gym-hours-title" aria-busy={!problem}>
+      {heading}
+      <div className="gym-hours__panel">{problem ? <p className="gym-hours__note">{t.failed}</p> : <div className="gym-hours__skeleton" aria-hidden="true" />}</div>
+    </section>
+  }
+
+  const todayWeekday = isoWeekday(data.today.date)
+  const usualDays = data.pattern.weeks < MIN_WEEKS ? [] : data.pattern.days.filter((day) => day.enough && day.hours.length > 0)
+  // Today always has a chip, even with no usual day behind it yet.
+  const chips = [...new Set([...usualDays.map((day) => day.weekday), todayWeekday])].sort((x, y) => x - y)
   const weekday = chosen ?? todayWeekday
-  const day = data?.pattern.days.find((item) => item.weekday === weekday)
-  const nowHour = data?.today.hours.some(({ hour }) => hour === data.today.hour) ? data.today.hour : undefined
-  const weekTop = data ? Math.max(0, ...data.pattern.days.flatMap((item) => item.hours.map((hour) => hour.average))) : 0
-  /** schedule.weekdays starts on Sunday; the pattern counts Monday as 1. */
-  const dayName = (value: number) => weekdays[value % 7]
-  const level = (value: number) => data ? t[occupancyLevel({ count: value, max: data.max, updated_at: '' })] : ''
+  const isToday = weekday === todayWeekday
+  const usual = usualDays.find((day) => day.weekday === weekday)?.hours ?? []
+  // With no usual day behind, today is all there is, so it always shows.
+  const front = isToday && (showToday || usual.length === 0)
+  const behind = !isToday || showUsual || !front
+  const nowHour = data.today.hours.some(({ hour }) => hour === data.today.hour) ? data.today.hour : undefined
 
-  return <section className="gym-best" aria-labelledby="gym-best-title" aria-busy={!data && !problem && !offline}>
-    <h2 id="gym-best-title">{t.bestTime}</h2>
-    <div className="gym-best__cards">
-      <section className="gym-best__card" aria-labelledby="gym-best-today">
-        <h3 id="gym-best-today">{stats.today}</h3>
-        {!data ? waiting : data.today.closed ? note(stats.closedToday) : data.today.hours.length === 0 ? note(stats.noHoursToday)
-          : <Bars ends label={stats.todayChart} rows={data.today.hours.map(({ hour, visits }) => ({ hour, value: visits }))}
-            top={Math.max(1, ...data.today.hours.map((row) => row.visits))} now={nowHour} hourLabel={dates.hour}
-            describe={(row) => `${dates.hour(row.hour)}: ${stats.entries(row.value)}`} />}
-      </section>
-      <section className="gym-best__card" aria-labelledby="gym-best-day">
-        <h3 id="gym-best-day">{t.byDay}</h3>
-        {!data ? waiting : data.pattern.weeks < MIN_WEEKS ? note(stats.notEnough) : <>
-          <label className="gym-best__select">
-            <span className="visually-hidden">{stats.dayGroup}</span>
-            <select value={weekday} onChange={(event) => setChosen(Number(event.target.value))}>
-              {[1, 2, 3, 4, 5, 6, 7].map((value) => <option key={value} value={value}>{dayName(value)}</option>)}
-            </select>
-            <ChevronDown aria-hidden="true" />
-          </label>
-          {day && !day.enough ? note(stats.notEnoughDay) : !day || day.hours.length === 0 ? note(stats.closed)
-            : <Bars ends label={stats.weekChart(dayName(weekday))} rows={day.hours.map(({ hour, average }) => ({ hour, value: average }))}
-              top={weekTop || 1} now={weekday === todayWeekday ? nowHour : undefined} hourLabel={dates.hour}
-              describe={(row) => `${dates.hour(row.hour)}: ${level(row.value)}`} />}
+  // Today runs to closing time: later hours show only what is usual, so the next hours can be read ahead.
+  const byHour = new Map<number, Hour>(usual.map(({ hour, average }) => [hour, { hour, usual: average }]))
+  if (front) for (const { hour, inside } of data.today.hours) byHour.set(hour, { ...byHour.get(hour), hour, today: inside })
+  const hours = [...byHour.values()].sort((x, y) => x.hour - y.hour)
+  // The scale stays the same with the usual day off, so turning it off does not make today look busier.
+  const top = Math.max(0, ...hours.flatMap((row) => [row.usual ?? 0, row.today ?? 0]))
+  // The peak is today's busiest hour so far on today's chip, and the usual busiest hour on another day.
+  const value = (row: Hour) => (front ? row.today : row.usual) ?? 0
+  const peakValue = Math.max(0, ...hours.map(value))
+  const peak = peakValue > 0 ? hours.find((row) => value(row) === peakValue) : undefined
+  const level = (count: number) => t[occupancyLevel({ count, max: data.max, updated_at: '' })]
+  const height = (count?: number) => `${Math.max(3, top ? ((count ?? 0) / top) * 100 : 0)}%`
+  const describe = (row: Hour) => row.today === undefined
+    ? behind ? t.hourUsual(dates.hour(row.hour), level(row.usual ?? 0)) : dates.hour(row.hour)
+    : t.hourToday(dates.hour(row.hour), level(row.today), row.usual === undefined || !behind ? undefined : level(row.usual))
+  const dayName = (value: number) => weekdays[value % 7]
+  // Turning a layer off when the other is already off turns the other back on, so the chart is never empty.
+  const toggleToday = () => { if (front && !behind) setShowUsual(true); setShowToday(!front) }
+  const toggleUsual = () => { if (behind && !front) setShowToday(true); setShowUsual(!behind) }
+
+  return <section className="gym-hours" aria-labelledby="gym-hours-title">
+    {heading}
+    <div className="gym-hours__panel">
+      {/* A single chip is today alone, with nothing to choose. */}
+      {chips.length > 1 && <div className="gym-hours__days" role="group" aria-label={stats.dayGroup}>
+        {chips.map((item) => <button key={item} type="button" aria-pressed={weekday === item} onClick={() => setChosen(item)}
+          className={item === todayWeekday ? 'is-today' : undefined}>
+          {item === todayWeekday && <><span className="gym-hours__today">{t.today}</span>{' '}</>}
+          {stats.weekdays[item - 1]}
+        </button>)}
+      </div>}
+      {isToday && data.today.closed ? <p className="gym-hours__note">{stats.closedToday}</p>
+        : hours.length === 0 ? <p className="gym-hours__note">{isToday ? stats.noHoursToday : stats.closed}</p> : <>
+          {peak && <p className="gym-hours__peak"><span className="gym-hours__peak-mark" aria-hidden="true" />{t.peak} <strong>{dates.hour(peak.hour)}</strong></p>}
+          <figure className={front ? 'gym-hours__chart' : 'gym-hours__chart is-usual-only'}>
+            <ol aria-label={front ? t.todayChart : stats.weekChart(dayName(weekday))}>
+              {hours.map((row) => <li key={row.hour} className={[isToday && row.hour === nowHour && 'is-now', row === peak && 'is-peak'].filter(Boolean).join(' ') || undefined}
+                style={row === peak ? { '--peak': height(Math.max(behind ? row.usual ?? 0 : 0, row.today ?? 0)) } as CSSProperties : undefined}>
+                {behind && row.usual !== undefined && <span className="gym-hours__usual" aria-hidden="true" style={{ height: height(row.usual) }} />}
+                {row.today !== undefined && <span className="gym-hours__bar" aria-hidden="true" style={{ height: height(row.today) }} />}
+                <span className="visually-hidden">{describe(row)}</span>
+              </li>)}
+            </ol>
+            <div className="gym-hours__axis" aria-hidden="true">
+              <span>{dates.hour(hours[0].hour)}</span>
+              {hours.length > 2 && <span>{dates.hour(hours[Math.floor((hours.length - 1) / 2)].hour)}</span>}
+              {hours.length > 1 && <span>{dates.hour(hours[hours.length - 1].hour)}</span>}
+            </div>
+          </figure>
+          <div className="gym-hours__key">
+            {isToday && (usual.length > 0
+              ? <button type="button" className="gym-hours__toggle" aria-pressed={front} onClick={toggleToday}>
+                <span className="gym-hours__swatch gym-hours__swatch--today" aria-hidden="true" />{t.today}
+              </button>
+              : <span><span className="gym-hours__swatch gym-hours__swatch--today" aria-hidden="true" />{t.today}</span>)}
+            {usual.length > 0 && (isToday
+              ? <button type="button" className="gym-hours__toggle" aria-pressed={behind} onClick={toggleUsual}>
+                <span className="gym-hours__swatch gym-hours__swatch--usual" aria-hidden="true" />{t.usual}
+              </button>
+              : <span><span className="gym-hours__swatch gym-hours__swatch--usual" aria-hidden="true" />{t.usual}</span>)}
+            {isToday && nowHour !== undefined && <span><span className="gym-hours__swatch gym-hours__swatch--now" aria-hidden="true" />{t.now}</span>}
+          </div>
         </>}
-      </section>
     </div>
   </section>
 }

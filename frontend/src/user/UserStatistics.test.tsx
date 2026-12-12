@@ -14,7 +14,7 @@ const hour = (value: number, locale: 'es' | 'en' = 'es') => formatHour(value, lo
 const stats = {
   max: 60,
   updated_at: '2026-12-10T13:00:00Z',
-  today: { date: '2026-12-10', hour: 9, closed: false, hours: [{ hour: 6, visits: 1 }, { hour: 7, visits: 3 }, { hour: 8, visits: 0 }, { hour: 9, visits: 0 }] },
+  today: { date: '2026-12-10', hour: 9, closed: false, hours: [{ hour: 6, inside: 1 }, { hour: 7, inside: 3 }, { hour: 8, inside: 0 }, { hour: 9, inside: 0 }] },
   pattern: {
     weeks: 4,
     days: [
@@ -59,17 +59,42 @@ async function open(path = '/statistics') {
 const fact = (term: string) => screen.getByText(term, { selector: 'dt' }).nextElementSibling?.textContent
 
 describe('C-05 for Users', () => {
-  it('shows today and the chosen day on Gimnasio, with no link to this screen', async () => {
+  it('shows each day by hour on Gimnasio, with today over the usual on today\'s chip', async () => {
     await open('/gym')
 
-    const section = await screen.findByRole('region', { name: es.gym.bestTime })
-    expect(await within(section).findByRole('list', { name: t.todayChart })).toBeInTheDocument()
-    // Thursday 10 December: the day starts on today.
-    const day = within(section).getByRole('combobox', { name: t.dayGroup })
-    expect(day).toHaveValue('4')
+    const section = await screen.findByRole('region', { name: es.gym.byHour })
+    expect(await within(section).findByRole('list', { name: es.gym.todayChart })).toBeInTheDocument()
+    // Only days with open hours get a chip, and "Hoy" sits on Thursday's, which opens chosen.
+    expect(within(within(section).getByRole('group', { name: t.dayGroup })).getAllByRole('button').map((button) => button.textContent)).toEqual(['Lun', 'Hoy Jue'])
+    expect(within(section).getByRole('button', { name: 'Hoy Jue' })).toHaveAttribute('aria-pressed', 'true')
+    // Today, 7 a. m. had the most people inside: 3 today against 25 on a usual Thursday.
+    expect(within(section).getByText(hour(7), { selector: 'strong' })).toBeInTheDocument()
+    expect(within(section).getByText(es.gym.hourToday(hour(7), es.gym.low, es.gym.moderate))).toBeInTheDocument()
+    // The usual day behind can be turned off, and back on.
+    const usual = within(section).getByRole('button', { name: es.gym.usual })
+    expect(usual).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(usual)
+    expect(usual).toHaveAttribute('aria-pressed', 'false')
+    expect(within(section).getByText(es.gym.hourToday(hour(7), es.gym.low))).toBeInTheDocument()
+    fireEvent.click(usual)
+    expect(within(section).getByText(es.gym.hourToday(hour(7), es.gym.low, es.gym.moderate))).toBeInTheDocument()
+    // Today can be turned off too, to read a usual Thursday alone. The busiest hour is then the usual one.
+    const today = within(section).getByRole('button', { name: es.gym.today })
+    fireEvent.click(today)
+    expect(today).toHaveAttribute('aria-pressed', 'false')
     expect(within(section).getByRole('list', { name: t.weekChart('Jueves') })).toBeInTheDocument()
-    fireEvent.change(day, { target: { value: '1' } })
+    expect(within(section).getByText(es.gym.hourUsual(hour(7), es.gym.moderate))).toBeInTheDocument()
+    // Turning the usual day off as well brings today back, so the chart is never empty.
+    fireEvent.click(usual)
+    expect(today).toHaveAttribute('aria-pressed', 'true')
+    expect(usual).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(usual)
+    fireEvent.click(within(section).getByRole('button', { name: 'Lun' }))
     expect(within(section).getByRole('list', { name: t.weekChart('Lunes') })).toBeInTheDocument()
+    expect(within(section).getByText(es.gym.hourUsual(hour(6), es.gym.low))).toBeInTheDocument()
+    // On another day the usual day is all there is, so it is not a switch.
+    expect(within(section).queryByRole('button', { name: es.gym.usual })).not.toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: es.gym.today })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /mejores horas/i })).not.toBeInTheDocument()
   })
 
@@ -89,9 +114,9 @@ describe('C-05 for Users', () => {
     expect(await within(today).findByText('12', { selector: 'strong' })).toBeInTheDocument()
     expect(within(today).getByText(es.gym.low, { selector: '.gym-occupancy__badge' })).toBeInTheDocument()
     expect(within(today).getByRole('list', { name: t.todayChart })).toBeInTheDocument()
-    expect(within(today).getByText(`${hour(7)}: ${t.entries(3)}`)).toBeInTheDocument()
+    expect(within(today).getByText(`${hour(7)}: ${es.gym.low}`)).toBeInTheDocument()
     expect(fact(t.peakHour)).toBe(hour(7))
-    // 9 a.m. is still running with no Check Ins yet, so only 8 a.m. is the quietest.
+    // 9 a.m. is still running with no one inside yet, so only 8 a.m. is the quietest.
     expect(fact(t.quietHour)).toBe(hour(8))
   })
 
@@ -136,7 +161,7 @@ describe('C-05 for Users', () => {
   })
 
   it('shows only the occupancy now while today has no Check In', async () => {
-    const hours = stats.today.hours.map(({ hour }) => ({ hour, visits: 0 }))
+    const hours = stats.today.hours.map(({ hour }) => ({ hour, inside: 0 }))
     answer = async () => new Response(JSON.stringify({ ...stats, today: { ...stats.today, hours } }))
     await open()
 
@@ -167,7 +192,7 @@ describe('C-05 for Users', () => {
 
   it('marks no hour as running after closing, so the last hour can be the quietest', async () => {
     answer = async () => new Response(JSON.stringify({
-      ...stats, today: { date: '2026-12-10', hour: 23, closed: false, hours: [{ hour: 20, visits: 2 }, { hour: 21, visits: 0 }] },
+      ...stats, today: { date: '2026-12-10', hour: 23, closed: false, hours: [{ hour: 20, inside: 2 }, { hour: 21, inside: 0 }] },
     }))
     await open()
 
@@ -231,6 +256,6 @@ describe('C-05 for Users', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: en.userStatistics.title })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Thu' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText(`${hour(7, 'en')}: ${en.userStatistics.entries(3)}`)).toBeInTheDocument()
+    expect(screen.getByText(`${hour(7, 'en')}: ${en.gym.low}`)).toBeInTheDocument()
   })
 })
