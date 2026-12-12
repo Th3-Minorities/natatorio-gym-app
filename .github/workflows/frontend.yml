@@ -130,6 +130,10 @@ jobs:
             firefox) browser=firefox ;;
             webkit|iphone) browser=webkit ;;
           esac
+          # The runner's packages.microsoft.com source sometimes answers 403 and fails apt-get update. Only Edge needs it.
+          if [ "$browser" != msedge ]; then
+            grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
+          fi
           npx playwright install --with-deps "$browser"
       - name: Set User browser test credentials
         run: grep -E '^E2E_USER_(EMAIL|PASSWORD)=' ../backend/.env.example >> "$GITHUB_ENV"
