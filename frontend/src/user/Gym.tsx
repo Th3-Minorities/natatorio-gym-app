@@ -19,7 +19,7 @@ export function Gym({ ended }: { ended: (error: unknown) => boolean }) {
       {available && data ? <>
         <p className="gym-occupancy__count"><strong>{data.count}</strong><span>{t.people}</span><span className="gym-occupancy__badge">{t[occupancyLevel(data)]}</span></p>
         <div className="gym-occupancy__bar" aria-hidden="true"><div style={{ width: `${occupancyPercent(data)}%` }} /></div>
-        <p className="gym-caption">{t.updated(dates.time(data.updated_at, true))}</p>
+        <p className="gym-caption">{t.updated(dates.time(data.updated_at))}</p>
       </> : offline || problem ? <>
         {offline ? <WifiOff aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}
         <p className="gym-occupancy__problem" role="status">{offline ? t.offline : t.failed}</p>

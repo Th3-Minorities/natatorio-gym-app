@@ -1,6 +1,6 @@
 import { expect, type APIRequest, type APIRequestContext } from '@playwright/test'
 import { ADMIN, api, INSIDE, STAFF } from '../e2e/flows/flow.ts'
-import { rawApi, tinker, type Member } from './setup.ts'
+import { rawApi, SESSIONS_CHANGED, tinker, type Member } from './setup.ts'
 
 // Helpers of the End of a visit path tests (end-of-visit.spec.ts). The staff check-out screen is not built, so the desk is the API.
 
@@ -42,7 +42,7 @@ export function moveVisitToPastTermEnd(sessionId: number) {
   tinker(`
 $term = \\App\\Models\\AcademicTerm::where('name', 'Término pasado')->firstOrFail();
 $x = \\Illuminate\\Support\\Carbon::parse($term->ends_on->toDateString().' 23:30', 'America/Puerto_Rico');
-\\Illuminate\\Support\\Facades\\DB::table('facility_sessions')->where('id', ${sessionId})->update(['started_at' => $x, 'ends_at' => $x->copy()->addHours(2)]);`)
+\\Illuminate\\Support\\Facades\\DB::table('facility_sessions')->where('id', ${sessionId})->update(['started_at' => $x, 'ends_at' => $x->copy()->addHours(2)]); ${SESSIONS_CHANGED}`)
 }
 
 /** Minutes after midnight of a phone time ("11:30 p. m." or "11:30 PM"). */

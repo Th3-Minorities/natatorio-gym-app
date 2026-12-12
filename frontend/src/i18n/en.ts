@@ -1009,8 +1009,7 @@ export const en: Messages = {
     noVisits: 'There are no visits in this period.',
     // A custom range loads nothing until Apply.
     pickRange: 'Choose the dates and press Apply to see the range.',
-    // SM-6: the time the figures on screen arrived; without a connection they stay, marked as not current.
-    updated: (time: string) => `Updated at ${time}`,
+    // SM-6: without a connection the figures stay, marked as not current with the time they arrived.
     stale: (time: string) => time ? `Not current · Updated at ${time}` : 'Not current',
     unclassified: 'Unclassified',
     noSports: 'There are no visits by sport in this period.',

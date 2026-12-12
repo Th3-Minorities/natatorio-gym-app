@@ -300,7 +300,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | TR-X06 | (android) a registration link sent before the record is withdrawn stops working on the phone | removed, covered by backend `AthleteRegistrationTest::a_link_sent_before_the_record_is_withdrawn_stops_working` |
 | TR-X07 | (android) changing the institutional email of a record on A-05 cancels the unused registration link sent to the old email | removed, covered by backend `AthleteRegistrationTest::a_new_institutional_email_stops_the_unused_link_sent_to_the_old_one` and `RosterRecordsTest::a_new_email_cancels_the_open_links_sent_to_the_old_one` |
 | TR-X08 | (${kind}) ending the current term on A-04 stops a member's access on the phone, and moving the end back gives it again | browser full |
-| TR-X09 | (android) a term added on A-04 to cover today after a gap becomes the active term on A-15, and only a member with an authorization in it can Check In | browser full |
+| TR-X09 | (android) a term added on A-04 to cover today after a gap becomes the active term on A-08, and only a member with an authorization in it can Check In | browser full |
 | TR-X10 | Staff on S-05 see an athlete the Administrator withdraws leave the list, and see the entry of an athlete who checks in on the phone | browser full |
 | TR-X11 | (android) the term and roster changes of an Administrator are the ones the phone reads: a withdrawal done by the database stand-in and by A-05 leave the same state | browser full |
 
@@ -699,9 +699,9 @@ A path with a range, such as GI-32..35, was one browser test per value.
 
 | Path | What it checks | Runs in |
 |---|---|---|
-| TR-01 | the term chip names the months and year of Término actual next to Acceso del equipo | browser full |
+| TR-01 | the term chip on Cuentas names the months and year of Término actual next to Término activo | browser full |
 | TR-02 | a term that crosses a year names both years in the chip | browser full |
-| TR-03 | with no term today the chip is replaced by the Sin término activo notice and the team list still works | browser full |
+| TR-03 | with no term today the chip on Cuentas is replaced by the Sin término activo notice and the account search still works | browser full |
 | TR-04 | when the term has ended, the dashboard shows the notice and the phone refuses the member | browser full |
 | TR-05 | on the last day of a term the chip and the phone still pass; one day later both flip | removed, covered by backend `AcademicTermsTest::a_term_is_active_on_its_first_and_last_day` |
 | TR-06 | when a new term starts today the chip shows it and the phone member has no authorization in it | browser full |
@@ -728,7 +728,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | TR-N06 | editing a term into the dates of another is refused naming the other term; the row keeps its dates | removed, covered by backend `AcademicTermsTest::a_term_does_not_overlap_itself_but_does_overlap_its_neighbour` |
 | TR-N07 | terms are for Administrators: Staff get 403 forbidden on the API and no screen, a signed-out call gets 401 | removed, covered by backend `AcademicTermsTest::staff_cannot_see_or_change_terms`; backend `AcademicTermsTest::a_signed_out_request_is_refused` |
 | TR-N08 | terms are never deleted: A-04 has no delete action and DELETE on a term is refused | removed, covered by backend `AcademicTermsTest::terms_are_never_deleted` |
-| TR-N09 | with no term today A-04, A-05 and A-15 each show the Sin término activo notice with its reason | browser full |
+| TR-N09 | with no term today A-04, A-05 and A-08 each show the Sin término activo notice with its reason | browser full |
 | TR-N30 | the terms list marks each term Activo, Próximo or Finalizado by today, hides finished ones behind a toggle and names the active one | removed, covered by backend `AcademicTermsTest::the_list_gives_each_term_its_state_newest_first` |
 | TR-N10 | the quick form keeps the sport and empties the rest after each save, shows the sport large, and writes one audit entry per athlete | browser main |
 | TR-N11 | roster field boundaries: 9 digits save, 8 or 10 digits, letters, a bad email, empty fields and over-long text are refused | backend `RosterRecordsTest::a_student_number_of_eight_digits_is_refused` |

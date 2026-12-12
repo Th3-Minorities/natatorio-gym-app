@@ -178,10 +178,6 @@
   gap: var(--spacing-12);
 }
 
-.manual-table th {
-  color: var(--foreground);
-}
-
 /* Fecha, Tipo and Horario stay on one line; the name, the reason and "Entrada por" may wrap. */
 .manual-table td:nth-child(1),
 .manual-table td:nth-child(3),

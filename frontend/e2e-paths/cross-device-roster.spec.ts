@@ -323,7 +323,7 @@ for (const kind of PHONES) {
       await openTerms(desk.page)
       await editCurrentEnd(desk.page, addDays(todayPR(), -1))
       await expect(desk.page.getByRole('heading', { level: 2, name: 'No hay un término activo hoy' })).toBeVisible()
-      await desk.page.goto('/staff/equipo')
+      await desk.page.goto('/staff/cuentas') // The term chip shows on Cuentas, not on Cuentas del staff, since #265.
       await expect(desk.page.locator('.team-chip').filter({ hasText: 'Sin término activo' })).toBeVisible()
       const id = termIdOf(CURRENT)!
       expect(auditOf('academic_terms', id).at(-1)).toMatchObject({ action: 'term.update', before: { ends_on: currentEnd }, after: { ends_on: addDays(todayPR(), -1) } })
@@ -334,7 +334,7 @@ for (const kind of PHONES) {
 
       await openTerms(desk.page)
       await editCurrentEnd(desk.page, currentEnd, true)
-      await desk.page.goto('/staff/equipo')
+      await desk.page.goto('/staff/cuentas') // The term chip shows on Cuentas, not on Cuentas del staff, since #265.
       await expect(desk.page.locator('.team-term .team-chip')).toHaveText(chipLabel({ starts_on: saved.find((term) => term.name === CURRENT)!.starts_on, ends_on: currentEnd }))
 
       await refocus(phone.page)
@@ -351,7 +351,7 @@ for (const kind of PHONES) {
   })
 }
 
-test('TR-X09 (android) a term added on A-04 to cover today after a gap becomes the active term on A-15, and only a member with an authorization in it can Check In', async ({ browser, playwright, baseURL }) => {
+test('TR-X09 (android) a term added on A-04 to cover today after a gap becomes the active term on A-08, and only a member with an authorization in it can Check In', async ({ browser, playwright, baseURL }) => {
   onlyDesktopWithPhone()
   const saved = snapshotTerms()
   const next = saved.find((term) => term.name === NEXT)!
@@ -373,7 +373,7 @@ test('TR-X09 (android) a term added on A-04 to cover today after a gap becomes t
     await dialog.getByRole('button', { name: 'Guardar término' }).click()
     await expect(savedCard(desk.page, `${name} se guardó.`)).toBeVisible()
     await expect(desk.page.locator('.terms-context')).toContainText(name)
-    await desk.page.goto('/staff/equipo')
+    await desk.page.goto('/staff/cuentas') // The term chip shows on Cuentas, not on Cuentas del staff, since #265.
     await expect(desk.page.locator('.team-term .team-chip')).toHaveText(chipLabel({ starts_on: today, ends_on: end }))
     grantInTerm(inNew, name)
 
@@ -417,7 +417,7 @@ test('TR-X10 Staff on S-05 see an athlete the Administrator withdraws leave the 
     await expectGymId(phone.page)
     const visit = (await api(phone.page.request, 'get', '/api/user/check-in', baseURL!)).body.session.id as number
     await find()
-    await expect(row.getByText('Entrada registrada', { exact: true })).toBeVisible()
+    // Since #265 S-05 shows only the entry time, with no "Entrada registrada" chip.
     await expect(row.getByText(/^Entrada: /)).toBeVisible()
     await expect(row.getByRole('link', { name: /^Check in, / })).toHaveCount(0)
 

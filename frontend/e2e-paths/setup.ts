@@ -127,12 +127,17 @@ export function sessionCount(member: Pick<Member, 'id'>, activeOnly = false): nu
 
 /** Moves the member's open visit back in time (start and end), as if it began `minutes` ago. */
 export function backdateOpenVisit(member: Pick<Member, 'id'>, minutes: number) {
-  tinker(`\\Illuminate\\Support\\Facades\\DB::table('facility_sessions')->where('user_id', ${member.id})->where('status', 'active')->update(['started_at' => now()->subMinutes(${minutes}), 'ends_at' => now()->subMinutes(${minutes})->addHours(2)]);`)
+  tinker(`\\Illuminate\\Support\\Facades\\DB::table('facility_sessions')->where('user_id', ${member.id})->where('status', 'active')->update(['started_at' => now()->subMinutes(${minutes}), 'ends_at' => now()->subMinutes(${minutes})->addHours(2)]); ${SESSIONS_CHANGED}`)
 }
 
 // -------------------------------------------------------------------------------------------- schedule and terms
 
 const MARK = 'p152-'
+
+// These helpers write rows in bulk, which skips the model events that tell the app its kept answers are old (#270).
+// Each one says so itself, the same way the app does after a change.
+const SCHEDULE_CHANGED = `\\App\\Support\\Answers::changed(\\App\\Support\\Answers::SCHEDULE);`
+export const SESSIONS_CHANGED = `\\App\\Support\\Answers::changed(\\App\\Support\\Answers::SESSIONS);`
 
 /** Removes leftovers of an interrupted run and makes sure the gym is open now (a special hours row, marked p152-). */
 export function resetSchedule() {
@@ -140,12 +145,13 @@ export function resetSchedule() {
 \\App\\Models\\ScheduleSlot::where('text_es', 'like', '${MARK}%')->delete();
 $open = \\App\\Models\\ScheduleSlot::where('type', 'special_hours')->where('starts_at', '<=', now())->where('ends_at', '>', now()->addHours(3))->exists();
 if (! $open) \\App\\Models\\ScheduleSlot::factory()->create(['type' => 'special_hours', 'weekday' => null, 'start_time' => null, 'end_time' => null,
-  'starts_at' => now()->subDay(), 'ends_at' => now()->addDays(2), 'text_es' => '${MARK}open']);`)
+  'starts_at' => now()->subDay(), 'ends_at' => now()->addDays(2), 'text_es' => '${MARK}open']);
+${SCHEDULE_CHANGED}`)
 }
 
 /** Removes the rows a test added (periods, closures, hours); the open special hours row stays so the next run finds the gym open. */
 export function dropMarkedSlots() {
-  tinker(`\\App\\Models\\ScheduleSlot::where('text_es', 'like', '${MARK}%')->where('text_es', '<>', '${MARK}open')->delete();`)
+  tinker(`\\App\\Models\\ScheduleSlot::where('text_es', 'like', '${MARK}%')->where('text_es', '<>', '${MARK}open')->delete(); ${SCHEDULE_CHANGED}`)
 }
 
 /** An athletes-only period from `start` to `end` minutes from now. Returns its id. */
@@ -161,11 +167,11 @@ export function addClosure(): number {
 }
 
 export function endSlot(id: number) {
-  tinker(`\\App\\Models\\ScheduleSlot::where('id', ${id})->update(['ends_at' => now()]);`)
+  tinker(`\\App\\Models\\ScheduleSlot::where('id', ${id})->update(['ends_at' => now()]); ${SCHEDULE_CHANGED}`)
 }
 
 export function deleteSlot(id: number) {
-  tinker(`\\App\\Models\\ScheduleSlot::where('id', ${id})->delete();`)
+  tinker(`\\App\\Models\\ScheduleSlot::where('id', ${id})->delete(); ${SCHEDULE_CHANGED}`)
 }
 
 export type HoursBackup = unknown[]
