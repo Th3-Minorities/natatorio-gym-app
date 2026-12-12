@@ -1,0 +1,38 @@
+name: Audit
+
+# The same package audits as backend.yml and frontend.yml (#88), once a week: those run only on a push, so a new
+# advisory against code nobody touches would wait for the next push. Only the lock files are read; nothing is installed.
+
+on:
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  composer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Audit the PHP packages
+        run: >-
+          docker run --rm -v "$PWD/backend:/app" -w /app
+          composer:2.8.12@sha256:5248900ab8b5f7f880c2d62180e40960cd87f60149ec9a1abfd62ac72a02577c
+          audit --locked --abandoned=report --ignore-severity=low --ignore-severity=medium
+
+  npm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+      - name: Audit the npm packages the app ships
+        run: npm audit --omit=dev --audit-level=high

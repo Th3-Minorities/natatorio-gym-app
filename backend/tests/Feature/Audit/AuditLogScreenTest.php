@@ -8,6 +8,7 @@ use App\Models\RosterRecord;
 use App\Models\StaffAccount;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\CallsTheApiFromThePwa;
@@ -220,6 +221,8 @@ class AuditLogScreenTest extends TestCase
     public function test_sql_or_a_script_in_any_filter_is_rejected_and_changes_nothing(): void
     {
         $this->entry('2026-11-05 09:00:00');
+        // 12 exports in a row: more than the export limit, which ApiRateLimitTest covers.
+        $this->withoutMiddleware(ThrottleRequests::class);
 
         foreach (['from', 'to', 'action', 'account'] as $field) {
             foreach (["'; DROP TABLE audit_log_entries; --", '1 OR 1=1', '<script>alert(1)</script>'] as $attack) {

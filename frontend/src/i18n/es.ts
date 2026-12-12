@@ -818,11 +818,12 @@ export const es = {
     // Figma 101:1417: A-05 says this when no term is active.
     noTermText: 'No se puede crear una autorización nueva. Revisa las fechas en Términos.',
     add: 'Añadir atleta',
-    activeCount: (count: number) => `${count} ${count === 1 ? 'atleta activo' : 'atletas activos'}`,
     search: 'Buscar atleta',
     searchHint: 'Nombre o número de estudiante',
-    filterActive: 'Activo',
-    filterWithdrawn: 'Retirado',
+    // The numbers under the title and the filter use the same words.
+    filterActive: 'Activos',
+    filterWithdrawn: 'Retirados',
+    sports: 'Deportes',
     // Not drawn: the table has no visible title, so screen readers get this one.
     tableTitle: 'Atletas del roster',
     columns: {
