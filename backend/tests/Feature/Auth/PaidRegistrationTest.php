@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\WaiverAcceptance;
 use App\Services\MembershipStore;
 use App\Services\RegistrationPhoto;
+use App\Support\IpKey;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -243,7 +244,7 @@ class PaidRegistrationTest extends TestCase
                 ]]);
         }
         $this->assertSame([], $queries);
-        $this->assertSame(0, RateLimiter::attempts('registration:ip:'.hash('sha256', '127.0.0.1')));
+        $this->assertSame(0, RateLimiter::attempts('registration:ip:'.IpKey::for('127.0.0.1')));
         $this->assertSame(0, RateLimiter::attempts('registration:global'));
     }
 

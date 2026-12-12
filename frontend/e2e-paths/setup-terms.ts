@@ -243,7 +243,8 @@ export function docxTexts(file: Buffer): string[] {
     .replace(/&(amp|lt|gt|quot|apos);/g, (_, name) => ENTITIES[name]))
 }
 
-const PDFTOTEXT = 'C:/Program Files/Git/mingw64/bin/pdftotext.exe'
+// Git for Windows ships pdftotext; on Linux (CI) it comes from poppler-utils on the PATH.
+const PDFTOTEXT = process.platform === 'win32' ? 'C:/Program Files/Git/mingw64/bin/pdftotext.exe' : 'pdftotext'
 
 /** The text of a PDF, one string per page. */
 export function pdfPages(path: string): string[] {

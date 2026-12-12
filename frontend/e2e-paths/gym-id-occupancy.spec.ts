@@ -321,7 +321,7 @@ test('GI-27 Gimnasio before the visit shows the count and the level', { tag: '@m
     await expect(gymCount(page)).toHaveText('5')
     await expect(page.locator('.gym-occupancy__count').getByText('personas', { exact: true })).toBeVisible()
     await expect(gymBadge(page)).toHaveText('Baja')
-    await expect(page.getByText(/^Actualizado a las \d{1,2}:\d{2}:\d{2}/)).toBeVisible()
+    await expect(page.getByText(/^Actualizado a las \d{1,2}:\d{2} [AP]M$/)).toBeVisible()
   })
 })
 

@@ -2,7 +2,7 @@
 
 **Project:** UPRM Weight Gym Operations and Member-Access Platform
 
-**Version:** 0.37 draft, not approved
+**Version:** 0.38 draft, not approved
 
 **Authors:** Carlos J. Pepin Delgado, Pierre G Vales Torres, Viviana V Ramos Vivoni
 
@@ -102,6 +102,7 @@
 | Team | 2026-12-11 | Team decision E-220 (`team.md`): the statistics API for other services is not built for the final delivery. REQ-F-102 moves to Appendix B as removed, and the Statistics API line leaves 5.2 (E-220) | 0.35 |
 | Team | 2026-12-12 | Team decision E-222 (`team.md`): failed User sign-ins and the lockouts they cause go to the audit log with the IP address and browser; a successful User sign-in still does not (REQ-NF-39, changes E-108) | 0.36 |
 | Team | 2026-12-11 | Team decision E-223 (`team.md`): every clock time reads `4:00 PM` in both languages, with AM or PM in capitals, no dots and always the minutes, and a time range reads `2:00 PM - 4:00 PM` (REQ-NF-38, changes E-152) | 0.37 |
+| Team | 2026-12-12 | Team decision E-224 (`team.md`): CI runs by stage. Pull requests run the backend, frontend checks, secrets scan and Chromium, Android and iPhone; main and a nightly run add Firefox, desktop WebKit and Edge; main requires the `test`, `check`, `e2e` and `gitleaks` checks and uses a merge queue (changes E-190) | 0.38 |
 
 </details>
 

@@ -85,11 +85,14 @@ test.describe('Check In Figma frames at 390x844', () => {
       if (state === 'pressing') {
         await hold.hover()
         await page.mouse.down()
-        await page.waitForTimeout(580)
+        await expect(page.locator('.check-in-hold__progress')).toBeVisible()
+        // The Figma frame shows the bar about half full; only the screenshot needs it.
+        if (SHOTS) await page.waitForFunction(() => Number(document.querySelector('.check-in-hold__progress')?.getAnimations()[0]?.currentTime ?? 0) >= 580)
       } else if (!['ready', 'confirmed', 'upcoming', 'exclusive', 'check_in_no_authorization'].includes(state)) {
         await hold.focus()
         await page.keyboard.down(' ')
-        await page.waitForTimeout(1100)
+        // The hold confirms by itself after a second; the key goes up once the answer is on screen.
+        await expect(page.getByText(ready).first()).toBeVisible()
         await page.keyboard.up(' ')
       }
       await expect(page.getByText(ready).first()).toBeVisible()
