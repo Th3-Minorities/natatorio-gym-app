@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\DeleteExpiredData;
+use App\Exceptions\StoreSyncFailed;
 use App\Models\StoreConnection;
 use App\Services\AuditLog;
 use App\Services\Backups;
@@ -26,6 +27,12 @@ Schedule::command(DeleteExpiredData::class)->daily()->withoutOverlapping();
 Schedule::call(fn () => app(Backups::class)->runIfDue(app(AuditLog::class)))
     ->name('backups')->dailyAt('02:00')->withoutOverlapping();
 
-// Full store sync four times a day (REQ-F-28), once an Administrator saved the key. A failure is already recorded.
-Schedule::call(fn () => rescue(fn () => app(StoreSync::class)->run('scheduled'), report: false))
+// Full store sync four times a day (REQ-F-28), once an Administrator saved the key. A failure is already recorded;
+// anything else is not expected and reaches the reporter.
+Schedule::call(function () {
+    try {
+        app(StoreSync::class)->run('scheduled');
+    } catch (StoreSyncFailed) {
+    }
+})
     ->name('store-sync')->everySixHours()->withoutOverlapping()->when(fn () => StoreConnection::query()->exists());

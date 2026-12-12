@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Tests\Concerns\FakesTheStore;
 use Tests\TestCase;
 
@@ -247,6 +248,18 @@ class StoreSyncTest extends TestCase
         $this->assertTrue($event->filtersPass($this->app));
         StoreConnection::query()->delete();
         $this->assertFalse($event->filtersPass($this->app));
+    }
+
+    public function test_the_scheduled_run_swallows_a_recorded_failure_but_not_an_unexpected_error(): void
+    {
+        $event = collect(app(Schedule::class)->events())->first(fn ($event) => $event->description === 'store-sync');
+        $this->mock(StoreSync::class)->shouldReceive('run')->with('scheduled')->twice()
+            ->andThrowExceptions([new StoreSyncFailed('store_unreachable'), new RuntimeException('database is gone')]);
+
+        $event->run($this->app);
+
+        $this->expectExceptionObject(new RuntimeException('database is gone'));
+        $event->run($this->app);
     }
 
     public function test_store_values_with_script_or_sql_are_kept_as_plain_text_or_skipped(): void
