@@ -271,8 +271,8 @@ describe('Gimnasio occupancy', () => {
     render(<Gym ended={ended} />)
     await flush()
     expect(screen.getByRole('link', { name: 'Horarios' })).toHaveAttribute('href', '/schedule')
-    // One card opens the machine guide (#201); its drawing has no text of its own.
-    const guide = screen.getByRole('link', { name: 'Guía de máquinas', description: 'Aprende a usar el equipo' })
+    // One card opens the machine guide (#201); its drawing has no text of its own, so the name is the visible text.
+    const guide = screen.getByRole('link', { name: /^Guía de máquinas\s*Aprende a usar el equipo$/ })
     expect(guide).toHaveAttribute('href', '/gym/machines')
     expect(guide.querySelector('img')).toHaveAttribute('alt', '')
     // C-03 exists now (#200); no frame draws an Información shortcut.

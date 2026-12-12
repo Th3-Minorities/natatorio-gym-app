@@ -180,7 +180,7 @@ export const es = {
   // and the member confirmation 4104:719).
   gym: {
     low: 'Baja', moderate: 'Moderada', high: 'Alta',
-    lead: 'Tu espacio para entrenar', title: 'Ocupación estimada', people: 'personas',
+    title: 'Ocupación estimada', people: 'personas',
     updated: (time: string) => `Actualizado a las ${time}`, stale: (time?: string) => time ? `Dato no actualizado · Último dato a las ${time}` : 'Dato no actualizado',
     loading: 'Actualizando ocupación…', failed: 'No pudimos actualizar', offline: 'Sin conexión',
     schedules: 'Horarios', notices: 'Avisos', guide: 'Guía de máquinas', guideLead: 'Aprende a usar el equipo',

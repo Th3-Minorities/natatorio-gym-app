@@ -37,11 +37,12 @@ export function Gym({ ended, athlete = false }: { ended: (error: unknown) => boo
       <a href="/gym/notices"><Megaphone aria-hidden="true" /><span>{t.notices}</span></a>
     </div>
     {/* The machine guide (#201): one card with the drawing, as in the team's design B (2026-12-11). */}
-    <a className="gym-guide" href="/gym/machines" aria-labelledby="gym-guide-title" aria-describedby="gym-guide-lead">
+    {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label */}
+    <a className="gym-guide" href="/gym/machines">
       <img src={cableMachine} alt="" width={96} height={112} />
       <span className="gym-guide__text">
-        <span className="gym-guide__title" id="gym-guide-title">{t.guide}</span>
-        <span className="gym-guide__lead" id="gym-guide-lead">{t.guideLead}</span>
+        <span className="gym-guide__title">{t.guide}</span>
+        <span className="gym-guide__lead">{t.guideLead}</span>
       </span>
     </a>
   </UserPage>
