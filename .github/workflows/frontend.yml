@@ -2,8 +2,18 @@ name: Frontend
 
 on:
   pull_request:
+  # A merge queue tests each pull request on top of main before it merges.
+  merge_group:
   push:
-    branches: ['**']
+    branches: [main]
+  # Nightly: every browser project, and chromium twice per test to find flaky tests.
+  schedule:
+    - cron: '23 7 * * *'
+
+# A new push to a pull request stops its older run. Runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -13,7 +23,30 @@ defaults:
     working-directory: frontend
 
 jobs:
+  # Docs-only pull requests skip the jobs below. The filter is a job, not "on: paths": a workflow skipped by paths
+  # leaves its required checks pending, while a job skipped by "if" reports success.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      code: ${{ github.event_name != 'pull_request' || steps.filter.outputs.code == 'true' }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          predicate-quantifier: every
+          filters: |
+            code:
+              - '**'
+              - '!docs/**'
+              - '!**/*.md'
+
   check:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
@@ -36,12 +69,16 @@ jobs:
   # The built PWA through the proxy, talking to the real API, like a phone through the tunnel.
   browser:
     name: browser (${{ matrix.project }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        project: [chromium, msedge, firefox, webkit, android, iphone]
+        # Pull requests and the merge queue run chromium and the two phones. Pushes to main and the nightly run add the
+        # desktop engines few staff use (Firefox, Safari's WebKit, Edge).
+        project: ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'merge_group') && '["chromium","android","iphone"]' || '["chromium","msedge","firefox","webkit","android","iphone"]') }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,12 +89,32 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      # Builds both images with their layers cached between runs (one cache scope per image), so a job no longer spends
+      # about 1.5 minutes rebuilding them. Compose then starts these images without building.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the PHP image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: docker/php
+          tags: natatorio-gym-app-php:local
+          load: true
+          cache-from: type=gha,scope=php
+          cache-to: type=gha,scope=php,mode=max
+      - name: Build the proxy image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: frontend
+          tags: natatorio-gym-app-proxy:local
+          load: true
+          cache-from: type=gha,scope=proxy
+          cache-to: type=gha,scope=proxy,mode=max
+
       # Same start as the backend workflow (see backend.yml for why).
       - name: Start the stack
         working-directory: .
         run: |
           chmod -R a+rwX backend
-          docker compose --profile development up -d --build --wait
+          docker compose --profile development up -d --wait
           docker compose exec -T app composer install --no-interaction --no-progress
           docker compose exec -T app sh -c 'cp .env.example .env && php artisan key:generate'
           # The staff sign-in test (#16) signs in with the seeder's fake accounts.
@@ -78,11 +135,22 @@ jobs:
             firefox) browser=firefox ;;
             webkit|iphone) browser=webkit ;;
           esac
+          # The runner's packages.microsoft.com source sometimes answers 403 and fails apt-get update. Only Edge needs it.
+          if [ "$browser" != msedge ]; then
+            grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
+          fi
           npx playwright install --with-deps "$browser"
       - name: Set User browser test credentials
         run: grep -E '^E2E_USER_(EMAIL|PASSWORD)=' ../backend/.env.example >> "$GITHUB_ENV"
       # The User sign-in tests share one account and each sign-in ends the account's other sessions, so tests run one at a time.
-      - run: npx playwright test --workers=1 --project=${{ matrix.project }}
+      - name: Run the browser tests
+        run: |
+          # Nightly, chromium runs every test twice and fails on any test that passed only on a retry.
+          extra=""
+          if [ "${{ github.event_name }}" = schedule ] && [ "${{ matrix.project }}" = chromium ]; then
+            extra="--repeat-each 2 --fail-on-flaky-tests"
+          fi
+          npx playwright test --workers=1 --project=${{ matrix.project }} $extra
 
       # #82: every axe scan saves its result. A violation already fails the test above; these files are the record.
       - name: Save the accessibility scan results
@@ -111,13 +179,60 @@ jobs:
         working-directory: .
         run: docker compose --profile development down --volumes
 
-  # One name for branch protection: it passes only when every browser project passed.
+  # The specs that mock the API (playwright.config.ts, mocked-*) need only the Vite dev server, so they skip the Docker
+  # stack and run once instead of once per phone.
+  mocked:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      # See the browser job for the Microsoft apt source.
+      - name: Install the browser
+        run: |
+          grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
+          npx playwright install --with-deps chromium
+      # No shared accounts here, so the tests run in parallel.
+      - run: npx playwright test --project=mocked-phone --project=mocked-desktop
+
+      - name: Save the accessibility scan results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: a11y-results-mocked
+          path: frontend/a11y-results
+          if-no-files-found: warn
+
+      - name: Save the Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-mocked
+          path: frontend/playwright-report
+          retention-days: 30
+
+  # One name for branch protection: it passes only when every browser project passed, or when a docs-only pull request
+  # skipped them.
   e2e:
-    needs: browser
+    needs: [changes, browser, mocked]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Every browser project passed
         working-directory: .
-        run: test "${{ needs.browser.result }}" = "success"
+        run: |
+          test "${{ needs.changes.result }}" = success
+          for result in "${{ needs.browser.result }}" "${{ needs.mocked.result }}"; do
+            case "$result" in success|skipped) ;; *) exit 1 ;; esac
+          done

@@ -5,19 +5,69 @@ name: Backend
 
 on:
   pull_request:
+  # A merge queue tests each pull request on top of main before it merges.
+  merge_group:
   push:
-    branches: ['**']
+    branches: [main]
+
+# A new push to a pull request stops its older run. Runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
+  # Docs-only pull requests skip the jobs below. The filter is a job, not "on: paths": a workflow skipped by paths
+  # leaves its required checks pending, while a job skipped by "if" reports success.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      code: ${{ github.event_name != 'pull_request' || steps.filter.outputs.code == 'true' }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          predicate-quantifier: every
+          filters: |
+            code:
+              - '**'
+              - '!docs/**'
+              - '!**/*.md'
+
   test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Builds both images with their layers cached between runs (one cache scope per image), so a job no longer spends
+      # about 1.5 minutes rebuilding them. Compose then starts these images without building.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the PHP image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: docker/php
+          tags: natatorio-gym-app-php:local
+          load: true
+          cache-from: type=gha,scope=php
+          cache-to: type=gha,scope=php,mode=max
+      - name: Build the proxy image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: frontend
+          tags: natatorio-gym-app-proxy:local
+          load: true
+          cache-from: type=gha,scope=proxy
+          cache-to: type=gha,scope=proxy,mode=max
 
       # The containers run as www-data, and on Linux the checked-out folder belongs to another user.
       # www-data must write vendor/, .env, logs and caches.
@@ -27,12 +77,26 @@ jobs:
       # Every container, like README "First run" step 1 on a fresh clone (no vendor/ yet).
       # The scheduler is included, so CI fails if it stops while waiting for the packages.
       - name: Start the containers
-        run: docker compose up -d --build --wait
+        run: docker compose up -d --wait
 
       - name: Install packages
         run: |
           docker compose exec -T app composer install --no-interaction --no-progress
           docker compose exec -T app sh -c 'cp .env.example .env && php artisan key:generate'
+
+      # The scheduler starts by itself once vendor/autoload.php exists (no restart step in the README).
+      # It has a restart policy, so a crash loop looks alive: its restart count is read again after the tests.
+      - name: Scheduler started by itself
+        run: |
+          for attempt in $(seq 1 15); do
+            if docker compose top scheduler | grep -q "schedule:work"; then
+              echo "SCHEDULER_RESTARTS=$(docker inspect -f '{{.RestartCount}}' "$(docker compose ps -q scheduler)")" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose top scheduler
+          exit 1
 
       # Fails when a package has a known high or critical hole (#88).
       - name: Audit the packages
@@ -52,29 +116,20 @@ jobs:
           docker compose exec -T app php artisan migrate:reset --force
           docker compose exec -T app php artisan migrate --force
 
+      # Paratest runs the tests on every CPU, one database copy per process. The serial group (tests with a second
+      # database connection, and the backups restore that turns on maintenance mode) runs after it, alone.
       - name: Tests
-        run: docker compose exec -T app php artisan test
-
-      # The scheduler starts by itself once vendor/autoload.php exists (no restart step in the README).
-      # It has a restart policy, so a crash loop looks alive. It must also stay up: no restart for 20 seconds.
-      - name: Scheduler started by itself and keeps running
         run: |
-          scheduler="$(docker compose ps -q scheduler)"
-          started=false
-          for attempt in $(seq 1 15); do
-            if docker compose top scheduler | grep -q "schedule:work"; then started=true; break; fi
-            sleep 2
-          done
-          if [ "$started" != true ]; then
-            docker compose top scheduler
-            exit 1
-          fi
-          before="$(docker inspect -f '{{.RestartCount}}' "$scheduler")"
-          sleep 20
-          after="$(docker inspect -f '{{.RestartCount}}' "$scheduler")"
+          docker compose exec -T app php artisan test --parallel --exclude-group=serial
+          docker compose exec -T app php artisan test --group=serial
+
+      # Same scheduler, minutes later: it must not have restarted while the steps above ran.
+      - name: Scheduler kept running
+        run: |
+          after="$(docker inspect -f '{{.RestartCount}}' "$(docker compose ps -q scheduler)")"
           docker compose top scheduler | grep -q "schedule:work"
-          if [ "$before" != "$after" ]; then
-            echo "The scheduler restarted $((after - before)) time(s) in 20 seconds."
+          if [ "$SCHEDULER_RESTARTS" != "$after" ]; then
+            echo "The scheduler restarted $((after - SCHEDULER_RESTARTS)) time(s) during the checks."
             docker compose logs scheduler
             exit 1
           fi
