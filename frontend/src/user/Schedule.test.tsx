@@ -74,7 +74,7 @@ describe('C-02 Schedules', () => {
       expect(days.map((day) => day.textContent)).toEqual(['MartesHoy', 'Lunes'])
       const today = days[0].closest('li') as HTMLElement
       expect([...today.querySelectorAll('.timeline > li')].map((row) => row.textContent))
-        .toEqual(['6 AM - 2 PM', 'Ahora 1:30 PM', '2 PM - 4 PMSolo atletasNatación', '4 PM - 10 PM'])
+        .toEqual(['6:00 AM - 2:00 PM', 'Ahora 1:30 PM', '2:00 PM - 4:00 PMSolo atletasNatación', '4:00 PM - 10:00 PM'])
       expect(within(days[1].closest('li') as HTMLElement).queryByText(/Ahora/)).not.toBeInTheDocument()
       expect(today.querySelector('.timeline-now--closed')).toBeNull()
       expect(screen.queryByText(t.state.athletes_only)).not.toBeInTheDocument()
@@ -85,9 +85,9 @@ describe('C-02 Schedules', () => {
   })
 
   it.each([
-    ['2026-12-09T03:00:00Z', ['6 AM - 10 PM', 'Ahora 11 PM · Cerrado']], // after the last piece
-    ['2026-12-08T09:00:00Z', ['Ahora 5 AM · Cerrado', '6 AM - 10 PM']], // before the first
-    ['2026-12-08T18:30:00Z', ['6 AM - 2 PM', 'Ahora 2:30 PM · Cerrado', '3 PM - 10 PM']], // in a gap
+    ['2026-12-09T03:00:00Z', ['6:00 AM - 10:00 PM', 'Ahora 11:00 PM · Cerrado']], // after the last piece
+    ['2026-12-08T09:00:00Z', ['Ahora 5:00 AM · Cerrado', '6:00 AM - 10:00 PM']], // before the first
+    ['2026-12-08T18:30:00Z', ['6:00 AM - 2:00 PM', 'Ahora 2:30 PM · Cerrado', '3:00 PM - 10:00 PM']], // in a gap
   ])('marks the time now as closed, in grey, at %s', async (time, rows) => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(time))

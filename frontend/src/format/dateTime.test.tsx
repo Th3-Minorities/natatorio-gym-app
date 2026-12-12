@@ -63,17 +63,17 @@ describe('formatDateRange', () => {
 
 describe('formatTimeRange', () => {
   it('drops ":00", writes AM or PM on both ends and joins with a hyphen, in both languages', () => {
-    expect(formatTimeRange('2026-12-08T18:00:00Z', '2026-12-08T20:00:00Z', 'es')).toBe('2 PM - 4 PM')
-    expect(formatTimeRange('2026-12-08T10:00:00Z', '2026-12-09T02:00:00Z', 'es')).toBe('6 AM - 10 PM')
-    expect(formatTimeRange('2026-12-08T21:30:00Z', '2026-12-08T23:00:00Z', 'es')).toBe('5:30 PM - 7 PM')
-    expect(formatTimeRange('2026-12-08T18:00:00Z', '2026-12-08T20:00:00Z', 'en')).toBe('2 PM - 4 PM')
+    expect(formatTimeRange('2026-12-08T18:00:00Z', '2026-12-08T20:00:00Z', 'es')).toBe('2:00 PM - 4:00 PM')
+    expect(formatTimeRange('2026-12-08T10:00:00Z', '2026-12-09T02:00:00Z', 'es')).toBe('6:00 AM - 10:00 PM')
+    expect(formatTimeRange('2026-12-08T21:30:00Z', '2026-12-08T23:00:00Z', 'es')).toBe('5:30 PM - 7:00 PM')
+    expect(formatTimeRange('2026-12-08T18:00:00Z', '2026-12-08T20:00:00Z', 'en')).toBe('2:00 PM - 4:00 PM')
   })
 })
 
 describe('formatShortTime', () => {
   it('drops ":00" only on the hour', () => {
     expect(formatShortTime('2026-12-08T17:30:00Z', 'es')).toBe('1:30 PM')
-    expect(formatShortTime('2026-12-08T17:00:00Z', 'en')).toBe('1 PM')
+    expect(formatShortTime('2026-12-08T17:00:00Z', 'en')).toBe('1:00 PM')
   })
 })
 

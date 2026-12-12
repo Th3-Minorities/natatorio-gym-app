@@ -66,12 +66,12 @@ function upperPeriod(text: string): string {
   return text.replace(/a\. m\./, 'AM').replace(/p\. m\./, 'PM')
 }
 
-/** A time without ":00" on the hour: "1:30 PM", "2 PM". For the "now" mark on C-02. */
+/** "1:30 PM", "2:00 PM": always with minutes, AM or PM in capitals (team, 2026-12-11). For C-02 and time ranges. */
 export function formatShortTime(value: DateInput, locale: Locale): string {
-  return upperPeriod(formatTime(value, locale)).replace(/:00(?= )/, '')
+  return upperPeriod(formatTime(value, locale))
 }
 
-/** "2 PM - 4 PM", "5:30 PM - 7 PM" or "6 AM - 10 PM" in both languages: no ":00" on the hour, AM or PM on both ends (team, 2026-12-11). */
+/** "2:00 PM - 4:00 PM" or "5:30 PM - 7:00 PM" in both languages: minutes always, AM or PM on both ends (team, 2026-12-11). */
 export function formatTimeRange(start: DateInput, end: DateInput, locale: Locale): string {
   return `${formatShortTime(start, locale)} - ${formatShortTime(end, locale)}`
 }

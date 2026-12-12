@@ -500,7 +500,7 @@ describe('U-01 Check In', () => {
     status = { ...idle, session, athletes_period: { state: 'upcoming', ...period } }
     await open()
     const notice = (await screen.findByText(/Próximo horario exclusivo de atletas/)).closest('p')!
-    expect(notice).toHaveTextContent(/· 2 PM - 4 PM$/)
+    expect(notice).toHaveTextContent(/· 2:00 PM - 4:00 PM$/)
     expect(screen.getByText('Sesión activa')).toBeInTheDocument()
   })
 
@@ -690,7 +690,7 @@ describe('U-01 Check In', () => {
     status = { ...idle, athletes_period: { state: 'upcoming', ...period } }
     await open()
     const notice = (await screen.findByText(/Próximo horario exclusivo de atletas/)).closest('p')!
-    expect(notice).toHaveTextContent(/· 2 PM - 4 PM$/)
+    expect(notice).toHaveTextContent(/· 2:00 PM - 4:00 PM$/)
     expect(screen.getByRole('button', { name: 'Mantén presionado para entrar' })).toBeInTheDocument()
   })
 
@@ -726,7 +726,7 @@ describe('U-01 Check In', () => {
     await open()
     expect(await screen.findByText('Consulta tu próximo acceso')).toBeInTheDocument()
     const panel = screen.getByRole('heading', { name: 'Ahora entrenan los atletas' }).parentElement!
-    for (const text of ['Horario exclusivo · 2 PM - 4 PM', 'Podrás registrar tu entrada', 'A partir de las 4:00 p. m.', 'Tu membresía sigue vigente.', 'Ver horarios']) {
+    for (const text of ['Horario exclusivo · 2:00 PM - 4:00 PM', 'Podrás registrar tu entrada', 'A partir de las 4:00 p. m.', 'Tu membresía sigue vigente.', 'Ver horarios']) {
       expect(within(panel).getByText(text)).toBeInTheDocument()
     }
     expect(within(panel).getByRole('link', { name: 'Ver horarios' })).toHaveAttribute('href', '/schedule')
