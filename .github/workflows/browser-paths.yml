@@ -3,12 +3,12 @@ name: Browser paths
 # The browser path tests (frontend/e2e-paths, #152) in CI (#187). Each job is its own runner with its own stack, so the
 # tests can change term dates, hours and rate limits without touching another job.
 # Layers:
-# - every pull request and the merge queue: the main flows (rows tagged @main) on all six projects (E-191);
-# - every merge to main, every night and a manual run: every path, with desktop and Android split across shards.
+# - every pull request: the main flows (rows tagged @main) on desktop, Android and iPhone, the same split as frontend.yml;
+# - every merge to main, every night and a manual run: every path on desktop and Android, split across shards, plus the
+#   @main rows on Edge, Firefox and desktop WebKit.
 # Docs-only pull requests skip the path jobs, the same way as frontend.yml.
 on:
   pull_request:
-  merge_group:
   push:
     branches: [main]
   schedule:
@@ -76,7 +76,7 @@ jobs:
         run: |
           layer=full
           shards=4
-          if [ "$EVENT" = pull_request ] || [ "$EVENT" = merge_group ]; then layer=main; fi
+          if [ "$EVENT" = pull_request ]; then layer=main; fi
           if [ "$EVENT" = workflow_dispatch ]; then layer="$LAYER"; shards="$SHARDS"; fi
           entries=()
           for project in desktop android; do
@@ -89,7 +89,10 @@ jobs:
             fi
           done
           # These four run only the @main rows in either layer (E-191); the grep lives in playwright.paths.config.ts.
-          for project in desktop-edge desktop-firefox desktop-webkit iphone; do
+          # Pull requests run the iPhone only; Edge, Firefox and desktop WebKit wait for main and the nightly run.
+          others="desktop-edge desktop-firefox desktop-webkit iphone"
+          if [ "$EVENT" = pull_request ]; then others=iphone; fi
+          for project in $others; do
             entries+=("{\"project\":\"$project\",\"shard\":1,\"total\":1,\"grep\":\"\"}")
           done
           matrix="{\"include\":[$(IFS=,; echo "${entries[*]}")]}"
@@ -205,7 +208,7 @@ jobs:
         working-directory: .
         run: docker compose -p "$TEST_PROJECT" --profile development down --volumes
 
-  # One name for branch protection: it passes when every path job passed, or when a docs-only pull request skipped them.
+  # One check for the whole run: it passes when every path job passed, or when a docs-only pull request skipped them.
   browser-paths:
     needs: [changes, paths]
     if: always()
