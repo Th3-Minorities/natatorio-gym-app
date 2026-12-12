@@ -2,8 +2,8 @@ import { TriangleAlert, WifiOff } from 'lucide-react'
 import { Button } from '../components'
 import { useDateFormat } from '../format/dateTime'
 import { useMessages } from '../i18n'
-import { ScheduleView } from '../schedule/ScheduleView'
 import { useSchedule } from '../schedule/useSchedule'
+import { ScheduleTimeline } from './ScheduleTimeline'
 import { AccountHeading, UserPage } from './ui'
 import './gym.css'
 
@@ -22,9 +22,9 @@ export function Schedule({ ended }: { ended: (error: unknown) => boolean }) {
     {/* Back to Gimnasio, as C-05 does, so the screen has a way out besides the tab bar. */}
     <AccountHeading title={t.title} back="/gym" backLabel={messages.userStatistics.back} />
     {data ? <>
-      <p role="status">{offline || problem ? t.stale(dates.time(data.updated_at)) : t.updated(dates.time(data.updated_at, true))}</p>
+      {(offline || problem) && <p role="status">{t.stale(dates.time(data.updated_at))}</p>}
       {empty ? <section className="state"><h2 className="state__title">{t.emptyTitle}</h2><p className="state__detail">{t.emptyText}</p></section>
-        : <ScheduleView schedule={data} />}
+        : <ScheduleTimeline schedule={data} />}
     </> : offline || problem ? <section className="state" role="status">
       {offline ? <WifiOff aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}
       <h2 className="state__title">{offline ? states.offlineTitle : states.errorTitle}</h2>

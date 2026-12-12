@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { I18nProvider } from '../i18n'
-import { formatDate, formatDateRange, formatDateTime, formatDayMonth, formatHour, formatNumber, formatTime, useDateFormat } from './dateTime'
+import { formatDate, formatDateRange, formatDateTime, formatDayMonth, formatHour, formatNumber, formatShortTime, formatTime, formatTimeRange, useDateFormat } from './dateTime'
 
 // REQ-NF-38 (E-152): the short form of each language, as in the Figma wireframes.
 // REQ-NF-37: in Puerto Rico time. The API sends UTC (docs/design/api-conventions.md).
@@ -58,6 +58,22 @@ describe('formatDateRange', () => {
     expect(formatDateRange('2026-12-07', '2026-12-13', 'es')).toBe('7 dic 2026 – 13 dic 2026')
     expect(formatDateRange('2026-12-07', '2027-01-03', 'en')).toBe('Dec 7, 2026 – Jan 3, 2027')
     expect(formatDateRange('2026-12-10', '2026-12-10', 'es')).toBe('10 dic 2026')
+  })
+})
+
+describe('formatTimeRange', () => {
+  it('drops ":00", writes AM or PM on both ends and joins with a hyphen, in both languages', () => {
+    expect(formatTimeRange('2026-12-08T18:00:00Z', '2026-12-08T20:00:00Z', 'es')).toBe('2 PM - 4 PM')
+    expect(formatTimeRange('2026-12-08T10:00:00Z', '2026-12-09T02:00:00Z', 'es')).toBe('6 AM - 10 PM')
+    expect(formatTimeRange('2026-12-08T21:30:00Z', '2026-12-08T23:00:00Z', 'es')).toBe('5:30 PM - 7 PM')
+    expect(formatTimeRange('2026-12-08T18:00:00Z', '2026-12-08T20:00:00Z', 'en')).toBe('2 PM - 4 PM')
+  })
+})
+
+describe('formatShortTime', () => {
+  it('drops ":00" only on the hour', () => {
+    expect(formatShortTime('2026-12-08T17:30:00Z', 'es')).toBe('1:30 PM')
+    expect(formatShortTime('2026-12-08T17:00:00Z', 'en')).toBe('1 PM')
   })
 })
 

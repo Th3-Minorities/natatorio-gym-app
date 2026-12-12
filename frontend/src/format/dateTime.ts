@@ -61,11 +61,19 @@ export function formatHour(hour: number, locale: Locale): string {
   return format(`2026-01-05T${String(hour % 24).padStart(2, '0')}:00:00-04:00`, locale, { hour: 'numeric', hour12: true })
 }
 
-/** "2:00–4:00 p. m." or "2:00–4:00 PM", as drawn in the Check In notices (Figma 4097:267). */
+/** Spanish "a. m." and "p. m." as "AM" and "PM", as in English (team, 2026-12-11), for the schedule times. */
+function upperPeriod(text: string): string {
+  return text.replace(/a\. m\./, 'AM').replace(/p\. m\./, 'PM')
+}
+
+/** A time without ":00" on the hour: "1:30 PM", "2 PM". For the "now" mark on C-02. */
+export function formatShortTime(value: DateInput, locale: Locale): string {
+  return upperPeriod(formatTime(value, locale)).replace(/:00(?= )/, '')
+}
+
+/** "2 PM - 4 PM", "5:30 PM - 7 PM" or "6 AM - 10 PM" in both languages: no ":00" on the hour, AM or PM on both ends (team, 2026-12-11). */
 export function formatTimeRange(start: DateInput, end: DateInput, locale: Locale): string {
-  const range = new Intl.DateTimeFormat(INTL_LOCALE[locale], { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: TIME_ZONE })
-    .formatRange(toDate(start), toDate(end))
-  return plainSpaces(range).replace(/\s*–\s*/, '–')
+  return `${formatShortTime(start, locale)} - ${formatShortTime(end, locale)}`
 }
 
 /** "5 nov 2026 – 11 nov 2026", or one date when both ends are the same day. Intl's own range writes "5 – 11 de nov de 2026" in es-PR, not the short form. */
@@ -100,6 +108,7 @@ export function useDateFormat() {
     dateTime: (value: DateInput, now?: Date) => formatDateTime(value, locale, now),
     day: (value: DateInput, now?: Date) => formatDay(value, locale, now),
     timeRange: (start: DateInput, end: DateInput) => formatTimeRange(start, end, locale),
+    shortTime: (value: DateInput) => formatShortTime(value, locale),
     dateRange: (start: DateInput, end: DateInput) => formatDateRange(start, end, locale),
     number: (value: number) => formatNumber(value, locale),
     /** A time that ends a sentence: "2:04 a. m", so the sentence's own period does not make "a. m..". */

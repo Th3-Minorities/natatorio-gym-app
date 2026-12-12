@@ -24,3 +24,23 @@
 .gym .schedule-item__main > .schedule-item__day { color: var(--hero); font-weight: var(--user-weight-semibold); }
 .gym .schedule-item__main > .schedule-item__type { color: var(--muted-foreground); font-size: var(--spacing-12); }
 .gym .schedule-item__main > .schedule-item__text { color: var(--muted-foreground); }
+/* C-02 on the phone (team, 2026-12-11): each day a timeline card, today first with the time now. */
+.gym .schedule-state--athletes_only { border-color: var(--hero); background: var(--hero); color: var(--primary-foreground); }
+.timeline-day { padding: 14px var(--spacing-16); border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+.timeline-day--today { border: 2px solid var(--primary); }
+.timeline-day__name { display: flex; align-items: center; gap: var(--spacing-8); margin: 0; color: var(--hero); font-size: var(--spacing-16); font-weight: var(--user-weight-bold); }
+.timeline-day__today { padding: 1px var(--spacing-8); border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: var(--spacing-12); }
+.timeline { margin: 14px 0 var(--spacing-4) 6px; padding: 0 0 0 var(--spacing-16); list-style: none; border-left: 3px solid var(--border); }
+.timeline-item { position: relative; display: flex; flex-direction: column; padding: 6px 0; overflow-wrap: anywhere; }
+/* The light green dot of the open hours; no token is this green. */
+.timeline-item::before { content: ""; position: absolute; left: -24px; top: 10px; width: 13px; height: 13px; border-radius: 50%; background: #9bbf93; border: 2px solid var(--surface); }
+.timeline-item__time { font-size: var(--user-body-size); font-weight: var(--user-weight-bold); }
+.timeline-item__text { color: var(--muted-foreground); font-size: 13px; }
+.timeline-item--athletes_only { margin: var(--spacing-4) 0; padding: var(--spacing-8) var(--spacing-12); border-radius: var(--user-radius-10); background: var(--hero); color: var(--primary-foreground); }
+.timeline-item--athletes_only::before { background: var(--hero); }
+.timeline-item--athletes_only .timeline-item__type { font-size: 13px; font-weight: var(--user-weight-semibold); }
+.timeline-item--athletes_only .timeline-item__text { color: var(--primary-foreground); }
+/* The time now: #b35f00 is the accent made darker for 4.5:1 text on the card. */
+.timeline-now { display: flex; align-items: center; gap: var(--spacing-8); margin: 2px 0 2px -23px; color: #b35f00; font-size: 13px; font-weight: var(--user-weight-bold); }
+.timeline-now__dot { flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); box-shadow: 0 0 0 2px var(--accent); }
+.timeline-now__line { flex: 1; border-top: 2px dashed var(--accent); }

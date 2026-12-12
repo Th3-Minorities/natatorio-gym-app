@@ -58,6 +58,31 @@ describe('C-02 Schedules', () => {
     expect(screen.queryByRole('button', { name: new RegExp(`^${t.edit}`) })).not.toBeInTheDocument()
   })
 
+  it('shows each day as a timeline, today first with the time now, and no update line', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-08T17:30:00Z')) // Tuesday 1:30 PM in Puerto Rico
+    answer = async () => new Response(JSON.stringify({ ...schedule, state: 'athletes_only', dated: [], weekly: [
+      { id: 1, type: 'regular_hours', weekday: 1, start_time: '06:00', end_time: '22:00', text_es: null, text_en: null },
+      { id: 2, type: 'athletes_only', weekday: 1, start_time: '05:00', end_time: '06:00', text_es: null, text_en: null },
+      { id: 3, type: 'regular_hours', weekday: 2, start_time: '06:00', end_time: '22:00', text_es: null, text_en: null },
+      { id: 4, type: 'athletes_only', weekday: 2, start_time: '14:00', end_time: '16:00', text_es: 'Natación', text_en: null },
+    ] }))
+    try {
+      await open()
+
+      const days = within(await screen.findByRole('region', { name: t.weeklyTitle })).getAllByRole('heading', { level: 3 })
+      expect(days.map((day) => day.textContent)).toEqual(['MartesHoy', 'Lunes'])
+      const today = days[0].closest('li') as HTMLElement
+      expect([...today.querySelectorAll('.timeline > li')].map((row) => row.textContent))
+        .toEqual(['6 AM - 2 PM', 'Ahora 1:30 PM', '2 PM - 4 PMSolo atletasNatación', '4 PM - 10 PM'])
+      expect(within(days[1].closest('li') as HTMLElement).queryByText(/Ahora/)).not.toBeInTheDocument()
+      expect(screen.getByText(t.state.athletes_only)).toBeInTheDocument()
+      expect(screen.queryByText(/Actualizado/)).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('shows the Spanish text to an English reader when there is no English text', async () => {
     profile = { ...member, locale: 'en' }
     await open()
