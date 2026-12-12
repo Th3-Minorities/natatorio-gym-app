@@ -6,6 +6,9 @@ on:
   merge_group:
   push:
     branches: [main]
+  # Nightly: every browser project, and chromium twice per test to find flaky tests.
+  schedule:
+    - cron: '23 7 * * *'
 
 # A new push to a pull request stops its older run. Runs on main always finish.
 concurrency:
@@ -73,7 +76,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [chromium, msedge, firefox, webkit, android, iphone]
+        # Pull requests and the merge queue run chromium and the two phones. Pushes to main and the nightly run add the
+        # desktop engines few staff use (Firefox, Safari's WebKit, Edge).
+        project: ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'merge_group') && '["chromium","android","iphone"]' || '["chromium","msedge","firefox","webkit","android","iphone"]') }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -138,7 +143,14 @@ jobs:
       - name: Set User browser test credentials
         run: grep -E '^E2E_USER_(EMAIL|PASSWORD)=' ../backend/.env.example >> "$GITHUB_ENV"
       # The User sign-in tests share one account and each sign-in ends the account's other sessions, so tests run one at a time.
-      - run: npx playwright test --workers=1 --project=${{ matrix.project }}
+      - name: Run the browser tests
+        run: |
+          # Nightly, chromium runs every test twice and fails on any test that passed only on a retry.
+          extra=""
+          if [ "${{ github.event_name }}" = schedule ] && [ "${{ matrix.project }}" = chromium ]; then
+            extra="--repeat-each 2 --fail-on-flaky-tests"
+          fi
+          npx playwright test --workers=1 --project=${{ matrix.project }} $extra
 
       # #82: every axe scan saves its result. A violation already fails the test above; these files are the record.
       - name: Save the accessibility scan results
