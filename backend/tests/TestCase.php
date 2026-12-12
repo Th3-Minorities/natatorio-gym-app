@@ -15,7 +15,8 @@ abstract class TestCase extends BaseTestCase
     {
         $database = config('database.connections.'.config('database.default').'.database');
 
-        if (! str_ends_with((string) $database, '_test')) {
+        // php artisan test --parallel gives each process its own copy, named like natatorio_gym_test_test_1.
+        if (preg_match('/_test(_test_\d+)?$/', (string) $database) !== 1) {
             throw new RuntimeException("Tests must use a *_test database, not \"{$database}\". Check phpunit.xml.");
         }
 

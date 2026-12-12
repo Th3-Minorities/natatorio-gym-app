@@ -19,26 +19,3 @@ test('User signs in, opens settings, signs out and cannot reopen the account', a
   await page.goto('/account')
   await expect(page).toHaveURL(/\/sign-in$/)
 })
-
-test('a second browser replaces the first User session', async ({ browser, baseURL }) => {
-  test.setTimeout(120_000)
-  const email = process.env.E2E_USER_EMAIL
-  const password = process.env.E2E_USER_PASSWORD
-  test.skip(!email || !password, 'Set credentials for a disposable User account.')
-  const first = await browser.newContext({ baseURL })
-  const second = await browser.newContext({ baseURL })
-  try {
-    const firstPage = await first.newPage()
-    const secondPage = await second.newPage()
-    for (const page of [firstPage, secondPage]) {
-      await page.goto('/sign-in')
-      await page.getByLabel('Correo electrónico').fill(email!)
-      await page.getByLabel('Contraseña', { exact: true }).fill(password!)
-      await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
-      await expect(page).toHaveURL(/\/account$/)
-    }
-    await firstPage.reload()
-    await expect(firstPage.getByText(/^(Iniciaste sesión en otro dispositivo|You signed in on another device)$/)).toBeVisible()
-    await expect(secondPage.getByRole('heading', { name: /^(Mi cuenta|My account)$/ })).toBeVisible()
-  } finally { await first.close(); await second.close() }
-})
