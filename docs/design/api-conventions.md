@@ -154,11 +154,11 @@ The sign-in matches the email in any case.
 | 403 | `staff_account_deactivated` | At sign-in, with the right password, for an account an Administrator deactivated |
 | 401 | `staff_account_deactivated` | On any later request, when the account was deactivated while signed in |
 | 401 | `staff_session_expired` | 2 hours without activity for Staff, 20 minutes for an Administrator |
-| 429 | `too_many_requests` | 10 failed tries for that email or IP. `Retry-After` gives the seconds to wait |
+| 429 | `too_many_requests` | 10 failed tries for that email, or an IP that used up its 100 (see Attempt limit). `Retry-After` gives the seconds to wait |
 
 ### Attempt limit
 
-After 10 failed sign-ins for one email, or from one IP, that email or IP waits (REQ-F-07). The first wait is 1 minute, then 5, then 15, then 60 for each later lockout. Failures older than an hour start again from zero, and the waits go back to 1 minute a day after the last lockout. The counters live in the `cache` table and expire on their own (E-91). A right password resets the count of the email but not the count of the IP, so one valid account cannot reset the count for guessing others.
+After 10 failed sign-ins for one email in an hour, that email waits (REQ-F-07). The first wait is 1 minute, then 5, then 15, then 60 for each later lockout, and the waits go back to 1 minute a day after the last lockout. An IP has 100 failures that refill evenly over 24 hours; with none left, it waits for the next one. After 100 failed sign-ins in a row the password stops working until a password reset, and one IP adds at most 20 of those 100. A right password resets the count of the email but not the IP's, so one valid account cannot reset the count for guessing others. The counters live in the `cache` table and expire on their own (E-91). An IP is only kept as a keyed hash, with IPv6 counted per /64 (REQ-NF-21).
 
 ### Inactivity and automatic refreshes
 
