@@ -22,6 +22,9 @@ class RosterPaste
     /** What Word and other lists put inside a number: spaces, no-break spaces and the hyphen variants (U+2010 to U+2013). */
     private const NUMBER_SEPARATORS = '/[\s\x{00A0}\x{2010}-\x{2013}-]+/u';
 
+    /** The words of a list's header row, in Spanish or English, without accents. "de" only joins them. */
+    private const HEADER_WORDS = ['nombre', 'name', 'numero', 'num', 'estudiante', 'student', 'number', 'correo', 'email', 'institucional', 'deporte', 'sport', 'de'];
+
     /**
      * The row code for the first rule a field breaks; `*` covers any other rule. The rules are RosterFields', the ones
      * the one-at-a-time form uses.
@@ -33,13 +36,13 @@ class RosterPaste
     ];
 
     /**
-     * @return list<array{line: int, name: ?string, student_number: ?string, institutional_email: ?string, result: string, errors: list<string>, athlete?: array<string, string>, same_as?: int}>
+     * @return list<array{line: int, name: ?string, student_number: ?string, institutional_email: ?string, result: string, errors: list<string>, athlete_id?: int, differences?: array<string, array{list: string, app: string}>, same_as?: int}>
      */
-    public function review(string $text): array
+    public function review(string $text, string $sport): array
     {
         $rows = [];
         foreach (preg_split('/\r\n|\r|\n/', $text) as $index => $line) {
-            if (trim($line) !== '') {
+            if (trim($line) !== '' && ! self::isHeader($line)) {
                 $rows[] = $this->read($index + 1, $line);
             }
         }
@@ -71,8 +74,22 @@ class RosterPaste
                 $firstNumber[$number] = $firstEmail[$email] = $row['line'];
                 // A row matches the roster by its number, or else by its email under another number.
                 if ($athlete = $byNumber[$number] ?? $byEmail[$email] ?? null) {
-                    $row['result'] = 'on_roster';
-                    $row['athlete'] = ['name' => $athlete->name, 'sport' => $athlete->sport, 'status' => $athlete->removed_at === null ? 'active' : 'withdrawn'];
+                    // Only what saving would change is reported: an athlete with the same data is left out (#207).
+                    $pasted = ['name' => $row['name'], 'sport' => $sport, 'student_number' => $number, 'institutional_email' => $email];
+                    $differences = [];
+                    foreach ($pasted as $field => $value) {
+                        if ($value !== $athlete->{$field}) {
+                            $differences[$field] = ['list' => $value, 'app' => $athlete->{$field}];
+                        }
+                    }
+                    if ($differences === []) {
+                        $row['result'] = 'unchanged';
+
+                        continue;
+                    }
+                    $row['result'] = 'different';
+                    $row['athlete_id'] = $athlete->id;
+                    $row['differences'] = $differences;
                 } else {
                     $row['result'] = 'new';
                 }
@@ -80,16 +97,16 @@ class RosterPaste
         }
         unset($row);
 
-        return $rows;
+        return array_values(array_filter($rows, fn (array $row) => $row['result'] !== 'unchanged'));
     }
 
     /**
      * @param  list<array{result: string}>  $rows
-     * @return array{new: int, on_roster: int, repeated: int, error: int}
+     * @return array{new: int, different: int, repeated: int, error: int}
      */
     public static function counts(array $rows): array
     {
-        $counts = ['new' => 0, 'on_roster' => 0, 'repeated' => 0, 'error' => 0];
+        $counts = ['new' => 0, 'different' => 0, 'repeated' => 0, 'error' => 0];
         foreach ($rows as $row) {
             $counts[$row['result']]++;
         }
@@ -97,11 +114,24 @@ class RosterPaste
         return $counts;
     }
 
+    /** A header row has no @, no digit, and only header words: it is skipped, never reported. */
+    private static function isHeader(string $line): bool
+    {
+        if (str_contains($line, '@') || preg_match('/[0-9]/', $line)) {
+            return false;
+        }
+        $words = preg_split('/[^a-z]+/', mb_strtolower(Str::ascii($line)), -1, PREG_SPLIT_NO_EMPTY);
+
+        return array_diff($words, ['de']) !== [] && array_diff($words, self::HEADER_WORDS) === [];
+    }
+
     /** @return array{line: int, name: ?string, student_number: ?string, institutional_email: ?string, result: string, errors: list<string>} */
     private function read(int $line, string $text): array
     {
         $separator = str_contains($text, "\t") ? "\t" : ',';
-        $cells = array_values(array_filter(array_map('trim', explode($separator, $text)), fn (string $cell) => $cell !== ''));
+        // A comma line is read as CSV, so a quoted name such as "Rivera, Ana" stays one cell.
+        $split = $separator === "\t" ? explode("\t", $text) : str_getcsv($text, ',', '"', '');
+        $cells = array_values(array_filter(array_map(fn (?string $cell) => trim((string) $cell), $split), fn (string $cell) => $cell !== ''));
 
         // Only a cell of exactly 9 digits is the student number (E-160). A cell of any other number of digits, a phone
         // for one, is never part of the name: it is dropped from the row and, with no 9-digit cell, makes it an error.
@@ -121,7 +151,7 @@ class RosterPaste
 
         $row = [
             'line' => $line,
-            'name' => $names === [] ? null : implode(' ', $names),
+            'name' => $names === [] ? null : (string) preg_replace('/[\s\x{00A0}]+/u', ' ', implode(' ', $names)),
             'student_number' => $numbers[0] ?? null,
             'institutional_email' => $emails[0] ?? null,
             'result' => 'error',

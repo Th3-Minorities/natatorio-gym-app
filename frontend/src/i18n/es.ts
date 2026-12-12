@@ -909,6 +909,33 @@ export const es = {
     preparing: 'Preparando archivo…',
     // Shown in the confirmation card above the list and announced (Figma 4745:2125).
     downloaded: 'Se descargó el roster.',
+    // Pegar roster, Figma 4850:5442, 4850:6265 and 4850:7088 (#207). The hint under "Pega las filas" joins the column names.
+    paste: 'Pegar roster',
+    addSport: 'Añadir deporte',
+    addSportConfirm: 'Añadir',
+    pasteRows: 'Pega las filas',
+    pasteNew: 'Nuevos',
+    pasteDifferent: 'Datos distintos',
+    pasteRepeated: 'Repetidos',
+    pasteErrors: 'Con errores',
+    pasteUpdate: 'Actualizar',
+    pasteList: (value: string) => `Lista: ${value}`,
+    pasteApp: (value: string) => `En la app: ${value}`,
+    pasteLines: (lines: number[]) =>
+      lines.length === 1 ? `Fila ${lines[0]}` : `Filas ${lines.slice(0, -1).join(', ')} y ${lines[lines.length - 1]}`,
+    pasteEmailDomain: 'El correo debe terminar en @upr.edu.',
+    pasteWillSave: (added: number, updated: number) => {
+      const add = added === 1 ? 'se añadirá 1 atleta' : `se añadirán ${added} atletas`
+      const update = updated === 1 ? 'se actualizará 1' : `se actualizarán ${updated}`
+      const text = [added > 0 && add, updated > 0 && update].filter(Boolean).join(' y ')
+      return text && `${text[0].toUpperCase()}${text.slice(1)}.`
+    },
+    pasteSaved: (added: number, updated: number) => {
+      const add = added === 1 ? 'se añadió 1 atleta' : `se añadieron ${added} atletas`
+      const update = updated === 1 ? 'se actualizó 1' : `se actualizaron ${updated}`
+      const text = [added > 0 && add, updated > 0 && update].filter(Boolean).join(' y ')
+      return `${text[0].toUpperCase()}${text.slice(1)}.`
+    },
   },
 
   // A-08 "Cuentas", Figma 107:1560 and the states in section 170:459 (#27).
