@@ -241,13 +241,14 @@ export const es = {
     emptyTitle: 'No hay horarios publicados',
     emptyText: 'Cuando la administración publique el horario, aparecerá aquí.',
     state: { open: 'Abierto ahora', athletes_only: 'Solo atletas ahora', closed: 'Cerrado ahora' },
+    now: (time: string) => `Ahora ${time}`,
+    nowClosed: (time: string) => `Ahora ${time} · Cerrado`,
     weeklyTitle: 'Horario semanal',
     datedTitle: 'Próximos cambios',
     noDated: 'No hay cierres ni horarios especiales próximos.',
     weekdays: ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
     types: { regular_hours: 'Horario regular', special_hours: 'Horario especial', closure: 'Cierre', athletes_only: 'Solo atletas' },
     range: (from: string, to: string) => `${from} a ${to}`,
-    updated: (time: string) => `Actualizado a las ${time}`,
     stale: (time?: string) => time ? `Dato no actualizado · Último dato a las ${time}` : 'Dato no actualizado',
     columns: { day: 'Día', hours: 'Horas', type: 'Tipo', when: 'Cuándo', text: 'Detalle', actions: 'Acciones' },
     add: 'Añadir horario',
@@ -410,7 +411,7 @@ export const es = {
     wrongTitle: 'No pudimos iniciar sesión',
     wrongText: 'Verifica tu correo y contraseña e intenta de nuevo.',
     waitTitle: 'Demasiados intentos',
-    // The time ends in "a. m." or "p. m.", which already closes the sentence.
+    // A time that ends in a period does not get a second one.
     waitText: (time: string) => `Intenta de nuevo a las ${time.replace(/\.$/, '')}.`,
     offlineTitle: 'Sin conexión',
     offlineText: 'Conéctate a internet para iniciar sesión. Conservamos lo que escribiste.',
@@ -1040,7 +1041,7 @@ export const es = {
     emptyText: 'Cuando haya atletas registrados, aparecerán aquí.',
     errorTitle: 'Error al cargar roster',
     errorText: 'No pudimos cargar el roster. Inténtalo de nuevo.',
-    // The time can end in a period already ("10:42 p. m."): no second one.
+    // A time that ends in a period does not get a second one.
     offlineText: (time: string) => `Sin conexión. Última actualización a las ${time}${time.endsWith('.') ? '' : '.'}`,
     // The disabled search of the offline panel (Figma 122:3253).
     offlineSearch: 'Nombre o número de estudiante',
@@ -1158,16 +1159,8 @@ export const es = {
     restoreFailedTitle: 'Error al restaurar',
     restoreFailedLead: (date: string) => `No se pudo completar la restauración del respaldo del ${date}.`,
     restoreFailedText: 'Revisa el estado del sistema antes de volver a intentarlo.',
-    // Restauración correcta, Figma 4803:2731: the confirmation card above the list, announced like E-187's.
-    restored: (date: string) => `Se restauró la copia del ${date}. Por seguridad, se cerraron todas las sesiones.`,
-    // Restauración completada · cuentas corregidas, Figma 4815:671: the staff accounts the restore set back.
-    deactivatedTitle: 'Cuentas desactivadas otra vez',
-    deactivatedText: 'Se desactivaron después de la copia, así que siguen desactivadas.',
-    passwordResetTitle: 'Cuentas que deben pedir una contraseña nueva',
-    passwordResetText: 'Cambiaron o crearon su contraseña después de la copia. Deben pedir una nueva para entrar.',
-    roleRemovedTitle: 'Cuentas que siguen como Staff',
-    roleRemovedText: 'Perdieron el rol de Administrador después de la copia, así que siguen como Staff.',
-    emailColumn: 'Correo electrónico',
+    // Restauración correcta: the floating confirmation (team decision, 2026-12-11).
+    restored: (date: string) => `Se restauró la copia del ${date}.`,
     backToBackups: 'Volver a respaldos',
     offlineTitle: 'Sin conexión',
     offlineLead: 'Sin conexión. No se puede confirmar el estado de los respaldos.',

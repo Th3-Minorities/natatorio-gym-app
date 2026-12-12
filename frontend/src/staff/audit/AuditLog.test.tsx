@@ -93,7 +93,7 @@ describe('the audit log screen', () => {
     expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([t.columns.date, t.columns.action, t.columns.subject])
     const rows = within(table).getAllByRole('row')
     expect(rows).toHaveLength(4)
-    expect(within(rows[1]).getByText('05 nov · 10:12 a. m.')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('05 nov · 10:12 AM')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Alerta de búsqueda')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Editar atleta')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Mariela Torres Rivera')).toBeInTheDocument()
@@ -111,20 +111,20 @@ describe('the audit log screen', () => {
     expect(within(detail).getByText(t.doneBy).nextSibling).toHaveTextContent(t.system)
     expect(within(detail).queryByText(t.person)).not.toBeInTheDocument()
     expect(within(detail).getByText(t.where(t.notApplicable, t.systemService, t.notApplicable))).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '05 nov · 10:12 a. m.' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('button', { name: '05 nov · 10:12 AM' })).toHaveAttribute('aria-current', 'true')
   })
 
   it('shows the selected entry with its values before and after', async () => {
     await openScreen()
 
-    fireEvent.click(await screen.findByRole('button', { name: '05 nov · 9:42 a. m.' }))
+    fireEvent.click(await screen.findByRole('button', { name: '05 nov · 9:42 AM' }))
 
     const detail = screen.getByRole('region', { name: t.detailTitle })
     const value = (label: string) => within(detail).getByText(label).parentElement
     expect(value(t.action)).toHaveTextContent('Editar atleta')
     expect(value(t.person)).toHaveTextContent('Mariela Torres Rivera' + t.studentNumber('802287614'))
     expect(value(t.doneBy)).toHaveTextContent('Lorena Ortizlorena.ortiz@example.edu')
-    expect(value(t.when)).toHaveTextContent('5 nov 2026, 9:42 a. m.')
+    expect(value(t.when)).toHaveTextContent('5 nov 2026, 9:42 AM')
     expect(within(detail).getByText('Deporte')).toBeInTheDocument()
     expect(within(detail).getByText('Baloncesto femenino').tagName).toBe('DEL')
     expect(within(detail).getByText('Voleibol femenino').tagName).toBe('INS')
@@ -132,14 +132,14 @@ describe('the audit log screen', () => {
     expect(within(detail).getByText('Baloncesto femenino')).toHaveTextContent(`${t.before}: Baloncesto femenino`)
     expect(within(detail).getByText('Voleibol femenino')).toHaveTextContent(`${t.after}: Voleibol femenino`)
     expect(within(detail).getByText('Dirección IP: 192.0.2.24 · Dispositivo: Windows · Navegador: Chrome 130')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '05 nov · 9:42 a. m.' })).toHaveAttribute('aria-current', 'true')
-    expect(screen.getByRole('button', { name: '05 nov · 10:12 a. m.' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('button', { name: '05 nov · 9:42 AM' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('button', { name: '05 nov · 10:12 AM' })).not.toHaveAttribute('aria-current')
   })
 
   it('shows no change box for an entry without changes', async () => {
     await openScreen()
 
-    fireEvent.click(await screen.findByRole('button', { name: '03 nov · 8:05 a. m.' }))
+    fireEvent.click(await screen.findByRole('button', { name: '03 nov · 8:05 AM' }))
 
     const detail = screen.getByRole('region', { name: t.detailTitle })
     expect(within(detail).getByText(t.action).parentElement).toHaveTextContent('Inicio de sesión')

@@ -190,23 +190,3 @@
 .team-live:empty {
   position: absolute;
 }
-
-/* The result card of a restore on A-16 (Figma 4745:2051 style): a bold line and the account lists. */
-.saved-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--spacing-12);
-  padding: var(--spacing-20);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.saved-card__title {
-  margin: 0;
-  color: var(--foreground);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 24px;
-}
