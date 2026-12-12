@@ -5,10 +5,13 @@ namespace Tests\Feature\Auth;
 use App\Http\Controllers\UserPasswordController;
 use App\Models\User;
 use App\Notifications\UserPasswordReset;
+use App\Support\IpKey;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -279,6 +282,26 @@ class UserPasswordResetTest extends TestCase
         Notification::assertNotSentTo($users[5], UserPasswordReset::class);
     }
 
+    public function test_addresses_in_one_ipv6_64_share_the_reset_cap(): void
+    {
+        Cache::flush();
+        $this->freezeTime();
+        $users = User::factory()->count(7)->create();
+        // An IPv6 client can change the last 64 bits of its address at will.
+        foreach ($users->take(6) as $i => $user) {
+            $this->fromThePwa()->withServerVariables(['REMOTE_ADDR' => '2001:db8:20:20::'.($i + 1)])
+                ->postJson('/api/user/password/email', ['email' => $user->email])->assertOk()->assertExactJson(['status' => 'received']);
+            $this->forgetEarlierMailJobs();
+        }
+        Notification::assertSentTimes(UserPasswordReset::class, 5);
+        Notification::assertNotSentTo($users[5], UserPasswordReset::class);
+
+        $this->fromThePwa()->withServerVariables(['REMOTE_ADDR' => '2001:db8:20:21::1'])
+            ->postJson('/api/user/password/email', ['email' => $users[6]->email])->assertOk();
+        $this->forgetEarlierMailJobs();
+        Notification::assertSentTo($users[6], UserPasswordReset::class);
+    }
+
     public function test_one_ip_cannot_use_up_another_persons_reset_emails(): void
     {
         Cache::flush();
@@ -298,6 +321,24 @@ class UserPasswordResetTest extends TestCase
         $this->forgetEarlierMailJobs();
 
         Notification::assertSentToTimes($user, UserPasswordReset::class, 6);
+    }
+
+    public function test_the_route_limiters_store_no_ip_and_no_plain_hash_of_one(): void
+    {
+        // The store production uses, so the throttle counters land in the cache table.
+        config(['cache.default' => 'database']);
+        (fn () => $this->cache = Cache::store('database'))->call(app(RateLimiter::class));
+        $ip = '198.51.100.7';
+        $this->fromThePwa()->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->postJson('/api/user/password/email', ['email' => 'user@example.com'])->assertOk();
+
+        $stored = DB::table('cache')->get(['key', 'value'])->map(fn ($row) => $row->key.' '.$row->value)->implode("\n");
+        // ThrottleRequests stores md5(limiter name.key): the api limiter and the named route limiter.
+        $this->assertStringContainsString(md5('api'.IpKey::for($ip)), $stored);
+        $this->assertStringContainsString(md5('user.password.emailuser.password.email|'.IpKey::for($ip)), $stored);
+        $this->assertStringNotContainsString($ip, $stored);
+        $this->assertStringNotContainsString(md5('api'.$ip), $stored);
+        $this->assertStringNotContainsString(md5('user.password.emailuser.password.email|'.$ip), $stored);
     }
 
     /**
