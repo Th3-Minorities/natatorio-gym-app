@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Console\Commands\LoadBaseSchedule;
 use App\Models\AcademicTerm;
 use App\Models\AuditLogEntry;
 use App\Models\Authorization;
@@ -26,6 +27,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Random\Engine\Mt19937;
+use Random\Randomizer;
 
 /**
  * Fake data for every data model table, for development, demos and test evidence (issue #81).
@@ -72,6 +75,7 @@ class FakeDataSeeder extends Seeder
         $this->browserTestUser();
         $this->signInData();
         $this->visits($paid, $athletes, $manual, $admin, $staff);
+        $this->pastWeeks([...$paid, $manual], $athletes);
         $this->auditLog($admin, $staff);
         $this->photos();
     }
@@ -358,6 +362,66 @@ class FakeDataSeeder extends Seeder
 
         foreach (range(1, 7) as $daysAgo) {
             DailyVisitTotal::factory()->create(['day' => today()->subDays($daysAgo)->toDateString()]);
+        }
+    }
+
+    /**
+     * About 4 weeks of finished visits before today, so the User statistics have a pattern to show (E-208). They follow
+     * the semester hours: members Check In only in regular hours, athletes mostly in their own periods. Busiest early
+     * and late in the day, Monday and Wednesday most, Friday least. A fixed random seed gives the same shape each run.
+     *
+     * @param  list<Authorization>  $members
+     * @param  list<Authorization>  $athletes
+     */
+    private function pastWeeks(array $members, array $athletes): void
+    {
+        $random = new Randomizer(new Mt19937(1211));
+        $windows = [];
+        foreach (LoadBaseSchedule::SLOTS as [$weekday, $type, $start, $end]) {
+            $windows[$weekday][$type][] = [(int) $start, (int) $end];
+        }
+        // How likely a person comes on each weekday (Sunday is 0), and how often a visit starts at each hour.
+        $chance = [1 => 80, 2 => 65, 3 => 80, 4 => 60, 5 => 40];
+        $weights = [
+            'regular_hours' => [6 => 3, 7 => 5, 8 => 5, 9 => 2, 10 => 1, 11 => 1, 12 => 2, 13 => 1, 14 => 1, 15 => 2, 16 => 4, 17 => 5, 18 => 3],
+            'athletes_only' => [6 => 4, 7 => 3, 10 => 3, 11 => 2, 19 => 3, 20 => 1],
+        ];
+        // The visits seeded above, so a person is never inside twice at once.
+        $taken = FacilitySession::query()->where('status', '!=', 'void')->get()->groupBy('user_id');
+
+        // From 30 days back, so the first visit is at least 4 whole weeks old and every weekday has 4 dates.
+        foreach (range(30, 1) as $daysAgo) {
+            $day = today()->subDays($daysAgo);
+            if (! isset($chance[$day->dayOfWeek])) {
+                continue;
+            }
+            foreach ([...$members, ...$athletes] as $authorization) {
+                if ($random->getInt(1, 100) > $chance[$day->dayOfWeek]) {
+                    continue;
+                }
+                $type = $authorization->type === 'athlete' && $random->getInt(1, 100) <= 70 ? 'athletes_only' : 'regular_hours';
+                $hours = [];
+                foreach ($windows[$day->dayOfWeek][$type] as [$opens, $closes]) {
+                    foreach (range($opens, $closes - 1) as $hour) {
+                        $hours[] = [$hour, $closes, $weights[$type][$hour]];
+                    }
+                }
+                $pick = $random->getInt(1, array_sum(array_column($hours, 2)));
+                foreach ($hours as [$hour, $closes, $weight]) {
+                    if (($pick -= $weight) <= 0) {
+                        break;
+                    }
+                }
+                $minutes = $random->getInt(9, 15) * 5;
+                // Leave before the period ends: members may not stay into athletes-only time, nor anyone past closing.
+                $start = min($day->copy()->setTime($hour, $random->getInt(0, 11) * 5), $day->copy()->setTime($closes, 0)->subMinutes($minutes));
+                $end = $start->copy()->addMinutes($minutes);
+                $overlaps = ($taken[$authorization->user_id] ?? collect())->contains(fn (FacilitySession $visit) => $visit->started_at < $end
+                    && min($visit->ended_at ?? $visit->ends_at, $visit->ends_at) > $start);
+                if (! $overlaps) {
+                    $this->visit($authorization)->state(['started_at' => $start])->checkedOut($minutes)->create();
+                }
+            }
         }
     }
 
