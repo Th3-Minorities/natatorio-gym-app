@@ -131,7 +131,7 @@ async function openAccount(page: Page) {
 /** The phone refetches its profile when the tab gets focus back (or every 60 seconds). */
 const refocus = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')))
 
-// ================================================================================================== the term chip (A-15)
+// ================================================================================================== the term chip (A-08)
 
 test('TR-01 the term chip on Cuentas names the months and year of Término actual next to Término activo', async ({ page, baseURL }) => {
   only('D')
@@ -321,7 +321,7 @@ test('TR-N01 an Administrator adds a term on A-04: it appears as Próximo, a con
   } finally { dropTermsNamed('p152-n01') }
 })
 
-test('TR-N09 with no term today A-04, A-05 and A-15 each show the Sin término activo notice with its reason', async ({ page, baseURL }) => {
+test('TR-N09 with no term today A-04, A-05 and A-08 each show the Sin término activo notice with its reason', async ({ page, baseURL }) => {
   onlyDesktop()
   await withTerms({ [CURRENT]: { ends_on: addDays(todayPR(), -1) } }, async () => {
     await openTerms(page, baseURL)
@@ -335,7 +335,8 @@ test('TR-N09 with no term today A-04, A-05 and A-15 each show the Sin término a
     await expect(notice).toBeVisible()
     await expect(page.getByText('No se puede crear una autorización nueva. Revisa las fechas en Términos.', { exact: true })).toBeVisible()
 
-    await page.goto('/staff/equipo')
+    // Since #265 Cuentas (A-08) shows the notice and Cuentas del staff (A-15) does not.
+    await page.goto('/staff/cuentas')
     await expectNoTermBanner(page)
   })
 })
