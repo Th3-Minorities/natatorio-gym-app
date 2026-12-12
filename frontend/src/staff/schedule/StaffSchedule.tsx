@@ -56,8 +56,7 @@ export function StaffSchedule({ shell, admin }: { shell: ShellProps; admin: bool
         <DeleteSlotDialog slot={deleting} onClose={() => setDeleting(null)} onError={(error) => session.reportError(error)}
           onDeleted={() => { setDeleting(null); setSaved(t.deleted); refresh() }} />
       )}
-      {/* One live region that is always on the page (WCAG 4.1.3). */}
-      <div className="team-live" role="status">{saved && <SavedCard text={saved} />}</div>
+      {saved && <SavedCard text={saved} onClose={() => setSaved('')} />}
       {data ? <ScheduleView schedule={data} actions={admin ? { onEdit: open, onDelete: remove, disabled: !online } : undefined} />
         : problem === 'error' ? <ErrorState onRetry={refresh} />
         : offline ? <OfflineState online={online} onRetry={refresh} />

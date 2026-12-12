@@ -78,7 +78,7 @@ describe('withdrawing an athlete', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: t.withdrawConfirm }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.getByRole('status')).toHaveTextContent(t.withdrawn(alina.name))
+    expect(document.querySelector('.toast-region[role="status"]')).toHaveTextContent(t.withdrawn(alina.name))
     expect(await screen.findByRole('button', { name: `${t.reinstate}, ${alina.name}` })).toBeInTheDocument()
     expect(callsTo(opened.fetchMock, '/api/staff/roster/1/withdraw')).toEqual([['POST', undefined]])
   })
@@ -144,7 +144,7 @@ describe('reinstating an athlete', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: t.reinstateConfirm }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.getByRole('status')).toHaveTextContent(t.reinstated(darel.name))
+    expect(document.querySelector('.toast-region[role="status"]')).toHaveTextContent(t.reinstated(darel.name))
     expect(callsTo(fetchMock, '/api/staff/roster/3/reinstate')).toEqual([
       ['POST', { reason: 'Retiro por error del administrador' }],
     ])
