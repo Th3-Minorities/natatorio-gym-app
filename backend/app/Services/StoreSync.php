@@ -31,6 +31,9 @@ class StoreSync
 {
     private const PER_PAGE = 100;
 
+    /** 50 000 orders; a store that never ends its pages must not keep the run, and the lock, forever. */
+    private const MAX_PAGES = 500;
+
     /** Only these order fields are asked for; address, phone and IP still arrive inside billing but are never kept. */
     private const FIELDS = 'id,status,date_paid_gmt,billing,meta_data,line_items';
 
@@ -108,6 +111,9 @@ class StoreSync
             $lastPage = $response->header('X-WP-TotalPages');
             if (count($batch) < self::PER_PAGE || ($lastPage !== '' && $page >= (int) $lastPage)) {
                 return $orders;
+            }
+            if ($page >= self::MAX_PAGES) {
+                throw new StoreSyncFailed('store_unreachable');
             }
         }
     }

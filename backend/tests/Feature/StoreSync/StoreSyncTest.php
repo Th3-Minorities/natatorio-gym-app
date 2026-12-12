@@ -212,6 +212,26 @@ class StoreSyncTest extends TestCase
         $this->assertSame(1, AuditLogEntry::query()->where('action', 'store_sync.revoke')->count());
     }
 
+    public function test_a_store_that_never_ends_its_pages_fails_after_500_pages(): void
+    {
+        $pages = 0;
+        Http::fake(['store.test/*' => function () use (&$pages) {
+            $pages++;
+
+            return Http::response(array_map(fn ($id) => ['id' => $pages * 1000 + $id], range(1, 100)), 200);
+        }]);
+
+        try {
+            $this->sync();
+            $this->fail('The sync should fail.');
+        } catch (StoreSyncFailed $failure) {
+            $this->assertSame('store_unreachable', $failure->errorCode);
+        }
+
+        $this->assertSame(500, $pages);
+        $this->assertSame(0, Import::query()->count());
+    }
+
     public function test_a_failed_page_changes_no_record_and_keeps_the_error(): void
     {
         Http::fake(['store.test/*' => Http::sequence()
