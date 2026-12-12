@@ -16,8 +16,11 @@ import './userStatistics.css'
 type Stats = {
   max: number
   updated_at: string
-  /** closed: the Administrator closed the gym today in Horarios. hour: the hour now, 0 to 23. */
-  today: { date: string; hour: number; closed: boolean; hours: { hour: number; visits: number }[] }
+  /**
+   * closed: the Administrator closed the gym today in Horarios. hour: the hour now, 0 to 23. athletes_only: the hours
+   * today when only athletes may Check In.
+   */
+  today: { date: string; hour: number; closed: boolean; hours: { hour: number; visits: number }[]; athletes_only?: number[] }
   /** weekday: 1 is Monday, 7 is Sunday. enough: at least 2 open dates of that day in the window. */
   pattern: { weeks: number; days: { weekday: number; enough: boolean; hours: { hour: number; average: number }[] }[] }
 }
@@ -83,7 +86,8 @@ function extreme(rows: { hour: number; value: number }[], pick: 'max' | 'min'): 
   return rows.filter((row) => row.value === value).map((row) => row.hour)
 }
 
-export function UserStatistics({ ended }: { ended: (error: unknown) => boolean }) {
+/** athlete: the User may Check In in athletes-only hours too. */
+export function UserStatistics({ ended, athlete }: { ended: (error: unknown) => boolean; athlete: boolean }) {
   const t = useMessages().userStatistics
   const gym = useMessages().gym
   const states = useMessages().states
@@ -120,9 +124,12 @@ export function UserStatistics({ ended }: { ended: (error: unknown) => boolean }
   // After closing, today's last hour has ended, so no hour is running.
   const nowHour = data.today.hours.some(({ hour }) => hour === data.today.hour) ? data.today.hour : undefined
   const todayRows = data.today.hours.map(({ hour, visits }) => ({ hour, value: visits }))
-  const peak = extreme(todayRows, 'max')
+  // A member cannot Check In in an athletes-only hour, so it is never their best or worst hour; the bars keep it.
+  const athletesOnly = athlete ? [] : data.today.athletes_only ?? []
+  const ownRows = todayRows.filter(({ hour }) => !athletesOnly.includes(hour))
+  const peak = extreme(ownRows, 'max')
   // The current hour is still running, so it cannot be the quietest yet.
-  const quiet = extreme(todayRows.filter(({ hour }) => hour !== nowHour), 'min')
+  const quiet = extreme(ownRows.filter(({ hour }) => hour !== nowHour), 'min')
   const weekTop = Math.max(0, ...data.pattern.days.flatMap((item) => item.hours.map((hour) => hour.average)))
   // Runs of hours at the same level, as "6 AM a 9 AM", for the text under the chart.
   const runs: Record<OccupancyLevel, string[]> = { low: [], moderate: [], high: [] }
@@ -152,12 +159,12 @@ export function UserStatistics({ ended }: { ended: (error: unknown) => boolean }
           <p className="gym-occupancy__count"><strong>{occupancy.data.count}</strong><span>{gym.people}</span><span className="gym-occupancy__badge">{gym[occupancyLevel(occupancy.data)]}</span></p>
         </div>}
         {/* With no Check In yet the chart would be all zeros, so today shows only the occupancy now. */}
-        {todayRows.length === 0 ? <p>{t.noHoursToday}</p> : peak.length > 0 && <>
+        {todayRows.length === 0 ? <p>{t.noHoursToday}</p> : todayRows.some(({ value }) => value > 0) && <>
           <Bars label={t.todayChart} rows={todayRows} top={Math.max(1, ...todayRows.map((row) => row.value))} now={nowHour}
             describe={(row) => `${hourLabel(row.hour)}: ${t.entries(row.value)}`} hourLabel={hourLabel} />
           <dl className="user-statistics__facts">
-            <div><dt>{t.peakHour}</dt><dd>{hourList(peak)}</dd></div>
-            {quiet.length > 0 && <div><dt>{t.quietHour}</dt><dd>{hourList(quiet)}</dd></div>}
+            {peak.length > 0 && <div><dt>{t.peakHour}</dt><dd>{hourList(peak)}</dd></div>}
+            {peak.length > 0 && quiet.length > 0 && <div><dt>{t.quietHour}</dt><dd>{hourList(quiet)}</dd></div>}
           </dl>
         </>}
       </>}

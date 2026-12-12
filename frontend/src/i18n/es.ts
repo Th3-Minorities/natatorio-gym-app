@@ -819,11 +819,12 @@ export const es = {
     // Figma 101:1417: A-05 says this when no term is active.
     noTermText: 'No se puede crear una autorización nueva. Revisa las fechas en Términos.',
     add: 'Añadir atleta',
-    activeCount: (count: number) => `${count} ${count === 1 ? 'atleta activo' : 'atletas activos'}`,
     search: 'Buscar atleta',
     searchHint: 'Nombre o número de estudiante',
-    filterActive: 'Activo',
-    filterWithdrawn: 'Retirado',
+    // The numbers under the title and the filter use the same words.
+    filterActive: 'Activos',
+    filterWithdrawn: 'Retirados',
+    sports: 'Deportes',
     // Not drawn: the table has no visible title, so screen readers get this one.
     tableTitle: 'Atletas del roster',
     columns: {
@@ -1158,16 +1159,8 @@ export const es = {
     restoreFailedTitle: 'Error al restaurar',
     restoreFailedLead: (date: string) => `No se pudo completar la restauración del respaldo del ${date}.`,
     restoreFailedText: 'Revisa el estado del sistema antes de volver a intentarlo.',
-    // Restauración correcta, Figma 4803:2731: the confirmation card above the list, announced like E-187's.
-    restored: (date: string) => `Se restauró la copia del ${date}. Por seguridad, se cerraron todas las sesiones.`,
-    // Restauración completada · cuentas corregidas, Figma 4815:671: the staff accounts the restore set back.
-    deactivatedTitle: 'Cuentas desactivadas otra vez',
-    deactivatedText: 'Se desactivaron después de la copia, así que siguen desactivadas.',
-    passwordResetTitle: 'Cuentas que deben pedir una contraseña nueva',
-    passwordResetText: 'Cambiaron o crearon su contraseña después de la copia. Deben pedir una nueva para entrar.',
-    roleRemovedTitle: 'Cuentas que siguen como Staff',
-    roleRemovedText: 'Perdieron el rol de Administrador después de la copia, así que siguen como Staff.',
-    emailColumn: 'Correo electrónico',
+    // Restauración correcta: the floating confirmation (team decision, 2026-12-11).
+    restored: (date: string) => `Se restauró la copia del ${date}.`,
     backToBackups: 'Volver a respaldos',
     offlineTitle: 'Sin conexión',
     offlineLead: 'Sin conexión. No se puede confirmar el estado de los respaldos.',
@@ -1263,7 +1256,6 @@ export const es = {
   },
   auditLog: {
     title: 'Registro de auditoría',
-    description: 'Consulta acciones del staff y los valores antes y después de cada cambio.',
     export: 'Exportar',
     from: 'Desde',
     to: 'Hasta',
@@ -1272,28 +1264,24 @@ export const es = {
     rosterChanges: 'Cambios del roster',
     account: 'Cuenta del staff',
     allAccounts: 'Todas las cuentas',
-    readOnly: 'Solo lectura',
     count: (count: number) => `${count} ${count === 1 ? 'entrada' : 'entradas'} · De la más reciente a la más antigua`,
     columns: {
       date: 'Fecha y hora',
-      account: 'Cuenta del staff',
       action: 'Acción',
       subject: 'Persona o registro',
-      ip: 'Dirección IP',
-      device: 'Dispositivo',
     },
-    latest: 'Última actividad',
     system: 'Sistema',
     notApplicable: 'No aplica',
     systemService: 'Servicio del sistema',
-    detailTitle: 'Detalle de la entrada seleccionada',
+    detailTitle: 'Detalle',
+    person: 'Persona',
+    doneBy: 'Hecho por',
+    when: 'Cuándo',
     studentNumber: (number: string) => `Núm. estudiante: ${number}`,
-    field: 'Campo',
     reason: 'Motivo',
     before: 'Antes',
     after: 'Después',
     where: (ip: string, device: string, browser: string) => `Dirección IP: ${ip} · Dispositivo: ${device} · Navegador: ${browser}`,
-    footnote: 'Cada entrada se conserva durante 5 años. Las contraseñas y otros secretos no se registran.',
     // Figma draws the first four names; the others were approved by the team (2026-12-09). An unknown action shows its code.
     actions: {
       'manual_entry.add': 'Añadir entrada manual',

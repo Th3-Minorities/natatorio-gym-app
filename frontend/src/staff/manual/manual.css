@@ -38,18 +38,14 @@
 
 .manual-history__count {
   color: var(--muted-foreground);
-  font-size: 14px;
-  line-height: 21px;
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
 }
 
 .manual-filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 220px));
   gap: var(--spacing-16);
-}
-
-.manual-table table {
-  min-width: 940px;
 }
 
 .manual-row__name,
@@ -135,7 +131,7 @@
   background: var(--surface);
   color: var(--foreground);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--dash-text);
   text-align: left;
   cursor: pointer;
 }
@@ -173,7 +169,7 @@
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--background);
-  font-size: 14px;
+  font-size: var(--dash-text);
 }
 
 .manual-times {

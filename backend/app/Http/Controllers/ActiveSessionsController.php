@@ -25,8 +25,9 @@ class ActiveSessionsController extends Controller
 
     public function index(Request $request, Occupancy $occupancy): JsonResponse
     {
-        $input = $request->validate(['search' => ['sometimes', 'nullable', 'string', 'max:255']]);
-        $sessions = $this->sessions->inside(now(), trim((string) ($input['search'] ?? '')));
+        // Only the POST form searches: a name in the address would land in the access logs.
+        $search = $request->isMethod('post') ? (string) ($request->validate(['search' => ['nullable', 'string', 'max:255']])['search'] ?? '') : '';
+        $sessions = $this->sessions->inside(now(), trim($search));
 
         return response()->json([
             'sessions' => $sessions->map(fn (FacilitySession $session) => [

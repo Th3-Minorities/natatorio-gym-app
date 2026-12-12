@@ -137,6 +137,15 @@ class UserPasswordResetTest extends TestCase
         $this->fromThePwa()->postJson('/api/user/password/reset', $body)->assertNoContent();
     }
 
+    public function test_the_compromised_password_check_waits_5_seconds_at_most(): void
+    {
+        $this->app->forgetInstance(UncompromisedVerifier::class);
+        $verifier = $this->app->make(UncompromisedVerifier::class);
+
+        $this->assertInstanceOf(NotPwnedVerifier::class, $verifier);
+        $this->assertSame(5, (fn () => $this->timeout)->call($verifier));
+    }
+
     public function test_password_reset_uses_laravels_fallback_when_the_compromised_password_service_does_not_answer(): void
     {
         $this->app->forgetInstance(UncompromisedVerifier::class);
@@ -210,7 +219,7 @@ class UserPasswordResetTest extends TestCase
         $this->fromThePwa()->getJson('/api/user/me')->assertUnauthorized();
     }
 
-    public function test_the_sixth_reset_request_in_an_hour_sends_nothing_and_answers_the_same(): void
+    public function test_the_sixth_reset_request_in_an_hour_from_one_ip_sends_nothing_and_answers_the_same(): void
     {
         $this->freezeTime();
         $user = User::factory()->create(['email' => 'user@example.com']);
@@ -253,6 +262,42 @@ class UserPasswordResetTest extends TestCase
         $this->assertSame($answers['user@example.com'], $answers['nobody@example.com']);
         $this->assertSame([200, '{"status":"received"}'], $answers['nobody@example.com'][6]);
         Notification::assertSentTimes(UserPasswordReset::class, 5);
+    }
+
+    public function test_the_reset_cap_counts_the_ip_across_emails(): void
+    {
+        Cache::flush();
+        $this->freezeTime();
+        $users = User::factory()->count(6)->create();
+        foreach ($users as $user) {
+            $this->fromThePwa()->withServerVariables(['REMOTE_ADDR' => '198.51.100.20'])
+                ->postJson('/api/user/password/email', ['email' => $user->email])->assertOk()->assertExactJson(['status' => 'received']);
+            $this->forgetEarlierMailJobs();
+        }
+
+        Notification::assertSentTimes(UserPasswordReset::class, 5);
+        Notification::assertNotSentTo($users[5], UserPasswordReset::class);
+    }
+
+    public function test_one_ip_cannot_use_up_another_persons_reset_emails(): void
+    {
+        Cache::flush();
+        $this->freezeTime();
+        $user = User::factory()->create(['email' => 'user@example.com']);
+        // A stranger who knows the email asks for links every 61 seconds until the cap.
+        for ($i = 0; $i < 8; $i++) {
+            $this->fromThePwa()->withServerVariables(['REMOTE_ADDR' => '198.51.100.21'])
+                ->postJson('/api/user/password/email', ['email' => 'user@example.com'])->assertOk();
+            $this->forgetEarlierMailJobs();
+            $this->travel(61)->seconds();
+        }
+        Notification::assertSentToTimes($user, UserPasswordReset::class, 5);
+
+        $this->fromThePwa()->withServerVariables(['REMOTE_ADDR' => '192.0.2.30'])
+            ->postJson('/api/user/password/email', ['email' => 'user@example.com'])->assertOk()->assertExactJson(['status' => 'received']);
+        $this->forgetEarlierMailJobs();
+
+        Notification::assertSentToTimes($user, UserPasswordReset::class, 6);
     }
 
     /**
