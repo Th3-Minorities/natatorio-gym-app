@@ -123,7 +123,7 @@ A backup is a copy of all the app's data and photos. To manage them, click **Bac
 
 The app makes a backup on its own every 2 weeks, at 2:00 AM, and keeps the 2 most recent copies on the server. The screen shows the date of the next automatic backup and how many copies are on the server. The table shows each copy with its date and time in Puerto Rico time; the first row is the last backup.
 
-If the server's disk is lost, the copies kept only there are lost with it. So **every Friday, download a copy** with **Download** and keep it on your computer, outside the server. It is the only copy that survives if the server is lost.
+If the server's disk is lost, the copies kept only there are lost with it. So **every Friday, download a copy** with **Download** and keep it on your computer, outside the server.
 
 ### Make a backup now
 

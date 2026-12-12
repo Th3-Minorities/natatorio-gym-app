@@ -18,7 +18,6 @@ function status(changes: object = {}) {
     running_kind: null,
     running_name: null,
     backups: [nov4, oct21],
-    kept: 2,
     next_at: '2026-11-18T06:00:00.000000Z',
     failed_at: null,
     last_restore: null,
@@ -128,6 +127,7 @@ describe('the backups screen', () => {
     expect(screen.getByText('Próximo automático: 18 nov 2026, 2:00 AM.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: new RegExp(t.restore) })).not.toBeInTheDocument()
+    expect(screen.queryByText(t.onServer)).not.toBeInTheDocument()
   })
 
   it('backs up now, shows Respaldando while it runs and asks again until it ends', async () => {

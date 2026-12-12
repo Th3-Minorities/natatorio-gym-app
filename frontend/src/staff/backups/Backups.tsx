@@ -142,7 +142,7 @@ export function Backups({ shell }: { shell: ShellProps }) {
   const when = (iso: string) => `${format.date(iso)} · ${format.time(iso)}`
 
   // The numbers under the title, as on the Roster (layout K): the next automatic copy and the copies on the server.
-  const summary = data && (
+  const summary = data && data.backups.length > 0 && (
     <dl className="roster-strip">
       {(
         [
