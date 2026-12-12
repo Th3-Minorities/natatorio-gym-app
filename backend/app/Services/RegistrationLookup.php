@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\ApiException;
+use App\Exceptions\StoreSyncFailed;
 use App\Models\Authorization;
 use App\Models\ImportedMembership;
 use App\Models\RosterRecord;
@@ -83,11 +84,30 @@ class RegistrationLookup
 
     public function find(string $number, Request $request): ImportedMembership
     {
-        $number = Str::upper($number);
         $this->ensureAllowed($request);
+        $started = hrtime(true);
+        try {
+            return $this->findAllowed(Str::upper($number), $request);
+        } finally {
+            // Only unknown numbers ask the store (REQ-F-97), so every answer waits the same floor and its time does not
+            // tell which numbers exist (#25). ponytail: a store answer slower than the floor still shows; raise the floor.
+            $left = (int) config('registration.lookup_floor_milliseconds') * 1000 - intdiv(hrtime(true) - $started, 1000);
+            if ($left > 0) {
+                usleep($left);
+            }
+        }
+    }
+
+    private function findAllowed(string $number, Request $request): ImportedMembership
+    {
         $membership = ImportedMembership::query()->whereRaw('upper(authorization_number) = ?', [$number])->first();
         if ($membership === null) {
-            $membership = $this->store->find($number);
+            try {
+                $membership = $this->store->find($number);
+            } catch (StoreSyncFailed) {
+                // The store did not answer: try again later, or call the gym (REQ-F-97, REQ-F-73).
+                throw new ApiException('registration_store_unavailable', 503, ['contact_number' => [$this->contactNumber()]]);
+            }
         }
         if ($membership === null || ! $membership->exists || Str::upper($membership->authorization_number) !== $number || ! $this->available($membership)) {
             throw $this->failed($request);
