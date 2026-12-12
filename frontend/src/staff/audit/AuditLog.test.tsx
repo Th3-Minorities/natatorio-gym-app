@@ -92,7 +92,7 @@ describe('the audit log screen', () => {
     expect(screen.getByText(t.readOnly)).toBeInTheDocument()
     const rows = within(screen.getByRole('table', { name: t.title })).getAllByRole('row')
     expect(rows).toHaveLength(4)
-    expect(within(rows[1]).getByText('05 nov · 10:12 a. m.')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('05 nov · 10:12 AM')).toBeInTheDocument()
     expect(within(rows[1]).getByText(t.latest)).toBeInTheDocument()
     expect(within(rows[1]).getByText(t.system)).toBeInTheDocument()
     expect(within(rows[1]).getByText('Alerta de búsqueda')).toBeInTheDocument()
@@ -111,17 +111,17 @@ describe('the audit log screen', () => {
   it('shows the selected entry with its values before and after', async () => {
     await openScreen()
 
-    fireEvent.click(await screen.findByRole('button', { name: '05 nov · 9:42 a. m.' }))
+    fireEvent.click(await screen.findByRole('button', { name: '05 nov · 9:42 AM' }))
 
     const detail = screen.getByRole('region', { name: t.detailTitle })
-    expect(within(detail).getByText('5 nov 2026, 9:42 a. m. · Lorena Ortiz · lorena.ortiz@example.edu')).toBeInTheDocument()
+    expect(within(detail).getByText('5 nov 2026, 9:42 AM · Lorena Ortiz · lorena.ortiz@example.edu')).toBeInTheDocument()
     expect(within(detail).getByText('Editar atleta · Mariela Torres Rivera · Núm. estudiante: 802287614')).toBeInTheDocument()
     const change = within(detail).getAllByRole('row')[1]
     expect(within(change).getByText('Deporte')).toBeInTheDocument()
     expect(within(change).getByText('Baloncesto femenino')).toBeInTheDocument()
     expect(within(change).getByText('Voleibol femenino')).toBeInTheDocument()
     expect(within(detail).getByText('Dirección IP: 192.0.2.24 · Dispositivo: Windows · Navegador: Chrome 130')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '05 nov · 9:42 a. m.' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '05 nov · 9:42 AM' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('names every action in the list, the detail and the action filter, and shows an unknown code as it is', async () => {

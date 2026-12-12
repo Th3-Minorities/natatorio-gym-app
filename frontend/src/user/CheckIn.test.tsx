@@ -442,7 +442,7 @@ describe('U-01 Check In', () => {
     const request = (fetch as ReturnType<typeof vi.fn>).mock.calls.find(([, init]) => init?.method === 'POST')!
     expect(JSON.parse(request[1].body)).toEqual({ latitude: 18.2101, longitude: -67.1408, accuracy: 12 })
     expect(screen.getByText('Sesión activa')).toBeInTheDocument()
-    expect(screen.getByText('12:42 p. m.')).toBeInTheDocument()
+    expect(screen.getByText('12:42 PM')).toBeInTheDocument()
     expect(screen.getByText('Duración')).toBeInTheDocument()
     expect(screen.getByText('Muestra esta tarjeta al personal.')).toBeInTheDocument()
     expect(screen.getByText('El personal registra tu salida.')).toBeInTheDocument()
@@ -726,7 +726,7 @@ describe('U-01 Check In', () => {
     await open()
     expect(await screen.findByText('Consulta tu próximo acceso')).toBeInTheDocument()
     const panel = screen.getByRole('heading', { name: 'Ahora entrenan los atletas' }).parentElement!
-    for (const text of ['Horario exclusivo · 2:00 PM - 4:00 PM', 'Podrás registrar tu entrada', 'A partir de las 4:00 p. m.', 'Tu membresía sigue vigente.', 'Ver horarios']) {
+    for (const text of ['Horario exclusivo · 2:00 PM - 4:00 PM', 'Podrás registrar tu entrada', 'A partir de las 4:00 PM', 'Tu membresía sigue vigente.', 'Ver horarios']) {
       expect(within(panel).getByText(text)).toBeInTheDocument()
     }
     expect(within(panel).getByRole('link', { name: 'Ver horarios' })).toHaveAttribute('href', '/schedule')
@@ -747,7 +747,7 @@ describe('U-01 Check In', () => {
     await screen.findByText('¿Listo para entrenar?')
     hold()
     expect(await screen.findByRole('heading', { name: 'Ahora entrenan los atletas' })).toBeInTheDocument()
-    expect(screen.getByText('A partir de las 4:00 p. m.')).toBeInTheDocument()
+    expect(screen.getByText('A partir de las 4:00 PM')).toBeInTheDocument()
   })
 
   it('shows the exclusive period from the refusal when the first status request failed', async () => {
@@ -760,7 +760,7 @@ describe('U-01 Check In', () => {
     await screen.findByText('¿Listo para entrenar?')
     hold()
     expect(await screen.findByRole('heading', { name: 'Ahora entrenan los atletas' })).toBeInTheDocument()
-    expect(screen.getByText('A partir de las 4:00 p. m.')).toBeInTheDocument()
+    expect(screen.getByText('A partir de las 4:00 PM')).toBeInTheDocument()
   })
 
   it.each([

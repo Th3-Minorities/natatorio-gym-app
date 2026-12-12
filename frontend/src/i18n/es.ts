@@ -411,7 +411,7 @@ export const es = {
     wrongTitle: 'No pudimos iniciar sesión',
     wrongText: 'Verifica tu correo y contraseña e intenta de nuevo.',
     waitTitle: 'Demasiados intentos',
-    // The time ends in "a. m." or "p. m.", which already closes the sentence.
+    // A time that ends in a period does not get a second one.
     waitText: (time: string) => `Intenta de nuevo a las ${time.replace(/\.$/, '')}.`,
     offlineTitle: 'Sin conexión',
     offlineText: 'Conéctate a internet para iniciar sesión. Conservamos lo que escribiste.',
@@ -1040,7 +1040,7 @@ export const es = {
     emptyText: 'Cuando haya atletas registrados, aparecerán aquí.',
     errorTitle: 'Error al cargar roster',
     errorText: 'No pudimos cargar el roster. Inténtalo de nuevo.',
-    // The time can end in a period already ("10:42 p. m."): no second one.
+    // A time that ends in a period does not get a second one.
     offlineText: (time: string) => `Sin conexión. Última actualización a las ${time}${time.endsWith('.') ? '' : '.'}`,
     // The disabled search of the offline panel (Figma 122:3253).
     offlineSearch: 'Nombre o número de estudiante',

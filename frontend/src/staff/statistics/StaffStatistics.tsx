@@ -262,7 +262,7 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
   const [state, setState] = useState<{
     status: 'loading' | 'ready' | 'error' | 'offline' | 'noTerm'
     data?: PeriodStatistics
-    /** When the figures on screen arrived, for "Actualizado a las 9:30 a. m.". */
+    /** When the figures on screen arrived, for "Actualizado a las 9:30 AM". */
     updatedAt?: string
   }>({ status: 'loading' })
   const online = useConnection()
