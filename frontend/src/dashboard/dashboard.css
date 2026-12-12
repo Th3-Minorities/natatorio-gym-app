@@ -723,11 +723,12 @@
   background: #285a2c;
 }
 
-/* Confirmation notification (SavedCard): fixed at the top right of the page, clear of the floating sidebar
-   (16 + 256 + 8px, or 16 + 124 + 8px collapsed). It stays until closed or the screen changes. */
+/* Confirmation notification (SavedCard): fixed at the top right of the page, below the header actions (they end
+   about 72px down) so it never covers them, and clear of the floating sidebar (16 + 256 + 8px, or 16 + 124 + 8px
+   collapsed). It stays until closed or the screen changes. */
 .toast-region {
   position: fixed;
-  top: var(--spacing-16);
+  top: 88px;
   right: var(--spacing-32);
   left: calc(280px + var(--spacing-32));
   z-index: 20;
