@@ -1,47 +1,68 @@
-/* A-13 "Registro de auditoría", Figma 115:2088. The chip comes from staffTeam.css. */
+/* A-13 "Registro de auditoría": the list and the selected entry's detail side by side (redesign B, 2026-12-11). */
 
-/* Desde, Hasta, Acción and Cuenta del staff: 204, 204, 320 and 344 pixels; they wrap on a narrow window. */
-.audit-filters {
+.audit-split {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--spacing-16);
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 23.6vw, 420px);
+  align-items: start;
+  gap: var(--spacing-20);
 }
 
-@media (min-width: 1200px) {
-  .audit-filters {
-    grid-template-columns: 204fr 204fr 320fr 344fr;
+/* Below about 1180px the detail moves under the list. */
+@media (max-width: 1179px) {
+  .audit-split {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-.audit-results {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--spacing-16);
-}
-
-.audit-results__count,
-.audit-footnote {
-  margin: 0;
-  color: var(--muted-foreground);
-  font-size: var(--dash-text);
-  line-height: var(--dash-line);
-}
-
-/* The table and the selected entry's detail share one card. */
-.audit-box {
-  overflow: hidden;
+.audit-box,
+.audit-detail {
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
+}
+
+.audit-box {
+  overflow: hidden;
+}
+
+/* Desde, Hasta, Acción and Cuenta del staff in one row; the count sits at the end, or wraps under. */
+.audit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-12);
+  padding: var(--spacing-16);
+  border-bottom: 1px solid var(--border);
+}
+
+.audit-filters .field {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.audit-filters .audit-filters__date {
+  flex: 0 1 9.5rem;
+}
+
+.audit-filters__count {
+  flex: 0 0 auto;
+  margin: 0 0 0 auto;
+  color: var(--muted-foreground);
+  font-size: var(--dash-text);
+  line-height: var(--dash-control);
+  text-align: right;
+}
+
+.audit-box > .state {
+  border: 0;
 }
 
 .audit-scroll {
   overflow-x: auto;
 }
 
-.audit-table,
-.audit-detail__table {
+.audit-table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--dash-text);
@@ -49,38 +70,45 @@
   text-align: left;
 }
 
-.audit-table th,
-.audit-detail__table th {
+.audit-table th {
   height: var(--dash-row);
   padding: 0 var(--spacing-8);
-  color: var(--muted-foreground);
-  font-weight: var(--weight-medium);
+  color: var(--foreground);
+  font-weight: 600;
 }
 
-.audit-table td,
-.audit-detail__table td {
+.audit-table td {
   height: var(--dash-row);
   padding: 0 var(--spacing-8);
+  border-top: 1px solid var(--border);
   color: var(--foreground);
   vertical-align: middle;
 }
 
 .audit-table th:first-child,
-.audit-table td:first-child,
-.audit-detail__table th:first-child,
-.audit-detail__table td:first-child {
+.audit-table td:first-child {
   padding-left: var(--spacing-16);
+}
+
+.audit-table th:last-child,
+.audit-table td:last-child {
+  padding-right: var(--spacing-16);
+}
+
+.audit-row {
+  position: relative;
 }
 
 .audit-row--selected {
   background: var(--background);
 }
 
-/* The date is the button that selects the row; at least 24 x 24 pixels (WCAG 2.5.8). */
+.audit-row__action {
+  font-weight: 600;
+}
+
+/* The date is the button that selects the row; it never wraps, and its click area covers the whole row (WCAG 2.5.8). */
 .audit-row__select {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
   min-height: 32px;
   padding: 0;
   border: 0;
@@ -88,62 +116,101 @@
   color: inherit;
   font: inherit;
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-/* The date and time stay on one line ("10 dic · 10:12 a. m."), so the table wraps the text columns instead. */
-.audit-row__select {
-  white-space: nowrap;
-}
-
-.audit-row__date--latest {
-  font-weight: 600;
-}
-
-.audit-row__latest {
-  color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: normal;
+.audit-row__select::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
 .audit-detail {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-12);
-  padding: var(--spacing-20);
-  border-top: 1px solid var(--border);
-}
-
-.audit-detail__title,
-.audit-detail__who,
-.audit-detail__what,
-.audit-detail__reason,
-.audit-detail__where {
-  margin: 0;
+  gap: var(--spacing-16);
+  padding: var(--spacing-24);
   font-size: var(--dash-text);
-  line-height: var(--dash-line);
+  overflow-wrap: anywhere;
 }
 
 .audit-detail__title {
+  margin: 0;
   color: var(--foreground);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 24px;
+  font-size: 1.25em;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
-.audit-detail__who,
+.audit-detail__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  margin: 0;
+}
+
+.audit-detail__list dt,
+.audit-change__field {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.875em;
+  line-height: 1.4;
+}
+
+.audit-detail__list dd,
+.audit-change__values {
+  margin: 0;
+  color: var(--foreground);
+  font-size: var(--dash-text);
+  font-weight: 600;
+  line-height: var(--dash-line);
+}
+
+.audit-detail__list .audit-detail__muted,
 .audit-detail__where {
   color: var(--muted-foreground);
+  font-size: 0.875em;
+  font-weight: var(--weight-normal);
+  line-height: 1.4;
 }
 
-.audit-detail__what {
-  color: var(--foreground);
-  font-weight: var(--weight-medium);
+.audit-detail__where {
+  margin: 0;
 }
 
-.audit-detail__table td {
-  height: var(--dash-row);
-  overflow-wrap: anywhere;
+/* One box per changed field: the old value struck through, then the new one. */
+.audit-change {
+  padding: var(--spacing-12) var(--spacing-16);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.audit-change__values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spacing-4) var(--spacing-8);
+  margin-top: var(--spacing-4);
+}
+
+.audit-change__values del {
+  color: var(--muted-foreground);
+  font-weight: var(--weight-normal);
+}
+
+.audit-change__values ins {
+  text-decoration: none;
+}
+
+/* The arrow stays with the new value when the line wraps. */
+.audit-change__new {
+  white-space: nowrap;
+}
+
+.audit-change__arrow {
+  color: var(--primary);
+  font-weight: 700;
 }
 
 .audit-export__button {
