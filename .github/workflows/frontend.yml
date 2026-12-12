@@ -198,12 +198,24 @@ jobs:
 
       - run: npm ci
       # See the browser job for the Microsoft apt source.
-      - name: Install the browser
+      # Pull requests and the merge queue run the mocked specs on Chrome only. Pushes to main and the nightly run add the
+      # iPhone (WebKit), the only place the mocked Check In and User screens run on Safari's engine.
+      - name: Pick the projects
+        id: projects
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ] || [ "${{ github.event_name }}" = merge_group ]; then
+            echo "browsers=chromium" >> "$GITHUB_OUTPUT"
+            echo "args=--project=mocked-phone --project=mocked-desktop" >> "$GITHUB_OUTPUT"
+          else
+            echo "browsers=chromium webkit" >> "$GITHUB_OUTPUT"
+            echo "args=--project=mocked-phone --project=mocked-desktop --project=mocked-iphone" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install the browsers
         run: |
           grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps ${{ steps.projects.outputs.browsers }}
       # No shared accounts here, so the tests run in parallel.
-      - run: npx playwright test --project=mocked-phone --project=mocked-desktop
+      - run: npx playwright test ${{ steps.projects.outputs.args }}
 
       - name: Save the accessibility scan results
         if: always()

@@ -36,8 +36,10 @@ export default defineConfig({
     { name: 'webkit', testMatch: DASHBOARD, use: { ...devices['Desktop Safari'] } },
     { name: 'android', testIgnore: [DASHBOARD, MOCKED_PWA], use: { ...devices['Pixel 7'] } },
     { name: 'iphone', testIgnore: [DASHBOARD, MOCKED_PWA], use: { ...devices['iPhone 13'] } },
-    // The mocked specs, once each: the PWA ones on one phone, the dashboard shell on desktop Chrome.
+    // The mocked specs, once each: the PWA ones on one phone, the dashboard shell on desktop Chrome. Pushes to main and the
+    // nightly run also put the PWA ones on the iPhone, their only WebKit run (E-189: the user app on Android and iPhone).
     { name: 'mocked-phone', testMatch: MOCKED_PWA, use: { ...devices['Pixel 7'] } },
+    { name: 'mocked-iphone', testMatch: MOCKED_PWA, use: { ...devices['iPhone 13'] } },
     { name: 'mocked-desktop', testMatch: MOCKED_DASHBOARD, use: { ...devices['Desktop Chrome'] } },
   ],
 })
