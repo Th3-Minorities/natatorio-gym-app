@@ -274,12 +274,12 @@ class StoreSync
         return is_string($value) ? Str::lower(Str::ascii(trim($value))) : '';
     }
 
-    /** A cancelled or refunded order loses its access (REQ-F-98); the account and its history stay. */
+    /** A cancelled or refunded order loses its access (REQ-F-98); the account and its history stay. A term that has ended keeps its record, as for a manual revoke. */
     private function revoke(ImportedMembership $membership, string $status, ?StaffAccount $by): int
     {
         $authorization = Authorization::query()->where('imported_membership_id', $membership->id)
             ->where('status', 'active')->lockForUpdate()->first();
-        if ($authorization === null) {
+        if ($authorization === null || $authorization->academicTerm->ends_on->lt(today())) {
             return 0;
         }
         $reason = $status === 'cancelled' ? 'order cancelled' : 'order refunded';

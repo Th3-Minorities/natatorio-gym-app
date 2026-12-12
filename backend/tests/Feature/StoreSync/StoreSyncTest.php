@@ -196,6 +196,22 @@ class StoreSyncTest extends TestCase
         $this->assertSame(0, $this->sync()->revoked_count);
     }
 
+    public function test_an_order_cancelled_after_its_term_ended_keeps_its_authorization_as_it_was(): void
+    {
+        $ended = AcademicTerm::factory()->create(['starts_on' => today()->subYear(), 'ends_on' => today()->subMonths(2)]);
+        $this->storeAnswers([$this->order(1), $this->order(2)]);
+        $this->sync();
+        $claims = ImportedMembership::query()->orderBy('id')->get()
+            ->map(fn ($membership, $index) => Authorization::factory()->paid($membership)->create(['academic_term_id' => $index === 0 ? $ended->id : $this->term->id]));
+        $this->storeAnswers([$this->order(1, ['status' => 'cancelled']), $this->order(2, ['status' => 'cancelled'])]);
+
+        $import = $this->sync();
+
+        $this->assertSame([2, 1], [$import->updated_count, $import->revoked_count]);
+        $this->assertSame(['active', 'revoked'], $claims->map(fn ($claim) => $claim->fresh()->status)->all());
+        $this->assertSame(1, AuditLogEntry::query()->where('action', 'store_sync.revoke')->count());
+    }
+
     public function test_a_failed_page_changes_no_record_and_keeps_the_error(): void
     {
         Http::fake(['store.test/*' => Http::sequence()
