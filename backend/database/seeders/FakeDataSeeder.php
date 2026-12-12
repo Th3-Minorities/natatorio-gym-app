@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Console\Commands\LoadBaseSchedule;
 use App\Models\AcademicTerm;
 use App\Models\AuditLogEntry;
 use App\Models\Authorization;
@@ -26,6 +27,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Random\Engine\Mt19937;
+use Random\Randomizer;
 
 /**
  * Fake data for every data model table, for development, demos and test evidence (issue #81).
@@ -52,6 +55,11 @@ class FakeDataSeeder extends Seeder
     /** Claimed under another account, with no account for the roster email: lookup refuses 802000003 (#152). */
     public const CLAIMED_WITHOUT_ACCOUNT_STUDENT_NUMBER = '802000003';
 
+    /** Extra demo members and athletes, so the busy hours of the User statistics reach Moderada and Alta (E-208). */
+    public const CROWD_MEMBERS = 150;
+
+    public const CROWD_ATHLETES = 80;
+
     public function run(): void
     {
         if (app()->environment('production')) {
@@ -72,6 +80,8 @@ class FakeDataSeeder extends Seeder
         $this->browserTestUser();
         $this->signInData();
         $this->visits($paid, $athletes, $manual, $admin, $staff);
+        [$crowdMembers, $crowdAthletes] = $this->crowd($current);
+        $this->pastWeeks([...$paid, $manual, ...$crowdMembers], [...$athletes, ...$crowdAthletes], [...$crowdMembers, ...$crowdAthletes]);
         $this->auditLog($admin, $staff);
         $this->photos();
     }
@@ -358,6 +368,131 @@ class FakeDataSeeder extends Seeder
 
         foreach (range(1, 7) as $daysAgo) {
             DailyVisitTotal::factory()->create(['day' => today()->subDays($daysAgo)->toDateString()]);
+        }
+    }
+
+    /**
+     * Numbered demo people with a current authorization and a photo: socio-001@example.com and up for paid members,
+     * atleta-001@example.com and up for athletes.
+     *
+     * @return array{list<Authorization>, list<Authorization>} members and athletes
+     */
+    private function crowd(AcademicTerm $term): array
+    {
+        $import = Import::factory()->create(['file_name' => 'sync-de-prueba-demo', 'created_count' => self::CROWD_MEMBERS]);
+        $members = array_map(function (int $n) use ($import, $term) {
+            $number = sprintf('%03d', $n);
+            $order = ImportedMembership::factory()->create([
+                'import_id' => $import->id, 'academic_term_id' => $term->id, 'member_group' => $n % 4 === 0 ? 'employee' : 'student',
+                'name' => "Socio de prueba {$number}", 'email' => "socio-{$number}@example.com", 'authorization_number' => "DEMO{$number}",
+            ]);
+            $user = $this->userWithWaiver(['email' => $order->email], $order->name);
+
+            return Authorization::factory()->paid($order)->create(['user_id' => $user->id, 'academic_term_id' => $term->id]);
+        }, range(1, self::CROWD_MEMBERS));
+
+        $sports = ['Swimming', 'Volleyball', 'Basketball', 'Track'];
+        $athletes = array_map(function (int $n) use ($term, $sports) {
+            $number = sprintf('%03d', $n);
+            $record = RosterRecord::factory()->create([
+                'student_number' => "801900{$number}", 'name' => "Atleta de prueba {$number}",
+                'institutional_email' => "atleta-{$number}@example.com", 'sport' => $sports[$n % 4],
+            ]);
+            $user = $this->userWithWaiver(['email' => $record->institutional_email], $record->name);
+
+            return Authorization::factory()->athlete($record)->create(['user_id' => $user->id, 'academic_term_id' => $term->id]);
+        }, range(1, self::CROWD_ATHLETES));
+
+        return [$members, $athletes];
+    }
+
+    /**
+     * About 4 weeks of visits before today, and today's until now, so the User statistics have a pattern to show
+     * (E-208). They follow the semester hours: members Check In only in regular hours, athletes mostly in their own
+     * periods. Busiest early and late in the day, Monday and Wednesday most, Friday least. A fixed random seed gives
+     * the same shape each run. Today only the crowd comes, so the people the flow tests use keep their visits as
+     * above. A visit of today still going on stays active only if it began in the last 30 minutes: none reaches its
+     * 2-hour close while the browser tests run (their CI job stops at 30 minutes), so the count they read stays put.
+     *
+     * @param  list<Authorization>  $members
+     * @param  list<Authorization>  $athletes
+     * @param  list<Authorization>  $today  the people who also come today
+     */
+    private function pastWeeks(array $members, array $athletes, array $today): void
+    {
+        $todayToo = array_flip(array_map(fn (Authorization $authorization) => $authorization->id, $today));
+        $random = new Randomizer(new Mt19937(1211));
+        $windows = [];
+        foreach (LoadBaseSchedule::SLOTS as [$weekday, $type, $start, $end]) {
+            $windows[$weekday][$type][] = [(int) $start, (int) $end];
+        }
+        // How likely a person comes on each weekday (Sunday is 0), and how often a visit starts at each hour.
+        $chance = [1 => 80, 2 => 65, 3 => 80, 4 => 60, 5 => 40];
+        $weights = [
+            'regular_hours' => [6 => 4, 7 => 6, 8 => 6, 9 => 2, 10 => 1, 11 => 1, 12 => 1, 13 => 1, 14 => 1, 15 => 2, 16 => 5, 17 => 6, 18 => 3],
+            'athletes_only' => [6 => 4, 7 => 3, 10 => 3, 11 => 2, 19 => 3, 20 => 1],
+        ];
+        // The visits seeded above, so a person is never inside twice at once.
+        $taken = FacilitySession::query()->where('status', '!=', 'void')->get()->groupBy('user_id');
+        $now = now();
+        $rows = [];
+
+        // From 30 days back, so the first visit is at least 4 whole weeks old and every weekday has 4 dates.
+        foreach (range(30, 0) as $daysAgo) {
+            $day = today()->subDays($daysAgo);
+            if (! isset($chance[$day->dayOfWeek])) {
+                continue;
+            }
+            foreach ([...$members, ...$athletes] as $authorization) {
+                if ($random->getInt(1, 100) > $chance[$day->dayOfWeek] || ($daysAgo === 0 && ! isset($todayToo[$authorization->id]))) {
+                    continue;
+                }
+                $type = $authorization->type === 'athlete' && $random->getInt(1, 100) <= 70 ? 'athletes_only' : 'regular_hours';
+                $hours = [];
+                foreach ($windows[$day->dayOfWeek][$type] as [$opens, $closes]) {
+                    foreach (range($opens, $closes - 1) as $hour) {
+                        $hours[] = [$hour, $closes, $weights[$type][$hour]];
+                    }
+                }
+                $pick = $random->getInt(1, array_sum(array_column($hours, 2)));
+                [$hour, $closes] = $hours[0];
+                foreach ($hours as [$hour, $closes, $weight]) {
+                    if (($pick -= $weight) <= 0) {
+                        break;
+                    }
+                }
+                $minutes = $random->getInt(9, 15) * 5;
+                // Leave before the period ends: members may not stay into athletes-only time, nor anyone past closing.
+                $start = min($day->copy()->setTime($hour, $random->getInt(0, 11) * 5), $day->copy()->setTime($closes, 0)->subMinutes($minutes));
+                $end = $start->copy()->addMinutes($minutes);
+                $overlaps = ($taken[$authorization->user_id] ?? collect())->contains(fn (FacilitySession $visit) => $visit->started_at < $end
+                    && min($visit->ended_at ?? $visit->ends_at, $visit->ends_at) > $start);
+                $inside = $end > $now;
+                if ($overlaps || $start >= $now || ($inside && $start < $now->copy()->subMinutes(30))) {
+                    continue;
+                }
+                $rows[] = [
+                    'user_id' => $authorization->user_id,
+                    'authorization_id' => $authorization->id,
+                    'authorization_type' => $authorization->type,
+                    'member_group' => match ($authorization->type) {
+                        'paid' => $authorization->importedMembership->member_group,
+                        'manual' => $authorization->member_group,
+                        'athlete' => null,
+                    },
+                    'sport' => $authorization->type === 'athlete' ? $authorization->rosterRecord->sport : null,
+                    // With offsets, since a plain insert would read a bare time as the database's UTC.
+                    'started_at' => $start->toIso8601String(),
+                    'ends_at' => $start->copy()->addHours(2)->toIso8601String(),
+                    'ended_at' => $inside ? null : $end->toIso8601String(),
+                    'status' => $inside ? 'active' : 'checked_out',
+                    'created_at' => $now->toIso8601String(),
+                    'updated_at' => $now->toIso8601String(),
+                ];
+            }
+            // A day at a time, so the rows never pile up in memory (the test suite runs in 128 MB).
+            FacilitySession::query()->insert($rows);
+            $rows = [];
         }
     }
 
