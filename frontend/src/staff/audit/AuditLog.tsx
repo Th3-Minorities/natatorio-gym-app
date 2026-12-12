@@ -353,15 +353,23 @@ function Detail({ id, entry, actionName }: { id: string; entry: Entry; actionNam
           <div className="audit-change" key={field}>
             <p className="audit-change__field">{t.fields[field] ?? field}</p>
             <p className="audit-change__values">
-              {old && <del>{old}</del>}
+              {old && (
+                <del>
+                  <span className="visually-hidden">{`${t.before}: `}</span>
+                  {old}
+                </del>
+              )}
               {now && (
                 <span className="audit-change__new">
                   {old && (
                     <span className="audit-change__arrow" aria-hidden="true">
-                      →{' '}
+                      {'\u2192\u00a0'}
                     </span>
                   )}
-                  <ins>{now}</ins>
+                  <ins>
+                    {old && <span className="visually-hidden">{`${t.after}: `}</span>}
+                    {now}
+                  </ins>
                 </span>
               )}
             </p>

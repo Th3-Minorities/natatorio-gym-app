@@ -128,6 +128,9 @@ describe('the audit log screen', () => {
     expect(within(detail).getByText('Deporte')).toBeInTheDocument()
     expect(within(detail).getByText('Baloncesto femenino').tagName).toBe('DEL')
     expect(within(detail).getByText('Voleibol femenino').tagName).toBe('INS')
+    // Screen readers do not announce del and ins, so each value carries a hidden "Antes" or "Después".
+    expect(within(detail).getByText('Baloncesto femenino')).toHaveTextContent(`${t.before}: Baloncesto femenino`)
+    expect(within(detail).getByText('Voleibol femenino')).toHaveTextContent(`${t.after}: Voleibol femenino`)
     expect(within(detail).getByText('Dirección IP: 192.0.2.24 · Dispositivo: Windows · Navegador: Chrome 130')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '05 nov · 9:42 a. m.' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('button', { name: '05 nov · 10:12 a. m.' })).not.toHaveAttribute('aria-current')

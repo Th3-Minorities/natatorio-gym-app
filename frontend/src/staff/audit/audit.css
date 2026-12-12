@@ -167,6 +167,14 @@
   line-height: var(--dash-line);
 }
 
+.audit-change__values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spacing-4) var(--spacing-8);
+  margin-top: var(--spacing-4);
+}
+
 .audit-detail__list .audit-detail__muted,
 .audit-detail__where {
   color: var(--muted-foreground);
@@ -186,14 +194,6 @@
   border-radius: 10px;
 }
 
-.audit-change__values {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--spacing-4) var(--spacing-8);
-  margin-top: var(--spacing-4);
-}
-
 .audit-change__values del {
   color: var(--muted-foreground);
   font-weight: var(--weight-normal);
@@ -203,9 +203,11 @@
   text-decoration: none;
 }
 
-/* The arrow stays with the new value when the line wraps. */
+/* Long values wrap inside the card; a no-break space keeps the arrow with the new value's first word. */
+.audit-change__values del,
 .audit-change__new {
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .audit-change__arrow {

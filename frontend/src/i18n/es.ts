@@ -1286,6 +1286,8 @@ export const es = {
     when: 'Cuándo',
     studentNumber: (number: string) => `Núm. estudiante: ${number}`,
     reason: 'Motivo',
+    before: 'Antes',
+    after: 'Después',
     where: (ip: string, device: string, browser: string) => `Dirección IP: ${ip} · Dispositivo: ${device} · Navegador: ${browser}`,
     // Figma draws the first four names; the others were approved by the team (2026-12-09). An unknown action shows its code.
     actions: {

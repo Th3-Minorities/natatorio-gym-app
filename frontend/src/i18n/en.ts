@@ -1194,6 +1194,8 @@ export const en: Messages = {
     when: 'When',
     studentNumber: (number: string) => `Student no.: ${number}`,
     reason: 'Reason',
+    before: 'Before',
+    after: 'After',
     where: (ip: string, device: string, browser: string) => `IP address: ${ip} · Device: ${device} · Browser: ${browser}`,
     actions: {
       'manual_entry.add': 'Add manual entry',
