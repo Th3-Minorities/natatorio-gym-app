@@ -137,6 +137,34 @@ class StoreSyncTest extends TestCase
         $this->assertSame('employee', ImportedMembership::query()->where('order_reference', '3')->value('member_group'));
     }
 
+    public function test_the_member_group_comes_from_the_membresia_attribute_and_a_name_that_names_both_groups_is_unknown(): void
+    {
+        $item = fn (string $name, ?string $membresia = null) => ['line_items' => [[
+            'name' => $name, 'meta_data' => $membresia === null ? [] : [['key' => 'membresia', 'value' => $membresia]],
+        ]]];
+        $this->storeAnswers([
+            $this->order(1, $item('Membresía para estudiantes y empleados')),
+            $this->order(2, $item('Membresía para estudiantes y empleados', 'Estudiante')),
+            $this->order(3, $item('Membresía Empleado')),
+            $this->order(4, $item('Membresía', ' EMPLEADO ')),
+            $this->order(5, $item('Membresía', 'Student')),
+            $this->order(6, $item('Membresía', 'Estudiante o empleado')),
+            $this->order(7, $item('Membresía Estudiante', 'Visitante')),
+            $this->order(8, ['line_items' => [$item('Membresía', 'Estudiante')['line_items'][0], $item('Membresía', 'Empleado')['line_items'][0]]]),
+        ]);
+
+        $import = $this->sync();
+
+        $groups = ImportedMembership::query()->orderBy('id')->pluck('member_group', 'order_reference')->all();
+        $this->assertSame(['2' => 'student', '3' => 'employee', '4' => 'employee', '5' => 'student'], $groups);
+        $this->assertSame([
+            ['order_reference' => '1', 'reason' => 'unknown_membership_type'],
+            ['order_reference' => '6', 'reason' => 'unknown_membership_type'],
+            ['order_reference' => '7', 'reason' => 'unknown_membership_type'],
+            ['order_reference' => '8', 'reason' => 'unknown_membership_type'],
+        ], $import->result['skipped']);
+    }
+
     public function test_a_new_order_that_is_not_completed_is_not_kept(): void
     {
         $this->storeAnswers([$this->order(1, ['status' => 'pending']), $this->order(2, ['status' => 'processing'])]);

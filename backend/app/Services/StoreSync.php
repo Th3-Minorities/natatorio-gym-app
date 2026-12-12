@@ -230,22 +230,48 @@ class StoreSync
         return ['created_count' => 1];
     }
 
-    /** Student or employee, from the product variation (E-120): the "membresia" attribute, or the line item name. */
+    /**
+     * Student or employee, from the product variation (E-120): the line item's "membresia" attribute, compared whole
+     * with accents and letter case ignored. Only an item with no such attribute is read from its name. A product that
+     * names both groups, or two items of different groups, is unknown.
+     */
     private function memberGroup(array $order): ?string
     {
-        $text = Str::lower(collect(is_array($order['line_items'] ?? null) ? $order['line_items'] : [])
-            ->filter(fn ($item) => is_array($item))
-            ->flatMap(fn (array $item) => [
-                $item['name'] ?? null,
-                ...collect(is_array($item['meta_data'] ?? null) ? $item['meta_data'] : [])
-                    ->filter(fn ($meta) => is_array($meta) && ($meta['key'] ?? null) === 'membresia')->pluck('value'),
-            ])->filter(fn ($value) => is_string($value))->implode(' '));
+        $groups = [];
+        foreach (is_array($order['line_items'] ?? null) ? $order['line_items'] : [] as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $values = collect(is_array($item['meta_data'] ?? null) ? $item['meta_data'] : [])
+                ->filter(fn ($meta) => is_array($meta) && ($meta['key'] ?? null) === 'membresia')
+                ->map(fn (array $meta) => $this->plain($meta['value'] ?? null));
+            if ($values->isNotEmpty()) {
+                foreach ($values as $value) {
+                    $groups[] = match ($value) {
+                        'estudiante', 'student' => 'student',
+                        'empleado', 'employee' => 'employee',
+                        default => null,
+                    };
+                }
 
-        return match (true) {
-            Str::contains($text, ['emplead', 'employee']) => 'employee',
-            Str::contains($text, ['estudiant', 'student']) => 'student',
-            default => null,
-        };
+                continue;
+            }
+            $name = $this->plain($item['name'] ?? null);
+            if (Str::contains($name, ['estudiant', 'student'])) {
+                $groups[] = 'student';
+            }
+            if (Str::contains($name, ['emplead', 'employee'])) {
+                $groups[] = 'employee';
+            }
+        }
+        $groups = array_values(array_unique(array_filter($groups)));
+
+        return count($groups) === 1 ? $groups[0] : null;
+    }
+
+    private function plain(mixed $value): string
+    {
+        return is_string($value) ? Str::lower(Str::ascii(trim($value))) : '';
     }
 
     /** A cancelled or refunded order loses its access (REQ-F-98); the account and its history stay. */
