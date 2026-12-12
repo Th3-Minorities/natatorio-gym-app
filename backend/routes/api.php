@@ -42,7 +42,9 @@ use Illuminate\Support\Facades\Route;
 
 // Every route here is served under /api (docs/design/api-conventions.md).
 
-Route::get('/health', HealthController::class);
+// Not rate limited: the limiter keeps its counters in the database, so a throttled health check could not answer 503
+// when the database is down.
+Route::get('/health', HealthController::class)->withoutMiddleware('throttle:api');
 
 // The privacy notice data (N-08) for any visitor or signed-in User; the registration step has its own route.
 Route::get('/privacy', [PrivacyNoticeController::class, 'show']);
