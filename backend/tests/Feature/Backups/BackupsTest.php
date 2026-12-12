@@ -385,7 +385,7 @@ class BackupsTest extends TestCase
         $this->assertSame([$name], array_column(app(Backups::class)->list(), 'name'));
     }
 
-    public function test_a_restore_signs_everybody_out_and_empties_the_cache(): void
+    public function test_a_restore_signs_everybody_out_drops_reset_links_and_empties_the_cache(): void
     {
         $name = $this->copy('2026-11-04-020000');
         DB::table('sign_in_sessions')->insert(['id' => 'attacker', 'payload' => 'x', 'last_activity' => time()]);
@@ -394,9 +394,17 @@ class BackupsTest extends TestCase
         Cache::put('in-memory', 'v');
         $member = User::factory()->create(['current_session_id' => 'device']);
         $member->forceFill(['remember_token' => 'remembered-device'])->save();
+        $other = User::factory()->create();
+        $other->forceFill(['remember_token' => 'other-device'])->save();
+        DB::table('password_reset_tokens')->insert(['email' => $member->email, 'token' => 'hash', 'created_at' => now()]);
+        DB::table('staff_password_reset_tokens')->insert(['email' => 'staff@example.com', 'token' => 'hash', 'created_at' => now()]);
 
         $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
 
+        // Nobody keeps an account state from after the copy: every reset link goes, and every remember token.
+        $this->assertSame(0, DB::table('password_reset_tokens')->count());
+        $this->assertSame(0, DB::table('staff_password_reset_tokens')->count());
+        $this->assertSame(0, User::query()->whereNotNull('remember_token')->count());
         // Members sign in with "remember me": their remember token and current session go too.
         $this->assertNull($member->fresh()->remember_token);
         $this->assertNull($member->fresh()->current_session_id);
