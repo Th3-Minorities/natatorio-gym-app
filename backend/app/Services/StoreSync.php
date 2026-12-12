@@ -40,11 +40,13 @@ class StoreSync
     public function __construct(private AuditLog $audit) {}
 
     /**
-     * A lookup is one ask inside a time budget: it never waits for a running sync and reads one page within $seconds.
+     * A lookup is one ask inside a time budget: it never waits for a running sync, reads one page within $seconds, and
+     * leaves no trace (no import, no audit entry, no stored error) unless it created, updated or revoked something.
      *
      * @param  'scheduled'|'sync_now'|'lookup'  $kind
+     * @return Import|null null only for a lookup that changed nothing
      */
-    public function run(string $kind, ?StaffAccount $by = null, ?Carbon $modifiedAfter = null, float $seconds = 30): Import
+    public function run(string $kind, ?StaffAccount $by = null, ?Carbon $modifiedAfter = null, float $seconds = 30): ?Import
     {
         $lookup = $kind === 'lookup';
         $lock = Cache::lock('store-sync', 300);
@@ -67,13 +69,17 @@ class StoreSync
                 }
                 $orders = $this->orders($key, $secret, $query, $seconds, $lookup);
             } catch (StoreSyncFailed $failure) {
-                $connection?->forceFill(['last_error' => $failure->errorCode, 'last_error_at' => now()])->save();
-                $this->record('store_sync.failed', $by, null, null, ['kind' => $kind, 'error' => $failure->errorCode]);
+                if (! $lookup) {
+                    $connection?->forceFill(['last_error' => $failure->errorCode, 'last_error_at' => now()])->save();
+                    $this->record('store_sync.failed', $by, null, null, ['kind' => $kind, 'error' => $failure->errorCode]);
+                }
                 throw $failure;
             }
 
             $import = DB::transaction(fn () => $this->apply($orders, $kind, $by));
-            $connection->forceFill(['last_error' => null, 'last_error_at' => null])->save();
+            if (! $lookup) {
+                $connection->forceFill(['last_error' => null, 'last_error_at' => null])->save();
+            }
 
             return $import;
         } finally {
@@ -152,7 +158,7 @@ class StoreSync
     }
 
     /** @param  list<mixed>  $orders */
-    private function apply(array $orders, string $kind, ?StaffAccount $by): Import
+    private function apply(array $orders, string $kind, ?StaffAccount $by): ?Import
     {
         $import = Import::query()->create(['file_name' => $kind, 'result' => []]);
         $terms = AcademicTerm::query()->get();
@@ -176,6 +182,11 @@ class StoreSync
             }
         }
 
+        if ($kind === 'lookup' && $counts['created_count'] + $counts['updated_count'] + $counts['revoked_count'] === 0) {
+            $import->delete();
+
+            return null;
+        }
         $import->forceFill([...$counts, 'result' => ['skipped' => $skipped]])->save();
         $this->record('store_sync.run', $by, $import, null, ['kind' => $kind, ...$counts]);
 

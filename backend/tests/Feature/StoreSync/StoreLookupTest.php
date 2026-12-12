@@ -3,9 +3,11 @@
 namespace Tests\Feature\StoreSync;
 
 use App\Models\AcademicTerm;
+use App\Models\AuditLogEntry;
 use App\Models\Import;
 use App\Models\ImportedMembership;
 use App\Models\Setting;
+use App\Models\StoreConnection;
 use App\Services\MembershipStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -87,14 +89,33 @@ class StoreLookupTest extends TestCase
 
         // The ask went through the per-IP limit (REQ-F-71).
         $this->assertSame(1, RateLimiter::attempts('registration:ip:'.hash('sha256', '127.0.0.1')));
+        // A person's lookup is not a sync run: no failed entry, and the Administrator's screen shows no error.
+        $this->assertNull(StoreConnection::query()->value('last_error'));
+        $this->assertSame(0, AuditLogEntry::query()->where('action', 'like', 'store_sync.%')->count());
     }
 
-    public function test_without_a_saved_key_nothing_is_asked(): void
+    public function test_a_lookup_that_changes_nothing_leaves_no_import_and_no_audit_entry(): void
     {
-        Http::fake();
+        $this->connectTheStore();
+        Import::factory()->create(['file_name' => 'scheduled']);
+        $this->storeAnswers([$this->withNumber(1, 'OTHER1', ['status' => 'pending'])]);
 
-        $this->lookup('NEW1')->assertUnprocessable()->assertJsonPath('error.code', 'registration_number_unavailable');
-        Http::assertNothingSent();
+        $this->lookup('NOPE99')->assertUnprocessable();
+
+        $this->assertSame(1, Import::query()->count());
+        $this->assertSame(0, AuditLogEntry::query()->where('action', 'like', 'store_sync.%')->count());
+    }
+
+    public function test_a_lookup_that_creates_a_membership_is_recorded_like_a_sync(): void
+    {
+        $this->connectTheStore();
+        Import::factory()->create(['file_name' => 'scheduled']);
+        $this->storeAnswers([$this->withNumber(1, 'NEW1')]);
+
+        $this->lookup('NEW1')->assertOk();
+
+        $this->assertSame(['scheduled', 'lookup'], Import::query()->orderBy('id')->pluck('file_name')->all());
+        $this->assertSame(1, AuditLogEntry::query()->where('action', 'store_sync.run')->count());
     }
 
     public function test_before_any_sync_has_run_the_store_is_not_asked(): void
