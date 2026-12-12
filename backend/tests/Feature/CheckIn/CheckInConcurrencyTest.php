@@ -9,10 +9,12 @@ use App\Models\User;
 use App\Support\GymBoundary;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\Concerns\CallsTheApiFromThePwa;
 use Tests\Concerns\InsertsAtTheSameTime;
 use Tests\TestCase;
 
+// Serial (backend.yml): a second PHP process checks pg_stat_activity and the test database by name, which parallel runs change.
 /**
  * Two Check Ins of one User at the same moment (REQ-F-36, REQ-NF-42). Another process inserts a session
  * and keeps its transaction open, so this request's read finds nothing and its insert must wait. When the
@@ -20,6 +22,7 @@ use Tests\TestCase;
  * session that won, as for an active session (check-in-flows diagram 3). No wrapping transaction here
  * (DatabaseTruncation), because the other process only sees committed rows.
  */
+#[Group('serial')]
 class CheckInConcurrencyTest extends TestCase
 {
     use CallsTheApiFromThePwa, DatabaseTruncation, InsertsAtTheSameTime;

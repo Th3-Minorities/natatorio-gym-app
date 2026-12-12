@@ -116,8 +116,12 @@ jobs:
           docker compose exec -T app php artisan migrate:reset --force
           docker compose exec -T app php artisan migrate --force
 
+      # Paratest runs the tests on every CPU, one database copy per process. The serial group (tests with a second
+      # database connection, and the backups restore that turns on maintenance mode) runs after it, alone.
       - name: Tests
-        run: docker compose exec -T app php artisan test
+        run: |
+          docker compose exec -T app php artisan test --parallel --exclude-group=serial
+          docker compose exec -T app php artisan test --group=serial
 
       # Same scheduler, minutes later: it must not have restarted while the steps above ran.
       - name: Scheduler kept running

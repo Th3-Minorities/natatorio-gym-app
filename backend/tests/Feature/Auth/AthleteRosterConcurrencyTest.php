@@ -15,15 +15,18 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\Concerns\CallsTheApiFromThePwa;
 use Tests\Concerns\InsertsAtTheSameTime;
 use Tests\TestCase;
 
+// Serial (backend.yml): a second PHP process checks pg_stat_activity and the test database by name, which parallel runs change.
 /**
  * An Administrator's roster action and the athlete's last registration step at the same moment (#163, #181). The
  * action runs through the real route in a second process, which holds the roster record until the registration
  * waits behind it, so a change to the lock order or to the action itself shows up here.
  */
+#[Group('serial')]
 class AthleteRosterConcurrencyTest extends TestCase
 {
     use CallsTheApiFromThePwa, DatabaseTruncation, InsertsAtTheSameTime;
