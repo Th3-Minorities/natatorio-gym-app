@@ -196,6 +196,80 @@ describe('S-03 assisted Check In', () => {
     expect(screen.queryByRole('button', { name: t.photoMatches })).not.toBeInTheDocument()
   })
 
+  describe('a new photo to approve (4840:5429, 4840:5556, #178)', () => {
+    const d = es.sessionDetail
+    const APPROVE = '/api/staff/people/7/new-photo/approve'
+    const waiting = (id: string | null) => ({ ...camila, photo_pending: true, new_photo_id: id })
+
+    it('shows the saved and the new photo and approves the one Staff saw after asking, then offers the normal Check In', async () => {
+      let person: object = waiting('abc')
+      const fetchMock = await search(NUMBER, {
+        [PEOPLE]: () => json({ people: [person] }),
+        [`POST ${APPROVE}`]: () => {
+          person = camila
+          return json({ person: camila })
+        },
+      })
+
+      expect(await screen.findByRole('img', { name: d.savedPhoto })).toHaveAttribute('src', '/api/staff/people/7/photo')
+      expect(screen.getByRole('img', { name: d.newPhoto })).toHaveAttribute('src', '/api/staff/people/7/new-photo?id=abc')
+      expect(screen.getByRole('heading', { name: d.newPhotoTitle })).toHaveFocus()
+      expect(screen.getByText(d.newPhotoText)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: t.photoMatches })).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: d.approveNewPhoto }))
+      const dialog = screen.getByRole('dialog', { name: d.approveHeading })
+      expect(within(dialog).getByText(d.approveText(name))).toBeInTheDocument()
+      expect(within(dialog).getByRole('button', { name: d.approveConfirm })).not.toHaveClass('button--danger')
+      fireEvent.click(within(dialog).getByRole('button', { name: d.approveConfirm }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(callsTo(fetchMock, APPROVE)).toEqual([['POST', { new_photo_id: 'abc' }]])
+      expect(screen.queryByRole('heading', { name: d.newPhotoTitle })).not.toBeInTheDocument()
+      // The approved photo is now the saved one: it loads fresh, then the usual identity check comes back.
+      const photo = await screen.findByAltText(d.photo)
+      expect(photo.getAttribute('src')).toMatch(/^\/api\/staff\/people\/7\/photo\?retry=\d+$/)
+      fireEvent.load(photo)
+      expect(await screen.findByRole('button', { name: t.photoMatches })).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('heading', { name: t.verifyTitle })).toHaveFocus())
+    })
+
+    it('cancels without approving', async () => {
+      const fetchMock = await search(NUMBER, { [PEOPLE]: () => json({ people: [waiting('abc')] }) })
+
+      fireEvent.click(await screen.findByRole('button', { name: d.approveNewPhoto }))
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: d.cancel }))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(callsTo(fetchMock, APPROVE)).toEqual([])
+    })
+
+    it('keeps the mark and shows the newer photo when the person uploaded again meanwhile (409)', async () => {
+      let person: object = waiting('abc')
+      await search(NUMBER, {
+        [PEOPLE]: () => json({ people: [person] }),
+        [`POST ${APPROVE}`]: () => {
+          person = waiting('def')
+          return apiError('new_photo_not_waiting', 409)
+        },
+      })
+
+      fireEvent.click(await screen.findByRole('button', { name: d.approveNewPhoto }))
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: d.approveConfirm }))
+
+      expect(await within(screen.getByRole('dialog')).findByText('La foto nueva cambió. Revisa la foto otra vez antes de aprobar.')).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('img', { name: d.newPhoto })).toHaveAttribute('src', '/api/staff/people/7/new-photo?id=def'))
+      expect(screen.queryByRole('button', { name: t.photoMatches })).not.toBeInTheDocument()
+    })
+
+    it('offers no approval while the person has not uploaded a new photo', async () => {
+      await search(NUMBER, { [PEOPLE]: () => json({ people: [waiting(null)] }) })
+
+      expect(await screen.findByRole('heading', { name: t.refusals.photoPending.title })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: d.approveNewPhoto })).not.toBeInTheDocument()
+    })
+  })
+
   it('shows the open visit instead of a second one (4288:1695)', async () => {
     const startedAt = new Date().toISOString()
     await search('802612345', { [PEOPLE]: () => json({ people: [{ ...camila, active_session: { id: 11, started_at: startedAt } }] }) })
