@@ -110,6 +110,12 @@ system() {
     dnf versionlock add "${DOCKER_PACKAGES[@]}" >/dev/null
     echo "Docker packages locked at: $(rpm -q "${DOCKER_PACKAGES[@]}" | tr '\n' ' ')"
 
+    # Security updates of the system install by themselves once a day (Docker keeps its locked version). A new kernel
+    # takes effect at the next reboot, which stays a decision for whoever runs the server.
+    dnf install -y dnf-automatic
+    sed -i -e 's/^upgrade_type *=.*/upgrade_type = security/' -e 's/^apply_updates *=.*/apply_updates = yes/' /etc/dnf/automatic.conf
+    systemctl enable --now dnf-automatic.timer
+
     # Containers get SELinux labels: each one sees only its own files and the folders shared with it (":z" in the compose files).
     local conf=/etc/docker/daemon.json
     mkdir -p /etc/docker
@@ -220,7 +226,7 @@ edge_compose() {
 name: edge
 services:
   caddy:
-    image: caddy:2.11.9-alpine
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: always
     network_mode: host
     volumes:
@@ -235,9 +241,10 @@ EOF
 }
 
 # Packages, then the folders PHP writes to (folders only: the tracked files inside keep their owner).
-# As root in a throwaway container, because the code belongs to the user.
+# As root in a throwaway container, because the code belongs to the user. The app service drops every capability, so
+# this container gets back only the ones root needs to write and chown the user's files.
 code_setup() {
-    dc run --rm --no-deps -u root app sh -c "composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
+    dc run --rm --no-deps -u root --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER app sh -c "composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
         && chown -R www-data:www-data vendor /var/www/backups && chmod 700 /var/www/backups \
         && find storage bootstrap/cache -type d -exec chown www-data:www-data {} + \
         && chown www-data:www-data .env && chmod 600 .env" </dev/null
@@ -246,7 +253,8 @@ code_setup() {
 # The build downloads packages from several sites; one of them failing for a moment (pecl.php.net answered 504 once in
 # testing) should not stop the install, so the build gets a second try.
 build() {
-    dc build || { echo "The build failed. Trying once more in 30 seconds, in case a download failed."; sleep 30; dc build; }
+    # --pull: the base images come from the registry, not from an old local copy.
+    dc build --pull || { echo "The build failed. Trying once more in 30 seconds, in case a download failed."; sleep 30; dc build --pull; }
 }
 
 # Laravel's config, route, event and view caches, built from the code and .env of now. After a hand edit of backend/.env,
@@ -327,6 +335,8 @@ EOF
     optimize
     dc up -d --wait db
     dc run --rm app php artisan migrate --force </dev/null
+    # The semester weekly hours, only when there are none yet (never the demo seed).
+    dc run --rm app php artisan schedule:load-base </dev/null
     dc up -d --wait
     health
 
@@ -535,6 +545,7 @@ update_rest() {
     code_setup
     optimize
     dc run --rm app php artisan migrate --force </dev/null
+    dc run --rm app php artisan schedule:load-base </dev/null
     # A new app container while still in maintenance: in production OPcache never checks the PHP files, so the old one
     # would answer with old code from the new files. No --wait: the health check fails in maintenance.
     dc up -d --no-deps --force-recreate app

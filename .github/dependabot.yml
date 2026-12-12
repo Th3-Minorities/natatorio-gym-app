@@ -1,0 +1,37 @@
+version: 2
+
+# Weekly update PRs for packages, base images and workflow actions, so security fixes do not wait for a hand bump.
+# Low open-PR limits keep the review load small.
+updates:
+  - package-ecosystem: composer
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: docker
+    directories:
+      - /docker/php
+      - /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+
+  # The postgres and mailpit images in docker-compose.yml.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2

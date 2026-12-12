@@ -65,6 +65,15 @@ class UserStatisticsTest extends TestCase
             ->assertJsonMissingPath('sports');
     }
 
+    public function test_today_lists_the_hours_only_athletes_may_check_in(): void
+    {
+        // Tuesday 2026-12-08 in the semester hours: athletes only from 10 to 12 and from 7 to 9 p.m.
+        $this->travelTo(CarbonImmutable::parse('2026-12-08T14:00:00-04:00'));
+        $this->artisan('schedule:load-base')->assertSuccessful();
+
+        $this->signIn()->getJson('/api/user/statistics')->assertOk()->assertJsonPath('today.athletes_only', [10, 11, 19, 20]);
+    }
+
     public function test_before_opening_today_has_no_hours_yet(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-10T05:00:00-04:00'));
@@ -199,6 +208,31 @@ class UserStatisticsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('today.closed', false)
             ->assertJsonPath('today.hours.1', ['hour' => 7, 'visits' => 1]);
+    }
+
+    public function test_a_paper_log_entry_or_void_reaches_the_next_answer_at_once(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10T09:30:00-04:00'));
+        ScheduleSlot::factory()->create(['weekday' => 4, 'start_time' => '06:00', 'end_time' => '22:00']);
+        $admin = StaffAccount::factory()->admin()->create();
+        $user = User::factory()->create(['current_session_id' => 'device']);
+        $hour8 = fn () => $this->actingAs($user, 'web')->withSession(['user_session_id' => 'device'])->fromThePwa()
+            ->getJson('/api/user/statistics')->assertOk()->json('today.hours.2');
+        $asAdmin = function (string $uri, array $data) use ($admin) {
+            $this->flushSession();
+            $response = $this->actingAs($admin, 'staff')->fromThePwa()->postJson($uri, $data);
+            $this->flushSession();
+
+            return $response;
+        };
+
+        // This answer is then kept for a while (App\Support\Answers).
+        $this->assertSame(['hour' => 8, 'visits' => 0], $hour8());
+        $id = $asAdmin('/api/staff/manual-entries', ['kind' => 'count', 'visits' => 4, 'date' => '2026-12-10', 'start' => '08:00', 'end' => '09:00'])
+            ->assertCreated()->json('entry.id');
+        $this->assertSame(['hour' => 8, 'visits' => 4], $hour8());
+        $asAdmin("/api/staff/manual-entries/counts/{$id}/void", ['reason' => 'La cuenta se copió mal del papel.'])->assertOk();
+        $this->assertSame(['hour' => 8, 'visits' => 0], $hour8());
     }
 
     private function signIn(): static

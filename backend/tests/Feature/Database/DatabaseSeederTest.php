@@ -182,6 +182,20 @@ class DatabaseSeederTest extends TestCase
         }
     }
 
+    public function test_the_demo_crowd_has_current_authorizations_and_weeks_of_visits(): void
+    {
+        $this->seed();
+
+        $this->assertSame(FakeDataSeeder::CROWD_MEMBERS, User::query()->where('email', 'like', 'socio-___@example.com')->count());
+        $this->assertSame(FakeDataSeeder::CROWD_ATHLETES, User::query()->where('email', 'like', 'atleta-___@example.com')->count());
+        foreach (['socio-001', 'atleta-001'] as $name) {
+            $this->assertNotNull(User::query()->where('email', "{$name}@example.com")->sole()->currentAuthorization());
+        }
+        $this->assertGreaterThan(1000, DB::table('facility_sessions')->count());
+        // At least 4 whole weeks back, so the User statistics show their full window.
+        $this->assertNotNull(DB::table('facility_sessions')->where('started_at', '<=', today()->subWeeks(4))->value('id'));
+    }
+
     public function test_the_load_test_seeder_creates_no_users_in_production(): void
     {
         $this->app->detectEnvironment(fn () => 'production');

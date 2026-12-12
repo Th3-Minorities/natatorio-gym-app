@@ -190,7 +190,7 @@
   position: absolute;
 }
 
-/* The confirmation card of A-04 and A-05 (Figma 4745:2051): the term chip and a bold line. */
+/* The result card of a restore on A-16 (Figma 4745:2051 style): a bold line and the account lists. */
 .saved-card {
   display: flex;
   flex-direction: column;
