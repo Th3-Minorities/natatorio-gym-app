@@ -6,7 +6,6 @@ import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
-import { SavedCard } from '../SavedCard'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
@@ -250,11 +249,13 @@ export function Backups({ shell }: { shell: ShellProps }) {
         {/* One live region that is always on the page, so "Respaldando" is read when it appears (WCAG 4.1.3). */}
         <div className="team-live" role="status">
           {showRestore && lastRestore.ok && (
-            <SavedCard text={t.restored(format.date(restoreMoment))}>
+            // Stays a card on the page, not a notification: it carries the account lists and is there after sign-in.
+            <section className="saved-card">
+              <p className="saved-card__title">{t.restored(format.date(restoreMoment))}</p>
               <AccountList title={t.deactivatedTitle} text={t.deactivatedText} header={t.emailColumn} emails={lastRestore.staff_deactivated} />
               <AccountList title={t.passwordResetTitle} text={t.passwordResetText} header={t.emailColumn} emails={lastRestore.staff_password_reset} />
               <AccountList title={t.roleRemovedTitle} text={t.roleRemovedText} header={t.emailColumn} emails={lastRestore.staff_role_removed ?? []} />
-            </SavedCard>
+            </section>
           )}
           {restoringDate !== null && (
             <section className="state">
