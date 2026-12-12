@@ -631,11 +631,11 @@ export const es = {
   // S-03 "Buscar persona y Check in asistido" (Figma 4283:1011 and its states, #26).
   findPerson: {
     title: 'Buscar persona y Check in asistido',
-    search: 'Nombre del socio o número de estudiante',
+    // The text inside the box; the same words as the roster search (S-05).
+    search: 'Nombre o número de estudiante',
     submit: 'Buscar',
-    // The button next to Buscar and Volver a buscar that opens S-05 (Figma 4288:1573, 4288:1695, 4288:1920, 4288:1105).
+    // The page button that opens S-05 (Figma 4288:1573, 4288:1695, 4288:1920, 4288:1105).
     viewRoster: 'Ver roster',
-    startText: 'Socios: busca por nombre. Atletas: usa el número de estudiante completo.',
     searchingTitle: 'Buscando persona',
     searchingText: 'Estamos consultando la cuenta, la autorización y la foto. Espera un momento.',
     notFoundTitle: 'No encontramos coincidencias',
@@ -645,15 +645,17 @@ export const es = {
     failedText: 'Ocurrió un error al consultar los datos. Inténtalo de nuevo.',
     offlineTitle: 'Sin conexión',
     offlineText: 'Conéctate a internet para buscar personas o registrar entradas. No podemos confirmar si los datos están actualizados.',
-    // Buttons of the not found, refusal and offline states (Figma 4288:1105, 4288:1160, 4288:1183 to 4288:1280).
-    backToSearch: 'Volver a buscar',
     // The disabled button under "Registrando entrada" (Figma 4288:1305).
     registeringButton: 'Registrando…',
     selectTitle: 'Selecciona a la persona',
     selectText: 'Hay varias cuentas con ese nombre. Comprueba cuál corresponde a la persona presente.',
     select: 'Seleccionar',
     selectOne: (name: string) => `Seleccionar a ${name}`,
-    noSession: 'Sin sesión activa. Revisa la foto antes de continuar.',
+    // The labels of the data rows that have no match elsewhere (team, 2026-12-12).
+    waiver: 'Waiver',
+    session: 'Sesión',
+    noSession: 'Sin sesión activa',
+    activeSince: (time: string) => `Activa desde ${time}`,
     verifyTitle: 'Verifica la identidad',
     verifyText: 'Compara la foto con la persona que está frente a ti. Continuar todavía no registra la entrada.',
     photoMatches: 'La foto coincide · Continuar',
@@ -699,9 +701,6 @@ export const es = {
         text: 'Durante este horario solo pueden entrar atletas autorizados. Este socio debe esperar al horario general.',
       },
     },
-    activeTitle: 'Ya tiene una sesión activa',
-    activeText: (name: string, time: string) =>
-      `${name} ya tiene Check in registrado hoy a las ${time}. No se registró otra entrada.`,
     openActive: 'Ver sesión',
   },
 
