@@ -65,6 +65,7 @@
   text-align: center;
 }
 .user-content .button--secondary { border-color: var(--primary); }
+.user-content .user-action--outline { border-color: var(--border); font-weight: var(--weight-medium); }
 .user-content .button:disabled, .user-content .button[aria-disabled="true"] { opacity: var(--user-disabled-opacity); }
 .user-content .field { gap: var(--user-space-6); }
 .user-content .field__label, .user-label { font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--user-weight-semibold); }

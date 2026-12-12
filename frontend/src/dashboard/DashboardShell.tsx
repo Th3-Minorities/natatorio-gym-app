@@ -22,6 +22,7 @@ import {
 import { useId, useState, type ReactNode } from 'react'
 import { useMessages } from '../i18n'
 import { Brand } from './Brand'
+import { ConfirmationRegion } from './confirmationRegion'
 import { MyAccountDialog } from './MyAccountDialog'
 import './dashboard.css'
 
@@ -173,6 +174,7 @@ export function DashboardShell({
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose
   const navId = useId()
   const [viewingAccount, setViewingAccount] = useState(false)
+  const [confirmations, setConfirmations] = useState<HTMLElement | null>(null)
 
   return (
     <div className={collapsed ? 'shell shell--collapsed' : 'shell'}>
@@ -266,6 +268,8 @@ export function DashboardShell({
       {viewingAccount && <MyAccountDialog account={account} onClose={() => setViewingAccount(false)} />}
 
       <main className="page" id="dashboard-content" tabIndex={-1}>
+        {/* Confirmations float here (SavedCard). On the page before any text, so the text is announced (WCAG 4.1.3). */}
+        <div className="toast-region" role="status" ref={setConfirmations} />
         {title ? (
           <div className="page__top">
             <div className="page__heading">
@@ -281,7 +285,9 @@ export function DashboardShell({
             {texts.brandName}
           </h1>
         )}
-        <div className="page__content">{children}</div>
+        <div className="page__content">
+          <ConfirmationRegion.Provider value={confirmations}>{children}</ConfirmationRegion.Provider>
+        </div>
       </main>
     </div>
   )
