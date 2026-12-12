@@ -121,9 +121,9 @@ No puedes desactivar tu propia cuenta. Siempre debe quedar al menos un Administr
 
 Un respaldo es una copia de todos los datos y fotos de la app. Para manejarlos, haz clic en **Respaldos** en el menú.
 
-La app hace un respaldo sola cada 2 semanas, a las 2:00 AM, y guarda en el servidor las 2 copias más recientes. La pantalla dice cuándo fue el último respaldo.
+La app hace un respaldo sola cada 2 semanas, a las 2:00 AM, y guarda en el servidor las 2 copias más recientes. La pantalla muestra la fecha del próximo respaldo automático y cuántas copias hay en el servidor. La tabla muestra cada copia con su fecha y hora de Puerto Rico; la primera fila es el último respaldo.
 
-Si se pierde el disco del servidor, las copias guardadas solo ahí se pierden con él. Por eso, **cada viernes descarga una copia** con **Descargar** y guárdala en tu computadora, fuera del servidor.
+Si se pierde el disco del servidor, las copias guardadas solo ahí se pierden con él. Por eso, **cada viernes descarga una copia** con **Descargar** y guárdala en tu computadora, fuera del servidor. Es la única copia que sobrevive si se pierde el servidor.
 
 ### Hacer un respaldo ahora
 
