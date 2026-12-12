@@ -61,9 +61,9 @@ export function formatTime(value: DateInput, locale: Locale, seconds = false): s
   return format(value, locale, { hour: 'numeric', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}), hour12: true })
 }
 
-/** The hour of the day in Puerto Rico, 0 to 23, as "7 AM" (C-05, E-208). */
+/** The hour of the day in Puerto Rico, 0 to 23, as "7:00 AM", with minutes as every clock time (C-05, E-208, E-223). */
 export function formatHour(hour: number, locale: Locale): string {
-  return format(`2026-01-05T${String(hour % 24).padStart(2, '0')}:00:00-04:00`, locale, { hour: 'numeric', hour12: true })
+  return formatTime(`2026-01-05T${String(hour % 24).padStart(2, '0')}:00:00-04:00`, locale)
 }
 
 /** "2:00 PM - 4:00 PM" or "5:30 PM - 7:00 PM" in both languages: minutes always, AM or PM on both ends (team, 2026-12-11). */

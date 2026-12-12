@@ -45,11 +45,11 @@ describe('formatDateTime', () => {
 
 describe('formatHour', () => {
   it('writes an hour of the day in 12-hour form, midnight included', () => {
-    expect(formatHour(7, 'es')).toBe('7 AM')
-    expect(formatHour(19, 'es')).toBe('7 PM')
-    expect(formatHour(0, 'es')).toBe('12 AM')
-    expect(formatHour(24, 'en')).toBe('12 AM')
-    expect(formatHour(19, 'en')).toBe('7 PM')
+    expect(formatHour(7, 'es')).toBe('7:00 AM')
+    expect(formatHour(19, 'es')).toBe('7:00 PM')
+    expect(formatHour(0, 'es')).toBe('12:00 AM')
+    expect(formatHour(24, 'en')).toBe('12:00 AM')
+    expect(formatHour(19, 'en')).toBe('7:00 PM')
   })
 })
 

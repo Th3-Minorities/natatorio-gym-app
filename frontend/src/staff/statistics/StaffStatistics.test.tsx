@@ -8,7 +8,7 @@ import { StaffSessionContext } from '../useStaffSession'
 import { StaffStatistics } from './StaffStatistics'
 
 const dailyCounts = [16, 25, 18, 32, 20, 11, 0]
-// 6 AM to 9 PM, 122 visits in all; the most, 17, at 8 AM
+// 6:00 AM to 9:00 PM, 122 visits in all; the most, 17, at 8:00 AM
 const hourlyCounts = [2, 9, 17, 6, 3, 1, 0, 4, 12, 15, 16, 14, 11, 9, 2, 1]
 const weekly = {
   period: 'week',
@@ -92,9 +92,9 @@ describe('StaffStatistics', () => {
     expect(screen.getByText(t.visits, { selector: 'dt' }).nextElementSibling).toHaveTextContent('122')
     expect(screen.getByText(t.uniquePeople).nextElementSibling).toHaveTextContent('75')
     expect(screen.getByText(t.maximumOccupancy, { selector: 'dt' }).nextElementSibling).toHaveTextContent('28')
-    expect(screen.getByText(t.peakHour).nextElementSibling).toHaveTextContent(`8 AM${t.visits}: 17`)
+    expect(screen.getByText(t.peakHour).nextElementSibling).toHaveTextContent(`8:00 AM${t.visits}: 17`)
     expect(screen.getByText(t.busiestDay).nextElementSibling).toHaveTextContent(`10 dic 2026${t.visits}: 32`)
-    expect(screen.getByText(t.quietestHour).nextElementSibling).toHaveTextContent(`12 PM${t.visits}: 0`)
+    expect(screen.getByText(t.quietestHour).nextElementSibling).toHaveTextContent(`12:00 PM${t.visits}: 0`)
     expect(screen.getByText(t.quietestDay).nextElementSibling).toHaveTextContent(`12 dic 2026${t.visits}: 11`)
     expect(within(screen.getByRole('table', { name: t.visitsByGroup })).getByText(t.studentMembers)).toBeInTheDocument()
     expect(within(screen.getByRole('table', { name: t.visitsBySport })).getByText('Voleibol')).toBeInTheDocument()
@@ -111,13 +111,13 @@ describe('StaffStatistics', () => {
     const chart = await screen.findByRole('region', { name: t.visitsByHour })
     expect(within(chart).getByText(t.hourBasis)).toBeInTheDocument()
     expect(within(chart).getByText('Más visitas: 17')).toBeInTheDocument()
-    expect(within(chart).getByText('8 AM', { selector: '.statistics-chart__peak span' })).toBeInTheDocument()
+    expect(within(chart).getByText('8:00 AM', { selector: '.statistics-chart__peak span' })).toBeInTheDocument()
     expect(within(chart).getByText(t.hour, { selector: 'p' })).toBeInTheDocument()
     expect(chart.querySelectorAll('.statistics-chart__bar')).toHaveLength(16)
     expect(chart.querySelectorAll('.statistics-chart__bar--peak')).toHaveLength(1)
     const plot = within(chart).getByRole('slider', { name: t.visitsByHour })
     fireEvent.keyDown(plot, { key: 'End' })
-    expect(within(chart).getByRole('status')).toHaveTextContent('9 PM')
+    expect(within(chart).getByRole('status')).toHaveTextContent('9:00 PM')
 
     fireEvent.change(screen.getByLabelText(t.periodLabel), { target: { value: 'month' } })
     expect(await within(chart).findByText('2 horas empatadas')).toBeInTheDocument()
@@ -168,7 +168,7 @@ describe('StaffStatistics', () => {
     openStatistics()
     const t = es.statistics
     expect(await screen.findByText(t.quietestHour)).toBeInTheDocument()
-    expect(screen.getByText(t.quietestHour).nextElementSibling).toHaveTextContent(`12 PM${t.visits}: 1 · 2 ${t.tiedHours}`)
+    expect(screen.getByText(t.quietestHour).nextElementSibling).toHaveTextContent(`12:00 PM${t.visits}: 1 · 2 ${t.tiedHours}`)
     expect(screen.getByText(t.quietestDay).nextElementSibling).toHaveTextContent(`12 dic 2026${t.visits}: 0 · 2 ${t.tiedDays}`)
 
     fireEvent.change(screen.getByLabelText(t.periodLabel), { target: { value: 'day' } })
@@ -191,7 +191,7 @@ describe('StaffStatistics', () => {
     expect(within(occupancy).getByRole('table', { name: t.occupancyOverTime })).toHaveTextContent('28')
     const hours = screen.getByRole('region', { name: t.visitsByHour })
     open(hours)
-    expect(within(hours).getByRole('table', { name: t.visitsByHour })).toHaveTextContent('8 AM17')
+    expect(within(hours).getByRole('table', { name: t.visitsByHour })).toHaveTextContent('8:00 AM17')
   })
 
   it('requests the chosen date and switches from week to month', async () => {

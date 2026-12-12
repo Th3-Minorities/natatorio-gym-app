@@ -121,7 +121,7 @@ No puedes desactivar tu propia cuenta. Siempre debe quedar al menos un Administr
 
 Un respaldo es una copia de todos los datos y fotos de la app. Para manejarlos, haz clic en **Respaldos** en el menú.
 
-La app hace un respaldo sola cada 2 semanas, a las 2:00 a. m., y guarda en el servidor las 2 copias más recientes. La pantalla dice cuándo fue el último respaldo.
+La app hace un respaldo sola cada 2 semanas, a las 2:00 AM, y guarda en el servidor las 2 copias más recientes. La pantalla dice cuándo fue el último respaldo.
 
 Si se pierde el servidor, también se pierden esas copias. Por eso, **cada viernes descarga una copia** y guárdala fuera del servidor.
 
