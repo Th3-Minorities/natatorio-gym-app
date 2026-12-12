@@ -11,10 +11,11 @@ const MOCKED_DASHBOARD = /(?:^|[\\/])dashboard-shell\.spec\.ts$/
 export default defineConfig({
   testDir: './e2e',
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  // One retry gets a flaky test past CI; flaky-summary.ts lists it in the job summary so it is seen and fixed.
+  retries: process.env.CI ? 1 : 0,
   // Without the vendor volume, the API on Windows can take 7 to 20 s per request (README, "PHP packages in a Docker volume").
   expect: { timeout: 30_000 },
-  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
+  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }], ['./e2e/flaky-summary.ts']],
   use: {
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:8080',
     // page.route() cannot see requests the service worker makes, so mocked specs would reach the real API.
