@@ -52,7 +52,7 @@ const athleteRow = (page: Page, name: string) => page.getByRole('row', { name: n
 
 async function openRoster(page: Page) {
   await page.goto('/staff/atletas')
-  await expect(page.getByRole('heading', { level: 2, name: 'Números de estudiante completos' })).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Atletas del roster' }).or(page.getByRole('heading', { level: 2, name: 'Aún no hay atletas' }))).toBeVisible()
 }
 
 async function openTerms(page: Page) {

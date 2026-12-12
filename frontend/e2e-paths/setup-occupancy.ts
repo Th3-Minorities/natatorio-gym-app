@@ -1,4 +1,4 @@
-import { SESSIONS_CHANGED, tinker, tinkerJson } from './setup.ts'
+import { PHOTO_JPEG, SESSIONS_CHANGED, tinker, tinkerJson } from './setup.ts'
 
 // Helpers of the Gym ID and occupancy path tests (gym-id-occupancy.spec.ts). Occupancy is global, so a test that needs an
 // exact count first voids every counted visit (and puts them back afterwards), then adds throwaway visits.
@@ -65,6 +65,6 @@ export function dropUser(id: number) {
 export function ensurePhotoFile() {
   tinker(`
 $disk = \\Illuminate\\Support\\Facades\\Storage::disk('local');
-if (! $disk->exists('photos/p152.jpg')) $disk->put('photos/p152.jpg', base64_decode('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA='));`)
+if (! $disk->exists('photos/p152.jpg')) $disk->put('photos/p152.jpg', base64_decode('${PHOTO_JPEG}'));`)
 }
 

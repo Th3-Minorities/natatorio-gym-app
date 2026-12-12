@@ -351,7 +351,7 @@ async function openRoster(page: Page, baseURL: string | undefined, who: { email:
   await staffIn(page, baseURL, who)
   await page.goto('/staff/atletas')
   await expect(page.getByRole('heading', { level: 1, name: 'Roster de atletas' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: 'Números de estudiante completos' })).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Atletas del roster' }).or(page.getByRole('heading', { level: 2, name: 'Aún no hay atletas' }))).toBeVisible()
 }
 
 /** Types in the search and waits for the row (the search waits 300 ms after the last key). */
@@ -623,7 +623,7 @@ test('TR-N28 A-05 without connection or on a server error offers Reintentar, and
   await expect(page.getByRole('heading', { name: 'Error al cargar' })).toBeVisible()
   await page.unroute(ROSTER_LIST)
   await page.getByRole('button', { name: 'Reintentar' }).click()
-  await expect(page.getByRole('heading', { level: 2, name: 'Números de estudiante completos' })).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Atletas del roster' }).or(page.getByRole('heading', { level: 2, name: 'Aún no hay atletas' }))).toBeVisible()
 
   await goOffline(page)
   await expect(page.getByText('Recupera la conexión para guardar cambios.', { exact: true })).toBeVisible()

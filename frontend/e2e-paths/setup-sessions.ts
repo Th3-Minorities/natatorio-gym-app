@@ -130,4 +130,4 @@ export const findBox = (page: Page) => page.getByLabel('Nombre del socio o núme
 export const POLL_WAIT = 45_000
 export const level = (count: number) => (count < 40 / 3 ? 'Baja' : count <= 80 / 3 ? 'Moderada' : 'Alta')
 
-export const TIME = /\d{1,2}:\d{2}\s[ap]\.\s?m\./
+export const TIME = /\d{1,2}:\d{2}\s[AP]M/
