@@ -49,6 +49,26 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Builds both images with their layers cached between runs (one cache scope per image), so a job no longer spends
+      # about 1.5 minutes rebuilding them. Compose then starts these images without building.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the PHP image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: docker/php
+          tags: natatorio-gym-app-php:local
+          load: true
+          cache-from: type=gha,scope=php
+          cache-to: type=gha,scope=php,mode=max
+      - name: Build the proxy image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: frontend
+          tags: natatorio-gym-app-proxy:local
+          load: true
+          cache-from: type=gha,scope=proxy
+          cache-to: type=gha,scope=proxy,mode=max
+
       # The containers run as www-data, and on Linux the checked-out folder belongs to another user.
       # www-data must write vendor/, .env, logs and caches.
       - name: Let the containers write to the backend folder
@@ -57,7 +77,7 @@ jobs:
       # Every container, like README "First run" step 1 on a fresh clone (no vendor/ yet).
       # The scheduler is included, so CI fails if it stops while waiting for the packages.
       - name: Start the containers
-        run: docker compose up -d --build --wait
+        run: docker compose up -d --wait
 
       - name: Install packages
         run: |
