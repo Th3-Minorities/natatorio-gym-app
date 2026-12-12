@@ -84,6 +84,20 @@ jobs:
           docker compose exec -T app composer install --no-interaction --no-progress
           docker compose exec -T app sh -c 'cp .env.example .env && php artisan key:generate'
 
+      # The scheduler starts by itself once vendor/autoload.php exists (no restart step in the README).
+      # It has a restart policy, so a crash loop looks alive: its restart count is read again after the tests.
+      - name: Scheduler started by itself
+        run: |
+          for attempt in $(seq 1 15); do
+            if docker compose top scheduler | grep -q "schedule:work"; then
+              echo "SCHEDULER_RESTARTS=$(docker inspect -f '{{.RestartCount}}' "$(docker compose ps -q scheduler)")" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose top scheduler
+          exit 1
+
       # Fails when a package has a known high or critical hole (#88).
       - name: Audit the packages
         run: docker compose exec -T app composer audit --locked --abandoned=report --ignore-severity=low --ignore-severity=medium
@@ -105,26 +119,13 @@ jobs:
       - name: Tests
         run: docker compose exec -T app php artisan test
 
-      # The scheduler starts by itself once vendor/autoload.php exists (no restart step in the README).
-      # It has a restart policy, so a crash loop looks alive. It must also stay up: no restart for 20 seconds.
-      - name: Scheduler started by itself and keeps running
+      # Same scheduler, minutes later: it must not have restarted while the steps above ran.
+      - name: Scheduler kept running
         run: |
-          scheduler="$(docker compose ps -q scheduler)"
-          started=false
-          for attempt in $(seq 1 15); do
-            if docker compose top scheduler | grep -q "schedule:work"; then started=true; break; fi
-            sleep 2
-          done
-          if [ "$started" != true ]; then
-            docker compose top scheduler
-            exit 1
-          fi
-          before="$(docker inspect -f '{{.RestartCount}}' "$scheduler")"
-          sleep 20
-          after="$(docker inspect -f '{{.RestartCount}}' "$scheduler")"
+          after="$(docker inspect -f '{{.RestartCount}}' "$(docker compose ps -q scheduler)")"
           docker compose top scheduler | grep -q "schedule:work"
-          if [ "$before" != "$after" ]; then
-            echo "The scheduler restarted $((after - before)) time(s) in 20 seconds."
+          if [ "$SCHEDULER_RESTARTS" != "$after" ]; then
+            echo "The scheduler restarted $((after - SCHEDULER_RESTARTS)) time(s) during the checks."
             docker compose logs scheduler
             exit 1
           fi
