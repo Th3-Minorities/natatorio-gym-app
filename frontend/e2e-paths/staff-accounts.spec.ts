@@ -597,7 +597,8 @@ test('SA-69 each kind of row offers its own actions, named with the person', asy
   await signInTeam(page, admin)
   const names = async (person: StaffPerson) => rowOf(page, person.email).getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
   expect(await names(active)).toEqual([`Cambiar rol, ${active.name}`, `Desactivar, ${active.name}`])
-  expect(await names(admin)).toEqual([`Cambiar rol, ${admin.name}`])
+  // The signed-in Administrator's own row also opens Mi cuenta with Ver (94d6c95).
+  expect(await names(admin)).toEqual([`Cambiar rol, ${admin.name}`, `Ver, ${admin.name}`])
   expect(await names(invited)).toEqual([`Reenviar invitación, ${invited.name}`, `Desactivar, ${invited.name}`])
   expect(await names(gone)).toEqual([`Reactivar, ${gone.name}`])
 })
