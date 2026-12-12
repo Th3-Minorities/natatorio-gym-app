@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\StoreSync;
 
+use App\Console\Commands\DeleteExpiredData;
 use App\Exceptions\StoreSyncFailed;
 use App\Models\AcademicTerm;
 use App\Models\AuditLogEntry;
@@ -64,6 +65,22 @@ class StoreSyncTest extends TestCase
         foreach (['Calle Falsa', 'Mayag', '787-555', '192.0.2.10', '802000001'] as $neverKept) {
             $this->assertStringNotContainsString($neverKept, $stored);
         }
+    }
+
+    public function test_the_scheduled_and_the_manual_sync_ask_only_for_orders_inside_the_retention_period(): void
+    {
+        $this->freezeTime();
+        $this->storeAnswers([$this->order(1)]);
+        $this->storeAnswers([$this->order(1)]);
+
+        $this->sync();
+        $this->sync('sync_now');
+
+        $after = now()->subYears(DeleteExpiredData::RETENTION_YEARS)->utc()->format('Y-m-d\TH:i:s');
+        Http::assertSentCount(2);
+        Http::recorded()->each(function (array $exchange) use ($after) {
+            $this->assertSame([$after, 'true', false], [$exchange[0]['after'], $exchange[0]['dates_are_gmt'], isset($exchange[0]['modified_after'])]);
+        });
     }
 
     public function test_reading_an_order_again_updates_or_confirms_the_same_record(): void

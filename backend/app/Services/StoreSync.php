@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Console\Commands\DeleteExpiredData;
 use App\Exceptions\StoreSyncFailed;
 use App\Models\AcademicTerm;
 use App\Models\Authorization;
@@ -50,7 +51,11 @@ class StoreSync
             $connection = StoreConnection::query()->first();
             try {
                 [$key, $secret] = $this->credentials($connection);
-                $query = $modifiedAfter ? ['modified_after' => $modifiedAfter->utc()->format('Y-m-d\TH:i:s'), 'dates_are_gmt' => 'true'] : [];
+                // No order older than the retention period: data:prune deleted those records and a read would create them again.
+                $query = ['after' => now()->subYears(DeleteExpiredData::RETENTION_YEARS)->utc()->format('Y-m-d\TH:i:s'), 'dates_are_gmt' => 'true'];
+                if ($modifiedAfter !== null) {
+                    $query['modified_after'] = $modifiedAfter->utc()->format('Y-m-d\TH:i:s');
+                }
                 $orders = $this->orders($key, $secret, $query, $lookup ? 2 : 30);
             } catch (StoreSyncFailed $failure) {
                 $connection?->forceFill(['last_error' => $failure->errorCode, 'last_error_at' => now()])->save();
