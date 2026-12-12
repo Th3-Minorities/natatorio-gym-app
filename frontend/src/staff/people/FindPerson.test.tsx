@@ -35,7 +35,7 @@ async function search(text: string, routes: Parameters<typeof fakeApi>[0] = {}, 
     ...routes,
   })
   render(<StaffApp />)
-  expect(await screen.findByText(t.startText)).toBeInTheDocument()
+  expect(await screen.findByPlaceholderText(t.search)).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText(t.search), { target: { value: text } })
   fireEvent.click(screen.getByRole('button', { name: t.submit }))
   await waitFor(() => expect(screen.queryByText(t.searchingTitle)).not.toBeInTheDocument())
@@ -72,8 +72,6 @@ describe('S-03 assisted Check In', () => {
       const failed = screen.getByRole('heading', { name: 'No pudimos cargar la foto' }).closest<HTMLElement>('[role="status"]')!
       expect(failed).toHaveClass('state', 'find-photo-loading')
       expect(within(failed).getByText('Sin la foto de la cuenta no puedes verificar la identidad. Intenta cargarla de nuevo antes de confirmar la entrada.')).toHaveClass('state__detail')
-      // "Revisa la foto antes de continuar" would ask to check a photo that did not load.
-      expect(screen.queryByText(t.noSession)).not.toBeInTheDocument()
       expect(within(failed).getByRole('button', { name: t.confirm })).toHaveAttribute('aria-disabled', 'true')
       fireEvent.click(within(failed).getByRole('button', { name: t.confirm }))
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -157,7 +155,7 @@ describe('S-03 assisted Check In', () => {
       '/api/staff/sessions': () => json({ sessions: [] }),
     })
     render(<StaffApp />)
-    expect(await screen.findByText(t.startText)).toBeInTheDocument()
+    expect(await screen.findByPlaceholderText(t.search)).toBeInTheDocument()
 
     for (const text of ['', '    ']) {
       fireEvent.change(screen.getByLabelText(t.search), { target: { value: text } })
@@ -165,7 +163,7 @@ describe('S-03 assisted Check In', () => {
     }
 
     await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(screen.getByText(t.startText)).toBeInTheDocument()
+    expect(screen.queryByText(t.searchingTitle)).not.toBeInTheDocument()
     expect(callsTo(fetchMock, PEOPLE_PATH)).toEqual([])
   })
 
@@ -196,12 +194,107 @@ describe('S-03 assisted Check In', () => {
     expect(screen.queryByRole('button', { name: t.photoMatches })).not.toBeInTheDocument()
   })
 
-  it('shows the open visit instead of a second one (4288:1695)', async () => {
-    const startedAt = new Date().toISOString()
-    await search('802612345', { [PEOPLE]: () => json({ people: [{ ...camila, active_session: { id: 11, started_at: startedAt } }] }) })
+  describe('a new photo to approve (4840:5429, 4840:5556, #178)', () => {
+    const d = es.sessionDetail
+    const APPROVE = '/api/staff/people/7/new-photo/approve'
+    const waiting = (id: string | null) => ({ ...camila, photo_pending: true, new_photo_id: id })
 
-    expect(await screen.findByRole('heading', { name: t.activeTitle })).toBeInTheDocument()
+    it('shows the saved and the new photo and approves the one Staff saw after asking, then offers the normal Check In', async () => {
+      let person: object = waiting('abc')
+      const fetchMock = await search(NUMBER, {
+        [PEOPLE]: () => json({ people: [person] }),
+        [`POST ${APPROVE}`]: () => {
+          person = camila
+          return json({ person: camila })
+        },
+      })
+
+      expect(await screen.findByRole('img', { name: d.savedPhoto })).toHaveAttribute('src', '/api/staff/people/7/photo')
+      expect(screen.getByRole('img', { name: d.newPhoto })).toHaveAttribute('src', '/api/staff/people/7/new-photo?id=abc')
+      // No title or text of its own (team, 2026-12-12): focus lands on the name, and the facts say there is no visit.
+      await waitFor(() => expect(screen.getByRole('heading', { name })).toHaveFocus())
+      expect(screen.queryByText(d.newPhotoTitle)).not.toBeInTheDocument()
+      expect(screen.getByText(t.noSession)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: t.photoMatches })).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: d.approveNewPhoto }))
+      const dialog = screen.getByRole('dialog', { name: d.approveHeading })
+      expect(within(dialog).getByText(d.approveText(name))).toBeInTheDocument()
+      expect(within(dialog).getByRole('button', { name: d.approveConfirm })).not.toHaveClass('button--danger')
+      fireEvent.click(within(dialog).getByRole('button', { name: d.approveConfirm }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(callsTo(fetchMock, APPROVE)).toEqual([['POST', { new_photo_id: 'abc' }]])
+      expect(screen.queryByRole('button', { name: d.approveNewPhoto })).not.toBeInTheDocument()
+      // The approved photo is now the saved one: it loads fresh, then the usual identity check comes back.
+      const photo = await screen.findByAltText(d.photo)
+      expect(photo.getAttribute('src')).toMatch(/^\/api\/staff\/people\/7\/photo\?retry=\d+$/)
+      fireEvent.load(photo)
+      expect(await screen.findByRole('button', { name: t.photoMatches })).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('heading', { name: t.verifyTitle })).toHaveFocus())
+    })
+
+    it('cancels without approving', async () => {
+      const fetchMock = await search(NUMBER, { [PEOPLE]: () => json({ people: [waiting('abc')] }) })
+
+      fireEvent.click(await screen.findByRole('button', { name: d.approveNewPhoto }))
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: d.cancel }))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(callsTo(fetchMock, APPROVE)).toEqual([])
+    })
+
+    it('keeps the mark and shows the newer photo when the person uploaded again meanwhile (409)', async () => {
+      let person: object = waiting('abc')
+      await search(NUMBER, {
+        [PEOPLE]: () => json({ people: [person] }),
+        [`POST ${APPROVE}`]: () => {
+          person = waiting('def')
+          return apiError('new_photo_not_waiting', 409)
+        },
+      })
+
+      fireEvent.click(await screen.findByRole('button', { name: d.approveNewPhoto }))
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: d.approveConfirm }))
+
+      expect(await within(screen.getByRole('dialog')).findByText('La foto nueva cambió. Revisa la foto otra vez antes de aprobar.')).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('img', { name: d.newPhoto })).toHaveAttribute('src', '/api/staff/people/7/new-photo?id=def'))
+      expect(screen.queryByRole('button', { name: t.photoMatches })).not.toBeInTheDocument()
+    })
+
+    it('closes the question when the reload shows no new photo waiting any more', async () => {
+      let person: object = waiting('abc')
+      await search(NUMBER, {
+        [PEOPLE]: () => json({ people: [person] }),
+        [`POST ${APPROVE}`]: () => {
+          person = camila
+          return apiError('new_photo_not_waiting', 409)
+        },
+      })
+
+      fireEvent.click(await screen.findByRole('button', { name: d.approveNewPhoto }))
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: d.approveConfirm }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(screen.queryByRole('button', { name: d.approveNewPhoto })).not.toBeInTheDocument()
+      const photo = await screen.findByAltText(d.photo)
+      expect(photo.getAttribute('src')).toMatch(/^\/api\/staff\/people\/7\/photo\?retry=\d+$/)
+    })
+
+    it('offers no approval while the person has not uploaded a new photo', async () => {
+      await search(NUMBER, { [PEOPLE]: () => json({ people: [waiting(null)] }) })
+
+      expect(await screen.findByRole('heading', { name: t.refusals.photoPending.title })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: d.approveNewPhoto })).not.toBeInTheDocument()
+    })
+  })
+
+  it('shows the open visit instead of a second one (4288:1695)', async () => {
+    await search('802612345', { [PEOPLE]: () => json({ people: [{ ...camila, active_session: { id: 11, started_at: '2026-12-12T09:42:00-04:00' } }] }) })
+
+    expect(await screen.findByText(t.activeSince('9:42 AM'))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: t.openActive })).toHaveAttribute('href', '/staff/sesiones/11')
+    expect(screen.queryByRole('link', { name: es.sessionDetail.backToSessions })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t.photoMatches })).not.toBeInTheDocument()
   })
 
@@ -250,15 +343,12 @@ describe('S-03 assisted Check In', () => {
     await waitFor(() => expect(title).toHaveFocus())
   })
 
-  it('goes back to an empty search from "No encontramos coincidencias" (4288:1105)', async () => {
+  it('keeps the search in the box when nobody matches, with no other button (team, 2026-12-12)', async () => {
     await search('Zoe', { [PEOPLE]: () => json({ people: [] }) })
     await screen.findByRole('heading', { name: t.notFoundTitle })
 
-    fireEvent.click(screen.getByRole('button', { name: t.backToSearch }))
-
-    expect(screen.getByLabelText(t.search)).toHaveValue('')
-    expect(screen.getByLabelText(t.search)).toHaveFocus()
-    expect(screen.getByText(t.startText)).toBeInTheDocument()
+    expect(screen.getByLabelText(t.search)).toHaveValue('Zoe')
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).not.toContain('Volver a buscar')
   })
 
   it('asks the same search again from Reintentar (4288:1135)', async () => {
@@ -284,13 +374,13 @@ describe('S-03 assisted Check In', () => {
     expect(screen.getByRole('button', { name: t.confirm })).toHaveAttribute('aria-disabled', 'true')
   })
 
-  it('offers Volver a buscar when the account has no authorization (4288:1183)', async () => {
+  it('shows only the notice and the photo when the account has no authorization (4288:1183)', async () => {
     await search('802612345', { [PEOPLE]: () => json({ people: [{ ...camila, authorization: { current: false, term: null } }] }) })
     await screen.findByRole('heading', { name: t.refusals.noAuthorization.title })
 
-    fireEvent.click(screen.getByRole('button', { name: t.backToSearch }))
-
-    expect(screen.getByText(t.startText)).toBeInTheDocument()
+    expect(screen.getByText(es.sessionDetail.photo)).toBeInTheDocument()
+    expect(screen.queryByText(t.session)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t.confirm })).not.toBeInTheDocument()
   })
 
   it.each([
@@ -301,25 +391,19 @@ describe('S-03 assisted Check In', () => {
     await screen.findByRole('heading', { name: title })
 
     expect(screen.getByRole('button', { name: t.confirm })).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.queryByRole('button', { name: t.backToSearch })).not.toBeInTheDocument()
   })
 
   it.each([
     ['the gym is closed', 'check_in_gym_closed', t.refusals.gymClosed.title],
     ['it is athletes-only time', 'check_in_athletes_only', t.refusals.athletesOnly.title],
-  ])('offers Volver a buscar when %s', async (_, code, title) => {
+  ])('offers no button when %s', async (_, code, title) => {
     await search('802612345', { 'POST /api/staff/check-in': () => apiError(code, 409) })
     fireEvent.click(await screen.findByRole('button', { name: t.photoMatches }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: t.confirm }))
     await screen.findByRole('heading', { name: title })
 
-    expect(screen.getByRole('button', { name: t.backToSearch })).toBeInTheDocument()
-  })
-
-  it('offers Volver a sesiones when the person is already inside (4288:1695)', async () => {
-    await search('802612345', { [PEOPLE]: () => json({ people: [{ ...camila, active_session: { id: 11, started_at: new Date().toISOString() } }] }) })
-
-    expect(await screen.findByRole('link', { name: es.sessionDetail.backToSessions })).toHaveAttribute('href', STAFF_PATH)
+    expect(screen.queryByRole('button', { name: t.confirm })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t.photoMatches })).not.toBeInTheDocument()
   })
 
   it('says it is recording the entry while it waits (4288:1305)', async () => {
@@ -373,19 +457,18 @@ describe('S-03 assisted Check In', () => {
 
     fireEvent.click(screen.getByRole('button', { name: es.sessionDetail.refresh }))
 
-    expect(await screen.findByRole('heading', { name: t.activeTitle })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: t.openActive })).toHaveAttribute('href', '/staff/sesiones/11')
     expect(callsTo(fetchMock, PEOPLE_PATH)).toHaveLength(2)
   })
 })
 
 describe('S-03 and the athlete roster (S-05)', () => {
-  it('has "Ver roster" once, next to Buscar, also when nothing matches', async () => {
+  it('has "Ver roster" once, in the page header, also when nothing matches', async () => {
     await search('Zoe', { [PEOPLE]: () => json({ people: [] }) })
 
     await screen.findByRole('heading', { name: t.notFoundTitle })
     expect(screen.getByText(t.notFoundText)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: t.viewRoster })).toHaveAttribute('href', STAFF_ROSTER_VIEW_PATH)
-    expect(screen.getByRole('button', { name: t.backToSearch })).toBeInTheDocument()
   })
 
   it('opens the roster from "Ver roster"', async () => {
@@ -423,8 +506,7 @@ describe('S-03 and the athlete roster (S-05)', () => {
     const fetchMock = fakeApi({ '/api/staff/me': () => json(lorena) })
     render(<StaffApp />)
 
-    expect(await screen.findByText(t.startText)).toBeInTheDocument()
-    expect(screen.getByLabelText(t.search)).toHaveValue('')
+    expect(await screen.findByLabelText(t.search)).toHaveValue('')
     expect(callsTo(fetchMock, PEOPLE_PATH)).toEqual([])
   })
 
@@ -432,7 +514,7 @@ describe('S-03 and the athlete roster (S-05)', () => {
     const fetchMock = fakeApi({ '/api/staff/me': () => json(lorena) })
     render(<StaffApp />)
 
-    expect(await screen.findByText(t.startText)).toBeInTheDocument()
+    expect(await screen.findByLabelText(t.search)).toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([path]) => String(path).startsWith('/api/staff/people'))).toHaveLength(0)
   })
 })

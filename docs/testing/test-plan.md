@@ -672,11 +672,11 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | SS-55 | an Administrator can check out, end early and void from S-02 | removed, covered by backend `StaffSessionDetailTest::administrators_can_do_it_too` |
 | SS-56 | S-02 without a connection: the actions are disabled and the page says when the data was updated | browser full |
 | SS-60 | the menu opens S-03 with the start state | browser full |
-| SS-61 | search by full name finds one paid member: the card, no session, and the two verification buttons | browser full |
+| SS-61 | search by full name finds one paid member: the person panel, no session, and the two verification buttons | browser full |
 | SS-62 | search by the 9-digit student number finds the athlete and shows the number in full | removed, covered by backend `StaffAssistedCheckInTest::an_athlete_is_found_by_student_number` |
 | SS-63 | boundary: 8 and 10 digits are not a student number and find nothing | backend `StaffAssistedCheckInTest::eight_or_ten_digits_are_not_a_student_number_and_find_nobody` |
 | SS-64 | a 9-digit number of a roster record nobody claimed finds nothing (no account to enter with) | removed, covered by backend `StaffAssistedCheckInTest::a_search_finds_nobody_for_an_unknown_number_or_wildcards` |
-| SS-65 | no match: the message, "Volver a buscar" empties the box, and "Ver roster" opens S-05 | removed, covered by unit `FindPerson.test.tsx`: "says when nobody matches" |
+| SS-65 | no match: the message and "Ver roster" opens S-05 | removed, covered by unit `FindPerson.test.tsx`: "says when nobody matches" |
 | SS-66 | an empty or all-space search does nothing | unit `FindPerson.test.tsx`: "sends nothing for an empty or all-space search" |
 | SS-67 | several people with the name: "Selecciona a la persona" with masked emails, and the choice opens that person | removed, covered by unit `FindPerson.test.tsx`: "lets Staff pick the right account when names repeat, by the masked email" |
 | SS-68 | boundary: 11 people match, the list shows the first 10 | removed, covered by backend `StaffAssistedCheckInTest::a_student_number_answers_with_ten_people_at_most` |

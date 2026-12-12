@@ -10,7 +10,7 @@ test.setTimeout(150_000)
 async function findPerson(page: Page, name: string) {
   await findBox(page).fill(name)
   await page.getByRole('button', { name: 'Buscar', exact: true }).click()
-  await expect(page.locator('.person-card__name')).toHaveText(name)
+  await expect(page.locator('.find-person__name')).toHaveText(name)
 }
 
 test('RG-01 assisted Check In announces its confirmation after navigating to S-01', async ({ page, baseURL }, info) => {

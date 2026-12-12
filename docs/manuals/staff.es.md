@@ -92,7 +92,7 @@ Para un atleta también puedes abrir **Roster de atletas**, buscar por nombre o 
 | Foto pendiente de actualizar | La foto está marcada como pendiente |
 | Gimnasio cerrado | No se puede registrar la entrada mientras el gimnasio está cerrado |
 | Horario exclusivo para atletas | Un socio debe esperar al horario general |
-| Ya tiene una sesión activa | La persona ya está dentro. **Ver sesión** abre su sesión |
+| Sesión: Activa desde (hora) | La persona ya está dentro. **Ver sesión** abre su sesión |
 
 Si ves **No pudimos confirmar la entrada**, actualiza los datos y revisa si la sesión ya existe antes de intentarlo otra vez.
 
