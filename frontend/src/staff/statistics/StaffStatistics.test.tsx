@@ -300,12 +300,11 @@ describe('StaffStatistics', () => {
     expect(screen.getByText('7 dic 2026 – 13 dic 2026')).toBeInTheDocument()
   })
 
-  it('says when the figures were updated', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    vi.setSystemTime(new Date('2026-12-10T13:30:00Z'))
+  it('shows no updated line while the figures are current', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply()))
     openStatistics()
-    expect(await screen.findByText(es.statistics.updated(formatTime('2026-12-10T13:30:00Z', 'es')))).toBeInTheDocument()
+    await screen.findByText('122')
+    expect(screen.queryByText(/Actualizado a las/)).not.toBeInTheDocument()
   })
 
   it('keeps the figures without a connection, marked as not current, and loads again when it is back', async () => {
@@ -328,7 +327,7 @@ describe('StaffStatistics', () => {
     fetchMock.mockImplementation(async () => reply())
     setOnline(true)
     fireEvent(window, new Event('online'))
-    expect(await screen.findByText(es.statistics.updated(formatTime('2026-12-10T14:05:00Z', 'es')))).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText(es.statistics.stale(time))).not.toBeInTheDocument())
   })
 
   it('shows the offline state when it opens without a connection', async () => {

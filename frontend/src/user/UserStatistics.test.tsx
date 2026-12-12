@@ -202,7 +202,7 @@ describe('C-05 for Users', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await open()
 
-    expect(await screen.findByText(es.gym.updated(formatTime(stats.updated_at, 'es', true)))).toBeInTheDocument()
+    expect(await screen.findByText(es.gym.updated(formatTime(stats.updated_at, 'es')))).toBeInTheDocument()
     const asked = () => vi.mocked(fetch).mock.calls.filter(([path]) => String(path).endsWith('/user/statistics')).length
     const before = asked()
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })

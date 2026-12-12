@@ -23,7 +23,7 @@ mkdirSync(SHOTS, { recursive: true })
 const env = { ...process.env, E2E_USER_EMAIL: process.env.E2E_USER_EMAIL ?? 'user@example.com', E2E_USER_PASSWORD: process.env.E2E_USER_PASSWORD ?? 'test-user-password-129' }
 
 // The projects of playwright.config.ts, in its order.
-const BROWSER_PROJECTS = ['chromium', 'msedge', 'firefox', 'webkit', 'android', 'iphone']
+const BROWSER_PROJECTS = ['chromium', 'msedge', 'firefox', 'webkit', 'android', 'iphone', 'mocked-phone', 'mocked-desktop']
 
 // What CI does after seeding (.github/workflows/frontend.yml): the seeded hours are weekdays only, 6:00 to 21:00, with weekly
 // athletes-only periods, so the flow tests drop those periods and get one special-hours row around now. Not in the demo seed.
