@@ -123,7 +123,7 @@ Un respaldo es una copia de todos los datos y fotos de la app. Para manejarlos, 
 
 La app hace un respaldo sola cada 2 semanas, a las 2:00 a. m., y guarda en el servidor las 2 copias más recientes. La pantalla dice cuándo fue el último respaldo.
 
-Si se pierde el servidor, también se pierden esas copias. Por eso, **cada viernes descarga una copia** y guárdala fuera del servidor.
+Si se pierde el disco del servidor, las copias guardadas solo ahí se pierden con él. Por eso, **cada viernes descarga una copia** con **Descargar** y guárdala en tu computadora, fuera del servidor.
 
 ### Hacer un respaldo ahora
 
@@ -150,9 +150,10 @@ Restaurar reemplaza **todo** lo que se guardó después de esa copia. Hazlo solo
 
 Al terminar:
 
+- Arriba a la derecha sale el aviso **Se restauró la copia del** y la fecha de la copia.
 - Todas las sesiones se cierran, también la tuya. Inicia sesión otra vez.
+- Los enlaces para cambiar la contraseña que se enviaron antes dejan de funcionar. Quien lo necesite pide otro con **¿Olvidaste tu contraseña?**
 - Las entradas del registro de auditoría posteriores a la copia se guardan en un archivo aparte en el servidor.
-- La pantalla puede mostrar tres listas: **Cuentas desactivadas otra vez**, **Cuentas que deben pedir una contraseña nueva** y **Cuentas que siguen como Staff**. Avisa a esas personas. Las de la segunda lista entran con **¿Olvidaste tu contraseña?** Las de la tercera perdieron el rol de Administrador después de la copia, así que siguen como Staff.
 
 ## Horarios
 

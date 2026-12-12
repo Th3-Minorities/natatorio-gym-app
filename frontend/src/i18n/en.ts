@@ -1071,16 +1071,8 @@ export const en: Messages = {
     restoreFailedTitle: 'Restore failed',
     restoreFailedLead: (date: string) => `The restore of the backup from ${date} could not be completed.`,
     restoreFailedText: 'Check the state of the system before trying again.',
-    // Restore done, Figma 4803:2731: the confirmation card above the list, announced like E-187's.
-    restored: (date: string) => `The backup from ${date} was restored. For security, all sessions were closed.`,
-    // Restore done, accounts set back, Figma 4815:671: the staff accounts the restore set back.
-    deactivatedTitle: 'Accounts deactivated again',
-    deactivatedText: 'They were deactivated after the backup, so they stay deactivated.',
-    passwordResetTitle: 'Accounts that must request a new password',
-    passwordResetText: 'They changed or set their password after the backup. They must request a new one to sign in.',
-    roleRemovedTitle: 'Accounts that stay as Staff',
-    roleRemovedText: 'They lost the Administrator role after the backup, so they stay as Staff.',
-    emailColumn: 'Email',
+    // Restore done: the floating confirmation (decided by the team on 2026-12-11).
+    restored: (date: string) => `Restored the backup from ${date}.`,
     backToBackups: 'Back to backups',
     offlineTitle: 'No connection',
     offlineLead: 'No connection. The state of the backups cannot be confirmed.',
