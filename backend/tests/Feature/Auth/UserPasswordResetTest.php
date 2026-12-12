@@ -209,4 +209,58 @@ class UserPasswordResetTest extends TestCase
         $this->assertGuest('web');
         $this->fromThePwa()->getJson('/api/user/me')->assertUnauthorized();
     }
+
+    public function test_the_sixth_reset_request_in_an_hour_sends_nothing_and_answers_the_same(): void
+    {
+        $this->freezeTime();
+        $user = User::factory()->create(['email' => 'user@example.com']);
+        $ask = function (string $email) {
+            $response = $this->fromThePwa()->postJson('/api/user/password/email', ['email' => $email]);
+            $this->forgetEarlierMailJobs();
+
+            return $response;
+        };
+
+        // The broker lets one mail through a minute, so spacing the requests by 61 seconds tests the hourly cap alone.
+        for ($i = 0; $i < 5; $i++) {
+            $ask('user@example.com')->assertOk()->assertExactJson(['status' => 'received']);
+            $this->travel(61)->seconds();
+        }
+        Notification::assertSentToTimes($user, UserPasswordReset::class, 5);
+
+        $ask('USER@example.com')->assertOk()->assertExactJson(['status' => 'received']);
+        Notification::assertSentToTimes($user, UserPasswordReset::class, 5);
+
+        $this->travel(3600)->seconds();
+        $ask('user@example.com')->assertOk();
+        Notification::assertSentToTimes($user, UserPasswordReset::class, 6);
+    }
+
+    public function test_an_unknown_email_is_capped_the_same_way_and_the_answer_does_not_differ(): void
+    {
+        $this->freezeTime();
+        User::factory()->create(['email' => 'user@example.com']);
+        $answers = [];
+        foreach (['user@example.com', 'nobody@example.com'] as $email) {
+            for ($i = 0; $i < 7; $i++) {
+                $response = $this->fromThePwa()->postJson('/api/user/password/email', ['email' => $email]);
+                $this->forgetEarlierMailJobs();
+                $answers[$email][] = [$response->getStatusCode(), $response->getContent()];
+                $this->travel(61)->seconds();
+            }
+        }
+
+        $this->assertSame($answers['user@example.com'], $answers['nobody@example.com']);
+        $this->assertSame([200, '{"status":"received"}'], $answers['nobody@example.com'][6]);
+        Notification::assertSentTimes(UserPasswordReset::class, 5);
+    }
+
+    /**
+     * The test app keeps every after-the-response job and runs all of them again at each request's end, which
+     * production never does (one process per request). Forgetting them keeps each request's mail count honest.
+     */
+    private function forgetEarlierMailJobs(): void
+    {
+        (fn () => $this->terminatingCallbacks = [])->call($this->app);
+    }
 }
