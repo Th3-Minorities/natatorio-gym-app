@@ -183,6 +183,7 @@ class StoreSyncTest extends TestCase
 
         try {
             $this->sync();
+            $this->fail('The sync should fail.');
         } catch (StoreSyncFailed $failure) {
             $this->assertNull($failure->getPrevious());
             $this->assertStringNotContainsString(self::SECRET, $failure->getMessage().$failure->getTraceAsString());
