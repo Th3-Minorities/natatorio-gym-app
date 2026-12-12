@@ -2,6 +2,9 @@ import { defineConfig, devices } from '@playwright/test'
 
 // Dashboard specs use a dashboard-, staff- or terms- prefix, including in subfolders.
 const DASHBOARD = /(?:^|[\\/])(?:dashboard|staff|terms)-[^\\/]*\.spec\.ts$/
+// Specs that mock the whole API on the Vite dev server. They need no Docker stack, so CI runs them once, in their own job.
+const MOCKED_PWA = /(?:^|[\\/])(?:check-in-frames|user-frames|user-other-screens)\.spec\.ts$/
+const MOCKED_DASHBOARD = /(?:^|[\\/])dashboard-shell\.spec\.ts$/
 
 // Health tests run against the built app through the proxy, so the stack must be up.
 // E2E_BASE_URL is for a stack on another port (APP_PORT).
@@ -26,11 +29,14 @@ export default defineConfig({
   projects: [
     // Browser support by engine (decided 2026-11-09): the dashboard (Staff and Administrator, desktop only) runs on the four desktop
     // engines, the user app (PWA) on the two phone emulations only.
-    { name: 'chromium', testMatch: DASHBOARD, use: { ...devices['Desktop Chrome'] } },
+    { name: 'chromium', testMatch: DASHBOARD, testIgnore: MOCKED_DASHBOARD, use: { ...devices['Desktop Chrome'] } },
     { name: 'msedge', testMatch: DASHBOARD, use: { ...devices['Desktop Edge'], channel: 'msedge' } },
     { name: 'firefox', testMatch: DASHBOARD, use: { ...devices['Desktop Firefox'] } },
     { name: 'webkit', testMatch: DASHBOARD, use: { ...devices['Desktop Safari'] } },
-    { name: 'android', testIgnore: DASHBOARD, use: { ...devices['Pixel 7'] } },
-    { name: 'iphone', testIgnore: DASHBOARD, use: { ...devices['iPhone 13'] } },
+    { name: 'android', testIgnore: [DASHBOARD, MOCKED_PWA], use: { ...devices['Pixel 7'] } },
+    { name: 'iphone', testIgnore: [DASHBOARD, MOCKED_PWA], use: { ...devices['iPhone 13'] } },
+    // The mocked specs, once each: the PWA ones on one phone, the dashboard shell on desktop Chrome.
+    { name: 'mocked-phone', testMatch: MOCKED_PWA, use: { ...devices['Pixel 7'] } },
+    { name: 'mocked-desktop', testMatch: MOCKED_DASHBOARD, use: { ...devices['Desktop Chrome'] } },
   ],
 })
