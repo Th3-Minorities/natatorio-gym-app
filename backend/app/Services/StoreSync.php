@@ -1,0 +1,268 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\StoreSyncFailed;
+use App\Models\AcademicTerm;
+use App\Models\Authorization;
+use App\Models\Import;
+use App\Models\ImportedMembership;
+use App\Models\StaffAccount;
+use App\Models\StoreConnection;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+
+/**
+ * Reads the store's orders (wc/v3, Basic auth over HTTPS only, never the key in the URL) and upserts
+ * imported_memberships on the order reference (REQ-F-28 to F-30, F-97 to F-99). Every order is read before anything is
+ * written, so a failed run changes no record. One run at a time.
+ */
+class StoreSync
+{
+    private const PER_PAGE = 100;
+
+    /** Only these order fields are asked for; address, phone and IP still arrive inside billing but are never kept. */
+    private const FIELDS = 'id,status,date_paid_gmt,billing,meta_data,line_items';
+
+    public function __construct(private AuditLog $audit) {}
+
+    /** @param  'scheduled'|'sync_now'|'lookup'  $kind */
+    public function run(string $kind, ?StaffAccount $by = null, ?Carbon $modifiedAfter = null): Import
+    {
+        $lookup = $kind === 'lookup';
+        $lock = Cache::lock('store-sync', 300);
+        try {
+            $lock->block($lookup ? 2 : 15);
+        } catch (LockTimeoutException) {
+            throw new StoreSyncFailed('store_sync_running');
+        }
+
+        try {
+            $connection = StoreConnection::query()->first();
+            try {
+                [$key, $secret] = $this->credentials($connection);
+                $query = $modifiedAfter ? ['modified_after' => $modifiedAfter->utc()->format('Y-m-d\TH:i:s'), 'dates_are_gmt' => 'true'] : [];
+                $orders = $this->orders($key, $secret, $query, $lookup ? 2 : 30);
+            } catch (StoreSyncFailed $failure) {
+                $connection?->forceFill(['last_error' => $failure->errorCode, 'last_error_at' => now()])->save();
+                $this->record('store_sync.failed', $by, null, null, ['kind' => $kind, 'error' => $failure->errorCode]);
+                throw $failure;
+            }
+
+            $import = DB::transaction(fn () => $this->apply($orders, $kind, $by));
+            $connection->forceFill(['last_error' => null, 'last_error_at' => null])->save();
+
+            return $import;
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /** One small read with a new key and secret, before they are saved (OWASP: never promote an untested credential). */
+    public function test(#[\SensitiveParameter] string $key, #[\SensitiveParameter] string $secret): void
+    {
+        $this->get($key, $secret, ['per_page' => 1, '_fields' => 'id'], 15);
+    }
+
+    /** @return array{string, string} */
+    private function credentials(?StoreConnection $connection): array
+    {
+        if ($connection === null) {
+            throw new StoreSyncFailed('store_key_missing');
+        }
+        try {
+            return [$connection->consumer_key, $connection->consumer_secret];
+        } catch (DecryptException) {
+            // Restored on a server with another APP_KEY: an Administrator pastes the key again.
+            throw new StoreSyncFailed('store_key_unreadable');
+        }
+    }
+
+    /** @return list<mixed> */
+    private function orders(#[\SensitiveParameter] string $key, #[\SensitiveParameter] string $secret, array $query, int $timeout): array
+    {
+        $orders = [];
+        for ($page = 1; ; $page++) {
+            $response = $this->get($key, $secret, [
+                ...$query, 'page' => $page, 'per_page' => self::PER_PAGE, 'orderby' => 'id', 'order' => 'asc', '_fields' => self::FIELDS,
+            ], $timeout);
+            $batch = $response->json();
+            if (! is_array($batch) || ! array_is_list($batch)) {
+                throw new StoreSyncFailed('store_unreachable');
+            }
+            array_push($orders, ...$batch);
+            $lastPage = $response->header('X-WP-TotalPages');
+            if (count($batch) < self::PER_PAGE || ($lastPage !== '' && $page >= (int) $lastPage)) {
+                return $orders;
+            }
+        }
+    }
+
+    private function get(#[\SensitiveParameter] string $key, #[\SensitiveParameter] string $secret, array $query, int $timeout): Response
+    {
+        $url = rtrim((string) config('services.woocommerce.url'), '/');
+        if (! Str::startsWith($url, 'https://')) {
+            throw new StoreSyncFailed('store_not_configured');
+        }
+        try {
+            // No redirects: a redirect could send the Basic credentials to another address.
+            $response = Http::withBasicAuth($key, $secret)->acceptJson()->timeout($timeout)->withoutRedirecting()
+                ->get($url.'/wp-json/wc/v3/orders', $query);
+        } catch (ConnectionException) {
+            throw new StoreSyncFailed('store_unreachable');
+        }
+        if ($response->successful()) {
+            return $response;
+        }
+
+        // WooCommerce answers 401 for a wrong key or secret, a revoked key or a key without Read, and 403 when the
+        // WordPress user that owns the key lost the right to see orders.
+        throw new StoreSyncFailed(match (true) {
+            $response->status() === 401 && str_contains((string) $response->json('message'), 'read permission') => 'store_key_no_read',
+            $response->status() === 401 => 'store_key_rejected',
+            $response->status() === 403 => 'store_owner_lost_rights',
+            default => 'store_unreachable',
+        });
+    }
+
+    /** @param  list<mixed>  $orders */
+    private function apply(array $orders, string $kind, ?StaffAccount $by): Import
+    {
+        $import = Import::query()->create(['file_name' => $kind, 'result' => []]);
+        $terms = AcademicTerm::query()->get();
+        $counts = ['created_count' => 0, 'updated_count' => 0, 'revoked_count' => 0, 'skipped_count' => 0];
+        $skipped = [];
+
+        foreach ($orders as $order) {
+            if (! is_array($order) || ! is_int($order['id'] ?? null)) {
+                continue;
+            }
+            $reference = (string) $order['id'];
+            $outcome = $this->upsert($order, $reference, $import, $terms, $by);
+            if (is_string($outcome)) {
+                $counts['skipped_count']++;
+                // Reference and reason only, never a name or an email (E-149).
+                $skipped[] = ['order_reference' => $reference, 'reason' => $outcome];
+            } elseif ($outcome !== null) {
+                foreach ($outcome as $count => $add) {
+                    $counts[$count] += $add;
+                }
+            }
+        }
+
+        $import->forceFill([...$counts, 'result' => ['skipped' => $skipped]])->save();
+        $this->record('store_sync.run', $by, $import, null, ['kind' => $kind, ...$counts]);
+
+        return $import;
+    }
+
+    /**
+     * @param  array<string, mixed>  $order
+     * @param  Collection<int, AcademicTerm>  $terms
+     * @return array<string, int>|string|null the counts to add, the reason it was skipped, or null when ignored
+     */
+    private function upsert(array $order, string $reference, Import $import, Collection $terms, ?StaffAccount $by): array|string|null
+    {
+        $status = is_string($order['status'] ?? null) ? Str::limit($order['status'], 30, '') : '';
+        $name = Str::limit(trim(implode(' ', array_filter([data_get($order, 'billing.first_name'), data_get($order, 'billing.last_name')], 'is_string'))), 255, '');
+        $email = data_get($order, 'billing.email');
+        $email = is_string($email) && strlen($email) <= 255 && filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null;
+        $group = $this->memberGroup($order);
+
+        $membership = ImportedMembership::query()->where('order_reference', $reference)->lockForUpdate()->first();
+        if ($membership !== null) {
+            $wasStatus = $membership->order_status;
+            $membership->fill(array_filter(['order_status' => $status, 'name' => $name, 'email' => $email, 'member_group' => $group]));
+            $updated = $membership->isDirty() ? 1 : 0;
+            $membership->forceFill(['synced_at' => now()])->save();
+            $revoked = in_array($status, ['cancelled', 'refunded'], true) && $wasStatus !== $status
+                ? $this->revoke($membership, $status, $by) : 0;
+
+            return ['updated_count' => $updated, 'revoked_count' => $revoked];
+        }
+
+        // Only a completed order gives access; any other new order is read again at the next sync.
+        if ($status !== 'completed') {
+            return null;
+        }
+        $number = collect(is_array($order['meta_data'] ?? null) ? $order['meta_data'] : [])
+            ->first(fn ($meta) => is_array($meta) && ($meta['key'] ?? null) === 'PGPAY_AUTHNUM')['value'] ?? null;
+        $number = is_string($number) ? Str::upper(trim($number)) : '';
+        $paidAt = is_string($order['date_paid_gmt'] ?? null) ? rescue(fn () => Carbon::parse($order['date_paid_gmt'], 'UTC'), null, false) : null;
+        $paidOn = $paidAt?->copy()->setTimezone(config('app.timezone'))->toDateString();
+        $term = $paidOn === null ? null : $terms->first(fn (AcademicTerm $term) => $term->starts_on->toDateString() <= $paidOn && $term->ends_on->toDateString() >= $paidOn);
+
+        $reason = match (true) {
+            $number === '' => 'missing_authorization_number',
+            ! preg_match('/^[A-Z0-9]{1,20}$/D', $number) => 'invalid_authorization_number',
+            $name === '' || $email === null => 'missing_buyer',
+            $group === null => 'unknown_membership_type',
+            $paidAt === null => 'missing_payment_date',
+            $term === null => 'outside_terms',
+            // Unique across all orders, letter case ignored (E-128, E-167): the first order keeps the number.
+            ImportedMembership::query()->whereRaw('upper(authorization_number) = ?', [$number])->exists() => 'repeated_authorization_number',
+            default => null,
+        };
+        if ($reason !== null) {
+            return $reason;
+        }
+
+        ImportedMembership::query()->create([
+            'import_id' => $import->id, 'academic_term_id' => $term->id, 'order_reference' => $reference,
+            'authorization_number' => $number, 'name' => $name, 'email' => $email, 'member_group' => $group,
+            'order_status' => $status, 'paid_at' => $paidAt, 'synced_at' => now(),
+        ]);
+
+        return ['created_count' => 1];
+    }
+
+    /** Student or employee, from the product variation (E-120): the "membresia" attribute, or the line item name. */
+    private function memberGroup(array $order): ?string
+    {
+        $text = Str::lower(collect(is_array($order['line_items'] ?? null) ? $order['line_items'] : [])
+            ->filter(fn ($item) => is_array($item))
+            ->flatMap(fn (array $item) => [
+                $item['name'] ?? null,
+                ...collect(is_array($item['meta_data'] ?? null) ? $item['meta_data'] : [])
+                    ->filter(fn ($meta) => is_array($meta) && ($meta['key'] ?? null) === 'membresia')->pluck('value'),
+            ])->filter(fn ($value) => is_string($value))->implode(' '));
+
+        return match (true) {
+            Str::contains($text, ['emplead', 'employee']) => 'employee',
+            Str::contains($text, ['estudiant', 'student']) => 'student',
+            default => null,
+        };
+    }
+
+    /** A cancelled or refunded order loses its access (REQ-F-98); the account and its history stay. */
+    private function revoke(ImportedMembership $membership, string $status, ?StaffAccount $by): int
+    {
+        $authorization = Authorization::query()->where('imported_membership_id', $membership->id)
+            ->where('status', 'active')->lockForUpdate()->first();
+        if ($authorization === null) {
+            return 0;
+        }
+        $reason = $status === 'cancelled' ? 'order cancelled' : 'order refunded';
+        $before = ['status' => 'active', 'reason' => $authorization->reason];
+        $authorization->forceFill(['status' => 'revoked', 'reason' => $reason])->save();
+        $this->record('store_sync.revoke', $by, $authorization, $before, ['status' => 'revoked', 'reason' => $reason], $reason);
+
+        return 1;
+    }
+
+    private function record(string $action, ?StaffAccount $by, ?Model $subject, ?array $before, array $after, ?string $reason = null): void
+    {
+        $by === null
+            ? $this->audit->recordSystem($action, $subject, $before, $after, $reason)
+            : $this->audit->record($action, $subject, $before, $after, $reason, $by);
+    }
+}

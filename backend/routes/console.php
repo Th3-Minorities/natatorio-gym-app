@@ -1,9 +1,11 @@
 <?php
 
 use App\Console\Commands\DeleteExpiredData;
+use App\Models\StoreConnection;
 use App\Services\AuditLog;
 use App\Services\Backups;
 use App\Services\FacilitySessions;
+use App\Services\StoreSync;
 use App\Services\UserPhotoCleanup;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -23,3 +25,7 @@ Schedule::command(DeleteExpiredData::class)->daily()->withoutOverlapping();
 // A-16 (#86): checks every day at 2:00 and backs up when the last copy is 14 days old.
 Schedule::call(fn () => app(Backups::class)->runIfDue(app(AuditLog::class)))
     ->name('backups')->dailyAt('02:00')->withoutOverlapping();
+
+// Full store sync four times a day (REQ-F-28), once an Administrator saved the key. A failure is already recorded.
+Schedule::call(fn () => rescue(fn () => app(StoreSync::class)->run('scheduled'), report: false))
+    ->name('store-sync')->everySixHours()->withoutOverlapping()->when(fn () => StoreConnection::query()->exists());
