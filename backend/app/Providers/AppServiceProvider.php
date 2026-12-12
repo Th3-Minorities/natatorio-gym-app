@@ -40,5 +40,8 @@ class AppServiceProvider extends ServiceProvider
         // Each invitation sends an email, so one Administrator cannot flood inboxes.
         RateLimiter::for('staff.invite', fn (Request $request) => Limit::perMinute(10)
             ->by('staff.invite|'.$request->user('staff')?->getAuthIdentifier()));
+        // Sync now and the key replace call the store, and the replace checks the password.
+        RateLimiter::for('staff.store-sync', fn (Request $request) => Limit::perMinute(5)
+            ->by('staff.store-sync|'.$request->user('staff')?->getAuthIdentifier()));
     }
 }

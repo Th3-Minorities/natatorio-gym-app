@@ -41,6 +41,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Expected errors with a stable code are part of the API, not bugs.
         $exceptions->dontReport(ApiException::class);
 
+        // The store key and secret never go into the session after a validation error (#25).
+        $exceptions->dontFlash(['consumer_key', 'consumer_secret']);
+
         // Every /api response uses one error format (docs/design/api-conventions.md).
         $exceptions->render(function (Throwable $e, Request $request) {
             if (! $request->is('api', 'api/*')) {
