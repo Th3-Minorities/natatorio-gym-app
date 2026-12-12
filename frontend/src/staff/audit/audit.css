@@ -24,8 +24,8 @@
 .audit-footnote {
   margin: 0;
   color: var(--muted-foreground);
-  font-size: 14px;
-  line-height: 21px;
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
 }
 
 /* The table and the selected entry's detail share one card. */
@@ -44,19 +44,14 @@
 .audit-detail__table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
-  line-height: 21px;
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
   text-align: left;
-}
-
-/* Figma's columns: 154, 166, 154, 210, 140 and 264 pixels. */
-.audit-table {
-  min-width: 1088px;
 }
 
 .audit-table th,
 .audit-detail__table th {
-  height: 52px;
+  height: var(--dash-row);
   padding: 0 var(--spacing-8);
   color: var(--muted-foreground);
   font-weight: var(--weight-medium);
@@ -64,7 +59,7 @@
 
 .audit-table td,
 .audit-detail__table td {
-  height: 58px;
+  height: var(--dash-row);
   padding: 0 var(--spacing-8);
   color: var(--foreground);
   vertical-align: middle;
@@ -96,6 +91,11 @@
   cursor: pointer;
 }
 
+/* The date and time stay on one line ("10 dic · 10:12 a. m."), so the table wraps the text columns instead. */
+.audit-row__select {
+  white-space: nowrap;
+}
+
 .audit-row__date--latest {
   font-weight: 600;
 }
@@ -120,8 +120,8 @@
 .audit-detail__reason,
 .audit-detail__where {
   margin: 0;
-  font-size: 14px;
-  line-height: 21px;
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
 }
 
 .audit-detail__title {
@@ -142,7 +142,7 @@
 }
 
 .audit-detail__table td {
-  height: 52px;
+  height: var(--dash-row);
   overflow-wrap: anywhere;
 }
 

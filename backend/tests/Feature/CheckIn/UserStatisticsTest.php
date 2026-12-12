@@ -201,6 +201,31 @@ class UserStatisticsTest extends TestCase
             ->assertJsonPath('today.hours.1', ['hour' => 7, 'visits' => 1]);
     }
 
+    public function test_a_paper_log_entry_or_void_reaches_the_next_answer_at_once(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10T09:30:00-04:00'));
+        ScheduleSlot::factory()->create(['weekday' => 4, 'start_time' => '06:00', 'end_time' => '22:00']);
+        $admin = StaffAccount::factory()->admin()->create();
+        $user = User::factory()->create(['current_session_id' => 'device']);
+        $hour8 = fn () => $this->actingAs($user, 'web')->withSession(['user_session_id' => 'device'])->fromThePwa()
+            ->getJson('/api/user/statistics')->assertOk()->json('today.hours.2');
+        $asAdmin = function (string $uri, array $data) use ($admin) {
+            $this->flushSession();
+            $response = $this->actingAs($admin, 'staff')->fromThePwa()->postJson($uri, $data);
+            $this->flushSession();
+
+            return $response;
+        };
+
+        // This answer is then kept for a while (App\Support\Answers).
+        $this->assertSame(['hour' => 8, 'visits' => 0], $hour8());
+        $id = $asAdmin('/api/staff/manual-entries', ['kind' => 'count', 'visits' => 4, 'date' => '2026-12-10', 'start' => '08:00', 'end' => '09:00'])
+            ->assertCreated()->json('entry.id');
+        $this->assertSame(['hour' => 8, 'visits' => 4], $hour8());
+        $asAdmin("/api/staff/manual-entries/counts/{$id}/void", ['reason' => 'La cuenta se copió mal del papel.'])->assertOk();
+        $this->assertSame(['hour' => 8, 'visits' => 0], $hour8());
+    }
+
     private function signIn(): static
     {
         $user = User::factory()->create(['current_session_id' => 'device']);

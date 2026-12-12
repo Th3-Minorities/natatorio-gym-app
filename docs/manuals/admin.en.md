@@ -157,7 +157,7 @@ When it finishes:
 
 ## Schedules
 
-The Administrator loads the gym's hours in **Schedules**, in the menu: the weekly hours, closures and special hours. Without hours, the app shows the gym as closed.
+The Administrator loads the gym's hours in **Schedules**, in the menu: the weekly hours, closures and special hours. Without hours, the app shows the gym as closed. If the gym has no weekly hours, the install loads the semester hours, and the Administrator changes them in **Schedules**.
 
 In January the gym opens to everyone. In the app, that only means loading the regular weekly hours in **Schedules**.
 

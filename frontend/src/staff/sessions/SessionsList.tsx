@@ -98,8 +98,10 @@ export function SessionsList({
     const ask = async (background: boolean) => {
       if (background && (document.hidden || !navigator.onLine)) return
       try {
-        const path = search ? `/staff/sessions?${new URLSearchParams({ search })}` : '/staff/sessions'
-        const { sessions, occupancy } = await apiRequest<{ sessions: Visit[]; occupancy: Occupancy }>(path, { autoRefresh: background })
+        const { sessions, occupancy } = await apiRequest<{ sessions: Visit[]; occupancy: Occupancy }>(
+          search ? '/staff/sessions/search' : '/staff/sessions',
+          search ? { method: 'POST', body: { search }, autoRefresh: background } : { autoRefresh: background },
+        )
         if (!current) return
         setNow(Date.now())
         setLoad({ status: 'ready', visits: sessions, search })

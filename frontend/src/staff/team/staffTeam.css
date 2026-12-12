@@ -44,17 +44,17 @@
 
 .team-table table {
   width: 100%;
-  /* Figma's columns: 200, 280, 125, 125 and 358 pixels. Narrower screens scroll the table, not the page. */
-  min-width: 860px;
+  /* Fits its panel from 1280 to 1920 pixel windows: long cells wrap instead of the table sliding sideways.
+     The panel still scrolls as a last resort, at high browser zoom. */
   border-collapse: collapse;
-  font-size: 14px;
-  line-height: 21px;
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
   text-align: left;
 }
 
 .team-table th,
 .team-table td {
-  height: 52px;
+  height: var(--dash-row);
   padding: 0 var(--spacing-8);
   vertical-align: middle;
 }
@@ -130,8 +130,8 @@
 
 .team-note__text {
   color: var(--muted-foreground);
-  font-size: 14px;
-  line-height: 21px;
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
 }
 
 /* "Invitado" under "Invitación enviada" (100:1197) is drawn outlined, like the term chip. */
@@ -175,8 +175,8 @@
 
 .team-term__text {
   color: var(--muted-foreground);
-  font-size: 14px;
-  line-height: 21px;
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
 }
 
 /* The live region for banners stays on the page when empty, and takes no room in the page's spacing. */

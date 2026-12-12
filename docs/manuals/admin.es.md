@@ -157,7 +157,7 @@ Al terminar:
 
 ## Horarios
 
-El Administrador carga el horario del gimnasio en **Horarios**, en el menú: el horario de la semana, los cierres y los horarios especiales. Sin horario, la app muestra el gimnasio como cerrado.
+El Administrador carga el horario del gimnasio en **Horarios**, en el menú: el horario de la semana, los cierres y los horarios especiales. Sin horario, la app muestra el gimnasio como cerrado. Si el gimnasio no tiene horario de la semana, la instalación carga el horario del semestre, y el Administrador lo cambia en **Horarios**.
 
 En enero el gimnasio abre para todos. En la app, eso solo significa cargar el horario regular de la semana en **Horarios**.
 

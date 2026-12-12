@@ -763,11 +763,11 @@ export const en: Messages = {
     title: 'Athlete roster',
     noTermText: 'A new authorization cannot be created. Check the dates in Terms.',
     add: 'Add athlete',
-    activeCount: (count: number) => `${count} active ${count === 1 ? 'athlete' : 'athletes'}`,
     search: 'Search athlete',
     searchHint: 'Name or student number',
     filterActive: 'Active',
     filterWithdrawn: 'Withdrawn',
+    sports: 'Sports',
     tableTitle: 'Roster athletes',
     columns: {
       name: 'Name',
