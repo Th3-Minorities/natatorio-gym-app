@@ -62,7 +62,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
   const [photoReadyFor, setPhotoReadyFor] = useState<number | null>(null)
   const [photoFailedFor, setPhotoFailedFor] = useState<number | null>(null)
   const [photoAttempt, setPhotoAttempt] = useState(0)
-  const [asking, setAsking] = useState<'confirm' | 'pending' | null>(null)
+  const [asking, setAsking] = useState<'confirm' | 'pending' | 'approve' | null>(null)
   const [busy, setBusy] = useState(false)
   // While the entry is being recorded (Figma 4288:1305).
   const [registering, setRegistering] = useState(false)
@@ -179,6 +179,40 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
     } finally {
       setBusy(false)
       setRegistering(false)
+    }
+  }
+
+  /**
+   * #178: Staff approve the new photo the person uploaded after the pending mark, as on S-02. The request names the
+   * photo Staff saw; a newer upload answers 409, the dialog says so and the screen shows the newer photo.
+   */
+  async function approveNewPhoto(person: Person) {
+    if (busy) return
+    setBusy(true)
+    setProblem(null)
+    try {
+      const { person: updated } = await apiRequest<{ person: Person }>(`/staff/people/${person.user_id}/new-photo/approve`, {
+        method: 'POST',
+        body: { new_photo_id: person.new_photo_id },
+      })
+      setAsking(null)
+      // The approved photo is the saved one now: load it fresh before the identity check.
+      setPhotoReadyFor(null)
+      setPhotoFailedFor(null)
+      setPhotoAttempt((attempt) => attempt + 1)
+      choose(updated)
+    } catch (error) {
+      session.reportError(error)
+      setProblem(error instanceof ApiError ? error : new ApiError('server_error', 500))
+      try {
+        const { people } = await apiRequest<{ people: Person[] }>('/staff/people/search', { method: 'POST', body: { search: lastQuery.current } })
+        const updated = people.find((other) => other.user_id === person.user_id)
+        if (updated) choose(updated)
+      } catch (reloadError) {
+        session.reportError(reloadError)
+      }
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -300,6 +334,8 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
   function personView(current: Extract<View, { kind: 'person' }>) {
     const { person, refusal, unconfirmed } = current
     const open = person.active_session
+    const d = texts.sessionDetail
+    const newPhotoId = person.photo_pending ? person.new_photo_id : null
 
     return (
       <>
@@ -312,6 +348,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
             setPhotoFailedFor(loaded ? null : person.user_id)
           }}
           showLoadingCaption={false}
+          newPhoto={newPhotoId ? `/api/staff/people/${person.user_id}/new-photo?id=${newPhotoId}` : undefined}
           extra={!open && !refusal && photoFailedFor !== person.user_id && <p className="person-card__muted">{t.noSession}</p>}
         />
         {open ? (
@@ -324,6 +361,17 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
             <StaffLink href={STAFF_PATH} navigate={navigate} className="button button--secondary find-link">
               {texts.sessionDetail.backToSessions}
             </StaffLink>
+          </section>
+        ) : refusal === 'photoPending' && newPhotoId ? (
+          // The person uploaded a new photo after the mark (#178): Staff approve it here too, the same as on S-02.
+          <section className="state">
+            {heading(d.newPhotoTitle)}
+            <p className="state__detail">{d.newPhotoText}</p>
+            <div className="find-verify__actions">
+              <Button aria-disabled={!online || undefined} onClick={() => online && setAsking('approve')}>
+                {d.approveNewPhoto}
+              </Button>
+            </div>
           </section>
         ) : refusal ? (
           <section className="state state--error" role="alert">
@@ -410,6 +458,19 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
         setAsking(null)
         setProblem(null)
       },
+    }
+    if (asking === 'approve') {
+      // The same confirmation as on S-02 (4816:17932): no student number line and a green button.
+      const d = texts.sessionDetail
+      return (
+        <ConfirmDialog
+          {...common}
+          title={d.approveHeading}
+          text={d.approveText(name)}
+          confirm={d.approveConfirm}
+          onConfirm={() => void approveNewPhoto(person)}
+        />
+      )
     }
     return asking === 'confirm' ? (
       <ConfirmDialog
