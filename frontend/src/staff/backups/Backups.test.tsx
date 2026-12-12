@@ -349,7 +349,7 @@ describe('the restore', () => {
     expect(screen.getAllByRole('table')).toHaveLength(1)
   })
 
-  it('shows the notification when the restore signs this Admin out too, then the next request signs out', async () => {
+  it('signs the Admin out when the restore ends the sign-in, without saying it worked before the result is known', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     let signedOut = false
     let call = 0
@@ -362,7 +362,6 @@ describe('the restore', () => {
         return apiError('unauthenticated', 401)
       },
       [`POST ${RESTORE}`]: () => json({ running: true }, 202),
-      [`POST ${BACKUPS}`]: () => apiError('unauthenticated', 401),
     })
     render(<StaffApp />)
     fireEvent.click(await screen.findByRole('button', { name: `${t.restore}, 4 nov 2026 · 2:00 a. m.` }))
@@ -374,18 +373,14 @@ describe('the restore', () => {
       await vi.advanceTimersByTimeAsync(3000)
     })
 
-    const message = await screen.findByText(t.restored('4 nov 2026'))
+    // A migration can still fail after the sign-out, so the result waits for the next sign-in (last_restore).
+    await waitFor(() => expect(screen.queryByRole('heading', { level: 1, name: t.title })).not.toBeInTheDocument())
     expect(signedOut).toBe(true)
-    expect(message.closest('.toast')).not.toBeNull()
-    expect(screen.queryByRole('heading', { name: t.restoringTitle })).not.toBeInTheDocument()
-    // The screen stops asking once the restore has ended.
+    expect(screen.queryByText(t.restored('4 nov 2026'))).not.toBeInTheDocument()
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10000)
     })
     expect(callsTo(fetchMock, BACKUPS)).toHaveLength(3)
-
-    fireEvent.click(screen.getByRole('button', { name: t.backUpNow }))
-    await waitFor(() => expect(screen.queryByRole('heading', { level: 1, name: t.title })).not.toBeInTheDocument())
   })
 
   it('tells the Admin who signs in again that the last restore worked, with the notification only', async () => {

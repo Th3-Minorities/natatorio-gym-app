@@ -9,7 +9,7 @@ import { ProblemNotice } from '../ProblemNotice'
 import { SavedCard } from '../SavedCard'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
-import { endedSignIn, useStaffSession } from '../useStaffSession'
+import { useStaffSession } from '../useStaffSession'
 import { DownloadDialog, RestoreDialog } from './BackupDialogs'
 import '../team/staffTeam.css'
 import './backups.css'
@@ -66,31 +66,12 @@ export function Backups({ shell }: { shell: ShellProps }) {
   const [restoring, setRestoring] = useState<{ backup: Backup; started: boolean } | null>(null)
   // The `at` of the restore whose result the Admin closed.
   const [dismissed, setDismissed] = useState<string | null>(null)
-  // The date of the copy this screen restored when the restore signed this Admin out too (see checkFailed).
-  const [restoredHere, setRestoredHere] = useState<string | null>(null)
   const listId = useId()
 
   const report = useEffectEvent((error: unknown) => session.reportError(error))
   // When a restore this screen started has ended, "Restaurando" gives way to the result of the restore (see content()).
   const restoreEnded = useEffectEvent((data: Status) => {
     if (restoring?.started && !data.running) setRestoring(null)
-  })
-  // A restore signs everybody out, this Admin too (Backups::restore on the server empties the sessions once the data is
-  // back). So while a restore this screen started runs, an ended sign-in means it has restored the data: the screen shows
-  // the confirmation and stops asking, and the next request (any action) takes the Admin to the usual signed-out flow.
-  // A migration that fails after that point also signs everybody out; the Admin then sees the failure after signing in.
-  // Returns whether it handled the error.
-  const checkFailed = useEffectEvent((error: unknown): boolean => {
-    if (!restoring?.started || endedSignIn(error) === undefined) {
-      report(error)
-      return false
-    }
-    setRestoredHere(restoring.backup.created_at)
-    setRestoring(null)
-    setLoad((shown) =>
-      shown.status === 'ready' ? { status: 'ready', data: { ...shown.data, running: false, running_kind: null, running_name: null } } : shown,
-    )
-    return true
   })
 
   useEffect(() => {
@@ -104,8 +85,11 @@ export function Backups({ shell }: { shell: ShellProps }) {
       },
       (error: unknown) => {
         if (!current) return
+        // A restore signs everybody out, this Admin too, before it has fully ended: a migration after the data is back
+        // can still fail. So an ended sign-in goes to the usual signed-out flow, and the result (last_restore) shows
+        // once the Admin signs in again.
+        report(error)
         setSettled(attempt.n)
-        if (checkFailed(error)) return
         // A failed check while the list is on screen keeps the list; the next check tries again.
         setLoad((shown) =>
           shown.status === 'ready' ? shown : { status: error instanceof ApiError && error.code === 'offline' ? 'offline' : 'error' },
@@ -226,11 +210,8 @@ export function Backups({ shell }: { shell: ShellProps }) {
           </section>
         )}
 
-        {restoredHere !== null ? (
-          <SavedCard text={t.restored(format.date(restoredHere))} onClose={() => setRestoredHere(null)} />
-        ) : (
-          showRestore &&
-          lastRestore.ok && <SavedCard text={t.restored(format.date(restoreMoment))} onClose={() => setDismissed(lastRestore.at)} />
+        {showRestore && lastRestore.ok && (
+          <SavedCard text={t.restored(format.date(restoreMoment))} onClose={() => setDismissed(lastRestore.at)} />
         )}
 
         {/* One live region that is always on the page, so "Respaldando" is read when it appears (WCAG 4.1.3). */}
