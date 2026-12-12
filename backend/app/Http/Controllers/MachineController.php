@@ -25,6 +25,15 @@ class MachineController extends Controller
         return response()->json(['machines' => $this->shown()]);
     }
 
+    /** The User's guide: each machine with its body zones, muscles and steps, so a machine page opens offline too. */
+    public function forUsers(MachineCatalog $catalog): JsonResponse
+    {
+        return response()->json(['machines' => array_map(
+            fn (array $machine) => $machine + $catalog->details($machine['id']),
+            $this->shown(),
+        )]);
+    }
+
     /** The machines the Administrator can add, sorted by name. */
     public function catalog(MachineCatalog $catalog): JsonResponse
     {

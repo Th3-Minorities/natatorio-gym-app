@@ -234,6 +234,9 @@ Route::prefix('user')->group(function () {
         // C-03 and C-04 from Gimnasio; no gym authorization needed (REQ-F-55, #200).
         Route::get('/notices', [NoticeController::class, 'current']);
         Route::get('/facility-information', [FacilityInformationController::class, 'show']);
+        // The machine guide from Gimnasio, and each machine's GIF; no gym authorization needed (#201).
+        Route::get('/machines', [MachineController::class, 'forUsers']);
+        Route::get('/machines/{id}/gif', [MachineController::class, 'gif'])->whereUuid('id');
         Route::post('/sign-out', [UserSessionController::class, 'signOut']);
         Route::patch('/locale', [UserAccountController::class, 'locale']);
         Route::delete('/account', [UserAccountController::class, 'delete']);

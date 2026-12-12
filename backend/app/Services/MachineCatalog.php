@@ -18,8 +18,11 @@ class MachineCatalog
         'upper body ergometer', 'ski ergometer',
     ];
 
-    /** @var array<string, string>|null exercise id => name, read once per request */
+    /** @var array<string, array{id: string, name: string, machine: bool, body_parts: list<string>, target_muscles: list<string>, secondary_muscles: list<string>, steps: list<string>}>|null read once per request */
     private ?array $all = null;
+
+    /** @var array<string, string>|null English step => Spanish step */
+    private ?array $spanish = null;
 
     /**
      * The machines the Administrator can pick, sorted by name.
@@ -45,6 +48,29 @@ class MachineCatalog
         }
 
         return $exercise['machine'] || GymMachine::query()->where('exercise_id', $id)->exists() ? $exercise['name'] : null;
+    }
+
+    /**
+     * What the User's guide shows for one machine besides its GIF and name: the body zones, the muscles and the
+     * steps (codes and steps in English from the set; the steps also in Spanish where the team translated them).
+     * Empty when the set is missing on this server.
+     *
+     * @return array{body_parts: list<string>, target_muscles: list<string>, secondary_muscles: list<string>, steps_en: list<string>, steps_es: list<string>}
+     */
+    public function details(string $id): array
+    {
+        $exercise = $this->all()[$id] ?? null;
+        $steps = $exercise['steps'] ?? [];
+        $spanish = $this->spanish();
+
+        return [
+            'body_parts' => $exercise['body_parts'] ?? [],
+            'target_muscles' => $exercise['target_muscles'] ?? [],
+            'secondary_muscles' => $exercise['secondary_muscles'] ?? [],
+            'steps_en' => $steps,
+            // A step with no translation yet stays in English, so the list never has a gap.
+            'steps_es' => array_map(fn (string $step) => $spanish[$step] ?? $step, $steps),
+        ];
     }
 
     /** The GIF of an exercise in the set, or null. The id is checked as a UUID first, so it never leaves gifs/. */
@@ -79,6 +105,14 @@ class MachineCatalog
                 'id' => $id,
                 'name' => self::cleanName($name),
                 'machine' => array_intersect($equipment, self::MACHINES) !== [],
+                'body_parts' => self::words($exercise['bodyParts'] ?? []),
+                'target_muscles' => self::words($exercise['targetMuscles'] ?? []),
+                'secondary_muscles' => self::words($exercise['secondaryMuscles'] ?? []),
+                // "Step:1 Set the seat..." becomes "Set the seat...": the guide numbers the steps itself.
+                'steps' => array_values(array_filter(array_map(
+                    fn ($step) => trim((string) preg_replace('/^Step:\s*\d+\s*/', '', (string) $step)),
+                    (array) ($exercise['instructions'] ?? []),
+                ))),
             ];
         }
         // One of each name: the first copy with a GIF.
@@ -92,6 +126,24 @@ class MachineCatalog
         }
 
         return $this->all;
+    }
+
+    /** @return array<string, string> */
+    private function spanish(): array
+    {
+        if ($this->spanish === null) {
+            $file = (string) config('machines.steps_es');
+            $map = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+            $this->spanish = is_array($map) ? array_filter($map, 'is_string') : [];
+        }
+
+        return $this->spanish;
+    }
+
+    /** @return list<string> */
+    private static function words(mixed $list): array
+    {
+        return array_values(array_filter(array_map(fn ($word) => is_string($word) ? trim($word) : '', (array) $list)));
     }
 
     private function folder(): string

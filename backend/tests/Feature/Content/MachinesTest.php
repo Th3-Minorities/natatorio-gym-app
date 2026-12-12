@@ -5,6 +5,7 @@ namespace Tests\Feature\Content;
 use App\Models\AuditLogEntry;
 use App\Models\GymMachine;
 use App\Models\StaffAccount;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
@@ -41,10 +42,13 @@ class MachinesTest extends TestCase
         parent::setUp();
         $this->folder = storage_path('framework/testing/machines-'.getmypid());
         File::ensureDirectoryExists($this->folder.'/gifs');
-        config(['machines.path' => $this->folder]);
+        config(['machines.path' => $this->folder, 'machines.steps_es' => $this->folder.'/steps.es.json']);
+        File::put($this->folder.'/steps.es.json', json_encode(['Fit the seat to your body.' => 'Ajusta el asiento a tu cuerpo.']));
         $this->writeSet([
             ['exerciseId' => self::PRESS, 'name' => 'sled 45Ã‚Â° leg press', 'equipments' => ['sled machine']],
-            ['exerciseId' => self::ROW, 'name' => 'Machine Seated Row', 'equipments' => ['leverage machine']],
+            ['exerciseId' => self::ROW, 'name' => 'Machine Seated Row', 'equipments' => ['leverage machine'],
+                'bodyParts' => ['back'], 'targetMuscles' => ['upper back'], 'secondaryMuscles' => ['biceps', 'deltoids'],
+                'instructions' => ['Step:1 Fit the seat to your body.', 'Step:2 Pull the handles to your chest.']],
             ['exerciseId' => self::CURL, 'name' => 'dumbbell curl', 'equipments' => ['dumbbell']],
             ['exerciseId' => self::BIKE, 'name' => 'stationary bike walk', 'equipments' => ['stationary bike']],
             ['exerciseId' => self::NO_GIF, 'name' => 'Machine Shrug', 'equipments' => ['leverage machine']],
@@ -194,9 +198,48 @@ class MachinesTest extends TestCase
         $this->asStaff('GET', '/api/staff/machines/'.self::ROW.'/gif')->assertNotFound();
     }
 
+    private function asUser(string $uri): TestResponse
+    {
+        $user = User::factory()->create(['current_session_id' => 'device']);
+
+        return $this->actingAs($user, 'web')->withSession(['user_session_id' => 'device'])->fromThePwa()->getJson($uri);
+    }
+
+    public function test_users_get_each_machine_with_its_zones_muscles_and_steps_in_both_languages(): void
+    {
+        GymMachine::query()->create(['exercise_id' => self::ROW, 'name' => 'Machine Seated Row', 'position' => 1]);
+
+        $this->asUser('/api/user/machines')->assertOk()->assertExactJson(['machines' => [[
+            'id' => self::ROW,
+            'name' => 'Machine Seated Row',
+            'body_parts' => ['back'],
+            'target_muscles' => ['upper back'],
+            'secondary_muscles' => ['biceps', 'deltoids'],
+            'steps_en' => ['Fit the seat to your body.', 'Pull the handles to your chest.'],
+            // The step with no translation stays in English.
+            'steps_es' => ['Ajusta el asiento a tu cuerpo.', 'Pull the handles to your chest.'],
+        ]]]);
+    }
+
+    public function test_users_still_get_the_names_when_the_set_is_missing(): void
+    {
+        GymMachine::query()->create(['exercise_id' => self::ROW, 'name' => 'Machine Seated Row', 'position' => 1]);
+        File::deleteDirectory($this->folder);
+
+        $this->asUser('/api/user/machines')->assertOk()->assertJsonPath('machines.0.name', 'Machine Seated Row')
+            ->assertJsonPath('machines.0.steps_es', []);
+    }
+
+    public function test_users_get_a_gif(): void
+    {
+        $this->asUser('/api/user/machines/'.self::ROW.'/gif')->assertOk();
+    }
+
     public function test_signed_out_visitors_get_nothing(): void
     {
         $this->fromThePwa()->getJson('/api/staff/machines')->assertUnauthorized();
         $this->fromThePwa()->getJson('/api/staff/machines/'.self::ROW.'/gif')->assertUnauthorized();
+        $this->fromThePwa()->getJson('/api/user/machines')->assertUnauthorized();
+        $this->fromThePwa()->getJson('/api/user/machines/'.self::ROW.'/gif')->assertUnauthorized();
     }
 }
