@@ -16,7 +16,7 @@ Rules every backend route follows, so errors and routes look the same across fea
 - Laravel packages that add their own paths (Sanctum) must be moved under `/api` with their prefix setting (D2).
 - Paths use lowercase nouns with hyphens: `/api/check-ins`, `/api/schedule-slots/{id}`.
 - Requests and responses are JSON. The PWA sends `Accept: application/json`.
-- Dates and times in JSON are ISO 8601 in UTC, ending in `Z`, which is Laravel's default (`2026-10-27T01:00:00.000000Z`). The PWA converts them to Puerto Rico time before showing them, in the format of REQ-NF-38 (`5 nov 2026, 8:30 a. m.` in Spanish, `Nov 5, 2026, 8:30 AM` in English).
+- Dates and times in JSON are ISO 8601 in UTC, ending in `Z`, which is Laravel's default (`2026-10-27T01:00:00.000000Z`). The PWA converts them to Puerto Rico time before showing them, in the format of REQ-NF-38 (`5 nov 2026, 8:30 AM` in Spanish, `Nov 5, 2026, 8:30 AM` in English).
 - `/api` responses are never cached by the service worker (REQ-NF-26).
 - The Administrator's lookup of a claimed Authorization Number (A-09) is `POST /api/staff/claims/lookup` with `number` in the JSON body, like `POST /api/user/registration/lookup`, and not a `GET` with the number in the address: nginx logs full URLs and the browser keeps them in its history. Administrators only (`auth:staff`, `staff.active`, `role:admin`). A-08 hands the number to A-09 in the browser history entry, not in `/staff/cuentas/liberar`.
 - The same rule holds for the two searches that take a student number: S-03's search is `POST /api/staff/people/search` with `search` in the JSON body, and the roster list that S-05 and A-05 search is `POST /api/staff/roster/search` with `status` and `search` in the body. Neither has a `GET` form. Both are for Staff and Administrators. S-05 hands the student number to S-03 in the browser history entry, not in `/staff/buscar`.
@@ -337,7 +337,7 @@ One list, entered by hand (E-116). An athlete is `{"id", "name", "sport", "stude
 
 | Route | Who | Body | Answer |
 |---|---|---|---|
-| `POST /api/staff/roster/search` | Staff and Administrators | `status` (`active`, `withdrawn` or `all`, `active` by default), `search`, both optional and in the JSON body | `200` with `athletes` by name, `active_count` and `total_count` (every athlete, whatever the filter; for Staff only the active ones). Staff always get the active athletes, whatever `status` says. `search` matches part of the name, in any case, or part of the student number |
+| `POST /api/staff/roster/search` | Staff and Administrators | `status` (`active`, `withdrawn` or `all`, `active` by default), `search`, both optional and in the JSON body | `200` with `athletes` by name, `active_count` and `total_count` (every athlete, whatever the filter; for Staff only the active ones). Administrators also get `withdrawn_count` and `sport_count` (sports of the active athletes, in any case), for the numbers under the A-05 title. Staff always get the active athletes, whatever `status` says. `search` matches part of the name, in any case, or part of the student number |
 | `POST /api/staff/roster` | Administrators | `name`, `sport`, `student_number`, `institutional_email` | `201` with the new `athlete` |
 | `POST /api/staff/roster/paste/review` | Administrators | `sport`, `rows` (the pasted text) | `200` with `rows` and `counts`. It saves nothing. See Roster paste |
 | `POST /api/staff/roster/paste` | Administrators | `sport`, `rows` and the `counts` the review returned | `201` with `saved` (the new athletes), `rows` and `counts`. See Roster paste |

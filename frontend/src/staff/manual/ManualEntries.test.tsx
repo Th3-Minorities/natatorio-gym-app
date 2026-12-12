@@ -415,7 +415,7 @@ describe('"Nueva entrada"', () => {
   })
 
   it('shows an exit the server finds later than now under the exit', async () => {
-    // The device clock says 12:00 p. m.; the server's clock is the one that counts.
+    // The device clock says 12:00 PM; the server's clock is the one that counts.
     await openScreen(saveRoutes(() => apiError('validation_failed', 422, { end: ['before_or_equal'] })))
     const dialog = await openNewEntry()
 

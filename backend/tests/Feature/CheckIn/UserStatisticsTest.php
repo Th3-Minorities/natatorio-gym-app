@@ -65,6 +65,15 @@ class UserStatisticsTest extends TestCase
             ->assertJsonMissingPath('sports');
     }
 
+    public function test_today_lists_the_hours_only_athletes_may_check_in(): void
+    {
+        // Tuesday 2026-12-08 in the semester hours: athletes only from 10 to 12 and from 7 to 9 p.m.
+        $this->travelTo(CarbonImmutable::parse('2026-12-08T14:00:00-04:00'));
+        $this->artisan('schedule:load-base')->assertSuccessful();
+
+        $this->signIn()->getJson('/api/user/statistics')->assertOk()->assertJsonPath('today.athletes_only', [10, 11, 19, 20]);
+    }
+
     public function test_before_opening_today_has_no_hours_yet(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-10T05:00:00-04:00'));
