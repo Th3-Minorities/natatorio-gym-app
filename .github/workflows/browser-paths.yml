@@ -3,10 +3,12 @@ name: Browser paths
 # The browser path tests (frontend/e2e-paths, #152) in CI (#187). Each job is its own runner with its own stack, so the
 # tests can change term dates, hours and rate limits without touching another job.
 # Layers:
-# - every pull request: the main flows (rows tagged @main) on all six projects;
+# - every pull request and the merge queue: the main flows (rows tagged @main) on all six projects (E-191);
 # - every merge to main, every night and a manual run: every path, with desktop and Android split across shards.
+# Docs-only pull requests skip the path jobs, the same way as frontend.yml.
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
   schedule:
@@ -37,7 +39,29 @@ defaults:
     working-directory: frontend
 
 jobs:
+  # Same filter as frontend.yml: a job skipped by "if" reports success, a workflow skipped by "on: paths" stays pending.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      code: ${{ github.event_name != 'pull_request' || steps.filter.outputs.code == 'true' }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          predicate-quantifier: every
+          filters: |
+            code:
+              - '**'
+              - '!docs/**'
+              - '!**/*.md'
+
   plan:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -52,7 +76,7 @@ jobs:
         run: |
           layer=full
           shards=4
-          if [ "$EVENT" = pull_request ]; then layer=main; fi
+          if [ "$EVENT" = pull_request ] || [ "$EVENT" = merge_group ]; then layer=main; fi
           if [ "$EVENT" = workflow_dispatch ]; then layer="$LAYER"; shards="$SHARDS"; fi
           entries=()
           for project in desktop android; do
@@ -86,20 +110,40 @@ jobs:
       APP_PORT: '8096'
 
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/.nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+
+      # The same cached image builds as frontend.yml. The compose file names the images, so the stack below finds them
+      # under its own project name without building.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the PHP image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: docker/php
+          tags: natatorio-gym-app-php:local
+          load: true
+          cache-from: type=gha,scope=php
+          cache-to: type=gha,scope=php,mode=max
+      - name: Build the proxy image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: frontend
+          tags: natatorio-gym-app-proxy:local
+          load: true
+          cache-from: type=gha,scope=proxy
+          cache-to: type=gha,scope=proxy,mode=max
 
       # Same start as the browser job in frontend.yml, on the path stack's project name and port, with a fresh database.
       - name: Start the stack
         working-directory: .
         run: |
           chmod -R a+rwX backend
-          docker compose -p "$TEST_PROJECT" --profile development up -d --build --wait
+          docker compose -p "$TEST_PROJECT" --profile development up -d --wait
           docker compose -p "$TEST_PROJECT" exec -T app composer install --no-interaction --no-progress
           docker compose -p "$TEST_PROJECT" exec -T app sh -c 'cp .env.example .env && php artisan key:generate'
           docker compose -p "$TEST_PROJECT" exec -T app php artisan migrate:fresh --seed --force
@@ -117,6 +161,10 @@ jobs:
             desktop-firefox) browsers="firefox" ;;
             desktop-webkit|iphone) browsers="webkit" ;;
           esac
+          # As in frontend.yml: the runner's packages.microsoft.com source sometimes answers 403. Only Edge needs it.
+          if [ "$PROJECT" != desktop-edge ]; then
+            grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
+          fi
           # shellcheck disable=SC2086
           npx playwright install --with-deps $browsers
       - name: Set User browser test credentials
@@ -139,7 +187,7 @@ jobs:
       # Videos, traces and the report are kept only when a row failed.
       - name: Save the report of the failed rows
         if: failure()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: paths-${{ matrix.project }}-${{ matrix.shard }}-of-${{ matrix.total }}
           path: |
@@ -157,13 +205,16 @@ jobs:
         working-directory: .
         run: docker compose -p "$TEST_PROJECT" --profile development down --volumes
 
-  # One name for branch protection: it passes only when every path job passed.
+  # One name for branch protection: it passes when every path job passed, or when a docs-only pull request skipped them.
   browser-paths:
-    needs: paths
+    needs: [changes, paths]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Every path job passed
         working-directory: .
-        run: test "${{ needs.paths.result }}" = "success"
+        env:
+          CODE: ${{ needs.changes.outputs.code }}
+          RESULT: ${{ needs.paths.result }}
+        run: test "$RESULT" = success || { test "$CODE" = false && test "$RESULT" = skipped; }
