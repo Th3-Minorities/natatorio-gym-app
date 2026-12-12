@@ -11,7 +11,7 @@ These are design or implementation choices that were in the SRS v0.4. They are n
 ## Data
 
 - The term photo is stored with the authorization, not with the account (SRS v0.4, REQ-F-26). The release of an added authorization deletes its photos with the authorization, the term photo and any new photo waiting for approval (team.md, E-57). The import undo that did the same was removed (team.md, E-127).
-- Paid memberships come from the store's REST API, not from a file (team.md, E-127). The read-only key lives only in the server's environment file. The Authorization Number can include letters, its length is not checked (6 and 7 characters have been seen), and it is unique across all orders (team.md, E-128, E-153).
+- Paid memberships come from the store's REST API, not from a file (team.md, E-127). An Administrator enters the read-only key on A-07; it is stored encrypted and shown only as its last 7 characters with who saved it and when, and replacing it asks for the password and tests it against the store first (E-221). The store address stays in the environment file. The Authorization Number can include letters, its length is not checked (6 and 7 characters have been seen), and it is unique across all orders (team.md, E-128, E-153).
 - There is no PIN state: Staff and Administrators have personal staff accounts (team.md, E-114), which replaced the PIN version and last-activity rules of E-56.
 - Behind the proxy, the backend reads the real client IP address from the proxy header, for the audit log (SRS v0.4, 5.3 and REQ-NF-39).
 

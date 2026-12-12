@@ -154,7 +154,7 @@ flowchart TD
   T1["Scheduled task, at least 3 times a day"] --> S1
   T2["Administrator presses Sync now on A-07"] --> S1
   T3["Registration lookup: the typed Authorization Number<br/>is not in the app yet (registration-flows, diagram 2)"] --> S1
-  S1["Ask the store: wc/v3 orders<br/>read-only key from the environment file"] --> S2{"Store answered?"}
+  S1["Ask the store: wc/v3 orders<br/>read-only key entered in the app"] --> S2{"Store answered?"}
   S2 -->|"No"| S3["Change nothing<br/>A-07 shows the error and the last good sync<br/>the lookup says try again later, with the contact number"]
   S2 -->|"Yes"| L["Next order"]
   L --> R1["Read only the kept fields<br/>address, phone, IP, marketing fields<br/>and the order's student number are never read or stored"]
@@ -190,7 +190,7 @@ flowchart TD
   class F2,K3 audit
 ```
 
-**About this diagram:** the app reads the store's REST API with a read-only key kept in the server's environment file; there is no file upload (E-127, REQ-F-28). The same job runs in three ways: the scheduled task (at least 3 times a day, to pick up changes to known orders), the Sync now button on A-07, and the registration lookup when the typed Authorization Number is not known yet, so a person who just paid registers at once (REQ-F-97). Reading an order twice updates or confirms the same record by order id, so nothing is duplicated (REQ-F-30). Only orders with status `completed` give access. A known order that becomes `cancelled` or `refunded` loses its authorization (REQ-F-98). The Authorization Number is unique across all orders, so a second order with the same number is skipped (E-128). The sync cannot see a refund made in the UPR Payment Gateway portal: an Administrator revokes those by hand (section 12, E-120). A failed run changes no record (REQ-F-99). The transaction waits on D5.
+**About this diagram:** the app reads the store's REST API with a read-only key that an Administrator enters on A-07 (stored encrypted and shown only as its last 7 characters with who saved it and when; replacing it asks for the password and tests it against the store first, E-221); the store address stays in the environment file; there is no file upload (E-127, REQ-F-28). The same job runs in three ways: the scheduled task (at least 3 times a day, to pick up changes to known orders), the Sync now button on A-07, and the registration lookup when the typed Authorization Number is not known yet, so a person who just paid registers at once (REQ-F-97). Reading an order twice updates or confirms the same record by order id, so nothing is duplicated (REQ-F-30). Only orders with status `completed` give access. A known order that becomes `cancelled` or `refunded` loses its authorization (REQ-F-98). The Authorization Number is unique across all orders, so a second order with the same number is skipped (E-128). The sync cannot see a refund made in the UPR Payment Gateway portal: an Administrator revokes those by hand (section 12, E-120). A failed run changes no record (REQ-F-99). The transaction waits on D5.
 
 Notes:
 
@@ -635,7 +635,7 @@ Marked Decided when the team chose in the design review (October 2026) or earlie
 18. **Staff session time limits.** Resolved by E-130: a Staff sign-in ends after 2 hours without a person tapping or typing, an Administrator sign-in after 20 minutes. Automatic refreshes do not count as activity (data-model gap 18).
 19. **Deactivation and open sessions.** Resolved by E-130: deactivating an account ends its open sessions at once. A middleware checks `deactivated_at` on every request (data-model gap 9).
 20. **How the other Administrators are added.** The install command creates the first Administrator and Administrators invite Staff (E-114). Nothing says how the second secretary and the director get their Administrator accounts.
-21. **Store access.** Open. The sync needs a read-only API key from the store owner and outbound HTTPS from the VM to the store, which is a question for CTI (E-127, SRS 2.5). The key lives only in the server's environment file.
+21. **Store access.** Open. The sync needs a read-only API key from the store owner and outbound HTTPS from the VM to the store, which is a question for CTI (E-127, SRS 2.5). An Administrator enters the key on A-07; it is stored encrypted and shown only as its last 7 characters with who saved it and when; replacing it asks for the password and tests it against the store first (E-221). The store address stays in the environment file.
 22. **Letter case of the Authorization Number.** Decided (E-167). The lookup turns the typed number to upper case before it compares, so case does not matter.
 
 ## Traceability
