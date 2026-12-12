@@ -87,7 +87,8 @@ const USER_ROUTES: Record<string, Route> = {
   '/register/waiver': register,
   '/reset-password': access('reset'),
   '/schedule': { protected: true, render: (c) => <Schedule ended={c.ended} /> },
-  '/statistics': { protected: true, render: (c) => <UserStatistics ended={c.ended} /> },
+  '/statistics': { protected: true, render: (c) => <UserStatistics ended={c.ended}
+    athlete={(c.profile?.authorization?.type ?? c.profile?.account_type) === 'athlete'} /> },
   '/sign-in': access('sign-in'),
   '/welcome': { render: (c) => <Welcome locale={c.deviceLocale} chooseLocale={c.chooseLocale} /> },
 }

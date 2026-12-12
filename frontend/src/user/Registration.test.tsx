@@ -306,10 +306,10 @@ it('announces the lookup error and Retry-After wait in the mounted status region
   })))
   fireEvent.change(screen.getByLabelText('Número de estudiante o autorización'), { target: { value: 'A' } })
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-  await waitFor(() => expect(status).toHaveTextContent('Intenta de nuevo a las 8:01 a. m.'))
+  await waitFor(() => expect(status).toHaveTextContent('Intenta de nuevo a las 8:01 AM.'))
   expect(screen.getByRole('status')).toBe(status)
   expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled()
-  expect(screen.getByText('Intenta de nuevo a las 8:01 a. m.', { selector: '.field__error' })).toBeInTheDocument()
+  expect(screen.getByText('Intenta de nuevo a las 8:01 AM.', { selector: '.field__error' })).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 

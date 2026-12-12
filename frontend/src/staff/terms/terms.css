@@ -9,9 +9,9 @@
 
 .terms-context__name {
   color: var(--foreground);
-  font-size: 15px;
+  font-size: var(--dash-text);
   font-weight: var(--weight-medium);
-  line-height: 22px;
+  line-height: var(--dash-line);
 }
 
 .terms-hint,
@@ -21,13 +21,8 @@
 
 .terms-hint {
   color: var(--muted-foreground);
-  font-size: 14px;
-  line-height: 21px;
-}
-
-/* Figma's columns: 370, 200, 200, 170 and 148 pixels. */
-.terms-table {
-  min-width: 860px;
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
 }
 
 .terms-table th:nth-child(1) {
@@ -62,6 +57,6 @@
 
 .terms-edit-note {
   color: var(--muted-foreground);
-  font-size: 14px;
-  line-height: 21px;
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
 }

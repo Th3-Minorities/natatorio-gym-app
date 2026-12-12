@@ -355,7 +355,7 @@ Notes:
 - The affected record is `subject_table` plus `subject_id`, with no foreign key. Deleting a User or an order never removes or changes an audit entry, which stays until the retention rule removes it (E-131, REQ-NF-05, REQ-NF-39, REQ-F-09).
 - The audit log names the staff account that made each change, so it says who did what (D13, #62 questions 1 to 3). A staff account is deleted only 5 years after its last deactivation, when every audit entry that names it is already gone (E-145), so an entry never loses its person. `ip_address` comes from the proxy header, not the proxy's own address (design-notes).
 - Decided (E-108): nobody can edit or delete an entry through the app, not even the Administrator; no screen and no route for it. Optional enforcement, a team idea: a trigger that rejects UPDATE, and DELETE only by the retention task (E-131, REQ-NF-05).
-- Decided (E-108): new `action` values for staff account sign in and sign out. User sign-ins are not logged (D4, REQ-NF-21).
+- Decided (E-108): new `action` values for staff account sign in and sign out. A successful User sign-in is not logged (D4, REQ-NF-21). Failed sign-ins and lockouts, of staff and Users, are logged (E-222).
 - The location boundary is not a setting: it is configured per environment (REQ-NF-29).
 
 ## 5. Database rules
