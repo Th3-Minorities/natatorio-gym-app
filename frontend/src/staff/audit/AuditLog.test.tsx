@@ -85,43 +85,65 @@ describe('the audit log screen', () => {
     expect(screen.queryByText(es.dashboard.adminItems.auditLog)).not.toBeInTheDocument()
   })
 
-  it('lists each entry newest first with who, what, where and the device', async () => {
+  it('lists each entry newest first with when, what and to whom, and leaves who and where to the detail', async () => {
     await openScreen()
 
     expect(await screen.findByText(t.count(3))).toBeInTheDocument()
-    expect(screen.getByText(t.readOnly)).toBeInTheDocument()
-    const rows = within(screen.getByRole('table', { name: t.title })).getAllByRole('row')
+    const table = screen.getByRole('table', { name: t.title })
+    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([t.columns.date, t.columns.action, t.columns.subject])
+    const rows = within(table).getAllByRole('row')
     expect(rows).toHaveLength(4)
-    expect(within(rows[1]).getByText('05 nov · 10:12 a. m.')).toBeInTheDocument()
-    expect(within(rows[1]).getByText(t.latest)).toBeInTheDocument()
-    expect(within(rows[1]).getByText(t.system)).toBeInTheDocument()
+    expect(within(rows[1]).getByText('05 nov · 10:12 AM')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Alerta de búsqueda')).toBeInTheDocument()
-    expect(within(rows[1]).getByText(t.notApplicable)).toBeInTheDocument()
-    expect(within(rows[1]).getByText(t.systemService)).toBeInTheDocument()
     expect(within(rows[2]).getByText('Editar atleta')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Mariela Torres Rivera')).toBeInTheDocument()
-    expect(within(rows[2]).getByText('192.0.2.24')).toBeInTheDocument()
-    expect(within(rows[2]).getByText('Chrome · Windows')).toBeInTheDocument()
     // Every action the app records has a readable name.
     expect(within(rows[3]).getByText('Inicio de sesión')).toBeInTheDocument()
-    expect(within(rows[3]).getByText('Firefox · Windows')).toBeInTheDocument()
-    expect(screen.getByText(t.footnote)).toBeInTheDocument()
+    expect(within(table).queryByText('192.0.2.24')).not.toBeInTheDocument()
+    expect(within(table).queryByText(t.system)).not.toBeInTheDocument()
+  })
+
+  it('selects the newest entry first, a system one with no person', async () => {
+    await openScreen()
+    await screen.findByText(t.count(3))
+
+    const detail = screen.getByRole('region', { name: t.detailTitle })
+    expect(within(detail).getByText(t.doneBy).nextSibling).toHaveTextContent(t.system)
+    expect(within(detail).queryByText(t.person)).not.toBeInTheDocument()
+    expect(within(detail).getByText(t.where(t.notApplicable, t.systemService, t.notApplicable))).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '05 nov · 10:12 AM' })).toHaveAttribute('aria-current', 'true')
   })
 
   it('shows the selected entry with its values before and after', async () => {
     await openScreen()
 
-    fireEvent.click(await screen.findByRole('button', { name: '05 nov · 9:42 a. m.' }))
+    fireEvent.click(await screen.findByRole('button', { name: '05 nov · 9:42 AM' }))
 
     const detail = screen.getByRole('region', { name: t.detailTitle })
-    expect(within(detail).getByText('5 nov 2026, 9:42 a. m. · Lorena Ortiz · lorena.ortiz@example.edu')).toBeInTheDocument()
-    expect(within(detail).getByText('Editar atleta · Mariela Torres Rivera · Núm. estudiante: 802287614')).toBeInTheDocument()
-    const change = within(detail).getAllByRole('row')[1]
-    expect(within(change).getByText('Deporte')).toBeInTheDocument()
-    expect(within(change).getByText('Baloncesto femenino')).toBeInTheDocument()
-    expect(within(change).getByText('Voleibol femenino')).toBeInTheDocument()
+    const value = (label: string) => within(detail).getByText(label).parentElement
+    expect(value(t.action)).toHaveTextContent('Editar atleta')
+    expect(value(t.person)).toHaveTextContent('Mariela Torres Rivera' + t.studentNumber('802287614'))
+    expect(value(t.doneBy)).toHaveTextContent('Lorena Ortizlorena.ortiz@example.edu')
+    expect(value(t.when)).toHaveTextContent('5 nov 2026, 9:42 AM')
+    expect(within(detail).getByText('Deporte')).toBeInTheDocument()
+    expect(within(detail).getByText('Baloncesto femenino').tagName).toBe('DEL')
+    expect(within(detail).getByText('Voleibol femenino').tagName).toBe('INS')
+    // Screen readers do not announce del and ins, so each value carries a hidden "Antes" or "Después".
+    expect(within(detail).getByText('Baloncesto femenino')).toHaveTextContent(`${t.before}: Baloncesto femenino`)
+    expect(within(detail).getByText('Voleibol femenino')).toHaveTextContent(`${t.after}: Voleibol femenino`)
     expect(within(detail).getByText('Dirección IP: 192.0.2.24 · Dispositivo: Windows · Navegador: Chrome 130')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '05 nov · 9:42 a. m.' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '05 nov · 9:42 AM' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('button', { name: '05 nov · 10:12 AM' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('shows no change box for an entry without changes', async () => {
+    await openScreen()
+
+    fireEvent.click(await screen.findByRole('button', { name: '03 nov · 8:05 AM' }))
+
+    const detail = screen.getByRole('region', { name: t.detailTitle })
+    expect(within(detail).getByText(t.action).parentElement).toHaveTextContent('Inicio de sesión')
+    expect(detail.querySelector('.audit-change')).toBeNull()
   })
 
   it('names every action in the list, the detail and the action filter, and shows an unknown code as it is', async () => {
@@ -134,9 +156,9 @@ describe('the audit log screen', () => {
     const options = within(screen.getByLabelText(t.action)).getAllByRole('option').map((option) => option.textContent)
     expect(options).toEqual([t.allActions, t.rosterChanges, 'future.thing', 'Inicio de sesión', 'Restauración fallida'])
     const detail = screen.getByRole('region', { name: t.detailTitle })
-    expect(within(detail).getByText(/^Inicio de sesión/)).toBeInTheDocument()
-    fireEvent.click(screen.getAllByRole('button', { pressed: false })[0])
-    expect(within(detail).getByText(/^future\.thing/)).toBeInTheDocument()
+    expect(within(detail).getByText('Inicio de sesión')).toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('table', { name: t.title })).getAllByRole('button', { current: false })[0])
+    expect(within(detail).getByText('future.thing')).toBeInTheDocument()
   })
 
   it('shows the reason of an entry in its detail only when it has one', async () => {
@@ -145,9 +167,9 @@ describe('the audit log screen', () => {
     await screen.findByText(t.count(2))
 
     const detail = screen.getByRole('region', { name: t.detailTitle })
-    expect(within(detail).getByText(`${t.reason}: Cuenta sin uso por un año`)).toBeInTheDocument()
-    fireEvent.click(screen.getAllByRole('button', { pressed: false })[0])
-    expect(within(detail).queryByText(new RegExp(`^${t.reason}:`))).not.toBeInTheDocument()
+    expect(within(detail).getByText(t.reason).parentElement).toHaveTextContent('Cuenta sin uso por un año')
+    fireEvent.click(within(screen.getByRole('table', { name: t.title })).getAllByRole('button', { current: false })[0])
+    expect(within(detail).queryByText(t.reason)).not.toBeInTheDocument()
   })
 
   it('asks the server again with each filter', async () => {
@@ -259,7 +281,7 @@ describe('the audit log screen', () => {
     const script = '<script>alert(1)</script>'
     await openScreen({ [LOG]: () => json(page({ total: 1, entries: [{ ...edit, subject: { name: script }, after_values: { sport: script } }] })) })
 
-    expect(await screen.findAllByText(script)).toHaveLength(2)
+    expect(await screen.findAllByText(script)).toHaveLength(3)
     expect(document.querySelector('script')).toBeNull()
   })
 })

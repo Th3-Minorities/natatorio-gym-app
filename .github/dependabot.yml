@@ -22,6 +22,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
+    # PHP stays on 8.3 until the docs, the SRS and the install script move with it.
+    ignore:
+      - dependency-name: php
+        update-types: [version-update:semver-major, version-update:semver-minor]
 
   # The postgres and mailpit images in docker-compose.yml.
   - package-ecosystem: docker-compose
@@ -29,6 +33,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 2
+    # A PostgreSQL major needs a dump and restore of every existing volume, the CTI VM included, so it is planned by hand.
+    ignore:
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /

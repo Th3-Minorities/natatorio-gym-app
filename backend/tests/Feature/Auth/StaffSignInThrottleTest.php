@@ -191,10 +191,16 @@ class StaffSignInThrottleTest extends TestCase
     }
 
     /** Fails the given number of times in a row, waiting out each lockout so the sign-ins keep reaching the password check. */
+    /** One IP adds at most 20 failures to an account's count, so the failures in a row move to a new IP every 20. */
+    private function failureIp(int $i): string
+    {
+        return '203.0.113.'.(intdiv($i - 1, 20) + 1);
+    }
+
     private function failInARow(int $times, string $email = 'luis@example.com'): void
     {
         for ($i = 1; $i <= $times; $i++) {
-            $this->signIn($email, 'wrong-password')->assertStatus(422);
+            $this->signIn($email, 'wrong-password', $this->failureIp($i))->assertStatus(422);
             if ($i % 10 === 0) {
                 $this->travel(3600)->seconds();
             }
