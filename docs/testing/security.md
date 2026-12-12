@@ -112,7 +112,7 @@ Written down because ASVS 6.1.1 asks for it. The code is `SignInThrottle`, used 
 - **Client address:** the counters use the IP the app sees. Caddy passes the client address in `X-Forwarded-For`, and the app trusts it only from the proxy's address set in `TRUSTED_PROXIES` (`deploy/install.sh` writes the Docker network gateway there).
 - **How an address is kept:** never as it is (REQ-NF-21). Every counter above, and the registration lookup limit, keys an address by a hash made with the app key (`IpKey`), so a cache row cannot be matched to an address without that key, even by trying every IPv4 address. An IPv6 address counts by its first 64 bits (its /64), because one client can pick any address in its /64; so every limit for one address applies to the whole /64.
 
-Tests: `StaffSignInThrottleTest`, `UserSignInThrottleTest`, `StaffPasswordResetTest`, `UserPasswordResetTest`.
+Tests: `StaffSignInThrottleTest`, `UserSignInThrottleTest`, `StaffPasswordResetTest`, `UserPasswordResetTest`, `IpKeyTest`, `ForgetSignInCountersKeyedByIpTest`.
 
 ## Package audits
 
