@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Models\AuditLogEntry;
 use App\Models\User;
 use App\Notifications\UserPasswordReset;
+use App\Services\SignInThrottle;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -196,6 +197,36 @@ class UserSignInThrottleTest extends TestCase
         $this->failInARow(90);
 
         $this->attempt(password: 'password')->assertOk();
+    }
+
+    public function test_failures_from_an_ip_with_an_empty_bucket_do_not_count_toward_the_hard_limit(): void
+    {
+        $this->freezeTime();
+        $throttle = new SignInThrottle('user-sign-in');
+        $this->failAcrossEmails(100);
+
+        // Requests sent at the same time can all pass the check before the bucket empties, and are recorded after it.
+        for ($i = 0; $i < 100; $i++) {
+            $throttle->recordFailure('user@example.com', '198.51.100.1');
+        }
+
+        $this->assertFalse($throttle->passwordRefused('user@example.com'));
+        // The hourly lockouts of the email still apply; once they end, the right password works.
+        $this->travel(2)->hours();
+        $this->attempt(ip: '192.0.2.1', password: 'password')->assertOk();
+    }
+
+    public function test_the_failure_that_empties_the_ip_bucket_still_counts_toward_the_hard_limit(): void
+    {
+        $this->freezeTime();
+        $throttle = new SignInThrottle('user-sign-in');
+        for ($i = 0; $i < 99; $i++) {
+            $throttle->recordFailure('user@example.com', "203.0.113.{$i}");
+        }
+        $this->failAcrossEmails(99);
+
+        $this->assertContains('ip', $throttle->recordFailure('user@example.com', '198.51.100.1'));
+        $this->assertTrue($throttle->passwordRefused('user@example.com'));
     }
 
     public function test_a_password_reset_opens_a_hard_locked_account_again(): void
