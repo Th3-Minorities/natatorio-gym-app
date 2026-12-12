@@ -23,32 +23,30 @@ class UserStatisticsTest extends TestCase
             ->getJson('/api/user/statistics')->assertUnauthorized();
     }
 
-    public function test_today_counts_check_ins_per_hour_from_opening_until_now(): void
+    public function test_today_counts_people_inside_per_hour_from_opening_until_now(): void
     {
         // Thursday 2026-12-10, 9:30 a.m. in Puerto Rico.
         $this->travelTo(CarbonImmutable::parse('2026-12-10T09:30:00-04:00'));
         ScheduleSlot::factory()->create(['weekday' => 4, 'start_time' => '06:00', 'end_time' => '22:00']);
         $staff = StaffAccount::factory()->create();
+        // Inside past midnight, before opening: outside today's hours.
         $this->visit('2026-12-09 23:30', 60);
         $this->visit('2026-12-10 06:10', 30);
         $this->visit('2026-12-10 07:00', 30);
+        // From 7:50 to 8:20: 10 minutes at 7 and 20 at 8.
         $this->visit('2026-12-10 07:50', 30);
         $this->visit('2026-12-10 07:10', 30, ['status' => 'void']);
-        // From the paper log: a person with an account, and four people without one from 8 to 9 (E-216).
+        // From the paper log: a person with an account is inside like anyone; a count without names is not (E-216).
         $this->visit('2026-12-10 07:20', 30, ['entered_by_staff_account_id' => $staff->id]);
         ManualVisitCount::factory()->create([
             'starts_at' => CarbonImmutable::parse('2026-12-10 08:00', 'America/Puerto_Rico'),
             'ends_at' => CarbonImmutable::parse('2026-12-10 09:00', 'America/Puerto_Rico'),
             'visits' => 4, 'entered_by_staff_account_id' => $staff->id,
         ]);
-        // A count typed wrong and voided does not count (E-146).
-        ManualVisitCount::factory()->create([
-            'starts_at' => CarbonImmutable::parse('2026-12-10 06:00', 'America/Puerto_Rico'),
-            'ends_at' => CarbonImmutable::parse('2026-12-10 07:00', 'America/Puerto_Rico'),
-            'visits' => 6, 'entered_by_staff_account_id' => $staff->id, 'voided_at' => now(),
-        ]);
+        // Still inside: the 30 minutes of this hour so far had one person all along.
+        $this->visit('2026-12-10 09:00', 60, ['ended_at' => null, 'status' => 'active']);
 
-        // The visit from last night is not a Check In today, and a voided one never counts.
+        // 6: 30 minutes of one hour. 7: 30 + 10 + 30 minutes. 8: 20 minutes. 9: 30 of the 30 minutes gone.
         $this->signIn()->getJson('/api/user/statistics')
             ->assertOk()
             ->assertJsonPath('max', config('check_in.occupancy_max'))
@@ -56,10 +54,10 @@ class UserStatisticsTest extends TestCase
             ->assertJsonPath('today.date', '2026-12-10')
             ->assertJsonPath('today.hour', 9)
             ->assertJsonPath('today.hours', [
-                ['hour' => 6, 'visits' => 1],
-                ['hour' => 7, 'visits' => 3],
-                ['hour' => 8, 'visits' => 4],
-                ['hour' => 9, 'visits' => 0],
+                ['hour' => 6, 'inside' => 0.5],
+                ['hour' => 7, 'inside' => 1.2],
+                ['hour' => 8, 'inside' => 0.3],
+                ['hour' => 9, 'inside' => 1],
             ])
             ->assertJsonMissingPath('member_visits')
             ->assertJsonMissingPath('sports');
@@ -83,7 +81,7 @@ class UserStatisticsTest extends TestCase
         $response = $this->signIn()->getJson('/api/user/statistics')->assertOk()
             ->assertJsonPath('today.hour', 23)
             ->assertJsonCount(16, 'today.hours');
-        $this->assertSame(['hour' => 21, 'visits' => 1], $response->json('today.hours.15'));
+        $this->assertEquals(['hour' => 21, 'inside' => 0.5], $response->json('today.hours.15'));
     }
 
     public function test_the_pattern_averages_people_inside_per_hour_over_the_last_four_weeks(): void
@@ -198,7 +196,7 @@ class UserStatisticsTest extends TestCase
         $this->signIn()->getJson('/api/user/statistics')
             ->assertOk()
             ->assertJsonPath('today.closed', false)
-            ->assertJsonPath('today.hours.1', ['hour' => 7, 'visits' => 1]);
+            ->assertJsonPath('today.hours.1', ['hour' => 7, 'inside' => 0.5]);
     }
 
     private function signIn(): static

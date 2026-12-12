@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\FacilitySession;
-use App\Models\ManualVisitCount;
 use App\Services\OpeningDays;
 use App\Support\Answers;
 use Carbon\CarbonImmutable;
@@ -12,12 +11,12 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Date;
 
 /**
- * C-05 for Users (E-208, #29): today's visits per hour and, for each day of the week, the average occupancy in
- * each opening hour over the last 4 weeks. Counts only, with no groups, sports or other periods. Voided sessions
- * are left out. Paper-log entries count as in the staff statistics (E-216): a person with an account like any
- * visit, and a count of people without one only as visits in the hour its time block starts, never as people
- * inside. A day the Administrator closed in Horarios is not a quiet day: today says it is closed, and the pattern
- * leaves that date out.
+ * C-05 for Users (E-208, #29): the people inside in each hour today and, for each day of the week, the average
+ * people inside in each opening hour over the last 4 weeks. Both measure the same thing, so the phone draws today
+ * over the usual day (team choice, 2026-12-12). Counts only, with no groups, sports or other periods. Voided
+ * sessions are left out. A paper-log entry for a person with an account is a visit like any other; a count of
+ * people without one has no time inside, so it is not part of either (E-216). A day the Administrator closed in
+ * Horarios is not a quiet day: today says it is closed, and the pattern leaves that date out.
  */
 class UserStatisticsController extends Controller
 {
@@ -52,41 +51,44 @@ class UserStatisticsController extends Controller
     }
 
     /**
-     * Check Ins per hour today, from opening until the current hour. Hours later today have not happened yet.
+     * People inside in each hour today, from opening until the current hour, measured as the pattern measures a
+     * usual day so the two can be drawn one over the other (team choice, 2026-12-12). The hour still running is
+     * averaged over the minutes gone so far. Hours later today have not happened yet. A count from the paper log
+     * without names is not people inside, as in the pattern (E-216).
      *
      * @param  array{int, int}|null  $open  first and last opening hour today
-     * @return list<array{hour: int, visits: int}>
+     * @return list<array{hour: int, inside: float}>
      */
     private function todayHours(CarbonImmutable $today, CarbonImmutable $now, ?array $open): array
     {
         $startTime = $today->getTimestamp();
-        $hours = array_fill(0, 24, 0);
+        $nowTime = $now->getTimestamp();
+        $seconds = array_fill(0, 24, 0);
         foreach ($this->sessions($today, $now)->cursor() as $session) {
-            $entered = $session->started_at->getTimestamp();
-            if ($entered >= $startTime) {
-                // Puerto Rico uses UTC-04:00 all year, so an hour is 3600 seconds after local midnight.
-                $hours[intdiv($entered - $startTime, 3600)]++;
+            $from = max($startTime, $session->started_at->getTimestamp());
+            $until = min($nowTime, $session->ended_at?->getTimestamp() ?? PHP_INT_MAX, $session->ends_at->getTimestamp());
+            // Split the visit at each hour; a visit lasts at most 2 hours, so this runs a few times.
+            while ($from < $until) {
+                $hour = intdiv($from - $startTime, 3600);
+                $hourEnd = min($until, $startTime + ($hour + 1) * 3600);
+                $seconds[$hour] += $hourEnd - $from;
+                $from = $hourEnd;
             }
         }
-        $counts = ManualVisitCount::query()->whereNull('voided_at')
-            ->where('starts_at', '>=', $today->toIso8601String())
-            ->where('starts_at', '<', $now->toIso8601String())
-            ->get(['starts_at', 'visits']);
-        foreach ($counts as $count) {
-            $hours[intdiv($count->starts_at->getTimestamp() - $startTime, 3600)] += $count->visits;
-        }
 
-        $marks = array_keys(array_filter($hours));
-        if ($open !== null) {
-            array_push($marks, ...$open);
-        }
+        // The opening hours set the range, as in the pattern; with none set, the hours anyone was inside.
+        $marks = $open ?? array_keys(array_filter($seconds));
         // Before opening, today has no hour to show yet.
         if ($marks === [] || $now->hour < min($marks)) {
             return [];
         }
 
         return array_map(
-            static fn (int $hour): array => ['hour' => $hour, 'visits' => $hours[$hour]],
+            static fn (int $hour): array => [
+                'hour' => $hour,
+                // Puerto Rico uses UTC-04:00 all year, so an hour is 3600 seconds after local midnight.
+                'inside' => round($seconds[$hour] / max(1, min(3600, $nowTime - ($startTime + $hour * 3600))), 1),
+            ],
             range(min($marks), min(max($marks), $now->hour)),
         );
     }
