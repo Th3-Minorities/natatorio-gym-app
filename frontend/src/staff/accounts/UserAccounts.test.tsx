@@ -283,7 +283,7 @@ describe('releasing a number (A-09)', () => {
     expect(screen.getByLabelText(r.number)).toHaveValue('AX7K2P')
     expect(screen.getByText(r.account(claim.name))).toBeInTheDocument()
     expect(screen.getByText(r.email(claim.email), { exact: false })).toBeInTheDocument()
-    expect(screen.getByText(r.claimedAt('4 nov 2026, 10:42 a. m.'), { exact: false })).toBeInTheDocument()
+    expect(screen.getByText(r.claimedAt('4 nov 2026, 10:42 AM'), { exact: false })).toBeInTheDocument()
     expect(screen.getByText(r.freeText('AX7K2P'))).toBeInTheDocument()
 
     // Liberar autorización only opens the confirmation: nothing is deleted yet.
@@ -292,7 +292,7 @@ describe('releasing a number (A-09)', () => {
     expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([])
     expect(within(dialog).getByText(r.confirmWho(claim.number, claim.name), { exact: false })).toBeInTheDocument()
     expect(within(dialog).getByText(claim.email, { exact: false })).toBeInTheDocument()
-    expect(within(dialog).getByText(r.claimedAt('4 nov 2026, 10:42 a. m.'), { exact: false })).toBeInTheDocument()
+    expect(within(dialog).getByText(r.claimedAt('4 nov 2026, 10:42 AM'), { exact: false })).toBeInTheDocument()
     expect(within(dialog).getByRole('heading', { name: r.confirmKeeps })).toBeInTheDocument()
     expect(within(dialog).getByText(r.confirmText)).toBeInTheDocument()
 

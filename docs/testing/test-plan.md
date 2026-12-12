@@ -16,7 +16,7 @@ npx vitest run
 npx playwright test --workers=1
 ```
 
-The seeder never runs in production. Every seeded password is `password`. The seeded hours are Monday to Friday, 6:00 to 22:00, Puerto Rico time.
+The seeder never runs in production. Every seeded password is `password`. The seeded hours are the semester schedule, Puerto Rico time: Monday to Friday 6:00 to 21:00, with athletes-only periods on Monday, Wednesday and Friday 6:00 to 8:00, on Tuesday and Thursday 10:00 to 12:00, and every weekday 19:00 to 21:00. Saturday and Sunday are closed.
 The browser path tests change term dates, hours and rate limits, so they run on their own stack and never on the one you work with. Give it a separate project name and port, migrate it as above, then run the full set and the main flows from `frontend/`:
 
 ```powershell

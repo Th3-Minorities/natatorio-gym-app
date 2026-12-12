@@ -480,7 +480,7 @@ test('TR-N16 withdrawing a record with no account: confirm text, confirmation ca
     await expect(savedCard(page, `${athlete.name} se retiró del roster.`)).toBeVisible()
     await expect(athleteRow(page, athlete.name)).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Retirado' }).click()
+    await page.getByRole('button', { name: 'Retirados' }).click()
     await expect(athleteRow(page, athlete.name)).toContainText('Retirado')
     await expect(athleteRow(page, athlete.name).getByRole('button', { name: `Restituir, ${athlete.name}` })).toBeVisible()
     expect(rosterById(athlete.id).removed).toBe(true)
@@ -498,7 +498,7 @@ test('TR-N16 withdrawing a record with no account: confirm text, confirmation ca
 test('TR-N33 A-05 and S-05 with no athletes say so, and a filter that hides every athlete says Sin resultados', async ({ page, baseURL }) => {
   onlyDesktop()
   await staffIn(page, baseURL, ADMIN)
-  await page.route(ROSTER_LIST, (route) => route.fulfill({ json: { athletes: [], active_count: 0, total_count: 0 } }))
+  await page.route(ROSTER_LIST, (route) => route.fulfill({ json: { athletes: [], active_count: 0, total_count: 0, withdrawn_count: 0, sport_count: 0 } }))
   await page.goto('/staff/atletas')
   await expect(page.getByRole('heading', { level: 2, name: 'Aún no hay atletas' })).toBeVisible()
   await expect(page.getByText('Añade el primer atleta al roster.', { exact: true })).toBeVisible()
@@ -509,7 +509,7 @@ test('TR-N33 A-05 and S-05 with no athletes say so, and a filter that hides ever
   await expect(page.getByText('Solo lectura', { exact: true })).toBeVisible()
 
   await page.unroute(ROSTER_LIST)
-  await page.route(ROSTER_LIST, (route) => route.fulfill({ json: { athletes: [], active_count: 3, total_count: 3 } }))
+  await page.route(ROSTER_LIST, (route) => route.fulfill({ json: { athletes: [], active_count: 3, total_count: 3, withdrawn_count: 0, sport_count: 2 } }))
   await page.goto('/staff/atletas')
   await expect(page.getByText('Sin resultados', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Aún no hay atletas' })).toHaveCount(0)

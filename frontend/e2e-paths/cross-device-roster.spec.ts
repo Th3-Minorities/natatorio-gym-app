@@ -73,7 +73,7 @@ async function withdrawOnScreen(page: Page, name: string) {
 }
 
 async function reinstateOnScreen(page: Page, name: string, reason = 'Retiro por error en la prueba') {
-  await page.getByRole('button', { name: 'Retirado' }).click()
+  await page.getByRole('button', { name: 'Retirados' }).click()
   await searchAthlete(page, name, name)
   await athleteRow(page, name).getByRole('button', { name: `Restituir, ${name}` }).click()
   const dialog = page.getByRole('dialog', { name: `Restituir a ${name}` })
