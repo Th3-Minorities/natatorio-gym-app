@@ -211,7 +211,7 @@ Also asked in gym.md: G-03 (retention periods).
 | Affects | REQ-F-32 Sync with WooCommerce through the API |
 | Feature | 3.5 WooCommerce Import |
 | Why we ask | The MVP imports Export Orders files by hand. The API is Stretch scope, so an unanswered question only blocks Stretch work. |
-| Answer | Open. The team told CTI the store runs on the athletic department's own WordPress, where payments are handled. CTI did not say whether it manages that site. No technical contact for it was named (gym.md, G-35). CTI said the team should be clear on how payment data moves: WordPress sends it, or the app asks for it through the API. That is not decided. The MVP stays a file import. Source: [CTI meeting](https://github.com/Th3-Minorities/natatorio-gym-app/discussions/59). |
+| Answer | Open. The team told CTI the store runs on the athletic department's own WordPress, where payments are handled. CTI did not say whether it manages that site. No technical contact for it was named (gym.md, G-35). CTI said the team should be clear on how payment data moves: WordPress sends it, or the app asks for it through the API. That is not decided. The MVP stays a file import. Source: [CTI meeting](https://github.com/Th3-Minorities/natatorio-gym-app/discussions/59). Outbound HTTPS from the VM to the store: the team checked it from the VM on 2026-12-11; a GET to {store}/wp-json/wc/v3/orders without a key answered 401. This is the team's check, not a CTI answer. |
 | Answered by | |
 | Date | |
 

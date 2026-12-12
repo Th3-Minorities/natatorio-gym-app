@@ -207,8 +207,8 @@ User types and roles: see the Overview. Some paid members have no institutional 
 | CTI | Outgoing mail from the VM. The email-link flows (REQ-F-06, REQ-F-15, REQ-F-80) are built. CTI authorizes the VM as a sender on its mail gateway | The app uses an external mail provider, so account emails leave the CTI VM. That needs approval (REQ-NF-09) | M-07, M-11 |
 | Gym | Validates the access, renewal, staff account, exception, privacy and retention rules (Proposal:332) | Pending requirements cannot be closed | G-09 |
 | Gym | Provides athlete lists (Word files, entered by hand, E-116), schedules, athletes-only periods, rules, equipment information and a contact number (Proposal:332) | No data for the roster, schedules or information | G-10, G-25, G-28 |
-| WooCommerce | The team gets a read-only API key for the wc/v3 orders endpoint, entered by an Administrator in the app (E-221) | No sync and no lookup of new payments | M-12, G-35 |
-| CTI | The VM can make outbound HTTPS requests to the store. Open item (E-127) | The app cannot read the store, so new paid members cannot register | M-12 (new question to number in `cti.md`) |
+| WooCommerce | The team gets a read-only API key for the wc/v3 orders endpoint, entered by an Administrator in the app (E-221) | No sync and no lookup of new payments | M-12, G-35 (answered by E-221) |
+| CTI | The VM can make outbound HTTPS requests to the store. The team checked it from the VM on 2026-12-11: a GET to {store}/wp-json/wc/v3/orders without a key answered 401 (E-127). This is the team's check, not a CTI answer | The app cannot read the store, so new paid members cannot register | M-12 |
 | WooCommerce | The store sells memberships only while a term runs. No summer membership unless a summer term is configured | Orders dated outside every term give no authorization (REQ-F-22) | G-26 |
 | UPR Payment Gateway | Refunds are made in the gateway portal, outside WordPress and WooCommerce, so the store never shows them: none of the 84 orders read on 2026-11-04 has a refund. The team will not ask for access to the gateway or to Finance systems just for refunds. When the department refunds a membership, an Administrator revokes the authorization by hand (REQ-F-87), with a reason. If a refund is ever recorded in WooCommerce (status `refunded`), the sync revokes it on its own (REQ-F-98) | A refunded member keeps access until an Administrator revokes it | E-120 |
 | Professor | Accepts the stack change from the proposal | It would have to be justified or reverted | P-01, P-03 |
@@ -658,7 +658,7 @@ Not discussed in the CTI meeting: the HTTPS certificate and single origin (M-03)
 | DKIM for the sender domain: who sets it (SPF published 2026-12-09) | CTI | M-07 | REQ-F-06, F-15, F-75, F-80 |
 | VM: approval conditions, early access | CTI | M-04, M-05 | 2.3, 2.4 |
 | Users off campus and allowed networks | Gym, then CTI | G-31, M-01 | REQ-NF-16, NF-26, 2.3 |
-| WooCommerce read-only API key: who at the department's WordPress issues it. Outbound HTTPS from the VM to the store (new CTI question to number in `cti.md`) | Gym, CTI | G-35, M-12 | REQ-F-28, F-97 |
+| Outbound HTTPS from the VM to the store: the team checked it from the VM on 2026-12-11 (a GET without a key answered 401); CTI has not answered. Who issues the WooCommerce key is answered by E-221 | CTI | M-12, G-35 (answered by E-221) | REQ-F-28, F-97 |
 | External services approval | CTI | M-11 | REQ-NF-09 |
 | Disk encryption and other CTI storage (data on the VM disk: answered) | CTI | M-13 | REQ-NF-20 |
 | Backups: method decided, a folder on the server's main disk every two weeks plus the Friday download (E-198), and the restore (E-199). Still open: the written disaster recovery plan; CTI snapshots not discussed | Team, owner, CTI | M-06, E-110 | REQ-NF-06, NF-53 |

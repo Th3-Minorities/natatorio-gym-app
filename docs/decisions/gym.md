@@ -190,7 +190,7 @@ Also asked in cti.md, if CTI manages the store.
 | Affects | REQ-F-32 Sync with WooCommerce through the API |
 | Feature | 3.5 WooCommerce Import |
 | Why we ask | In the CTI meeting, CTI said the director is not a technical contact. The MVP stays a file import; this only blocks Stretch work. Source: [CTI meeting](https://github.com/Th3-Minorities/natatorio-gym-app/discussions/59). |
-| Answer | No outside contact needed: the team has access to the store. |
+| Answer | No outside contact needed: the team has access to the store. Who issues the key is answered by E-221: the store account (WordPress) of a department employee, with Read permission only. |
 | Answered by | Team |
 | Date | 2026-11-04 |
 

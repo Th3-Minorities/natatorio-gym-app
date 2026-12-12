@@ -200,7 +200,7 @@ Notes:
 - The run counts orders created, updated, revoked and skipped (REQ-F-99). The audit entry of a scheduled run or a registration lookup has no staff account; the one of Sync now names the Administrator (REQ-NF-39).
 - Registration lookups go through the failed lookup limits of REQ-F-71, so guessing numbers cannot flood the store with requests (REQ-F-97).
 - The saved run holds the counts and the rows of the run. Rows hold a name and an email, and the record is kept 5 years (REQ-NF-05, E-125).
-- The VM needs outbound HTTPS to the store. This is an open item for CTI (SRS 2.5).
+- The VM needs outbound HTTPS to the store. The team checked it from the VM on 2026-12-11 (SRS 2.5).
 
 ### 7. Undo of an import (removed)
 
@@ -635,7 +635,7 @@ Marked Decided when the team chose in the design review (October 2026) or earlie
 18. **Staff session time limits.** Resolved by E-130: a Staff sign-in ends after 2 hours without a person tapping or typing, an Administrator sign-in after 20 minutes. Automatic refreshes do not count as activity (data-model gap 18).
 19. **Deactivation and open sessions.** Resolved by E-130: deactivating an account ends its open sessions at once. A middleware checks `deactivated_at` on every request (data-model gap 9).
 20. **How the other Administrators are added.** The install command creates the first Administrator and Administrators invite Staff (E-114). Nothing says how the second secretary and the director get their Administrator accounts.
-21. **Store access.** Open. The sync needs a read-only API key from the store owner and outbound HTTPS from the VM to the store, which is a question for CTI (E-127, SRS 2.5). An Administrator enters the key on A-07; it is stored encrypted and shown only as its last 7 characters with who saved it and when; replacing it asks for the password and tests it against the store first (E-221). The store address stays in the environment file.
+21. **Store access.** Resolved by E-221 and a team check. The sync needs a read-only API key and outbound HTTPS from the VM to the store. The key comes from the store account (WordPress) of a department employee (G-35, E-221), and the team checked the outbound HTTPS from the VM on 2026-12-11 (E-127, SRS 2.5). An Administrator enters the key on A-07; it is stored encrypted and shown only as its last 7 characters with who saved it and when; replacing it asks for the password and tests it against the store first (E-221). The store address stays in the environment file.
 22. **Letter case of the Authorization Number.** Decided (E-167). The lookup turns the typed number to upper case before it compares, so case does not matter.
 
 ## Traceability
