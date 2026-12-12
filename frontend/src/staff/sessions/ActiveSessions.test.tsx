@@ -54,7 +54,7 @@ describe('S-01 occupancy', () => {
     const card = screen.getByRole('region', { name: t.inside })
     expect(await screen.findByText('18')).toBeInTheDocument()
     expect(card).toHaveTextContent(gym.moderate)
-    expect(card).toHaveTextContent(gym.updated('1:07:24 PM'))
+    expect(card).toHaveTextContent(gym.updated('1:07 PM'))
     expect(card).toHaveTextContent(t.closeRule)
     expect(card.querySelector('.staff-occupancy__bar > div')).toHaveStyle({ width: '45%' })
     expect(callsTo(fetchMock, OCCUPANCY)).toHaveLength(1)

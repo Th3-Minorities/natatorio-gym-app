@@ -148,7 +148,7 @@ export function UserStatistics({ ended, athlete }: { ended: (error: unknown) => 
     {heading}
     <p>{t.lead}</p>
     <p className="gym-caption" role="status">
-      {offline || problem ? gym.stale(dates.time(data.updated_at)) : gym.updated(dates.time(data.updated_at, true))}
+      {offline || problem ? gym.stale(dates.time(data.updated_at)) : gym.updated(dates.time(data.updated_at))}
     </p>
 
     <section className="user-statistics__card" aria-labelledby="statistics-today">
