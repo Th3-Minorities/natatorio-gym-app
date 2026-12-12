@@ -189,7 +189,13 @@ class StoreLookupTest extends TestCase
         $this->assertSame([429, 422, 422], array_map(fn ($response) => $response->status(), $nested));
         $this->assertSame('5', $nested[0]->headers->get('Retry-After'));
         $this->assertSame([], array_filter($queries, fn ($bindings) => str_contains($bindings, 'N3')));
-        $this->assertSame(0, (int) Cache::driver(config('cache.limiter'))->get('registration:lookups-running'));
+        // Every place was given back: three new lookups can hold all three at once again.
+        $cache = Cache::driver(config('cache.limiter'));
+        $held = array_map(fn ($i) => $cache->lock("registration:lookup-slot:$i", 5), [1, 2, 3]);
+        foreach ($held as $lock) {
+            $this->assertTrue($lock->get());
+            $lock->release();
+        }
     }
 
     public function test_known_and_unknown_numbers_take_at_least_the_same_time(): void

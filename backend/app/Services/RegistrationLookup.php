@@ -9,6 +9,7 @@ use App\Models\ImportedMembership;
 use App\Models\RosterRecord;
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -19,7 +20,7 @@ class RegistrationLookup
 {
     private const MAX_LOOKUPS = 3;
 
-    private const LOOKUPS_KEY = 'registration:lookups-running';
+    private const SLOT_KEY = 'registration:lookup-slot:';
 
     public function __construct(private MembershipStore $store, private AuditLog $audit) {}
 
@@ -88,7 +89,7 @@ class RegistrationLookup
 
     public function find(string $number, Request $request): ImportedMembership
     {
-        $this->takeSlot();
+        $slot = $this->takeSlot();
         try {
             $this->ensureAllowed($request);
             $started = hrtime(true);
@@ -103,7 +104,7 @@ class RegistrationLookup
                 }
             }
         } finally {
-            $this->releaseSlot();
+            $slot->release();
         }
     }
 
@@ -115,24 +116,20 @@ class RegistrationLookup
     /**
      * Each lookup holds a PHP worker for at least the floor, and the pool has 8 (docker/php/pool.conf): at most
      * MAX_LOOKUPS run at once, so the rest of the app keeps its workers. The refusal is the same whatever the number is.
+     * Each place is a lock the lookup owns, so a counter that expires cannot drift above the cap while lookups run;
+     * the 30 s expiry only frees a place that a killed worker never gave back.
      */
-    private function takeSlot(): void
+    private function takeSlot(): Lock
     {
         $cache = Cache::driver(config('cache.limiter'));
-        // The expiry only frees a count that a killed worker never gave back.
-        $cache->add(self::LOOKUPS_KEY, 0, 60);
-        if ((int) $cache->increment(self::LOOKUPS_KEY) > self::MAX_LOOKUPS) {
-            $this->releaseSlot();
-            throw new ThrottleRequestsException('Too many attempts.', null, ['Retry-After' => '5']);
+        for ($i = 1; $i <= self::MAX_LOOKUPS; $i++) {
+            $lock = $cache->lock(self::SLOT_KEY.$i, 30);
+            if ($lock->get()) {
+                return $lock;
+            }
         }
-    }
 
-    private function releaseSlot(): void
-    {
-        $cache = Cache::driver(config('cache.limiter'));
-        if ((int) $cache->decrement(self::LOOKUPS_KEY) < 0) {
-            $cache->forget(self::LOOKUPS_KEY);
-        }
+        throw new ThrottleRequestsException('Too many attempts.', null, ['Retry-After' => '5']);
     }
 
     private function findAllowed(string $number, Request $request, int $started): ImportedMembership
