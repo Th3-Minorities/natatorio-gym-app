@@ -85,7 +85,7 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
     if (!search) return
     let current = true
     const key = `${attempt}:${search}`
-    apiRequest<{ accounts: Account[] }>(`/staff/users?${new URLSearchParams({ search })}`).then(
+    apiRequest<{ accounts: Account[] }>('/staff/users/search', { method: 'POST', body: { search } }).then(
       ({ accounts }) => {
         if (current) setAnswer({ key, status: 'ready', accounts, search })
       },

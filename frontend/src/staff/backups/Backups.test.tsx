@@ -27,15 +27,15 @@ function status(changes: object = {}) {
 }
 
 /** A restore of the 4 nov copy that ended on 10 nov, after the newest copy. */
-function restored(ok: boolean, at = '2026-11-10T15:00:00.000000Z', staff: { staff_deactivated?: string[]; staff_password_reset?: string[]; staff_role_removed?: string[] } = {}) {
+function restored(ok: boolean, at = '2026-11-10T15:00:00.000000Z') {
   return {
     name: nov4.name,
     ok,
     at,
     audit_csv: 'audit-after-2026-11-04-020000-restored-2026-11-10-110000.csv',
-    staff_deactivated: [],
-    staff_password_reset: [],
-    ...staff,
+    staff_deactivated: ['juan.perez@upr.edu'],
+    staff_password_reset: ['luis.torres@upr.edu'],
+    staff_role_removed: ['ana.rivera@upr.edu'],
   }
 }
 
@@ -95,17 +95,17 @@ describe('the backups screen', () => {
     // The term does not change what Respaldos shows, so it has no term chip.
     expect(screen.queryByText('Agosto - diciembre 2026')).not.toBeInTheDocument()
     expect(screen.getByText(t.nextAutomatic)).toBeInTheDocument()
-    expect(screen.getByText('18 nov 2026 · 2:00 a. m.')).toBeInTheDocument()
+    expect(screen.getByText('18 nov 2026 · 2:00 AM')).toBeInTheDocument()
     expect(screen.getByText('2 de 2 conservadas')).toBeInTheDocument()
     const rows = within(screen.getByRole('table', { name: t.listTitle })).getAllByRole('row')
     expect(rows).toHaveLength(3)
-    expect(within(rows[1]).getByText('4 nov 2026 · 2:00 a. m.')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('4 nov 2026 · 2:00 AM')).toBeInTheDocument()
     expect(within(rows[1]).getByText(t.correct)).toBeInTheDocument()
     expect(within(rows[1]).getByText(t.databaseAndPhotos)).toBeInTheDocument()
     expect(within(rows[1]).getByText('1.28 GB')).toBeInTheDocument()
     expect(within(rows[2]).getByText('1.24 GB')).toBeInTheDocument()
-    expect(within(rows[1]).getByRole('button', { name: `${t.download}, 4 nov 2026 · 2:00 a. m.` })).toBeInTheDocument()
-    expect(within(rows[2]).getByRole('button', { name: `${t.restore}, 21 oct 2026 · 2:00 a. m.` })).toBeInTheDocument()
+    expect(within(rows[1]).getByRole('button', { name: `${t.download}, 4 nov 2026 · 2:00 AM` })).toBeInTheDocument()
+    expect(within(rows[2]).getByRole('button', { name: `${t.restore}, 21 oct 2026 · 2:00 AM` })).toBeInTheDocument()
     expect(screen.getByText(t.encryptedText)).toBeInTheDocument()
     expect(screen.getByText(t.replacesText)).toBeInTheDocument()
     expect(screen.getByText(t.footnote)).toBeInTheDocument()
@@ -123,8 +123,8 @@ describe('the backups screen', () => {
     await openScreen([status({ backups: [] })])
 
     expect(await screen.findByRole('heading', { name: t.emptyTitle })).toBeInTheDocument()
-    // One period after "a. m.", not two.
-    expect(screen.getByText('Próximo automático: 18 nov 2026, 2:00 a. m.')).toBeInTheDocument()
+    // One period after "AM", not two.
+    expect(screen.getByText('Próximo automático: 18 nov 2026, 2:00 AM.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: new RegExp(t.restore) })).not.toBeInTheDocument()
   })
@@ -151,7 +151,7 @@ describe('the backups screen', () => {
       await vi.advanceTimersByTimeAsync(3000)
     })
 
-    expect(await screen.findAllByText('18 nov 2026 · 10:15 a. m.')).toHaveLength(2)
+    expect(await screen.findAllByText('18 nov 2026 · 10:15 AM')).toHaveLength(2)
     expect(screen.queryByRole('heading', { name: t.runningTitle })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.backUpNow })).not.toHaveAttribute('aria-disabled')
   })
@@ -209,8 +209,8 @@ describe('the backups screen', () => {
     await openScreen([status({ failed_at: '2026-11-05T14:15:00.000000Z' })])
 
     expect(await screen.findByRole('heading', { name: t.failedTitle })).toBeInTheDocument()
-    expect(screen.getByText(t.failedLead('5 nov 2026', '10:15 a. m.'))).toBeInTheDocument()
-    expect(screen.getByText(t.failedText(2, '4 nov 2026, 2:00 a. m.'))).toBeInTheDocument()
+    expect(screen.getByText(t.failedLead('5 nov 2026', '10:15 AM'))).toBeInTheDocument()
+    expect(screen.getByText(t.failedText(2, '4 nov 2026, 2:00 AM'))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.retryBackup })).toBeInTheDocument()
   })
 
@@ -218,7 +218,7 @@ describe('the backups screen', () => {
     await openScreen([status({ backups: [], failed_at: '2026-11-05T14:15:00.000000Z' })])
 
     expect(await screen.findByRole('heading', { name: t.failedTitle })).toBeInTheDocument()
-    expect(screen.getByText(t.failedLead('5 nov 2026', '10:15 a. m.'))).toBeInTheDocument()
+    expect(screen.getByText(t.failedLead('5 nov 2026', '10:15 AM'))).toBeInTheDocument()
     expect(screen.getByText(t.failedNoCopy)).toBeInTheDocument()
     expect(screen.queryByText(/siguen disponibles/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.retryBackup })).toBeInTheDocument()
@@ -233,7 +233,7 @@ describe('the backups screen', () => {
     expect(screen.getByText(t.offlineLead)).toBeInTheDocument()
     expect(screen.getByText(t.offlineText)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.backUpNow })).toHaveAttribute('aria-disabled', 'true')
-    const download = screen.getByRole('button', { name: `${t.download}, 4 nov 2026 · 2:00 a. m.` })
+    const download = screen.getByRole('button', { name: `${t.download}, 4 nov 2026 · 2:00 AM` })
     expect(download).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(download)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -243,7 +243,7 @@ describe('the backups screen', () => {
 describe('the encrypted download', () => {
   async function openDownload(routes: Parameters<typeof fakeApi>[0] = {}) {
     const fetchMock = await openScreen([status()], routes)
-    fireEvent.click(await screen.findByRole('button', { name: `${t.download}, 4 nov 2026 · 2:00 a. m.` }))
+    fireEvent.click(await screen.findByRole('button', { name: `${t.download}, 4 nov 2026 · 2:00 AM` }))
     return { fetchMock, dialog: screen.getByRole('dialog', { name: t.downloadTitle }) }
   }
 
@@ -251,7 +251,7 @@ describe('the encrypted download', () => {
 
   it('asks for the password twice and refuses empty or different ones without calling the server', async () => {
     const { fetchMock, dialog } = await openDownload()
-    expect(within(dialog).getByText(t.copyOf('4 nov 2026', '2:00 a. m.'))).toBeInTheDocument()
+    expect(within(dialog).getByText(t.copyOf('4 nov 2026', '2:00 AM'))).toBeInTheDocument()
     expect(within(dialog).getByText(t.downloadText)).toBeInTheDocument()
 
     fireEvent.click(within(dialog).getByRole('button', { name: t.downloadConfirm }))
@@ -299,13 +299,13 @@ describe('the restore', () => {
 
   async function openRestore(answers: object[], routes: Parameters<typeof fakeApi>[0] = {}) {
     const fetchMock = await openScreen(answers, { [`POST ${RESTORE}`]: () => json({ running: true }, 202), ...routes })
-    fireEvent.click(await screen.findByRole('button', { name: `${t.restore}, 4 nov 2026 · 2:00 a. m.` }))
+    fireEvent.click(await screen.findByRole('button', { name: `${t.restore}, 4 nov 2026 · 2:00 AM` }))
     return { fetchMock, dialog: screen.getByRole('dialog', { name: t.restoreTitle }) }
   }
 
   it('works only once RESTAURAR is typed exactly', async () => {
     const { fetchMock, dialog } = await openRestore([status()])
-    expect(within(dialog).getByText(t.restoreLead('4 nov 2026', '2:00 a. m.'))).toBeInTheDocument()
+    expect(within(dialog).getByText(t.restoreLead('4 nov 2026', '2:00 AM'))).toBeInTheDocument()
     expect(within(dialog).getByText(t.restoreText)).toBeInTheDocument()
     const confirm = within(dialog).getByRole('button', { name: t.restoreConfirm })
 
@@ -345,64 +345,59 @@ describe('the restore', () => {
     await waitFor(() => expect(screen.queryByRole('heading', { name: t.restoringTitle })).not.toBeInTheDocument())
     expect(screen.queryByRole('heading', { name: t.restoreFailedTitle })).not.toBeInTheDocument()
     expect(screen.getByText(t.restored('4 nov 2026'))).toBeInTheDocument()
+    // Only the notification: no result tables, only the list of copies.
+    expect(screen.getAllByRole('table')).toHaveLength(1)
   })
 
-  it('tells the Admin who signs in again that the last restore worked and closed every session', async () => {
+  it('signs the Admin out when the restore ends the sign-in, without saying it worked before the result is known', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let signedOut = false
+    let call = 0
+    const fetchMock = fakeApi({
+      '/api/staff/me': () => json(lorena),
+      [BACKUPS]: () => {
+        call += 1
+        if (call <= 2) return json(status(call === 2 ? { running: true, running_kind: 'restore', running_name: nov4.name } : {}))
+        signedOut = true
+        return apiError('unauthenticated', 401)
+      },
+      [`POST ${RESTORE}`]: () => json({ running: true }, 202),
+    })
+    render(<StaffApp />)
+    fireEvent.click(await screen.findByRole('button', { name: `${t.restore}, 4 nov 2026 · 2:00 AM` }))
+    const dialog = screen.getByRole('dialog', { name: t.restoreTitle })
+    fireEvent.change(within(dialog).getByLabelText(t.confirmLabel), { target: { value: 'RESTAURAR' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: t.restoreConfirm }))
+    await waitFor(() => expect(callsTo(fetchMock, BACKUPS)).toHaveLength(2))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000)
+    })
+
+    // A migration can still fail after the sign-out, so the result waits for the next sign-in (last_restore).
+    await waitFor(() => expect(screen.queryByRole('heading', { level: 1, name: t.title })).not.toBeInTheDocument())
+    expect(signedOut).toBe(true)
+    expect(screen.queryByText(t.restored('4 nov 2026'))).not.toBeInTheDocument()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000)
+    })
+    expect(callsTo(fetchMock, BACKUPS)).toHaveLength(3)
+  })
+
+  it('tells the Admin who signs in again that the last restore worked, with the notification only', async () => {
     await openScreen([status({ last_restore: restored(true) })])
 
     const message = await screen.findByText(t.restored('4 nov 2026'))
-    expect(message).toHaveTextContent('Se restauró la copia del 4 nov 2026. Por seguridad, se cerraron todas las sesiones.')
-    // The same confirmation card as the term and roster ones: the term chip and the bold line, in the status region.
+    expect(message).toHaveTextContent(/^Se restauró la copia del 4 nov 2026\.$/)
+    // The floating confirmation of the other dashboard screens, in the shell's status region.
+    expect(message.closest('.toast')).not.toBeNull()
     expect(message.closest('[role="status"]')).not.toBeNull()
-    expect(message.closest('.saved-card')).not.toBeNull()
     expect(screen.queryByRole('heading', { name: t.restoreFailedTitle })).not.toBeInTheDocument()
-  })
+    // The accounts the server sends are not shown: no result tables, only the list of copies.
+    expect(screen.getAllByRole('table')).toHaveLength(1)
+    expect(screen.queryByText('juan.perez@upr.edu')).not.toBeInTheDocument()
 
-  it('lists the staff accounts the restore set back, each list only when it has emails (Figma 4815:671)', async () => {
-    await openScreen([
-      status({
-        last_restore: restored(true, undefined, {
-          staff_deactivated: ['juan.perez@upr.edu', 'maria.lopez@upr.edu'],
-          staff_password_reset: ['luis.torres@upr.edu'],
-          staff_role_removed: ['ana.rivera@upr.edu'],
-        }),
-      }),
-    ])
-
-    const message = await screen.findByText(t.restored('4 nov 2026'))
-    const card = message.closest('.saved-card') as HTMLElement
-    const deactivated = within(card).getByRole('table', { name: t.deactivatedTitle })
-    expect(within(card).getByText(t.deactivatedText)).toBeInTheDocument()
-    expect(within(deactivated).getByRole('columnheader', { name: t.emailColumn })).toBeInTheDocument()
-    expect(within(deactivated).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['juan.perez@upr.edu', 'maria.lopez@upr.edu'])
-    const reset = within(card).getByRole('table', { name: t.passwordResetTitle })
-    expect(within(card).getByText(t.passwordResetText)).toBeInTheDocument()
-    expect(within(reset).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['luis.torres@upr.edu'])
-    const role = within(card).getByRole('table', { name: t.roleRemovedTitle })
-    expect(within(card).getByText(t.roleRemovedText)).toBeInTheDocument()
-    expect(within(role).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['ana.rivera@upr.edu'])
-    cleanup()
-
-    await openScreen([status({ last_restore: restored(true, undefined, { staff_password_reset: ['luis.torres@upr.edu'] }) })])
-    expect(await screen.findByRole('table', { name: t.passwordResetTitle })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: t.deactivatedTitle })).not.toBeInTheDocument()
-    cleanup()
-
-    await openScreen([status({ last_restore: restored(true) })])
-    expect(await screen.findByText(t.restored('4 nov 2026'))).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: t.deactivatedTitle })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: t.passwordResetTitle })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: t.roleRemovedTitle })).not.toBeInTheDocument()
-  })
-
-  it('shows an email with markup as text, not as HTML', async () => {
-    const email = '<img src=x onerror=alert(1)>@upr.edu'
-    await openScreen([status({ last_restore: restored(true, undefined, { staff_deactivated: [email] }) })])
-
-    const cell = within(await screen.findByRole('table', { name: t.deactivatedTitle })).getByRole('cell')
-    expect(cell).toHaveTextContent(email)
-    expect(cell.querySelector('img')).toBeNull()
-    expect(document.querySelector('img[onerror]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: es.dashboard.myAccount.close }))
+    expect(screen.queryByText(t.restored('4 nov 2026'))).not.toBeInTheDocument()
   })
 
   it('shows a failed restore when the Admin opens the screen, until Volver a respaldos', async () => {

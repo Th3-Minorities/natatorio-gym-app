@@ -241,7 +241,7 @@ class Backups
      * back to what it was whatever happens. Before anything changes, the audit entries made after the copy are saved
      * to a CSV in the backup folder (exportAuditAfter), because the restore brings the audit log back to the copy's
      * state like every other table. pg_restore runs in one transaction, so a failed restore leaves the database as it
-     * was. Nobody stays signed in: the restored sessions, member remember tokens and cache are emptied right after pg_restore, so after a break-in the attacker's
+     * was. Nobody stays signed in: the restored sessions, member remember tokens, password reset links and cache are emptied right after pg_restore, so after a break-in the attacker's
      * session does not come back with the copy. Staff deactivations, password resets and Administrator roles given or taken away
      * after the copy are redone (redoStaffChanges). So are the User account deletions, the authorizations revoked, the
      * athletes withdrawn from the roster and the authorization numbers released after the copy, and the five-year cleanup
@@ -279,8 +279,14 @@ class Backups
             $this->run(['pg_restore', '--clean', '--if-exists', '--no-owner', '--no-privileges', '--single-transaction',
                 ...$this->connection(), "{$work}/database.dump"]);
             // Right after pg_restore and before migrate, so a failed migration never leaves restored sessions alive.
-            // Members sign in with "remember me", so their remember tokens and current sessions go too.
+            // Members sign in with "remember me", so their remember tokens and current sessions go too. Staff accounts
+            // have no remember token: their sign-in lives only in sign_in_sessions. The password reset links of the
+            // copy go as well, so nobody keeps an account state from after the copy. The Administrator who restored is
+            // signed out too: the Respaldos screen shows the confirmation on the first refused check, then the usual
+            // signed-out flow (Backups.tsx).
             DB::table('sign_in_sessions')->delete();
+            DB::table('password_reset_tokens')->delete();
+            DB::table('staff_password_reset_tokens')->delete();
             DB::table('cache')->delete();
             DB::table('cache_locks')->delete();
             DB::table('users')->update(['remember_token' => null, 'current_session_id' => null]);

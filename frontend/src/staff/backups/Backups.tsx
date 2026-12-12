@@ -6,6 +6,7 @@ import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
+import { SavedCard } from '../SavedCard'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
@@ -28,18 +29,8 @@ type Status = {
   kept: number
   next_at: string
   failed_at: string | null
-  // at: when the restore ended. audit_csv: the file in the backup folder with the audit entries made after the copy.
-  // staff_*: the emails of the staff accounts the restore set back after the copy (deactivated again, must reset).
-  last_restore: {
-    name: string
-    ok: boolean
-    at: string
-    audit_csv: string | null
-    staff_deactivated: string[]
-    staff_password_reset: string[]
-    // Missing in a state.json written before #230.
-    staff_role_removed?: string[]
-  } | null
+  // at: when the restore ended. The server sends more (the audit CSV, the accounts set back); the screen shows none of it.
+  last_restore: { name: string; ok: boolean; at: string } | null
 }
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'offline' } | { status: 'ready'; data: Status }
@@ -58,36 +49,6 @@ function copyMoment(name: string): string | null {
   return match ? `${match[1]}T${match[2]}:${match[3]}:${match[4]}-04:00` : null
 }
 
-/** One list of A-16 "Restauración completada · cuentas corregidas" (Figma 4815:671), shown only when it has emails. */
-function AccountList({ title, text, header, emails }: { title: string; text: string; header: string; emails: string[] }) {
-  const id = useId()
-  if (emails.length === 0) return null
-  return (
-    <div className="backups-accounts">
-      <h3 className="backups-accounts__title" id={id}>
-        {title}
-      </h3>
-      <p className="backups-accounts__text">{text}</p>
-      <div className="team-table">
-        <table className="backups-accounts__table" aria-labelledby={id}>
-          <thead>
-            <tr>
-              <th scope="col">{header}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {emails.map((email) => (
-              <tr key={email}>
-                <td>{email}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  )
-}
-
 export function Backups({ shell }: { shell: ShellProps }) {
   const { notice, ...shellProps } = shell
   const t = useMessages().backups
@@ -103,7 +64,7 @@ export function Backups({ shell }: { shell: ShellProps }) {
   const [problem, setProblem] = useState<ApiError | null>(null)
   const [downloading, setDownloading] = useState<Backup | null>(null)
   const [restoring, setRestoring] = useState<{ backup: Backup; started: boolean } | null>(null)
-  // The `at` of the failed restore whose banner the Admin closed.
+  // The `at` of the restore whose result the Admin closed.
   const [dismissed, setDismissed] = useState<string | null>(null)
   const listId = useId()
 
@@ -124,6 +85,9 @@ export function Backups({ shell }: { shell: ShellProps }) {
       },
       (error: unknown) => {
         if (!current) return
+        // A restore signs everybody out, this Admin too, before it has fully ended: a migration after the data is back
+        // can still fail. So an ended sign-in goes to the usual signed-out flow, and the result (last_restore) shows
+        // once the Admin signs in again.
         report(error)
         setSettled(attempt.n)
         // A failed check while the list is on screen keeps the list; the next check tries again.
@@ -246,17 +210,12 @@ export function Backups({ shell }: { shell: ShellProps }) {
           </section>
         )}
 
+        {showRestore && lastRestore.ok && (
+          <SavedCard text={t.restored(format.date(restoreMoment))} onClose={() => setDismissed(lastRestore.at)} />
+        )}
+
         {/* One live region that is always on the page, so "Respaldando" is read when it appears (WCAG 4.1.3). */}
         <div className="team-live" role="status">
-          {showRestore && lastRestore.ok && (
-            // Stays a card on the page, not a notification: it carries the account lists and is there after sign-in.
-            <section className="saved-card">
-              <p className="saved-card__title">{t.restored(format.date(restoreMoment))}</p>
-              <AccountList title={t.deactivatedTitle} text={t.deactivatedText} header={t.emailColumn} emails={lastRestore.staff_deactivated} />
-              <AccountList title={t.passwordResetTitle} text={t.passwordResetText} header={t.emailColumn} emails={lastRestore.staff_password_reset} />
-              <AccountList title={t.roleRemovedTitle} text={t.roleRemovedText} header={t.emailColumn} emails={lastRestore.staff_role_removed ?? []} />
-            </section>
-          )}
           {restoringDate !== null && (
             <section className="state">
               <h2 className="state__title">{t.restoringTitle}</h2>

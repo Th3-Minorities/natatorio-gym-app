@@ -182,7 +182,7 @@ test('GI-09 a reload keeps the entry time and the duration keeps counting', asyn
   const time = await entry(page).textContent()
   const before = seconds((await duration(page).textContent())!)
   await page.reload()
-  await expect(page.locator('.check-in-lead')).toHaveText('Tu entrada está registrada')
+  await expect(page.locator('.check-in-id__state')).toHaveText('Sesión activa')
   await expect(entry(page)).toHaveText(time!)
   await expect.poll(async () => seconds((await duration(page).textContent())!)).toBeGreaterThan(before)
 })

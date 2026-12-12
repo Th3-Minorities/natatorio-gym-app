@@ -1,4 +1,4 @@
-import { tinker, tinkerJson } from './setup.ts'
+import { SESSIONS_CHANGED, tinker, tinkerJson } from './setup.ts'
 
 // Helpers of the Gym ID and occupancy path tests (gym-id-occupancy.spec.ts). Occupancy is global, so a test that needs an
 // exact count first voids every counted visit (and puts them back afterwards), then adds throwaway visits.
@@ -19,6 +19,7 @@ export function setOccupancy(n: number): Occupancy {
 $voided = \\App\\Models\\FacilitySession::where('status', 'active')->where('ends_at', '>', now())->pluck('id')->all();
 \\Illuminate\\Support\\Facades\\DB::table('facility_sessions')->whereIn('id', $voided)->update(['status' => 'void', 'ended_at' => \\Illuminate\\Support\\Facades\\DB::raw('started_at')]);
 $rows = ${n} > 0 ? \\App\\Models\\FacilitySession::factory()->startedMinutesAgo(10)->count(${n})->create() : collect();
+${SESSIONS_CHANGED}
 echo json_encode(['voided' => $voided, 'sessions' => $rows->pluck('id')->all(), 'users' => $rows->pluck('user_id')->all()]);`)
 }
 
@@ -27,7 +28,8 @@ export function release(state: Occupancy) {
   tinker(`
 \\App\\Models\\FacilitySession::whereIn('id', ${JSON.stringify(state.sessions)})->delete();
 \\App\\Models\\User::whereIn('id', ${JSON.stringify(state.users)})->delete();
-\\Illuminate\\Support\\Facades\\DB::table('facility_sessions')->whereIn('id', ${JSON.stringify(state.voided)})->where('status', 'void')->update(['status' => 'active', 'ended_at' => null]);`)
+\\Illuminate\\Support\\Facades\\DB::table('facility_sessions')->whereIn('id', ${JSON.stringify(state.voided)})->where('status', 'void')->update(['status' => 'active', 'ended_at' => null]);
+${SESSIONS_CHANGED}`)
 }
 
 /** R-AGE: moves a visit so it began `interval` ago (SQL interval text), keeping the two-hour rule between start and end. */
@@ -56,7 +58,7 @@ echo json_encode($user->id);`)
 }
 
 export function dropUser(id: number) {
-  tinker(`\\App\\Models\\FacilitySession::where('user_id', ${id})->delete(); \\App\\Models\\User::where('id', ${id})->delete();`)
+  tinker(`\\App\\Models\\FacilitySession::where('user_id', ${id})->delete(); \\App\\Models\\User::where('id', ${id})->delete(); ${SESSIONS_CHANGED}`)
 }
 
 /** Puts a real JPEG at the path the term photo of createMember() points to, so /api/user/photo answers 200. */

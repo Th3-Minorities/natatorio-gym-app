@@ -34,12 +34,13 @@ for r in routes:
     if r['method'].split('|')[0] == 'GET' and r['uri'] != 'api/sanctum/csrf-cookie':
         reqs.append({'url': f"{B}/{re.sub(r'{[^}]+}', '1', r['uri'])}", 'method': 'GET'})
 filters = '?from=2026-01-01&to=2026-12-31&action=staff.sign_in&account=1'
-q = {'api/staff/sessions': '?search=ana', 'api/staff/users': '?search=ana', 'api/staff/audit-log': filters,
+q = {'api/staff/audit-log': filters,
      'api/staff/audit-log/export': filters, 'api/staff/roster/download': '?format=pdf'}
 for r in reqs:
     for k, v in q.items():
         if r['url'] == f'{B}/{k}': r['url'] += v
-posts = [('POST', 'api/staff/people/search', {'search': 'ana'}), ('POST', 'api/staff/roster/search', {'search': 'a', 'status': 'active'}),
+posts = [('POST', 'api/staff/people/search', {'search': 'ana'}), ('POST', 'api/staff/sessions/search', {'search': 'ana'}),
+         ('POST', 'api/staff/users/search', {'search': 'ana'}), ('POST', 'api/staff/roster/search', {'search': 'a', 'status': 'active'}),
          ('POST', 'api/staff/check-in', {'user_id': 1}),
          ('POST', 'api/staff/schedule', {'type': 'closure', 'starts_at': '2027-01-10 08:00', 'ends_at': '2027-01-10 10:00', 'text_es': 'Cerrado', 'text_en': 'Closed'}),
          ('POST', 'api/staff/notices', {'text_es': 'Aviso', 'text_en': 'Notice', 'shown_from': '2027-01-10'}),

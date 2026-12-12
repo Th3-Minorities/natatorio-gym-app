@@ -56,17 +56,19 @@ async function staffIn(page: Page, baseURL: string | undefined, who: { email: st
   await api(page.request, 'post', '/api/staff/sign-in', baseURL!, { email: who.email, password: who.password })
 }
 
-async function openTeam(page: Page, baseURL: string | undefined) {
+// The term chip shows only where the term changes the page: Cuentas (A-08), Liberar número and Entradas manuales.
+// Cuentas del staff lost it in #265, so these rows read it on A-08.
+async function openAccounts(page: Page, baseURL: string | undefined) {
   await staffIn(page, baseURL, ADMIN)
-  await page.goto('/staff/equipo')
-  await expect(page.getByRole('heading', { level: 1, name: 'Cuentas del staff' })).toBeVisible()
+  await page.goto('/staff/cuentas')
+  await expect(page.getByRole('heading', { level: 1, name: 'Cuentas' })).toBeVisible()
 }
 
-/** The dashboard on a desktop screen, next to the phone: an Administrator signed in on A-15. */
+/** The dashboard on a desktop screen, next to the phone: an Administrator signed in on A-08. */
 async function dashboard(browser: Browser, baseURL: string | undefined) {
   const context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' })
   const page = await context.newPage()
-  await openTeam(page, baseURL)
+  await openAccounts(page, baseURL)
   return { context, page }
 }
 
@@ -74,14 +76,14 @@ const chip = (page: Page) => page.locator('.team-term .team-chip')
 
 async function expectChip(page: Page, term: Pick<TermRow, 'starts_on' | 'ends_on'>) {
   await expect(chip(page)).toHaveText(chipLabel(term))
-  await expect(page.getByText('Acceso del equipo', { exact: true })).toBeVisible()
+  await expect(page.locator('.team-term__text')).toHaveText('Término activo')
   await expect(page.getByText('Sin término activo', { exact: true })).toHaveCount(0)
 }
 
 async function expectNoTermBanner(page: Page) {
   await expect(page.locator('.team-chip').filter({ hasText: 'Sin término activo' })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'No hay un término activo hoy' })).toBeVisible()
-  await expect(page.getByText('Configura las fechas en Términos. No se pueden crear autorizaciones nuevas.', { exact: true })).toBeVisible()
+  await expect(page.getByText('No se pueden crear autorizaciones nuevas. Revisa las fechas en Términos.', { exact: true })).toBeVisible()
   await expect(chip(page)).toHaveCount(0)
 }
 
@@ -129,16 +131,15 @@ async function openAccount(page: Page) {
 /** The phone refetches its profile when the tab gets focus back (or every 60 seconds). */
 const refocus = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')))
 
-// ================================================================================================== the term chip (A-15)
+// ================================================================================================== the term chip (A-08)
 
-test('TR-01 the term chip names the months and year of Término actual next to Acceso del equipo', async ({ page, baseURL }) => {
+test('TR-01 the term chip on Cuentas names the months and year of Término actual next to Término activo', async ({ page, baseURL }) => {
   only('D')
   await staffIn(page, baseURL, ADMIN)
   const me = (await api(page.request, 'get', '/api/staff/me', baseURL!)).body
   const term = (me.active_term ?? me.data?.active_term) as TermRow
   expect(term.name).toBe(CURRENT)
-  await page.goto('/staff/equipo')
-  await expect(page.getByRole('heading', { level: 1, name: 'Cuentas del staff' })).toBeVisible()
+  await openAccounts(page, baseURL)
   await expectChip(page, term)
 })
 
@@ -150,7 +151,7 @@ test('TR-02 a term that crosses a year names both years in the chip', async ({ p
     [CURRENT]: { ends_on: end },
     [NEXT]: { starts_on: `${year + 1}-02-16`, ends_on: `${year + 1}-06-30` },
   }, async (saved) => {
-    await openTeam(page, baseURL)
+    await openAccounts(page, baseURL)
     const label = chipLabel({ starts_on: find(saved, CURRENT).starts_on, ends_on: end })
     expect(label).toMatch(/^\p{Lu}\p{L}+ \d{4} - \p{L}+ \d{4}$/u)
     await expect(chip(page)).toHaveText(label)
@@ -158,12 +159,14 @@ test('TR-02 a term that crosses a year names both years in the chip', async ({ p
   })
 })
 
-test('TR-03 with no term today the chip is replaced by the Sin término activo notice and the team list still works', async ({ page, baseURL }) => {
+test('TR-03 with no term today the chip on Cuentas is replaced by the Sin término activo notice and the account search still works', async ({ page, baseURL }) => {
   only('D')
+  const member = createMember()
   await withTerms({ [CURRENT]: { ends_on: addDays(todayPR(), -1) } }, async () => {
-    await openTeam(page, baseURL)
+    await openAccounts(page, baseURL)
     await expectNoTermBanner(page)
-    await expect(page.getByRole('row', { name: new RegExp(ADMIN.email) })).toBeVisible()
+    await page.getByLabel('Buscar cuenta por nombre o correo').fill(member.email)
+    await expect(page.getByRole('heading', { level: 2, name: member.name })).toBeVisible()
   })
 })
 
@@ -318,7 +321,7 @@ test('TR-N01 an Administrator adds a term on A-04: it appears as Próximo, a con
   } finally { dropTermsNamed('p152-n01') }
 })
 
-test('TR-N09 with no term today A-04, A-05 and A-15 each show the Sin término activo notice with its reason', async ({ page, baseURL }) => {
+test('TR-N09 with no term today A-04, A-05 and A-08 each show the Sin término activo notice with its reason', async ({ page, baseURL }) => {
   onlyDesktop()
   await withTerms({ [CURRENT]: { ends_on: addDays(todayPR(), -1) } }, async () => {
     await openTerms(page, baseURL)
@@ -332,7 +335,8 @@ test('TR-N09 with no term today A-04, A-05 and A-15 each show the Sin término a
     await expect(notice).toBeVisible()
     await expect(page.getByText('No se puede crear una autorización nueva. Revisa las fechas en Términos.', { exact: true })).toBeVisible()
 
-    await page.goto('/staff/equipo')
+    // Since #265 Cuentas (A-08) shows the notice and Cuentas del staff (A-15) does not.
+    await page.goto('/staff/cuentas')
     await expectNoTermBanner(page)
   })
 })
@@ -476,7 +480,7 @@ test('TR-N16 withdrawing a record with no account: confirm text, confirmation ca
     await expect(savedCard(page, `${athlete.name} se retiró del roster.`)).toBeVisible()
     await expect(athleteRow(page, athlete.name)).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Retirado' }).click()
+    await page.getByRole('button', { name: 'Retirados' }).click()
     await expect(athleteRow(page, athlete.name)).toContainText('Retirado')
     await expect(athleteRow(page, athlete.name).getByRole('button', { name: `Restituir, ${athlete.name}` })).toBeVisible()
     expect(rosterById(athlete.id).removed).toBe(true)
@@ -494,7 +498,7 @@ test('TR-N16 withdrawing a record with no account: confirm text, confirmation ca
 test('TR-N33 A-05 and S-05 with no athletes say so, and a filter that hides every athlete says Sin resultados', async ({ page, baseURL }) => {
   onlyDesktop()
   await staffIn(page, baseURL, ADMIN)
-  await page.route(ROSTER_LIST, (route) => route.fulfill({ json: { athletes: [], active_count: 0, total_count: 0 } }))
+  await page.route(ROSTER_LIST, (route) => route.fulfill({ json: { athletes: [], active_count: 0, total_count: 0, withdrawn_count: 0, sport_count: 0 } }))
   await page.goto('/staff/atletas')
   await expect(page.getByRole('heading', { level: 2, name: 'Aún no hay atletas' })).toBeVisible()
   await expect(page.getByText('Añade el primer atleta al roster.', { exact: true })).toBeVisible()
@@ -505,7 +509,7 @@ test('TR-N33 A-05 and S-05 with no athletes say so, and a filter that hides ever
   await expect(page.getByText('Solo lectura', { exact: true })).toBeVisible()
 
   await page.unroute(ROSTER_LIST)
-  await page.route(ROSTER_LIST, (route) => route.fulfill({ json: { athletes: [], active_count: 3, total_count: 3 } }))
+  await page.route(ROSTER_LIST, (route) => route.fulfill({ json: { athletes: [], active_count: 3, total_count: 3, withdrawn_count: 0, sport_count: 2 } }))
   await page.goto('/staff/atletas')
   await expect(page.getByText('Sin resultados', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Aún no hay atletas' })).toHaveCount(0)
@@ -567,7 +571,8 @@ async function goOnline(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
 }
 
-const ROSTER_LIST = /\/api\/staff\/roster(\?.*)?$/
+// A-05 and S-05 load the list with POST /staff/roster/search, so the student number stays out of the address.
+const ROSTER_LIST = /\/api\/staff\/roster\/search$/
 
 const SERVER_ERROR = { status: 500, json: { error: { code: 'server_error' } } }
 

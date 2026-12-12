@@ -25,7 +25,8 @@ test.beforeEach(() => onlyDesktopWithPhone())
 
 const lead = (page: Page) => page.locator('.check-in-lead')
 const gymCount = (page: Page) => page.locator('.gym-occupancy__count strong')
-const LATER = 'Tu entrada está registrada'
+// Since #265 the Gym ID of a visit started elsewhere or before a reload has no lead line: the card says Sesión activa.
+const activeCard = (page: Page) => page.locator('.check-in-id__state')
 const READY = '¿Listo para entrenar?'
 const REGISTERED = '¡Tu entrada quedó registrada!'
 const ENDED = 'Tu visita ha terminado'
@@ -172,7 +173,7 @@ test('SS-X-07 an assisted Check In on S-03 shows the open visit on the phone of 
     await page.getByRole('button', { name: 'La foto coincide · Continuar' }).click()
     await dialog(page).getByRole('button', { name: 'Confirmar Check in' }).click()
     await expect(rowOf(page, member.name)).toBeVisible()
-    await expect(lead(phone.page)).toHaveText(LATER, { timeout: POLL_WAIT })
+    await expect(activeCard(phone.page)).toHaveText('Sesión activa', { timeout: POLL_WAIT })
     await expect(phone.page.getByText('Sesión activa', { exact: true })).toBeVisible()
     expect(flat(await phoneTimes(phone.page).first().textContent())).toBe(flat(await rowOf(page, member.name).getByRole('cell').nth(1).textContent()))
     expect(visitsOf(member)[0].assisted).toBe(true)
@@ -190,7 +191,7 @@ test('SS-X-08 an assisted Check In of an athlete shows the athlete Gym ID on the
     await page.getByRole('button', { name: 'La foto coincide · Continuar' }).click()
     await dialog(page).getByRole('button', { name: 'Confirmar Check in' }).click()
     await expect(rowOf(page, member.name).getByRole('cell').nth(3)).toHaveText('Atleta')
-    await expect(lead(phone.page)).toHaveText(LATER, { timeout: POLL_WAIT })
+    await expect(activeCard(phone.page)).toHaveText('Sesión activa', { timeout: POLL_WAIT })
     await expect(phone.page.locator('.check-in-id__category')).toHaveText('Atleta')
   } finally { await phone.context.close() }
 })
@@ -240,7 +241,7 @@ test('SS-X-11 after an assisted Check In the phone own Check In opens the same v
       await dialog(page).getByRole('button', { name: 'Confirmar Check in' }).click()
       await expect(rowOf(page, member.name)).toBeVisible()
       await phone.page.reload()
-      await expect(lead(phone.page)).toHaveText(LATER)
+      await expect(activeCard(phone.page)).toHaveText('Sesión activa')
       const answer = await rawApi(phone.page.request, 'post', '/api/user/check-in', baseURL!, { latitude: 18.211, longitude: -67.141, accuracy: 12 })
       expect(answer.status).toBe(200)
       expect(visitsOf(member)).toHaveLength(1)

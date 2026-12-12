@@ -5,7 +5,9 @@ test.use({ serviceWorkers: 'allow' })
 
 // Runs against the built app through the proxy: the service worker only exists in the production build.
 
-test('manifest and launcher icons are linked and served (REQ-F-66)', async ({ page }) => {
+test('manifest and launcher icons are linked and served (REQ-F-66)', async ({ page }, testInfo) => {
+  // Server headers only, the same in every browser: one project checks them.
+  test.skip(testInfo.project.name !== 'android', 'Runs on android only')
   await page.goto('/install')
   const manifest = await page.evaluate(async () => {
     const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!
@@ -28,7 +30,9 @@ test('manifest and launcher icons are linked and served (REQ-F-66)', async ({ pa
   }
 })
 
-test('built files come compressed and cached for a year, with the security headers', async ({ page }) => {
+test('built files come compressed and cached for a year, with the security headers', async ({ page }, testInfo) => {
+  // Server headers only, the same in every browser: one project checks them.
+  test.skip(testInfo.project.name !== 'android', 'Runs on android only')
   await page.goto('/install')
   const script = await page.locator('script[type="module"][src^="/assets/"]').getAttribute('src')
   const headers = (await page.request.get(script!, { headers: { 'Accept-Encoding': 'gzip' } })).headers()

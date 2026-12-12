@@ -139,6 +139,7 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
   const canExport = online && data !== null && data.total > 0 && !rangeIsBackwards
   const set = (field: keyof Filters) => (value: string) => setFilters((shown) => ({ ...shown, [field]: value }))
   const actionName = (action: string) => t.actions[action] ?? action
+  const selected = data ? (data.entries.find((entry) => entry.id === selectedId) ?? data.entries[0]) : undefined
 
   const action = (
     <Button aria-disabled={!canExport || undefined} onClick={() => canExport && setExporting(true)}>
@@ -147,64 +148,72 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
   )
 
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description} action={action}>
+    <DashboardShell {...shellProps} title={t.title} action={action}>
       {notice}
       {exporting && data && <ExportDialog filters={filters} total={data.total} onClose={() => setExporting(false)} />}
       {/* The entries on screen stay, marked as maybe out of date (Figma 132:3796). */}
       {!online && load.status === 'ready' && <OfflineState online={online} />}
 
-      <div className="audit-filters">
-        <div className="field">
-          <label className="field__label" htmlFor={`${listId}-from`}>
-            {t.from}
-          </label>
-          <input
-            id={`${listId}-from`}
-            className="field__input"
-            type="date"
-            value={filters.from}
-            max={filters.to || undefined}
-            onChange={(event) => set('from')(event.target.value)}
-          />
+      <div className="audit-split">
+        <div className="audit-box">
+          <div className="audit-filters">
+            <div className="field audit-filters__date">
+              <label className="field__label" htmlFor={`${listId}-from`}>
+                {t.from}
+              </label>
+              <input
+                id={`${listId}-from`}
+                className="field__input"
+                type="date"
+                value={filters.from}
+                max={filters.to || undefined}
+                onChange={(event) => set('from')(event.target.value)}
+              />
+            </div>
+            <div className="field audit-filters__date">
+              <label className="field__label" htmlFor={`${listId}-to`}>
+                {t.to}
+              </label>
+              <input
+                id={`${listId}-to`}
+                className="field__input"
+                type="date"
+                value={filters.to}
+                min={filters.from || undefined}
+                onChange={(event) => set('to')(event.target.value)}
+              />
+            </div>
+            <SelectField label={t.action} value={filters.action} onChange={set('action')}>
+              <option value="">{t.allActions}</option>
+              <option value={ROSTER_CHANGES}>{t.rosterChanges}</option>
+              {data?.actions.map((code) => (
+                <option key={code} value={code}>
+                  {code === 'registration_lookup_slow_mode' ? t.lookupAlerts : actionName(code)}
+                </option>
+              ))}
+              {/* The chosen action stays listed while the list reloads. */}
+              {!data && filters.action && filters.action !== ROSTER_CHANGES && <option value={filters.action}>{actionName(filters.action)}</option>}
+            </SelectField>
+            <SelectField label={t.account} value={filters.account} onChange={set('account')}>
+              <option value="">{t.allAccounts}</option>
+              <option value="system">{t.system}</option>
+              {data?.accounts.map((account) => (
+                <option key={account.id} value={String(account.id)}>
+                  {account.name}
+                </option>
+              ))}
+              {!data && filters.account && filters.account !== 'system' && <option value={filters.account}>{filters.account}</option>}
+            </SelectField>
+            {data && data.entries.length > 0 && (
+              <p className="audit-filters__count" role="status">
+                {t.count(data.total)}
+              </p>
+            )}
+          </div>
+          {content()}
         </div>
-        <div className="field">
-          <label className="field__label" htmlFor={`${listId}-to`}>
-            {t.to}
-          </label>
-          <input
-            id={`${listId}-to`}
-            className="field__input"
-            type="date"
-            value={filters.to}
-            min={filters.from || undefined}
-            onChange={(event) => set('to')(event.target.value)}
-          />
-        </div>
-        <SelectField label={t.action} value={filters.action} onChange={set('action')}>
-          <option value="">{t.allActions}</option>
-          <option value={ROSTER_CHANGES}>{t.rosterChanges}</option>
-          {data?.actions.map((code) => (
-            <option key={code} value={code}>
-              {code === 'registration_lookup_slow_mode' ? t.lookupAlerts : actionName(code)}
-            </option>
-          ))}
-          {/* The chosen action stays listed while the list reloads. */}
-          {!data && filters.action && filters.action !== ROSTER_CHANGES && <option value={filters.action}>{actionName(filters.action)}</option>}
-        </SelectField>
-        <SelectField label={t.account} value={filters.account} onChange={set('account')}>
-          <option value="">{t.allAccounts}</option>
-          <option value="system">{t.system}</option>
-          {data?.accounts.map((account) => (
-            <option key={account.id} value={String(account.id)}>
-              {account.name}
-            </option>
-          ))}
-          {!data && filters.account && filters.account !== 'system' && <option value={filters.account}>{filters.account}</option>}
-        </SelectField>
+        {selected && <Detail id={detailId} entry={selected} actionName={actionName} />}
       </div>
-
-      {content()}
-      <p className="audit-footnote">{t.footnote}</p>
     </DashboardShell>
   )
 
@@ -234,8 +243,8 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
         )
     }
 
-    const { entries, total } = load.data
-    if (entries.length === 0) {
+    const { entries } = load.data
+    if (entries.length === 0 || !selected) {
       return (
         <section className="state" role="status">
           <h2 className="state__title">{t.emptyTitle}</h2>
@@ -249,78 +258,51 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
       )
     }
 
-    const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0]
-
     return (
-      <>
-        <div className="audit-results" role="status">
-          <span className="team-chip team-chip--invited-outline">{t.readOnly}</span>
-          <span className="audit-results__count">{t.count(total)}</span>
-        </div>
-        <div className="audit-box">
-          {/* Scrolls sideways on a narrow window; tabIndex lets the keyboard scroll it too (WCAG 2.1.1). */}
-          {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-          <div className="audit-scroll" role="region" aria-labelledby={listId} tabIndex={0}>
-            <table className="audit-table">
-              <caption className="visually-hidden" id={listId}>
-                {t.title}
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t.columns.date}</th>
-                  <th scope="col">{t.columns.account}</th>
-                  <th scope="col">{t.columns.action}</th>
-                  <th scope="col">{t.columns.subject}</th>
-                  <th scope="col">{t.columns.ip}</th>
-                  <th scope="col">{t.columns.device}</th>
+      // Scrolls sideways only at high zoom; tabIndex lets the keyboard scroll it too (WCAG 2.1.1).
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      <div className="audit-scroll" role="region" aria-labelledby={listId} tabIndex={0}>
+        <table className="audit-table">
+          <caption className="visually-hidden" id={listId}>
+            {t.title}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">{t.columns.date}</th>
+              <th scope="col">{t.columns.action}</th>
+              <th scope="col">{t.columns.subject}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map((entry) => {
+              const isSelected = entry.id === selected.id
+              return (
+                <tr key={entry.id} className={isSelected ? 'audit-row audit-row--selected' : 'audit-row'}>
+                  <td>
+                    {/* The button selects the row for the detail beside it; its text is the date and time, and it covers the whole row. */}
+                    <button
+                      type="button"
+                      className="audit-row__select"
+                      aria-current={isSelected || undefined}
+                      aria-controls={detailId}
+                      onClick={() => setSelectedId(entry.id)}
+                    >
+                      {format.dayMonth(entry.occurred_at)} · {format.time(entry.occurred_at)}
+                    </button>
+                  </td>
+                  <td className="audit-row__action">{actionName(entry.action)}</td>
+                  <td>{entry.subject?.name}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {entries.map((entry, index) => {
-                  const parsed = entry.user_agent ? device(entry.user_agent) : null
-                  const isSelected = entry.id === selected.id
-                  return (
-                    <tr key={entry.id} className={isSelected ? 'audit-row audit-row--selected' : 'audit-row'}>
-                      <td>
-                        {/* The button selects the row for the detail below; its text is the date and time. */}
-                        <button
-                          type="button"
-                          className="audit-row__select"
-                          aria-pressed={isSelected}
-                          aria-controls={detailId}
-                          onClick={() => setSelectedId(entry.id)}
-                        >
-                          <span className={index === 0 ? 'audit-row__date audit-row__date--latest' : 'audit-row__date'}>
-                            {format.dayMonth(entry.occurred_at)} · {format.time(entry.occurred_at)}
-                          </span>
-                          {index === 0 && <span className="audit-row__latest">{t.latest}</span>}
-                        </button>
-                      </td>
-                      <td>{entry.account?.name ?? t.system}</td>
-                      <td>{actionName(entry.action)}</td>
-                      <td>{entry.subject?.name}</td>
-                      <td>{entry.ip_address ?? t.notApplicable}</td>
-                      <td>
-                        {!entry.account
-                          ? t.systemService
-                          : parsed?.browser && parsed.os
-                            ? `${parsed.browser} · ${parsed.os}`
-                            : (entry.user_agent ?? t.notApplicable)}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-          <Detail id={detailId} entry={selected} actionName={actionName} />
-        </div>
-      </>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
     )
   }
 }
 
-/** "Detalle de la entrada seleccionada": who, what, each field before and after, and where from. */
+/** "Detalle": what, to whom, by whom, when, each field before and after, and where from. */
 function Detail({ id, entry, actionName }: { id: string; entry: Entry; actionName: (action: string) => string }) {
   const t = useMessages().auditLog
   const format = useDateFormat()
@@ -336,37 +318,64 @@ function Detail({ id, entry, actionName }: { id: string; entry: Entry; actionNam
       <h2 className="audit-detail__title" id={titleId}>
         {t.detailTitle}
       </h2>
-      <p className="audit-detail__who">
-        {[`${format.date(entry.occurred_at)}, ${format.time(entry.occurred_at)}`, entry.account?.name ?? t.system, entry.account?.email]
-          .filter(Boolean)
-          .join(' · ')}
-      </p>
-      <p className="audit-detail__what">
-        {[actionName(entry.action), entry.subject?.name, entry.subject?.student_number && t.studentNumber(entry.subject.student_number)]
-          .filter(Boolean)
-          .join(' · ')}
-      </p>
-      {entry.reason && <p className="audit-detail__reason">{`${t.reason}: ${entry.reason}`}</p>}
-      {fields.length > 0 && (
-        <table className="audit-detail__table">
-          <thead>
-            <tr>
-              <th scope="col">{t.field}</th>
-              <th scope="col">{t.before}</th>
-              <th scope="col">{t.after}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {fields.map((field) => (
-              <tr key={field}>
-                <td>{t.fields[field] ?? field}</td>
-                <td>{shown(before[field])}</td>
-                <td>{shown(after[field])}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <dl className="audit-detail__list">
+        <div>
+          <dt>{t.action}</dt>
+          <dd>{actionName(entry.action)}</dd>
+        </div>
+        {entry.subject && (
+          <div>
+            <dt>{t.person}</dt>
+            <dd>{entry.subject.name}</dd>
+            {entry.subject.student_number && <dd className="audit-detail__muted">{t.studentNumber(entry.subject.student_number)}</dd>}
+          </div>
+        )}
+        <div>
+          <dt>{t.doneBy}</dt>
+          <dd>{entry.account?.name ?? t.system}</dd>
+          {entry.account?.email && <dd className="audit-detail__muted">{entry.account.email}</dd>}
+        </div>
+        <div>
+          <dt>{t.when}</dt>
+          <dd>{`${format.date(entry.occurred_at)}, ${format.time(entry.occurred_at)}`}</dd>
+        </div>
+        {entry.reason && (
+          <div>
+            <dt>{t.reason}</dt>
+            <dd>{entry.reason}</dd>
+          </div>
+        )}
+      </dl>
+      {fields.map((field) => {
+        const old = shown(before[field])
+        const now = shown(after[field])
+        return (
+          <div className="audit-change" key={field}>
+            <p className="audit-change__field">{t.fields[field] ?? field}</p>
+            <p className="audit-change__values">
+              {old && (
+                <del>
+                  <span className="visually-hidden">{`${t.before}: `}</span>
+                  {old}
+                </del>
+              )}
+              {now && (
+                <span className="audit-change__new">
+                  {old && (
+                    <span className="audit-change__arrow" aria-hidden="true">
+                      {'\u2192\u00a0'}
+                    </span>
+                  )}
+                  <ins>
+                    {old && <span className="visually-hidden">{`${t.after}: `}</span>}
+                    {now}
+                  </ins>
+                </span>
+              )}
+            </p>
+          </div>
+        )
+      })}
       <p className="audit-detail__where">
         {t.where(
           entry.ip_address ?? t.notApplicable,

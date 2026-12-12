@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Models\AuditLogEntry;
 use App\Models\User;
 use App\Notifications\UserPasswordReset;
+use App\Services\SignInThrottle;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -151,11 +152,17 @@ class UserSignInThrottleTest extends TestCase
     }
 
     /** Fails the given number of times in a row, waiting out each lockout so the sign-ins keep reaching the password check. */
+    /** One IP adds at most 20 failures to an account's count, so the failures in a row move to a new IP every 20. */
+    private function failureIp(int $i): string
+    {
+        return '198.51.100.'.(intdiv($i - 1, 20) + 1);
+    }
+
     private function failInARow(int $times, string $email = 'user@example.com'): void
     {
         $this->freezeTime();
         for ($i = 1; $i <= $times; $i++) {
-            $this->attempt($email)->assertStatus(422);
+            $this->attempt($email, $this->failureIp($i))->assertStatus(422);
             if ($i % 10 === 0) {
                 $this->travel(3600)->seconds();
             }
@@ -196,6 +203,92 @@ class UserSignInThrottleTest extends TestCase
         $this->failInARow(90);
 
         $this->attempt(password: 'password')->assertOk();
+    }
+
+    public function test_failures_from_an_ip_with_an_empty_bucket_do_not_count_toward_the_hard_limit(): void
+    {
+        $this->freezeTime();
+        $throttle = new SignInThrottle('user-sign-in');
+        $this->failAcrossEmails(100);
+
+        // Requests sent at the same time can all pass the check before the bucket empties, and are recorded after it.
+        for ($i = 0; $i < 100; $i++) {
+            $throttle->recordFailure('user@example.com', '198.51.100.1');
+        }
+
+        $this->assertFalse($throttle->passwordRefused('user@example.com'));
+        // The hourly lockouts of the email still apply; once they end, the right password works.
+        $this->travel(2)->hours();
+        $this->attempt(ip: '192.0.2.1', password: 'password')->assertOk();
+    }
+
+    public function test_the_failure_that_empties_the_ip_bucket_still_counts_toward_the_hard_limit(): void
+    {
+        $this->freezeTime();
+        $throttle = new SignInThrottle('user-sign-in');
+        for ($i = 0; $i < 99; $i++) {
+            $throttle->recordFailure('user@example.com', "203.0.113.{$i}");
+        }
+        $this->failAcrossEmails(99);
+
+        $this->assertContains('ip', $throttle->recordFailure('user@example.com', '198.51.100.1'));
+        $this->assertTrue($throttle->passwordRefused('user@example.com'));
+    }
+
+    /** Records failures straight on the service, so the IP shares are tested without the hourly lockouts in the way. */
+    private function recordFailures(int $times, string $ip): void
+    {
+        $throttle = new SignInThrottle('user-sign-in');
+        for ($i = 0; $i < $times; $i++) {
+            $throttle->recordFailure('user@example.com', $ip);
+        }
+    }
+
+    public function test_one_ip_adds_at_most_20_failures_to_the_hard_limit(): void
+    {
+        $this->freezeTime();
+        $this->recordFailures(30, '198.51.100.1');
+        foreach (['198.51.100.2', '198.51.100.3', '198.51.100.4'] as $ip) {
+            $this->recordFailures(20, $ip);
+        }
+        $this->recordFailures(19, '198.51.100.5');
+
+        // 30 failures from the first IP counted as 20, so the count is 99.
+        $this->assertFalse((new SignInThrottle('user-sign-in'))->passwordRefused('user@example.com'));
+        $this->recordFailures(1, '198.51.100.5');
+        $this->assertTrue((new SignInThrottle('user-sign-in'))->passwordRefused('user@example.com'));
+    }
+
+    public function test_five_ips_can_reach_the_hard_limit(): void
+    {
+        $this->freezeTime();
+        for ($i = 1; $i <= 5; $i++) {
+            $this->recordFailures(20, "198.51.100.{$i}");
+        }
+
+        $this->assertTrue((new SignInThrottle('user-sign-in'))->passwordRefused('user@example.com'));
+    }
+
+    public function test_a_right_password_clears_the_count_and_the_ip_shares(): void
+    {
+        $this->freezeTime();
+        $ips = ['198.51.100.1', '198.51.100.2', '198.51.100.3', '198.51.100.4', '198.51.100.5'];
+        foreach (array_slice($ips, 0, 4) as $ip) {
+            $this->recordFailures(20, $ip);
+        }
+        // Past the last hourly wait.
+        $this->travel(2)->hours();
+        $this->attempt(password: 'password')->assertOk();
+
+        // The count starts from zero: 40, not 100.
+        $this->recordFailures(20, $ips[0]);
+        $this->recordFailures(20, $ips[4]);
+        $this->assertFalse((new SignInThrottle('user-sign-in'))->passwordRefused('user@example.com'));
+        // Each IP has its 20 again.
+        foreach (array_slice($ips, 1, 3) as $ip) {
+            $this->recordFailures(20, $ip);
+        }
+        $this->assertTrue((new SignInThrottle('user-sign-in'))->passwordRefused('user@example.com'));
     }
 
     public function test_a_password_reset_opens_a_hard_locked_account_again(): void
