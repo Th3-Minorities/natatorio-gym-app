@@ -121,7 +121,11 @@ class StoreSync
             }
             array_push($orders, ...$batch);
             $lastPage = $response->header('X-WP-TotalPages');
-            if ($onePage || count($batch) < self::PER_PAGE || ($lastPage !== '' && $page >= (int) $lastPage)) {
+            if ($onePage) {
+                // Asked newest first, applied oldest first: the first order keeps a repeated number, as in a full sync (E-128, E-167).
+                return array_reverse($orders);
+            }
+            if (count($batch) < self::PER_PAGE || ($lastPage !== '' && $page >= (int) $lastPage)) {
                 return $orders;
             }
             if ($page >= self::MAX_PAGES) {

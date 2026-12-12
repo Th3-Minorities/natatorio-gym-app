@@ -95,6 +95,16 @@ class StoreSyncTest extends TestCase
         $this->assertSame(['desc', 'asc'], $directions);
     }
 
+    public function test_a_lookup_applies_its_page_oldest_first_so_the_older_order_keeps_a_repeated_number(): void
+    {
+        $this->storeAnswers([$this->withNumber(2, 'AB12C3'), $this->withNumber(1, 'AB12C3')]);
+
+        $import = app(StoreSync::class)->run('lookup');
+
+        $this->assertSame('1', ImportedMembership::query()->where('authorization_number', 'AB12C3')->value('order_reference'));
+        $this->assertSame(['skipped' => [['order_reference' => '2', 'reason' => 'repeated_authorization_number']]], $import->result);
+    }
+
     public function test_reading_an_order_again_updates_or_confirms_the_same_record(): void
     {
         $this->storeAnswers([$this->order(1), $this->order(2)]);
