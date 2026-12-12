@@ -213,7 +213,7 @@ Before you start you need:
 
 3. Create the first Administrator with the command the script prints at the end. It shows the password once. To do it in step 2 instead, set `ADMIN_NAME` and `ADMIN_EMAIL` before the command (`ADMIN_NAME="Full name" ADMIN_EMAIL=name@upr.edu bash install.sh app ...`): the script creates the Administrator and prints the password once on your terminal. If an active Administrator already exists, it says so and goes on.
 
-4. Fill in the store values: with `sudo`, edit `~/app/backend/.env` and set `WOOCOMMERCE_URL`, `WOOCOMMERCE_CONSUMER_KEY` and `WOOCOMMERCE_CONSUMER_SECRET`. Then apply them. The app reads its settings from a cache that the script builds, so build it again and start a new app container:
+4. Fill in the store address: with `sudo`, edit `~/app/backend/.env` and set `WOOCOMMERCE_URL` (https only). The store's read-only key does not go in this file: an Administrator enters it in the app, on Store sync. Then apply the address. The app reads its settings from a cache that the script builds, so build it again and start a new app container:
 
    ```bash
    cd ~/app && docker compose -f docker-compose.yml -f ~/deploy/prod.yml run --rm --no-deps app php artisan optimize
