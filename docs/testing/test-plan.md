@@ -31,6 +31,13 @@ npm run test:e2e:paths -- --project=desktop-edge --project=desktop-firefox --pro
 
 The second run picks up only the rows tagged `@main`. [Where each browser path case runs](#where-each-browser-path-case-runs) lists the place of every path.
 
+GitHub Actions also runs the path tests, in the "Browser paths" workflow. Each job is its own runner with its own stack and a fresh database:
+
+- Every pull request runs the rows tagged `@main` on all six projects.
+- Every merge to main, every night at 3:00 and a manual run ("Run workflow" on the Actions tab) run every path. Desktop and Android are split across 4 parallel jobs each; a manual run can pick another number.
+- A failed row gets one retry. A row that passes only on its retry is listed as flaky in the run summary, with the counts and the time of each job.
+- The report, the traces and the videos are saved only for jobs with a failed row.
+
 ## Seeded people for each access case
 
 | Case | Seeded account | What it has |
