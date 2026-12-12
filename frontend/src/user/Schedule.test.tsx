@@ -77,7 +77,7 @@ describe('C-02 Schedules', () => {
       expect(within(group).getAllByRole('button').map((button) => button.textContent?.trim())).toEqual(['Lun', 'Hoy Mar'])
       expect(within(group).getByRole('button', { name: 'Hoy Mar' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(/^Martes$/)
-      expect(rows()).toEqual(['6:00 AM - 2:00 PM', 'Ahora 1:30 PM', '2:00 PM - 4:00 PMSolo atletasNatación', '4:00 PM - 10:00 PM'])
+      expect(rows()).toEqual(['Ahora 1:30 PM', '6:00 AM - 2:00 PM', '2:00 PM - 4:00 PMSolo atletasNatación', '4:00 PM - 10:00 PM'])
       expect(document.querySelector('.timeline-now--closed')).toBeNull()
       expect(screen.queryByText(t.state.athletes_only)).not.toBeInTheDocument()
       expect(screen.queryByText(/Actualizado/)).not.toBeInTheDocument()
@@ -87,6 +87,21 @@ describe('C-02 Schedules', () => {
       expect(within(group).getByRole('button', { name: 'Lun' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(/^Lunes$/)
       expect(rows()).toEqual(['5:00 AM - 6:00 AMSolo atletas', '6:00 AM - 10:00 PM'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('puts the time now right above the athletes block it falls in', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-08T18:30:00Z')) // Tuesday 2:30 PM in Puerto Rico
+    answer = async () => new Response(JSON.stringify({ ...schedule, dated: [], weekly: week }))
+    try {
+      await open()
+
+      await screen.findByRole('group', { name: es.userStatistics.dayGroup })
+      expect(rows()).toEqual(['6:00 AM - 2:00 PM', 'Ahora 2:30 PM', '2:00 PM - 4:00 PMSolo atletasNatación', '4:00 PM - 10:00 PM'])
+      expect(document.querySelector('.timeline-now--closed')).toBeNull()
     } finally {
       vi.useRealTimers()
     }

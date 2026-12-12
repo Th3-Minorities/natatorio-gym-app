@@ -78,14 +78,16 @@ export function ScheduleTimeline({ schedule }: { schedule: Schedule }) {
   )
 }
 
-/** One day's card; with now, the time now sits where it falls, grey with "Cerrado" when the gym is closed. */
+/** One day's card; with now, the time now sits above the piece it falls in, or grey with "Cerrado" when the gym is closed. */
 function TimelineDay({ day, parts, now }: { day: number; parts: Segment[]; now: { time: Date; minute: number } | null }) {
   const t = useMessages().schedule
   const locale = useLocale()
   const format = useDateFormat()
-  const nowAt = now ? parts.findIndex((p) => minutes(p.start) > now.minute) : -2
-  // Closed now: before the first piece, after the last, or in a gap between two.
-  const closed = now !== null && !parts.some((p) => minutes(p.start) <= now.minute && now.minute < minutes(p.end))
+  // Open now: the time sits right above the piece it falls in. Closed (before the first piece, after the last, or in a
+  // gap): it sits where it falls between them.
+  const inside = now ? parts.findIndex((p) => minutes(p.start) <= now.minute && now.minute < minutes(p.end)) : -1
+  const closed = now !== null && inside === -1
+  const nowAt = !now ? -2 : closed ? parts.findIndex((p) => minutes(p.start) > now.minute) : inside
   const nowMark = now && <li className={`timeline-now${closed ? ' timeline-now--closed' : ''}`}><span className="timeline-now__dot" aria-hidden="true" />{(closed ? t.nowClosed : t.now)(format.shortTime(now.time))}<span className="timeline-now__line" aria-hidden="true" /></li>
 
   return (
