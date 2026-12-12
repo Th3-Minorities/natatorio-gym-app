@@ -17,6 +17,10 @@ use Illuminate\Support\Str;
 
 class RegistrationLookup
 {
+    private const MAX_LOOKUPS = 3;
+
+    private const LOOKUPS_KEY = 'registration:lookups-running';
+
     public function __construct(private MembershipStore $store, private AuditLog $audit) {}
 
     private function ipKey(string $ip): string
@@ -84,17 +88,50 @@ class RegistrationLookup
 
     public function find(string $number, Request $request): ImportedMembership
     {
-        $this->ensureAllowed($request);
-        $started = hrtime(true);
+        $this->takeSlot();
         try {
-            return $this->findAllowed(Str::upper($number), $request);
-        } finally {
-            // Only unknown numbers ask the store (REQ-F-97), so every answer waits the same floor and its time does not
-            // tell which numbers exist (#25). ponytail: a store answer slower than the floor still shows; raise the floor.
-            $left = (int) config('registration.lookup_floor_milliseconds') * 1000 - intdiv(hrtime(true) - $started, 1000);
-            if ($left > 0) {
-                usleep($left);
+            $this->ensureAllowed($request);
+            $started = hrtime(true);
+            try {
+                return $this->findAllowed(Str::upper($number), $request);
+            } finally {
+                // Only unknown numbers ask the store (REQ-F-97), so every answer waits the same floor and its time does not
+                // tell which numbers exist (#25). ponytail: a store answer slower than the floor still shows; raise the floor.
+                $left = $this->floorMicroseconds() - intdiv(hrtime(true) - $started, 1000);
+                if ($left > 0) {
+                    usleep($left);
+                }
             }
+        } finally {
+            $this->releaseSlot();
+        }
+    }
+
+    private function floorMicroseconds(): int
+    {
+        return (int) config('registration.lookup_floor_milliseconds') * 1000;
+    }
+
+    /**
+     * Each lookup holds a PHP worker for at least the floor, and the pool has 8 (docker/php/pool.conf): at most
+     * MAX_LOOKUPS run at once, so the rest of the app keeps its workers. The refusal is the same whatever the number is.
+     */
+    private function takeSlot(): void
+    {
+        $cache = Cache::driver(config('cache.limiter'));
+        // The expiry only frees a count that a killed worker never gave back.
+        $cache->add(self::LOOKUPS_KEY, 0, 60);
+        if ((int) $cache->increment(self::LOOKUPS_KEY) > self::MAX_LOOKUPS) {
+            $this->releaseSlot();
+            throw new ThrottleRequestsException('Too many attempts.', null, ['Retry-After' => '5']);
+        }
+    }
+
+    private function releaseSlot(): void
+    {
+        $cache = Cache::driver(config('cache.limiter'));
+        if ((int) $cache->decrement(self::LOOKUPS_KEY) < 0) {
+            $cache->forget(self::LOOKUPS_KEY);
         }
     }
 

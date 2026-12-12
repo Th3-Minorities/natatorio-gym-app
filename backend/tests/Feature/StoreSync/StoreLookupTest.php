@@ -6,10 +6,12 @@ use App\Models\AcademicTerm;
 use App\Models\Import;
 use App\Models\ImportedMembership;
 use App\Models\Setting;
+use App\Services\MembershipStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Tests\Concerns\CallsTheApiFromThePwa;
@@ -90,6 +92,30 @@ class StoreLookupTest extends TestCase
 
         $this->lookup('NEW1')->assertUnprocessable()->assertJsonPath('error.code', 'registration_number_unavailable');
         Http::assertNothingSent();
+    }
+
+    public function test_a_fourth_lookup_at_the_same_time_gets_429_before_any_read(): void
+    {
+        $nested = [];
+        $calls = 0;
+        $this->mock(MembershipStore::class)->shouldReceive('find')->times(3)->andReturnUsing(function () use (&$calls, &$nested) {
+            // Each store ask starts the next lookup while the earlier ones still hold their place.
+            $nested[] = $this->lookup('N'.++$calls);
+
+            return null;
+        });
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) {
+            $queries[] = json_encode($query->bindings);
+        });
+
+        $this->lookup('N0')->assertUnprocessable();
+
+        $this->assertSame(3, $calls);
+        $this->assertSame([429, 422, 422], array_map(fn ($response) => $response->status(), $nested));
+        $this->assertSame('5', $nested[0]->headers->get('Retry-After'));
+        $this->assertSame([], array_filter($queries, fn ($bindings) => str_contains($bindings, 'N3')));
+        $this->assertSame(0, (int) Cache::driver(config('cache.limiter'))->get('registration:lookups-running'));
     }
 
     public function test_known_and_unknown_numbers_take_at_least_the_same_time(): void
