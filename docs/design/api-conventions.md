@@ -433,3 +433,26 @@ A visit takes the person's active authorization in the term that covers `date`, 
 | 409 | `manual_entry_day_saved` | The day is on or before the last day whose totals the 5-year cleanup saved (E-133). The cleanup never counts a saved day again, so the entry or the void would never reach the statistics. Applies to an add and to a void |
 
 The audit log gets `manual_entry.add`, with the times (and the number of visits for a count), and `manual_entry.void`, with the reason and the status before and after. Each entry names the staff account that did it (REQ-NF-39).
+
+## 11. Machine guide
+
+Set up in GitHub issue #201. Requirements: REQ-F-104, REQ-NF-39. Decision E-225.
+
+The steps, muscles and GIFs come from the exercise set in the folder that `MACHINE_MEDIA_PATH` names (`/var/www/media` by default, the repository's `media/` folder mounted read only). The database keeps only which machines the guide shows, with their names and order (`gym_machines`). A machine is `{"id", "name"}`, where `id` is the exercise's UUID in the set.
+
+| Route | Who | Body | Answer |
+|---|---|---|---|
+| `GET /api/user/machines` | A signed-in User | | `200` with `machines`, in the guide's order. Each one also has `body_parts`, `target_muscles`, `secondary_muscles`, `steps_en` and `steps_es`, so a machine page opens offline too. A step with no Spanish text yet stays in English |
+| `GET /api/user/machines/{id}/gif` | A signed-in User | | `200` with the GIF, kept by the browser for a week. `404` when the set has no GIF for that id |
+| `GET /api/staff/machines` | Staff, Administrator | | `200` with `machines`, in the guide's order |
+| `GET /api/staff/machines/{id}/gif` | Staff, Administrator | | Same as the User's GIF route |
+| `GET /api/staff/machines/catalog` | Administrator | | `200` with `machines`: the machines in the set the Administrator can add, sorted by name, plus any machine the guide already shows |
+| `PUT /api/staff/machines` | Administrator | `ids`: the whole list in order, at most 200 UUIDs | `200` with `machines`. Machines left out of `ids` leave the guide |
+
+Without the set, the User's machines have empty zones, muscles and steps, the GIF routes answer `404`, and the catalog is empty, so the guide still lists its machines by name.
+
+| Status | Code | When |
+|---|---|---|
+| 422 | `validation_failed` | `ids` is missing, over 200, has a repeated id or one that is not a UUID, or an id that is neither on the guide nor in the set (`ids.N: ["exists"]`) |
+
+The audit log gets `machines.update` with the list of names before and after, and only when the list changed.

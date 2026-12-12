@@ -70,10 +70,11 @@ flowchart TD
   U02 -->|"saved"| U01
   U01 -->|"Gimnasio tab"| GYM["Gimnasio"]
   GYM --> C01["C-01 Occupancy card"]
-  C01 -->|"tap"| C05["C-05 Analytics, today"]
+  GYM --> C05["C-05 Occupancy by hour<br/>today over the usual day (E-226)"]
   GYM --> C02["C-02 Schedules"]
   GYM --> C03["C-03 Notices"]
   GYM --> C04["C-04 Facility information"]
+  GYM --> U10["U-10 Machine guide<br/>list, then one page per machine"]
   U01 -->|"Mi cuenta tab"| U03["U-03 Account<br/>includes the language choice"]
   U03 --> MORE["Account links"]
   MORE --> N08["N-08 Privacy notice"]
@@ -115,7 +116,7 @@ flowchart TD
   N05 -->|"saved, signed in here, Continue"| U01
   N05 -->|"not signed in here"| N02["N-02 Sign in"]
   N02 -->|"after sign in"| U01
-  U07 -->|"Gimnasio tab"| SH["C-01 occupancy; links to C-02 to C-05"]
+  U07 -->|"Gimnasio tab"| SH["C-01 occupancy and C-05 by hour;<br/>links to C-02 to C-04 and U-10"]
   U07 -->|"Mi cuenta tab"| MORE["U-03 Account; N-08"]
   MORE --> U05["U-05 Delete account<br/>allowed here"]
 ```
@@ -206,7 +207,7 @@ flowchart TD
   HU --> GYM["Gimnasio tab"]
   GYM --> C01["C-01 Occupancy card"]
   HS --> C01
-  C01 -->|"tap"| C05["C-05 Analytics, today"]
+  GYM --> C05["C-05 Analytics<br/>Users: occupancy by hour on Gimnasio"]
   HU --> NAV["Navigation: bottom tabs on phone,<br/>side menu on wide screens"]
   HS --> NAV
   NAV --> C02["C-02 Schedules"]
@@ -217,7 +218,7 @@ flowchart TD
 
 **About this diagram:** The User tabs are Gimnasio, Check-in and Mi cuenta (E-164); the navigation component is SM-1; the language choice is SM-2; the banner is SM-6.
 
-- Every signed-in role sees C-01 to C-04 with the same data (REQ-F-42, F-55). C-02 and C-03 require sign in and are absent from N-01 (E-183). Every signed-in role sees C-05; a User sees only today and the weekly pattern, and Staff and Administrators see every period (REQ-F-61, E-208).
+- Every signed-in role sees C-01 to C-04 with the same data (REQ-F-42, F-55). C-02 and C-03 require sign in and are absent from N-01 (E-183). Every signed-in role sees C-05. A User sees it on Gimnasio as the occupancy by hour, and Staff and Administrators see every period (REQ-F-61, E-208, E-226).
 - C-06 is a setting, not a screen, and the top bar of the User app has no language button (SM-2, E-104). User registration saves the language selected on Welcome without another question (E-174); the User can change it later in U-03 preferences. The choice is saved on the account (`users.locale`), so emails use it (REQ-NF-35).
 - Each staff account has its own language, stored on the account (`staff_accounts.locale`, data model). The control is in the account preferences on the dashboard and may also be a button in the dashboard top bar; the wireframe picks the placement (E-104, data-model D11).
 - The top bar banner stays on screen while there is no connection. Each section also shows "updated at TIME" (E-77, SM-6).
@@ -288,6 +289,7 @@ Device: "Phone" means designed for a phone first. "Desk" means the gym mostly us
 | U-07 | No-authorization home | User with no active authorization | Banner on top, Check In shown but grayed out, Authorization Number field, I am an athlete and contact number. Occupancy is on Gimnasio (E-164) | Loading. Error. No connection: field disabled. Special: two banners (E-67, REQ-F-23). Expired: "Your authorization has expired. Renew to use Check In." with the Authorization Number field (U-08) and I am an athlete. Any other cause (revoked, import undone, number released, athlete removed from the roster, no current term): "You have no active authorization. Contact the gym." with the contact number and the Authorization Number field, so a person whose authorization an import undo or a release removed can claim the number again (E-97, REQ-F-31). A number that cannot be claimed gets the same message with the contact number. The texts are drafts; the final wording is written in the wireframes. I am an athlete shows under both banners (E-100). Contact number pending G-25 | Phone | REQ-F-23, F-73 |
 | U-08 | Renew with Authorization Number | User with no active authorization | After a valid number: masked email, renewal or type change, photo, confirm | Loading: lookup, save. Error: same messages as N-03. A number whose payment email belongs to another account is accepted: having the number is the proof (E-70). No connection: data kept, submit disabled | Phone | REQ-F-20, F-26, F-70, F-71, F-72, F-78 |
 | U-09 | My visits | User | The User's own past Check Ins, newest first, each with date, entry time, exit time and duration (E-204). Opens from U-03 (E-105). Location is never shown (REQ-NF-03). It shows the full history, kept 5 years (E-126, E-125) | Loading. Empty: no Check Ins yet. Error: message with Retry. No connection: loaded list stays with "not current, updated at TIME"; with nothing loaded, the no-connection message (SM-6) | Phone | REQ-F-92 (new), NF-03 |
+| U-10 | Machine guide | User | Opens from a card on Gimnasio. The list of the gym's machines with a body-zone filter and a search by name; a page per machine with its GIF, numbered steps and the muscles it works on a front and back body drawing, and a way back to the list. Names in English; steps, muscles and zones in the User's language (E-225) | Loading. Empty: "no machines in the guide yet". Empty search: "no machine matches". Error. Without the exercise set: names only, no GIF or steps | Phone | REQ-F-104 |
 
 ### Shared screens
 
@@ -297,7 +299,7 @@ Device: "Phone" means designed for a phone first. "Desk" means the gym mostly us
 | C-02 | Schedules | User, Staff, Administrator, signed in (E-183) | Regular hours, special hours, closures, athletes-only slots; "open now" or "closed now" | Loading. Empty: "no schedule published". Error. No connection: loaded content stays with "not current, updated at TIME" (SM-6) | Both | REQ-F-55, F-58, NF-37, NF-38 |
 | C-03 | Notices | User, Staff, Administrator, signed in (E-183) | Current maintenance notices and updates | Loading. Empty: "no notices". Error. No connection: loaded content stays with "not current, updated at TIME" (SM-6) | Both | REQ-F-55, F-58 |
 | C-04 | Facility information | User, Staff, Administrator | Rules, towel, footwear (the machines are in the machine guide, REQ-F-104) | Loading. Empty per topic. Error. No connection: loaded content stays with "not current, updated at TIME" (SM-6). No QR code (E-194) | Both | REQ-F-55, F-58 |
-| C-05 | Analytics | User, Staff, Administrator | A User sees today (occupancy now, visits per hour, the peak hour and the quietest hour) and a weekly pattern: day buttons for Monday to Sunday and, for the chosen day, the average occupancy in each opening hour over the last 4 weeks, with the quiet and busy hours named in text by the C-01 levels. With less than 2 weeks of data the pattern says there is not enough data yet (E-208). Staff and Administrators see the full version: a period list with day, week, month, term and year plus a free date range (E-142), a switch that leaves the paper log out (E-216), and metrics (a) to (g) of REQ-F-61: visits per day and per hour with the peak hour, athletes against student members and employee members, visits per sport. Manual authorizations count as paid members for every rule (E-126); how they show is to confirm. Administrators also see a button to download the chosen period as PDF or Excel (REQ-F-101, E-141); the end-of-term summary is this download with the term chosen (E-144). Other roles have no download | Loading. Empty: zeros, not an error. Error. No connection: charts already loaded stay with "not current, updated at TIME" (SM-6) | Both | REQ-F-61, F-101, NF-37, NF-38 |
+| C-05 | Analytics | User, Staff, Administrator | A User sees it on Gimnasio, with no screen of its own: day chips for Monday to Sunday, today's chip says Hoy. For the chosen day, the average occupancy in each opening hour over the last 4 weeks (the usual day). For today, the people inside in each hour so far over the usual day, with Hoy and Lo normal switches to turn each layer off. The busiest hour is marked and the hour now is orange. A member is never shown an athletes-only hour as today's busiest hour. With less than 2 weeks of data only today shows (E-208, E-226). Staff and Administrators see the full version: a period list with day, week, month, term and year plus a free date range (E-142), a switch that leaves the paper log out (E-216), and metrics (a) to (g) of REQ-F-61: visits per day and per hour with the peak hour, athletes against student members and employee members, visits per sport. Manual authorizations count as paid members for every rule (E-126); how they show is to confirm. Administrators also see a button to download the chosen period as PDF or Excel (REQ-F-101, E-141); the end-of-term summary is this download with the term chosen (E-144). Other roles have no download | Loading. Empty: zeros, not an error. Error. No connection: charts already loaded stay with "not current, updated at TIME" (SM-6) | Both | REQ-F-61, F-101, NF-37, NF-38 |
 | C-06 | Language setting | Users and staff accounts | Spanish or English for every text. User registration saves the Welcome choice without another language step (E-174); it can be changed later in U-03 preferences. No button in the top bar of the User app (E-64). The gym dashboard may have one (E-104) | Special: one language per account, saved on the account for Users and for each staff account, so a change applies on every computer (E-64); page `lang` changes with the texts. On the dashboard the control may be a setting and/or a button in the dashboard top bar; the wireframe picks the placement (E-104). Before an account exists, N-01 has a Spanish / English switch, Spanish by default; N-03 and N-05 save that choice to the account without asking again (E-174) | Both | REQ-NF-33, NF-34, NF-35, NF-36 |
 
 ### Staff (also reachable by the Administrator)
@@ -331,6 +333,7 @@ Device: "Phone" means designed for a phone first. "Desk" means the gym mostly us
 | A-15 | Staff accounts | Administrator | List staff accounts with role and status; invite a Staff member by email (name, email); deactivate an account with confirm (REQ-F-88). Accounts are never deleted | Loading. Empty: only the first Administrator. Error: email already used by a staff account. Special: deactivated accounts stay in the list, marked; an invited account shows "invited" until the person sets a password (`admin-flows.md` section 4). No connection: actions disabled | Desk | REQ-F-52, F-88, NF-39 |
 | A-16 | Backups | Administrator | The date of the last backup; Back up now; Download a backup; Restore a backup already on the server, with confirm. Two backups are kept (E-198) | Loading. Empty: no backup yet. Error: backup or restore failed. Special: the restore asks to type RESTAURAR and says it replaces everything saved after that backup, audit log entries included (the newer entries are first exported to a CSV file), closes every session and empties the cache (E-199); a downloaded backup holds all personal data and photos. No connection: actions disabled | Desk | REQ-NF-06 |
 | A-17 | Manual entries | Staff, Administrator | Enter a paper log entry after an outage: find the person, type the entry time and the exit time (E-119). People without an account are entered only as a count for a time block, for example 3 visits on Tuesday from 2 to 4, with no names (E-132). Void a wrong entry with a reason (E-146). Staff use it too, because they wrote the paper log (E-218) | Loading. Empty: no manual entries yet. Error: exit before entry; overlaps another visit of the person; the person had no active authorization that day; a count of zero visits or a block that ends before it starts; the day's totals are already saved (E-133); the entry is already void; a void reason under 10 characters. Special: each add and each void writes an audit log entry with who did it (REQ-NF-39); a voided entry stays in the list, marked, with its reason; entries count in statistics and can be filtered out (REQ-F-61); counts are part of the visit totals and left out of distinct-people counts. No connection: actions disabled | Desk | REQ-F-95, F-61, NF-39 |
+| A-18 | Machines | Staff, Administrator | The list of machines the guide shows. The Administrator turns on edit mode to remove a machine or opens Añadir máquinas to add one from the machines in the exercise set; each change writes an audit log entry. Staff see the list only (E-225) | Loading. Empty: "no machines yet". Error. Saved: "we saved the machines", which can be closed | Desk | REQ-F-104 |
 
 Every A screen also shows "No connection: actions disabled" and Loading, as in diagram 7. A-17 is listed here for its ID, but Staff use it too (E-218).
 
@@ -348,6 +351,8 @@ Each action of the SRS Overview role table and the screen where it happens.
 | See schedules and notices, signed in | C-02, C-03 (Gimnasio or staff dashboard menu; E-183) |
 | See occupancy and facility information, signed in | C-01, C-04 |
 | See facility analytics, signed in | C-05 |
+| Learn how to use a machine | U-10 |
+| Add or remove machines in the guide | A-18 (Administrators) |
 | Choose the language | U-03 (Users); staff accounts: C-06 on the dashboard, placement set in the wireframe (E-104) |
 | See active sessions and verify a Gym ID | S-01, S-02, S-03, S-05 |
 | Staff-assisted Check In | S-03 |
@@ -547,5 +552,7 @@ Decided (team, 2026-10-17): B (E-77), with a persistent top banner for the whole
 | E-184 | Diagram 1; 8. Inventory N-01 and N-03; Gap 13 |
 | E-120 | 8. Inventory A-08 |
 | REQ-F-95, E-146, E-218 | Diagram 4. Staff (A-17); 8. Inventory A-17; 9. Coverage |
+| REQ-F-104, E-225 | Diagram 1. User; 8. Inventory U-10 and A-18; 9. Coverage |
+| E-226 | Diagrams 1 and 6; 8. Inventory C-05 |
 
 </details>
