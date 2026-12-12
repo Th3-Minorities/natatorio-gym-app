@@ -1,28 +1,115 @@
 /* A-05 "Roster de atletas", Figma 4007:1535. The table, chips, summary and note come from staffTeam.css. */
 
-.roster-context {
+/* Layout K (team, 2026-12-11): the numbers under the title, each with a 3 pixel rule on its left, the first green. */
+.roster-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-24);
+  margin: var(--spacing-8) 0 0;
+}
+
+.roster-strip__item {
+  display: flex;
+  flex-direction: column-reverse;
+  padding-left: var(--spacing-12);
+  border-left: 3px solid var(--border);
+}
+
+.roster-strip__item:first-child {
+  border-left-color: var(--primary);
+}
+
+.roster-strip__count {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 28px;
+}
+
+.roster-strip__label {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* One panel: the search and Activos | Retirados on a toolbar, the table right under it. */
+.roster-panel {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.roster-panel__tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-16);
-}
-
-.roster-context > :first-child {
-  flex: 1 1 auto;
-}
-
-.roster-context__actions {
-  display: flex;
+  justify-content: space-between;
   gap: var(--spacing-12);
+  padding: var(--spacing-12) var(--spacing-16);
+  border-bottom: 1px solid var(--chip-off);
 }
 
-/* Stays on the right when there is no term banner before it. */
-.roster-context > .roster-context__actions {
-  flex: 0 0 auto;
-  margin-left: auto;
+.roster-panel .team-table,
+.roster-panel .state {
+  border: 0;
+  border-radius: 0;
 }
 
-/* Search field 480 pixels wide, then the two filter buttons, all on one line (101:413). */
+.roster-find {
+  position: relative;
+  flex: 0 1 480px;
+  min-width: 240px;
+}
+
+.roster-find__icon {
+  position: absolute;
+  top: 50%;
+  left: var(--spacing-12);
+  color: var(--muted-foreground);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.roster-find__input {
+  width: 100%;
+  padding-left: 36px;
+}
+
+.roster-segments {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--chip-off);
+}
+
+.roster-segment {
+  min-width: 24px;
+  min-height: 32px;
+  padding: var(--spacing-4) var(--spacing-16);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.roster-segment[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 15%);
+}
+
+.roster-segment:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* S-05: search field 480 pixels wide, then the count, all on one line (101:413). */
 .roster-tools {
   display: flex;
   flex-wrap: wrap;
@@ -33,10 +120,6 @@
 .roster-search {
   flex: 0 1 480px;
   min-width: 240px;
-}
-
-.roster-filter {
-  min-width: 110px;
 }
 
 /* Figma's columns: 185, 140, 155, 275, 105 and 228 pixels. */

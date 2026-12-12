@@ -466,6 +466,15 @@
   gap: var(--spacing-24);
 }
 
+.page__top--summary {
+  align-items: flex-start;
+}
+
+.page__action {
+  display: flex;
+  gap: var(--spacing-12);
+}
+
 .page__heading {
   display: flex;
   flex: 1;
