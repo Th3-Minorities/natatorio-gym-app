@@ -8,6 +8,7 @@ use App\Models\ImportedMembership;
 use App\Models\RosterRecord;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\IpKey;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -18,13 +19,10 @@ class RegistrationLookup
 {
     public function __construct(private MembershipStore $store, private AuditLog $audit) {}
 
-    private function ipKey(string $ip): string
+    private function ipKey(?string $ip): string
     {
-        $packed = inet_pton($ip);
         // IPv6 clients share a /64 limit, including privacy addresses.
-        $address = $packed !== false && strlen($packed) === 16 ? bin2hex(substr($packed, 0, 8)) : $ip;
-
-        return 'registration:ip:'.hash('sha256', $address);
+        return 'registration:ip:'.IpKey::for($ip);
     }
 
     public function ensureAllowed(Request $request): void

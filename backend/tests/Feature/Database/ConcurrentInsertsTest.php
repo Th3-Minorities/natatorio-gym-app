@@ -8,13 +8,16 @@ use App\Models\ImportedMembership;
 use App\Models\RosterRecord;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\Concerns\InsertsAtTheSameTime;
 use Tests\TestCase;
 
+// Serial (backend.yml): a second PHP process checks pg_stat_activity and the test database by name, which parallel runs change.
 /**
  * Two people at the same moment (data-model.md section 5). No wrapping transaction here
  * (DatabaseTruncation), because the second process only sees committed rows.
  */
+#[Group('serial')]
 class ConcurrentInsertsTest extends TestCase
 {
     use DatabaseTruncation, InsertsAtTheSameTime;

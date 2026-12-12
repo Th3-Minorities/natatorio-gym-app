@@ -60,6 +60,9 @@ export type Member = { id: number; email: string; password: string; name: string
 let counter = 0
 const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
+/** The 1x1 JPEG at photos/p152.jpg, the term photo every createMember() points to. */
+export const PHOTO_JPEG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA='
+
 /** A fresh User with a waiver and, by default, a paid student authorization in the current term with a photo. */
 export function createMember(options: MemberOptions = {}): Member {
   const { kind = 'paid', group = 'student', sport = 'Voleibol', locale = 'es', authorization = 'current', photo = true, photoPending = false } = options
@@ -88,6 +91,11 @@ if ('${authorization}' !== 'none') {
     $auth = \\App\\Models\\Authorization::factory()->manual()->create([...$attributes, 'member_group' => '${group}']);
   }
   $authId = $auth->id;
+}
+// A fresh stack (CI) has no photo file yet, and the specs that used to put it there do not run in every project.
+if (${photo ? 'true' : 'false'}) {
+  $disk = \\Illuminate\\Support\\Facades\\Storage::disk('local');
+  if (! $disk->exists('photos/p152.jpg')) $disk->put('photos/p152.jpg', base64_decode('${PHOTO_JPEG}'));
 }
 echo json_encode(['id' => $user->id, 'authorizationId' => $authId]);`
   const { id, authorizationId } = tinkerJson<{ id: number; authorizationId: number | null }>(php)
