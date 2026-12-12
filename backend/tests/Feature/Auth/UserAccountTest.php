@@ -241,4 +241,22 @@ class UserAccountTest extends TestCase
         Storage::disk('local')->assertExists('photos/other.jpg');
         $this->assertSame(1, DB::table('authorizations')->where('user_id', $other->id)->count());
     }
+
+    public function test_role_fields_sent_with_profile_changes_give_no_staff_rights(): void
+    {
+        $user = $this->signedInUser();
+        WaiverAcceptance::factory()->create(['user_id' => $user->id]);
+        $before = $user->fresh()->getAttributes();
+        $rights = ['role' => 'admin', 'is_admin' => true, 'staff' => true, 'guard' => 'staff', 'staff_account_id' => 1];
+
+        $this->patchJson('/api/user/locale', ['locale' => 'en', ...$rights])->assertOk();
+        $this->putJson('/api/user/emergency-contact', ['emergency_contact_name' => 'Luis Pérez', 'emergency_contact_phone' => '787 555 0199', ...$rights])->assertOk();
+
+        $this->assertDatabaseCount('staff_accounts', 0);
+        $after = $user->fresh()->getAttributes();
+        $this->assertSame(array_keys($before), array_keys($after), 'No column was added or filled from the request.');
+        $this->assertSame('en', $after['locale']);
+        $this->getJson('/api/staff/me')->assertUnauthorized();
+        $this->getJson('/api/staff/accounts')->assertUnauthorized();
+    }
 }

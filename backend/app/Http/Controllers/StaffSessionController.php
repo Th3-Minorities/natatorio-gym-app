@@ -44,8 +44,13 @@ class StaffSessionController extends Controller
         // a shorter answer would tell which emails are staff accounts (docs/design/api-conventions.md, section 6).
         $passwordMatches = Hash::check($credentials['password'], $account?->password ?? self::standInHash());
 
-        if ($account?->password === null || ! $passwordMatches) {
-            $throttle->recordFailure($credentials['email'], $request->ip());
+        // After 100 failures in a row even the right password gets the wrong-password answer, until a reset.
+        if ($account?->password === null || ! $passwordMatches || $throttle->passwordRefused($credentials['email'])) {
+            $locked = $throttle->recordFailure($credentials['email'], $request->ip());
+            $log->recordSignInAttempt('staff.sign_in_failed', $account);
+            if ($locked !== []) {
+                $log->recordSignInAttempt('staff.sign_in_locked', $account);
+            }
 
             throw new ApiException('staff_credentials_invalid', 422);
         }

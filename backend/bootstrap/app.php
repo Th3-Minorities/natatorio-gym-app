@@ -22,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // The PWA signs in with Sanctum cookies on the same origin, not tokens (context.md).
         $middleware->statefulApi();
 
+        // One limit for every /api route; AppServiceProvider defines it (API4).
+        $middleware->throttleApi();
+
         // The audit log needs the real client IP, so only listed proxies may set it (REQ-NF-39).
         $middleware->replace(TrustProxies::class, App\Http\Middleware\TrustProxies::class);
 

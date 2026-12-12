@@ -96,6 +96,24 @@ describe('Occupancy by hour on Gimnasio', () => {
     expect(screen.queryByRole('link', { name: /mejores horas/i })).not.toBeInTheDocument()
   })
 
+  it('never offers a member an athletes-only hour as the peak', async () => {
+    answer = async () => new Response(JSON.stringify({ ...stats, today: { ...stats.today, athletes_only: [7] } }))
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    // 7 a. m. had the most people today, but members could not Check In then, so 6 a. m. is their peak.
+    expect(await within(section).findByText(hour(6), { selector: 'strong' })).toBeInTheDocument()
+  })
+
+  it('shows an athlete the athletes-only hour as the peak', async () => {
+    answer = async () => new Response(JSON.stringify({ ...stats, today: { ...stats.today, athletes_only: [7] } }))
+    profile = { ...member, authorization: { type: 'athlete' } }
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    expect(await within(section).findByText(hour(7), { selector: 'strong' })).toBeInTheDocument()
+  })
+
   it('shows only today until there are 2 weeks of data', async () => {
     answer = async () => new Response(JSON.stringify({ ...stats, pattern: { ...stats.pattern, weeks: 1 } }))
     await open()

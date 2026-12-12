@@ -137,7 +137,7 @@ export function MachinesScreen({ shell, admin }: { shell: ShellProps; admin: boo
         />
       )}
       <div className="team-live" role="status">
-        {saved && <SavedCard text={saved} />}
+        {saved && <SavedCard text={saved} onClose={() => setSaved('')} />}
       </div>
       {content()}
     </DashboardShell>

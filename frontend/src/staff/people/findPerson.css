@@ -1,0 +1,195 @@
+/* S-03 "Buscar persona y Check in asistido" (team, 2026-12-12): one panel, the search strip on top, then the person in
+   two halves, the data on the left and the photo with its action on the right. */
+.find-panel {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.find-search {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-16);
+  padding: var(--spacing-16) var(--spacing-32);
+  background: var(--background);
+}
+
+.find-search:not(:last-child) {
+  border-bottom: 1px solid var(--border);
+}
+
+.find-search__input {
+  flex: 1;
+  min-width: 0;
+}
+
+.find-panel__body {
+  padding: var(--spacing-24) var(--spacing-32);
+}
+
+/* Inside the panel the plain states need no box of their own; the error tone keeps its pink box. */
+.find-panel__body > .state:not(.state--error) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.find-notice {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--spacing-12);
+  margin: var(--spacing-24) var(--spacing-32) 0;
+}
+
+.find-notice__icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.find-notice > div {
+  flex: 1;
+}
+
+.find-notice .notice__title {
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.find-person {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.find-person__who,
+.find-person__act {
+  padding: var(--spacing-32);
+}
+
+.find-person__who {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-24);
+  border-right: 1px solid var(--border);
+}
+
+.find-person__name {
+  margin: 0;
+  color: var(--hero);
+  font-size: var(--dash-title);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.find-person__groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+}
+
+.find-facts {
+  margin: 0;
+  padding: var(--spacing-4) var(--spacing-16);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+}
+
+.find-facts__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-16);
+  padding: var(--spacing-8) 0;
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
+}
+
+.find-facts__row + .find-facts__row {
+  border-top: 1px solid var(--border);
+}
+
+.find-facts dt {
+  color: var(--muted-foreground);
+}
+
+.find-facts dd {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 16px;
+  text-align: right;
+}
+
+.find-person__act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-20);
+  text-align: center;
+}
+
+.find-photo-pair {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--spacing-24);
+}
+
+.find-photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-8);
+  margin: 0;
+}
+
+.find-photo__label {
+  color: var(--muted-foreground);
+  font-size: var(--dash-text);
+  font-weight: var(--weight-medium);
+  line-height: var(--dash-line);
+}
+
+.find-photo .person-photo--large {
+  width: 220px;
+  height: 220px;
+}
+
+.find-person__act .state {
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.find-person__button,
+.find-verify__actions--stack {
+  width: 320px;
+  max-width: 100%;
+}
+
+.find-verify__actions--stack {
+  flex-direction: column;
+}
+
+.find-verify__actions--stack .button {
+  width: 100%;
+}
+
+/* "La foto no coincide": the secondary button with the danger outline (team, 2026-12-12). */
+.find-button--danger {
+  border-color: var(--danger-text);
+  color: var(--danger-text);
+}
+
+@media (max-width: 60rem) {
+  .find-person {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .find-person__who {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}

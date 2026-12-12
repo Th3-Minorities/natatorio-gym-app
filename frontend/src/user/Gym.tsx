@@ -8,7 +8,8 @@ import { isoWeekday, MIN_WEEKS, useUserStatistics } from './userStatisticsData'
 import cableMachine from './assets/cable-machine.svg'
 import './gym.css'
 
-export function Gym({ ended }: { ended: (error: unknown) => boolean }) {
+/** athlete: the User may Check In in athletes-only hours too. */
+export function Gym({ ended, athlete = false }: { ended: (error: unknown) => boolean; athlete?: boolean }) {
   const t = useMessages().gym
   const user = useMessages().user
   const dates = useDateFormat()
@@ -21,13 +22,13 @@ export function Gym({ ended }: { ended: (error: unknown) => boolean }) {
       {available && data ? <>
         <p className="gym-occupancy__count"><strong>{data.count}</strong><span>{t.people}</span><span className="gym-occupancy__badge">{t[occupancyLevel(data)]}</span></p>
         <div className="gym-occupancy__bar" aria-hidden="true"><div style={{ width: `${occupancyPercent(data)}%` }} /></div>
-        <p className="gym-caption">{t.updated(dates.time(data.updated_at, true))}</p>
+        <p className="gym-caption">{t.updated(dates.time(data.updated_at))}</p>
       </> : offline || problem ? <>
         {offline ? <WifiOff aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}
         <p className="gym-occupancy__problem" role="status">{offline ? t.offline : t.failed}</p>
         <p className="gym-caption">{t.stale(data ? dates.time(data.updated_at) : undefined)}</p>
       </> : <><div className="gym-occupancy__skeleton" aria-hidden="true" /><p role="status">{t.loading}</p></>}
-      <ByHour ended={ended} />
+      <ByHour ended={ended} athlete={athlete} />
     </section>
     {/* Horarios opens C-02 (#199). */}
     <div className="gym-shortcuts">
@@ -55,7 +56,7 @@ type Hour = { hour: number; usual?: number; today?: number }
  * "Hoy" over today's. Every day shows its usual people inside per hour; today's chip also shows today's in front,
  * so a glance says whether now is quieter or busier than usual. On today's chip either one can be turned off. The busiest hour is marked; the hour now is orange.
  */
-function ByHour({ ended }: { ended: (error: unknown) => boolean }) {
+function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlete: boolean }) {
   const t = useMessages().gym
   const weekdays = useMessages().schedule.weekdays
   const dates = useDateFormat()
@@ -95,8 +96,10 @@ function ByHour({ ended }: { ended: (error: unknown) => boolean }) {
   const top = Math.max(0, ...hours.flatMap((row) => [row.usual ?? 0, row.today ?? 0]))
   // The peak is today's busiest hour so far on today's chip, and the usual busiest hour on another day.
   const value = (row: Hour) => (front ? row.today : row.usual) ?? 0
-  const peakValue = Math.max(0, ...hours.map(value))
-  const peak = peakValue > 0 ? hours.find((row) => value(row) === peakValue) : undefined
+  // A member cannot Check In in today's athletes-only hours, so on today's chip none of them is their peak; the bars keep it.
+  const athletesOnly = isToday && !athlete ? data.today.athletes_only ?? [] : []
+  const peakValue = Math.max(0, ...hours.filter((row) => !athletesOnly.includes(row.hour)).map(value))
+  const peak = peakValue > 0 ? hours.find((row) => !athletesOnly.includes(row.hour) && value(row) === peakValue) : undefined
   const level = (count: number) => t[occupancyLevel({ count, max: data.max, updated_at: '' })]
   const height = (count?: number) => `${Math.max(3, top ? ((count ?? 0) / top) * 100 : 0)}%`
   const describe = (row: Hour) => row.today === undefined

@@ -2,11 +2,15 @@
 
 namespace Tests\Feature\CheckIn;
 
+use App\Models\AcademicTerm;
+use App\Models\Authorization;
 use App\Models\FacilitySession;
+use App\Models\ImportedMembership;
 use App\Models\ManualVisitCount;
 use App\Models\ScheduleSlot;
 use App\Models\StaffAccount;
 use App\Models\User;
+use App\Models\WaiverAcceptance;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CallsTheApiFromThePwa;
@@ -61,6 +65,15 @@ class UserStatisticsTest extends TestCase
             ])
             ->assertJsonMissingPath('member_visits')
             ->assertJsonMissingPath('sports');
+    }
+
+    public function test_today_lists_the_hours_only_athletes_may_check_in(): void
+    {
+        // Tuesday 2026-12-08 in the semester hours: athletes only from 10 to 12 and from 7 to 9 p.m.
+        $this->travelTo(CarbonImmutable::parse('2026-12-08T14:00:00-04:00'));
+        $this->artisan('schedule:load-base')->assertSuccessful();
+
+        $this->signIn()->getJson('/api/user/statistics')->assertOk()->assertJsonPath('today.athletes_only', [10, 11, 19, 20]);
     }
 
     public function test_before_opening_today_has_no_hours_yet(): void
@@ -197,6 +210,39 @@ class UserStatisticsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('today.closed', false)
             ->assertJsonPath('today.hours.1', ['hour' => 7, 'inside' => 0.5]);
+    }
+
+    public function test_a_paper_log_entry_or_void_reaches_the_next_answer_at_once(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10T09:30:00-04:00'));
+        ScheduleSlot::factory()->create(['weekday' => 4, 'start_time' => '06:00', 'end_time' => '22:00']);
+        $admin = StaffAccount::factory()->admin()->create();
+        $user = User::factory()->create(['current_session_id' => 'device']);
+        $member = User::factory()->create();
+        WaiverAcceptance::factory()->create(['user_id' => $member->id]);
+        $term = AcademicTerm::query()->create(['name' => 'Agosto - diciembre 2026', 'starts_on' => '2026-08-10', 'ends_on' => '2026-12-18']);
+        Authorization::factory()->paid(ImportedMembership::factory()->create())->create(['user_id' => $member->id, 'academic_term_id' => $term->id])
+            ->forceFill(['created_at' => '2026-08-10 09:00:00'])->save();
+        $hour8 = fn () => $this->actingAs($user, 'web')->withSession(['user_session_id' => 'device'])->fromThePwa()
+            ->getJson('/api/user/statistics')->assertOk()->json('today.hours.2');
+        $asAdmin = function (string $uri, array $data) use ($admin) {
+            $this->flushSession();
+            $response = $this->actingAs($admin, 'staff')->fromThePwa()->postJson($uri, $data);
+            $this->flushSession();
+
+            return $response;
+        };
+
+        // This answer is then kept for a while (App\Support\Answers).
+        $this->assertEquals(['hour' => 8, 'inside' => 0], $hour8());
+        $id = $asAdmin('/api/staff/manual-entries', ['kind' => 'person', 'user_id' => $member->id, 'date' => '2026-12-10', 'start' => '08:00', 'end' => '09:00'])
+            ->assertCreated()->json('entry.id');
+        $this->assertEquals(['hour' => 8, 'inside' => 1], $hour8());
+        $asAdmin("/api/staff/manual-entries/visits/{$id}/void", ['reason' => 'La hora de salida se copió mal del papel.'])->assertOk();
+        $this->assertEquals(['hour' => 8, 'inside' => 0], $hour8());
+        // A count without names says nothing about who was inside when, so today's people inside leave it out.
+        $asAdmin('/api/staff/manual-entries', ['kind' => 'count', 'visits' => 4, 'date' => '2026-12-10', 'start' => '08:00', 'end' => '09:00'])->assertCreated();
+        $this->assertEquals(['hour' => 8, 'inside' => 0], $hour8());
     }
 
     private function signIn(): static

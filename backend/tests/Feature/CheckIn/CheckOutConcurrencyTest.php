@@ -10,10 +10,13 @@ use App\Models\StaffAccount;
 use App\Models\User;
 use App\Support\GymBoundary;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\Concerns\CallsTheApiFromThePwa;
 use Tests\Concerns\InsertsAtTheSameTime;
 use Tests\TestCase;
 
+// Serial (backend.yml): a second PHP process checks pg_stat_activity and the test database by name, which parallel runs change.
+#[Group('serial')]
 class CheckOutConcurrencyTest extends TestCase
 {
     use CallsTheApiFromThePwa, DatabaseTruncation, InsertsAtTheSameTime;

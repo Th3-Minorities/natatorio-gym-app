@@ -94,10 +94,7 @@ export function NoticesScreen({ shell, admin }: { shell: ShellProps; admin: bool
       {editing?.kind === 'delete' && (
         <DeleteDialog notice={editing.notice} onClose={() => setEditing(null)} onDeleted={() => done(t.deleted)} onError={(error) => session.reportError(error)} />
       )}
-      {/* One live region that is always on the page, so the saved text is read (WCAG 4.1.3). */}
-      <div className="team-live" role="status">
-        {saved && <SavedCard text={saved} />}
-      </div>
+      {saved && <SavedCard text={saved} onClose={() => setSaved('')} />}
       {content()}
     </DashboardShell>
   )

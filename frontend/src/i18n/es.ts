@@ -188,7 +188,7 @@ export const es = {
     todayChart: 'Personas dentro por hora, hoy y lo normal',
     hourToday: (hour: string, today: string, usual?: string) => usual ? `${hour}: hoy ${today}, lo normal ${usual}` : `${hour}: hoy ${today}`,
     hourUsual: (hour: string, usual: string) => `${hour}: lo normal ${usual}`,
-    dayGroup: 'Día de la semana', days: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
+    back: 'Volver a Gimnasio', dayGroup: 'Día de la semana', days: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
     dayChart: (day: string) => `Ocupación usual por hora, ${day}`,
     closedDay: 'Cerrado este día.', closedToday: 'Hoy el gimnasio está cerrado.', noHoursToday: 'Todavía no hay horas abiertas hoy.',
   },
@@ -257,13 +257,14 @@ export const es = {
     emptyTitle: 'No hay horarios publicados',
     emptyText: 'Cuando la administración publique el horario, aparecerá aquí.',
     state: { open: 'Abierto ahora', athletes_only: 'Solo atletas ahora', closed: 'Cerrado ahora' },
+    now: (time: string) => `Ahora ${time}`,
+    nowClosed: (time: string) => `Ahora ${time} · Cerrado`,
     weeklyTitle: 'Horario semanal',
     datedTitle: 'Próximos cambios',
     noDated: 'No hay cierres ni horarios especiales próximos.',
     weekdays: ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
     types: { regular_hours: 'Horario regular', special_hours: 'Horario especial', closure: 'Cierre', athletes_only: 'Solo atletas' },
     range: (from: string, to: string) => `${from} a ${to}`,
-    updated: (time: string) => `Actualizado a las ${time}`,
     stale: (time?: string) => time ? `Dato no actualizado · Último dato a las ${time}` : 'Dato no actualizado',
     columns: { day: 'Día', hours: 'Horas', type: 'Tipo', when: 'Cuándo', text: 'Detalle', actions: 'Acciones' },
     add: 'Añadir horario',
@@ -426,7 +427,7 @@ export const es = {
     wrongTitle: 'No pudimos iniciar sesión',
     wrongText: 'Verifica tu correo y contraseña e intenta de nuevo.',
     waitTitle: 'Demasiados intentos',
-    // The time ends in "a. m." or "p. m.", which already closes the sentence.
+    // A time that ends in a period does not get a second one.
     waitText: (time: string) => `Intenta de nuevo a las ${time.replace(/\.$/, '')}.`,
     offlineTitle: 'Sin conexión',
     offlineText: 'Conéctate a internet para iniciar sesión. Conservamos lo que escribiste.',
@@ -647,11 +648,11 @@ export const es = {
   // S-03 "Buscar persona y Check in asistido" (Figma 4283:1011 and its states, #26).
   findPerson: {
     title: 'Buscar persona y Check in asistido',
-    search: 'Nombre del socio o número de estudiante',
+    // The text inside the box; the same words as the roster search (S-05).
+    search: 'Nombre o número de estudiante',
     submit: 'Buscar',
-    // The button next to Buscar and Volver a buscar that opens S-05 (Figma 4288:1573, 4288:1695, 4288:1920, 4288:1105).
+    // The page button that opens S-05 (Figma 4288:1573, 4288:1695, 4288:1920, 4288:1105).
     viewRoster: 'Ver roster',
-    startText: 'Socios: busca por nombre. Atletas: usa el número de estudiante completo.',
     searchingTitle: 'Buscando persona',
     searchingText: 'Estamos consultando la cuenta, la autorización y la foto. Espera un momento.',
     notFoundTitle: 'No encontramos coincidencias',
@@ -661,15 +662,17 @@ export const es = {
     failedText: 'Ocurrió un error al consultar los datos. Inténtalo de nuevo.',
     offlineTitle: 'Sin conexión',
     offlineText: 'Conéctate a internet para buscar personas o registrar entradas. No podemos confirmar si los datos están actualizados.',
-    // Buttons of the not found, refusal and offline states (Figma 4288:1105, 4288:1160, 4288:1183 to 4288:1280).
-    backToSearch: 'Volver a buscar',
     // The disabled button under "Registrando entrada" (Figma 4288:1305).
     registeringButton: 'Registrando…',
     selectTitle: 'Selecciona a la persona',
     selectText: 'Hay varias cuentas con ese nombre. Comprueba cuál corresponde a la persona presente.',
     select: 'Seleccionar',
     selectOne: (name: string) => `Seleccionar a ${name}`,
-    noSession: 'Sin sesión activa. Revisa la foto antes de continuar.',
+    // The labels of the data rows that have no match elsewhere (team, 2026-12-12).
+    waiver: 'Waiver',
+    session: 'Sesión',
+    noSession: 'Sin sesión activa',
+    activeSince: (time: string) => `Activa desde ${time}`,
     verifyTitle: 'Verifica la identidad',
     verifyText: 'Compara la foto con la persona que está frente a ti. Continuar todavía no registra la entrada.',
     photoMatches: 'La foto coincide · Continuar',
@@ -715,9 +718,6 @@ export const es = {
         text: 'Durante este horario solo pueden entrar atletas autorizados. Este socio debe esperar al horario general.',
       },
     },
-    activeTitle: 'Ya tiene una sesión activa',
-    activeText: (name: string, time: string) =>
-      `${name} ya tiene Check in registrado hoy a las ${time}. No se registró otra entrada.`,
     openActive: 'Ver sesión',
   },
 
@@ -835,11 +835,12 @@ export const es = {
     // Figma 101:1417: A-05 says this when no term is active.
     noTermText: 'No se puede crear una autorización nueva. Revisa las fechas en Términos.',
     add: 'Añadir atleta',
-    activeCount: (count: number) => `${count} ${count === 1 ? 'atleta activo' : 'atletas activos'}`,
     search: 'Buscar atleta',
     searchHint: 'Nombre o número de estudiante',
-    filterActive: 'Activo',
-    filterWithdrawn: 'Retirado',
+    // The numbers under the title and the filter use the same words.
+    filterActive: 'Activos',
+    filterWithdrawn: 'Retirados',
+    sports: 'Deportes',
     // Not drawn: the table has no visible title, so screen readers get this one.
     tableTitle: 'Atletas del roster',
     columns: {
@@ -1056,7 +1057,7 @@ export const es = {
     emptyText: 'Cuando haya atletas registrados, aparecerán aquí.',
     errorTitle: 'Error al cargar roster',
     errorText: 'No pudimos cargar el roster. Inténtalo de nuevo.',
-    // The time can end in a period already ("10:42 p. m."): no second one.
+    // A time that ends in a period does not get a second one.
     offlineText: (time: string) => `Sin conexión. Última actualización a las ${time}${time.endsWith('.') ? '' : '.'}`,
     // The disabled search of the offline panel (Figma 122:3253).
     offlineSearch: 'Nombre o número de estudiante',
@@ -1111,8 +1112,7 @@ export const es = {
     noVisits: 'No hay visitas en este período.',
     // A custom range loads nothing until Apply.
     pickRange: 'Elige las fechas y pulsa Aplicar para ver el rango.',
-    // SM-6: the time the figures on screen arrived; without a connection they stay, marked as not current.
-    updated: (time: string) => `Actualizado a las ${time}`,
+    // SM-6: without a connection the figures stay, marked as not current with the time they arrived.
     stale: (time: string) => time ? `No actualizado · Actualizado a las ${time}` : 'No actualizado',
     unclassified: 'Sin clasificar',
     noSports: 'No hay visitas por deporte en este período.',
@@ -1174,16 +1174,8 @@ export const es = {
     restoreFailedTitle: 'Error al restaurar',
     restoreFailedLead: (date: string) => `No se pudo completar la restauración del respaldo del ${date}.`,
     restoreFailedText: 'Revisa el estado del sistema antes de volver a intentarlo.',
-    // Restauración correcta, Figma 4803:2731: the confirmation card above the list, announced like E-187's.
-    restored: (date: string) => `Se restauró la copia del ${date}. Por seguridad, se cerraron todas las sesiones.`,
-    // Restauración completada · cuentas corregidas, Figma 4815:671: the staff accounts the restore set back.
-    deactivatedTitle: 'Cuentas desactivadas otra vez',
-    deactivatedText: 'Se desactivaron después de la copia, así que siguen desactivadas.',
-    passwordResetTitle: 'Cuentas que deben pedir una contraseña nueva',
-    passwordResetText: 'Cambiaron o crearon su contraseña después de la copia. Deben pedir una nueva para entrar.',
-    roleRemovedTitle: 'Cuentas que siguen como Staff',
-    roleRemovedText: 'Perdieron el rol de Administrador después de la copia, así que siguen como Staff.',
-    emailColumn: 'Correo electrónico',
+    // Restauración correcta: the floating confirmation (team decision, 2026-12-11).
+    restored: (date: string) => `Se restauró la copia del ${date}.`,
     backToBackups: 'Volver a respaldos',
     offlineTitle: 'Sin conexión',
     offlineLead: 'Sin conexión. No se puede confirmar el estado de los respaldos.',
@@ -1279,7 +1271,6 @@ export const es = {
   },
   auditLog: {
     title: 'Registro de auditoría',
-    description: 'Consulta acciones del staff y los valores antes y después de cada cambio.',
     export: 'Exportar',
     from: 'Desde',
     to: 'Hasta',
@@ -1288,28 +1279,24 @@ export const es = {
     rosterChanges: 'Cambios del roster',
     account: 'Cuenta del staff',
     allAccounts: 'Todas las cuentas',
-    readOnly: 'Solo lectura',
     count: (count: number) => `${count} ${count === 1 ? 'entrada' : 'entradas'} · De la más reciente a la más antigua`,
     columns: {
       date: 'Fecha y hora',
-      account: 'Cuenta del staff',
       action: 'Acción',
       subject: 'Persona o registro',
-      ip: 'Dirección IP',
-      device: 'Dispositivo',
     },
-    latest: 'Última actividad',
     system: 'Sistema',
     notApplicable: 'No aplica',
     systemService: 'Servicio del sistema',
-    detailTitle: 'Detalle de la entrada seleccionada',
+    detailTitle: 'Detalle',
+    person: 'Persona',
+    doneBy: 'Hecho por',
+    when: 'Cuándo',
     studentNumber: (number: string) => `Núm. estudiante: ${number}`,
-    field: 'Campo',
     reason: 'Motivo',
     before: 'Antes',
     after: 'Después',
     where: (ip: string, device: string, browser: string) => `Dirección IP: ${ip} · Dispositivo: ${device} · Navegador: ${browser}`,
-    footnote: 'Cada entrada se conserva durante 5 años. Las contraseñas y otros secretos no se registran.',
     // Figma draws the first four names; the others were approved by the team (2026-12-09). An unknown action shows its code.
     actions: {
       'machines.update': 'Máquinas cambiadas',
@@ -1320,6 +1307,10 @@ export const es = {
       'roster.withdraw': 'Retirar atleta',
       'staff.sign_in': 'Inicio de sesión',
       'staff.sign_out': 'Cierre de sesión',
+      'staff.sign_in_failed': 'Inicio de sesión fallido',
+      'staff.sign_in_locked': 'Inicio de sesión bloqueado',
+      'user.sign_in_failed': 'Inicio de sesión fallido de miembro',
+      'user.sign_in_locked': 'Inicio de sesión bloqueado de miembro',
       'staff.invite': 'Invitación enviada',
       'staff.invite_resend': 'Invitación reenviada',
       'staff.invite_accept': 'Invitación aceptada',

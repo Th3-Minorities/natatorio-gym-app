@@ -33,7 +33,7 @@
 //   docker compose exec db psql -U natatorio natatorio_gym -c "SELECT count(*) FROM facility_sessions
 //     WHERE status = 'active' AND ends_at > now()"
 // PRUEBA1 is an unclaimed order of the seeded data (FakeDataSeeder), so a second run needs a fresh seed.
-// Needs the gym open for members at run time (the LoadTestSeeder opens today; not Saturday 8-12, athletes only).
+// Needs the gym open for members at run time (the LoadTestSeeder opens today; not in a weekday athletes-only period: MWF 6-8, TuTh 10-12, 19-21).
 // Run within 90 minutes of seeding: the seeded visit that is inside at the start expires 2 hours after it began (it began
 // 20 minutes before seeding), and teardown compares the occupancy with the count read in setup().
 

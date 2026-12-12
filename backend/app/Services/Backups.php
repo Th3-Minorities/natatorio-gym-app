@@ -27,6 +27,9 @@ use Throwable;
  * consistent snapshot) and the photos folder. The folder is the list: no table, so a restore never loses it.
  * Its state.json keeps the last failed backup and the last restore result; the "running" file marks a backup or a
  * restore in progress (which one, and the copy's name for a restore), for the app and the scheduler alike.
+ * Each copy is stored encrypted with the app key (APP_KEY), in the same openssl enc format as the download, so a copy
+ * read off the disk is useless without the key. By hand: openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256
+ * -pass env:APP_KEY -in backup-....tar -out plain.tar. A copy made before this, a plain tar, still restores and downloads.
  */
 class Backups
 {
@@ -41,7 +44,7 @@ class Backups
     /** The pattern of a backup's file name, also the route parameter. */
     public const NAME_PATTERN = 'backup-\d{4}-\d{2}-\d{2}-\d{6}\.tar';
 
-    /** openssl enc's PBKDF2 iterations for the encrypted download. */
+    /** openssl enc's PBKDF2 iterations for the encrypted download and the stored copy. */
     public const ITERATIONS = 600000;
 
     /** A "running" mark older than this was left by a process that died. */
@@ -206,8 +209,14 @@ class Backups
         try {
             // pg_dump reads the whole database in one snapshot, so the copy is consistent while the gym works.
             $this->run(['pg_dump', '--format=custom', "--file={$work}/database.dump", ...$this->connection()]);
-            $this->run(['tar', '--create', "--file={$partial}", "--directory={$work}", 'database.dump',
+            $this->run(['tar', '--create', "--file={$work}/plain.tar", "--directory={$work}", 'database.dump',
                 '--directory='.Storage::disk('local')->path(''), 'photos']);
+            $out = fopen($partial, 'wb');
+            try {
+                $this->writeEncrypted("{$work}/plain.tar", $this->atRestKey(), $out);
+            } finally {
+                fclose($out);
+            }
             if (! rename($partial, "{$folder}/{$name}")) {
                 throw new RuntimeException('The backup file was not written.');
             }
@@ -232,7 +241,7 @@ class Backups
      * back to what it was whatever happens. Before anything changes, the audit entries made after the copy are saved
      * to a CSV in the backup folder (exportAuditAfter), because the restore brings the audit log back to the copy's
      * state like every other table. pg_restore runs in one transaction, so a failed restore leaves the database as it
-     * was. Nobody stays signed in: the restored sessions, member remember tokens and cache are emptied right after pg_restore, so after a break-in the attacker's
+     * was. Nobody stays signed in: the restored sessions, member remember tokens, password reset links and cache are emptied right after pg_restore, so after a break-in the attacker's
      * session does not come back with the copy. Staff deactivations, password resets and Administrator roles given or taken away
      * after the copy are redone (redoStaffChanges). So are the User account deletions, the authorizations revoked, the
      * athletes withdrawn from the roster and the authorization numbers released after the copy, and the five-year cleanup
@@ -262,14 +271,22 @@ class Backups
             $auditCsv = $this->exportAuditAfter($name, $stamp);
             $staffChanges = $this->staffChangesAfter($name);
             $userChanges = $this->userChangesAfter($name);
-            $this->run(['tar', '--extract', "--file={$path}", "--directory={$work}", 'database.dump']);
-            $this->run(['tar', '--extract', "--file={$path}", "--directory={$incoming}", 'photos']);
+            $tar = "{$work}/plain.tar";
+            $this->decryptTo($path, $tar);
+            $this->run(['tar', '--extract', "--file={$tar}", "--directory={$work}", 'database.dump']);
+            $this->run(['tar', '--extract', "--file={$tar}", "--directory={$incoming}", 'photos']);
             File::ensureDirectoryExists("{$incoming}/photos");
             $this->run(['pg_restore', '--clean', '--if-exists', '--no-owner', '--no-privileges', '--single-transaction',
                 ...$this->connection(), "{$work}/database.dump"]);
             // Right after pg_restore and before migrate, so a failed migration never leaves restored sessions alive.
-            // Members sign in with "remember me", so their remember tokens and current sessions go too.
+            // Members sign in with "remember me", so their remember tokens and current sessions go too. Staff accounts
+            // have no remember token: their sign-in lives only in sign_in_sessions. The password reset links of the
+            // copy go as well, so nobody keeps an account state from after the copy. The Administrator who restored is
+            // signed out too: the Respaldos screen shows the confirmation on the first refused check, then the usual
+            // signed-out flow (Backups.tsx).
             DB::table('sign_in_sessions')->delete();
+            DB::table('password_reset_tokens')->delete();
+            DB::table('staff_password_reset_tokens')->delete();
             DB::table('cache')->delete();
             DB::table('cache_locks')->delete();
             DB::table('users')->update(['remember_token' => null, 'current_session_id' => null]);
@@ -625,15 +642,12 @@ class Backups
     public function writeEncrypted(string $path, string $password, $out): void
     {
         $salt = random_bytes(8);
-        $derived = hash_pbkdf2('sha256', $password, $salt, self::ITERATIONS, 48, true);
-        $key = substr($derived, 0, 32);
-        $iv = substr($derived, 32, 16);
+        [$key, $iv] = $this->derive($password, $salt);
         fwrite($out, 'Salted__'.$salt);
 
-        $in = fopen($path, 'rb');
         $pending = '';
-        while (! feof($in)) {
-            $pending .= (string) fread($in, 1 << 20);
+        foreach ($this->plainChunks($path) as $chunk) {
+            $pending .= $chunk;
             // Whole blocks only; the rest waits for the next read or the padded last block. CBC chains on the last block.
             $whole = strlen($pending) - strlen($pending) % 16;
             if ($whole === 0) {
@@ -644,8 +658,82 @@ class Backups
             $iv = substr($cipher, -16);
             $pending = substr($pending, $whole);
         }
-        fclose($in);
         fwrite($out, openssl_encrypt($pending, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv));
+    }
+
+    /** Writes the plain tar of a stored copy to $target. */
+    private function decryptTo(string $path, string $target): void
+    {
+        $out = fopen($target, 'wb');
+        try {
+            foreach ($this->plainChunks($path) as $chunk) {
+                fwrite($out, $chunk);
+            }
+        } finally {
+            fclose($out);
+        }
+    }
+
+    /**
+     * The plain tar of a stored copy, in pieces: decrypted with the app key, or as it is for a copy stored before
+     * encryption at rest (it does not start with "Salted__").
+     *
+     * @return \Generator<int, string>
+     */
+    private function plainChunks(string $path): \Generator
+    {
+        $in = fopen($path, 'rb');
+        try {
+            $head = (string) fread($in, 16);
+            if (strlen($head) < 16 || ! str_starts_with($head, 'Salted__')) {
+                yield $head;
+                while (! feof($in)) {
+                    yield (string) fread($in, 1 << 20);
+                }
+
+                return;
+            }
+            [$key, $iv] = $this->derive($this->atRestKey(), substr($head, 8, 8));
+            $pending = '';
+            while (! feof($in)) {
+                $pending .= (string) fread($in, 1 << 20);
+                // The last block holds the padding, so it waits for the end of the file.
+                $whole = strlen($pending) - strlen($pending) % 16 - 16;
+                if ($whole <= 0) {
+                    continue;
+                }
+                $cipher = substr($pending, 0, $whole);
+                yield (string) openssl_decrypt($cipher, 'aes-256-cbc', $key, OPENSSL_RAW_DATA | OPENSSL_ZERO_PADDING, $iv);
+                $iv = substr($cipher, -16);
+                $pending = substr($pending, $whole);
+            }
+            $last = openssl_decrypt($pending, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv);
+            if ($last === false) {
+                throw new RuntimeException('The backup could not be decrypted with the app key.');
+            }
+            yield $last;
+        } finally {
+            fclose($in);
+        }
+    }
+
+    /** @return array{0: string, 1: string} the key and the IV, as openssl enc -pbkdf2 -iter 600000 -md sha256 derives them */
+    private function derive(string $password, string $salt): array
+    {
+        $derived = hash_pbkdf2('sha256', $password, $salt, self::ITERATIONS, 48, true);
+
+        return [substr($derived, 0, 32), substr($derived, 32, 16)];
+    }
+
+    /** The password of the stored copies: the app key, as written in .env. */
+    private function atRestKey(): string
+    {
+        $key = (string) config('app.key');
+        if ($key === '') {
+            throw new RuntimeException('APP_KEY is not set, so the backup cannot be encrypted.');
+        }
+
+        return $key;
     }
 
     /** @return list<string> */

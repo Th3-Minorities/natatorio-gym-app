@@ -9,6 +9,7 @@ use App\Models\StaffAccount;
 use App\Models\User;
 use App\Support\Answers;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -67,7 +68,13 @@ class CheckIns
                 }
                 // A term end or closure may have ended a visit before the scheduler ran; free its time range first.
                 $this->sessions->closeDueFor($user);
+                // The clock now, not the transaction's start: a check-out that committed meanwhile wrote
+                // clock_timestamp() too, so the new visit never starts before it ended. Rounded by PostgreSQL like
+                // the columns, so the whole seconds stay exact.
+                $startedAt = Carbon::parse(DB::selectOne('SELECT clock_timestamp()::timestamptz(0) AS time')->time);
                 $session = FacilitySession::query()->create([
+                    'started_at' => $startedAt,
+                    'ends_at' => $startedAt->copy()->addHours(2),
                     'user_id' => $user->id,
                     'authorization_id' => $authorization->id,
                     'authorization_type' => $authorization->type,

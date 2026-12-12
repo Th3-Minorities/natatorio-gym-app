@@ -604,10 +604,13 @@ class CheckInTest extends TestCase
         $this->authorize();
         ScheduleSlot::factory()->create(['weekday' => 3, 'start_time' => '06:00', 'end_time' => '22:00']);
 
-        $this->travelTo(Carbon::parse('2026-11-11 22:02', 'America/Puerto_Rico'));
+        // The next Wednesday, so the day always falls inside the test term, which runs one month around today.
+        $wednesday = today('America/Puerto_Rico')->next(Carbon::WEDNESDAY)->toDateString();
+
+        $this->travelTo(Carbon::parse($wednesday.' 22:02', 'America/Puerto_Rico'));
         $this->assertRejected('check_in_gym_closed', 409);
 
-        $this->travelTo(Carbon::parse('2026-11-11 21:58', 'America/Puerto_Rico'));
+        $this->travelTo(Carbon::parse($wednesday.' 21:58', 'America/Puerto_Rico'));
         $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated();
     }
 

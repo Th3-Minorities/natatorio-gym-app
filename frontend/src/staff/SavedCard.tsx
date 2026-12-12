@@ -1,18 +1,34 @@
-import type { ReactNode } from 'react'
+import { Check, X } from 'lucide-react'
+import { useContext } from 'react'
+import { createPortal } from 'react-dom'
+import { ConfirmationRegion } from '../dashboard/confirmationRegion'
+import { useMessages } from '../i18n'
 import { TermChip } from './team/TermStatus'
 
 /**
- * The confirmation after a change on A-04 and A-05 (term saved, athlete saved, withdrawn, reinstated, roster
- * downloaded): a card with a bold line (Figma 4745:2051, 4745:2101). Render it inside the screen's live region, so
- * screen readers announce it too. term: show the active term chip, only on the screens where the term matters.
- * children: what goes under the line (A-16's account lists).
+ * The confirmation after a change on a dashboard screen: a notification at the top right of the page that stays
+ * until it is closed or the screen changes. It goes into the shell's live region, so screen readers announce it
+ * without moving focus (WCAG 4.1.3). A new text replaces the old one. term: show the active term chip, only on the
+ * screens where the term matters. onClose: the screen clears its confirmation.
  */
-export function SavedCard({ text, term = false, children }: { text: string; term?: boolean; children?: ReactNode }) {
-  return (
-    <section className="saved-card">
-      {term && <TermChip />}
-      <p className="saved-card__title">{text}</p>
-      {children}
-    </section>
+export function SavedCard({ text, term = false, onClose }: { text: string; term?: boolean; onClose: () => void }) {
+  const region = useContext(ConfirmationRegion)
+  const close = useMessages().dashboard.myAccount.close
+  const toast = (
+    <div className="toast">
+      <span className="toast__icon" aria-hidden="true">
+        <Check size={14} strokeWidth={3} />
+      </span>
+      <div className="toast__body">
+        {term && <TermChip />}
+        <p className="toast__text">{text}</p>
+      </div>
+      <button type="button" className="toast__close" aria-label={close} onClick={onClose}
+        // The close button is the only thing in it that takes focus, so Escape there closes it.
+        onKeyDown={(event) => { if (event.key === 'Escape') onClose() }}>
+        <X size={18} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+    </div>
   )
+  return region ? createPortal(toast, region) : toast
 }

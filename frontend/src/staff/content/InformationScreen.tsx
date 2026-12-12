@@ -83,9 +83,7 @@ export function InformationScreen({ shell, admin }: { shell: ShellProps; admin: 
         <SettingsDialog settings={editing.settings} onClose={() => setEditing(null)}
           onSaved={() => done(t.settingsSaved)} onError={(error) => session.reportError(error)} />
       )}
-      <div className="team-live" role="status">
-        {saved && <SavedCard text={saved} />}
-      </div>
+      {saved && <SavedCard text={saved} onClose={() => setSaved('')} />}
       {content()}
     </DashboardShell>
   )

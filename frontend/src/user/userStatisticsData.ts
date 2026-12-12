@@ -8,8 +8,8 @@ export type Stats = {
   max: number
   updated_at: string
   /** closed: the Administrator closed the gym today in Horarios. hour: the hour now, 0 to 23. inside: people inside
-   * in that hour, measured like the pattern's average. */
-  today: { date: string; hour: number; closed: boolean; hours: { hour: number; inside: number }[] }
+   * in that hour, measured like the pattern's average. athletes_only: the hours today when only athletes may Check In. */
+  today: { date: string; hour: number; closed: boolean; hours: { hour: number; inside: number }[]; athletes_only?: number[] }
   /** weekday: 1 is Monday, 7 is Sunday. enough: at least 2 open dates of that day in the window. */
   pattern: { weeks: number; days: { weekday: number; enough: boolean; hours: { hour: number; average: number }[] }[] }
 }

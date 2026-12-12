@@ -45,6 +45,17 @@
   --weight-normal: 400;
   --weight-medium: 500;
 
+  /* Staff dashboard sizes (team, 2026-12-11): 16px text, 32px title, 44px controls and about 58px rows at a 1440px window.
+     They grow with the window, 15px text and a 28px title at 1280 up to 17px and 36px at 1920, and stay in rem so browser
+     zoom still enlarges them (WCAG 1.4.4). Each min() joins the 1280-1440 and 1440-1920 slopes. */
+  --dash-text: clamp(0.9375rem, min(0.4375rem + 0.625vw, 0.8125rem + 0.2083vw), 1.0625rem);
+  --dash-title: clamp(1.75rem, min(-0.25rem + 2.5vw, 1.25rem + 0.8333vw), 2.25rem);
+  --dash-line: 1.5;
+  --dash-control: calc(var(--dash-text) * 2.75);
+  --dash-row: calc(var(--dash-text) * 3.625);
+  --dash-content-max: 99rem;
+  --dash-prose-max: 70ch;
+
   /* User access and account screens, N-02, N-06, N-07, U-03 and U-05. */
   --user-sage-soft: #e8eddf;
   /* One error red in both apps (team, 2026-11-09): the #143 / N-11 banner text color. */

@@ -65,12 +65,12 @@ docker compose --profile development down --volumes
 
 The API is in `backend/`. You do not install PHP or Composer on your computer: they run inside the `app` container. Run every command below from the repository root while the stack is up.
 
-Commands in the `app` container run as the `www-data` user, the same user that answers web requests. That way no command creates a file the API cannot write, such as a log file. If a command ever needs root, add `-u root`: `docker compose exec -u root app ...`.
+Commands in the `app` container run as the `www-data` user, the same user that answers web requests. That way no command creates a file the API cannot write, such as a log file. If a command ever needs root, add `--privileged -u root` (the container drops every capability, and `--privileged` gives them back to that one command): `docker compose exec --privileged -u root app ...`.
 
 - **Your setup is older than this rule** (you ran the commands below before as root): give the files back to `www-data` once, with the stack up:
 
   ```powershell
-  docker compose exec -u root app chown -R www-data:www-data .
+  docker compose exec --privileged -u root app chown -R www-data:www-data .
   ```
 
 - **Docker Engine on Linux or WSL** (not Docker Desktop): the repository folder belongs to your user, so `www-data` cannot write to it. Run this once, from the repository root, before step 1 (the clone steps in "Local containers" already do it):
@@ -209,7 +209,7 @@ Before you start you need:
    bash install.sh app gimnasiopesas.uprm.edu
    ```
 
-   It clones the repository to `~/app` and writes the secrets to `~/app/.env` and `~/app/backend/.env`. The script never prints them. Both files are readable only by their owner, and `~/app/backend/.env` belongs to the container's web user, so editing it needs `sudo`. It also writes `~/deploy/prod.yml`, the production settings kept outside the code folder. Then it builds the images, runs the migrations, starts the app on `127.0.0.1:8080` and starts the HTTPS front (Caddy) from `~/edge`. Caddy gets a certificate from Let's Encrypt and tells browsers to use only HTTPS for the site (HSTS). Emails go out through `mail.uprm.edu`, from `no-reply@gimnasiopesas.uprm.edu`. Backups go to `~/backups`, outside the code folder, so a reinstall or an update never deletes them. Each folder the containers use gets the SELinux label for containers (`:z` in the compose files).
+   It clones the repository to `~/app` and writes the secrets to `~/app/.env` and `~/app/backend/.env`. The script never prints them. Both files are readable only by their owner, and `~/app/backend/.env` belongs to the container's web user, so editing it needs `sudo`. It also writes `~/deploy/prod.yml`, the production settings kept outside the code folder. Then it builds the images, runs the migrations, starts the app on `127.0.0.1:8080` and starts the HTTPS front (Caddy) from `~/edge`. Caddy gets a certificate from Let's Encrypt and tells browsers to use only HTTPS for the site (HSTS). Emails go out through `mail.uprm.edu`, from `no-reply@gimnasiopesas.uprm.edu`. Backups go to `~/backups`, outside the code folder, so a reinstall or an update never deletes them. Each copy there is encrypted with the `APP_KEY` in `~/app/backend/.env`, so it opens only with that key (see "Restore on a new server"). Each folder the containers use gets the SELinux label for containers (`:z` in the compose files).
 
 3. Create the first Administrator with the command the script prints at the end. It shows the password once. To do it in step 2 instead, set `ADMIN_NAME` and `ADMIN_EMAIL` before the command (`ADMIN_NAME="Full name" ADMIN_EMAIL=name@upr.edu bash install.sh app ...`): the script creates the Administrator and prints the password once on your terminal. If an active Administrator already exists, it says so and goes on.
 
@@ -274,3 +274,11 @@ If the server is lost, set up a new one from the last copy downloaded from the B
 4. Fill in the store values as in step 4.
 
 It works only on a server with no accounts yet. On a server in use, restore a copy from the Backups screen.
+
+The copies the app keeps in `~/backups` are different from the file you downloaded: they are encrypted with the `APP_KEY` line of `~/app/backend/.env`, not with a password. The new server makes its own `APP_KEY`, and the restore stores the copy again encrypted with it. If that key is lost or replaced, the stored copies cannot be opened, so keep a copy of `~/app/backend/.env` outside the server. To open a stored copy by hand, put the `APP_KEY` value (the whole text after `APP_KEY=`) in a variable and run:
+
+```bash
+APP_KEY='<value of APP_KEY>' openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -pass env:APP_KEY -in ~/backups/backup-<date>-<time>.tar -out backup.tar
+```
+
+A copy made before this change is a plain tar, and it still restores.

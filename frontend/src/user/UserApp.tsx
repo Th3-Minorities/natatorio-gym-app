@@ -72,7 +72,8 @@ const USER_ROUTES: Record<string, Route> = {
   '/account/visits': { protected: true, render: (c) => <MyVisits profile={c.profile} ended={c.ended} /> },
   '/athlete-link': { render: (c) => <AthleteLink navigate={c.navigate} /> },
   '/check-in': { protected: true, render: (c) => <CheckIn profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} /> },
-  '/gym': { protected: true, render: (c) => <Gym ended={c.ended} /> },
+  '/gym': { protected: true, render: (c) => <Gym ended={c.ended}
+    athlete={(c.profile?.authorization?.type ?? c.profile?.account_type) === 'athlete'} /> },
   '/gym/information': { protected: true, render: (c) => <GymInformation ended={c.ended} /> },
   // The machine guide (#201): the list, and one machine's page (/gym/machine?id=...).
   '/gym/machine': { protected: true, render: (c) => <GymMachine ended={c.ended} /> },
