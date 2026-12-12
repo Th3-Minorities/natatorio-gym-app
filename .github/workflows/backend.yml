@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The containers run as www-data, and on Linux the checked-out folder belongs to another user.
       # www-data must write vendor/, .env, logs and caches.
@@ -96,6 +96,15 @@ jobs:
             echo "The answer shows X-Powered-By (the PHP version)."
             exit 1
           fi
+
+      # Files without a hash in their name must be asked for again each time, or phones keep an old app.
+      - name: App shell is not cached
+        run: |
+          for path in / /index.html /sw.js /manifest.webmanifest /some/app/address; do
+            headers="$(curl -sSI "http://127.0.0.1:8080$path")"
+            echo "$path"; echo "$headers" | grep -i '^cache-control' || true
+            echo "$headers" | grep -qi '^cache-control: no-cache' || { echo "$path has no Cache-Control: no-cache."; exit 1; }
+          done
 
       # The tests run inside PHP, so only this step sees the real answer through the proxy.
       - name: Health check answers 503 when the database is down

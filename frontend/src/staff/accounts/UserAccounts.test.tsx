@@ -20,7 +20,8 @@ const mariela = {
 }
 const javier = { id: 6, name: 'Javier Colón Vega', email: 'javier.colon@example.edu', photo_pending: false, authorizations: [ended] }
 
-const search = (text: string) => `/api/staff/users?${new URLSearchParams({ search: text })}`
+const SEARCH_PATH = '/api/staff/users/search'
+const SEARCH = `POST ${SEARCH_PATH}`
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token; path=/'
@@ -52,9 +53,10 @@ describe('A-08 accounts', () => {
   })
 
   it('shows the account, its authorizations by term and why it cannot be deleted', async () => {
-    await find('Mariela', { [search('Mariela')]: () => json({ accounts: [mariela] }) })
+    const fetchMock = await find('Mariela', { [SEARCH]: () => json({ accounts: [mariela] }) })
 
     expect(await screen.findByRole('heading', { name: mariela.name })).toBeInTheDocument()
+    expect(callsTo(fetchMock, SEARCH_PATH)).toEqual([['POST', { search: 'Mariela' }]])
     expect(screen.getByText(mariela.email)).toBeInTheDocument()
     expect(screen.getByText(t.photoPending)).toBeInTheDocument()
     const rows = within(screen.getByRole('table')).getAllByRole('row')
@@ -70,14 +72,14 @@ describe('A-08 accounts', () => {
   })
 
   it('says when nothing matches', async () => {
-    await find('Lidia Solís', { [search('Lidia Solís')]: () => json({ accounts: [] }) })
+    await find('Lidia Solís', { [SEARCH]: () => json({ accounts: [] }) })
     expect(await screen.findByText(t.noMatch('Lidia Solís'))).toBeInTheDocument()
     expect(screen.getByText(t.noMatchText)).toBeInTheDocument()
   })
 
   it('shows a name with markup as plain text', async () => {
     const name = '<img src=x onerror=alert(1)>'
-    await find('img', { [search('img')]: () => json({ accounts: [{ ...javier, name }] }) })
+    await find('img', { [SEARCH]: () => json({ accounts: [{ ...javier, name }] }) })
     expect(await screen.findByRole('heading', { name })).toBeInTheDocument()
     expect(document.querySelector('img[src="x"]')).toBeNull()
   })
@@ -86,7 +88,7 @@ describe('A-08 accounts', () => {
 describe('revoking an authorization', () => {
   it('asks for a reason of 10 characters, then revokes and shows the row as revoked', async () => {
     const fetchMock = await find('Mariela', {
-      [search('Mariela')]: () => json({ accounts: [mariela] }),
+      [SEARCH]: () => json({ accounts: [mariela] }),
       'POST /api/staff/authorizations/11/revoke': () =>
         json({ account: { ...mariela, photo_pending: false, authorizations: [{ ...current, status: 'revoked' }, ended] } }),
     })
@@ -115,7 +117,7 @@ describe('revoking an authorization', () => {
 describe('an athlete authorization', () => {
   it('shows no revoke button, as the roster removes athletes', async () => {
     const athlete = { ...current, origin: 'athlete', revocable: false }
-    await find('Mariela', { [search('Mariela')]: () => json({ accounts: [{ ...mariela, authorizations: [athlete] }] }) })
+    await find('Mariela', { [SEARCH]: () => json({ accounts: [{ ...mariela, authorizations: [athlete] }] }) })
 
     await screen.findByRole('heading', { name: mariela.name })
     expect(screen.queryByRole('button', { name: `${t.revoke}, ${athlete.term}` })).toBeNull()
@@ -126,7 +128,7 @@ describe('an athlete authorization', () => {
 describe('deleting an account', () => {
   it('needs the confirmation, then deletes and removes the account from the results', async () => {
     const fetchMock = await find('Javier', {
-      [search('Javier')]: () => json({ accounts: [javier] }),
+      [SEARCH]: () => json({ accounts: [javier] }),
       'DELETE /api/staff/users/6': () => json(null, 204),
     })
     fireEvent.click(await screen.findByRole('button', { name: `${t.deleteAccount}, ${javier.name}` }))
@@ -146,7 +148,7 @@ describe('deleting an account', () => {
 
   it('shows the blocked notice when the account got an active authorization meanwhile', async () => {
     await find('Javier', {
-      [search('Javier')]: () => json({ accounts: [javier] }),
+      [SEARCH]: () => json({ accounts: [javier] }),
       'DELETE /api/staff/users/6': () => apiError('user_authorization_active', 409),
     })
     fireEvent.click(await screen.findByRole('button', { name: `${t.deleteAccount}, ${javier.name}` }))
@@ -169,7 +171,7 @@ describe('giving access by hand', () => {
 
   async function openGrant(routes: Parameters<typeof fakeApi>[0]) {
     const fetchMock = await find('Javier', {
-      [search('Javier')]: () => json({ accounts: [javier] }),
+      [SEARCH]: () => json({ accounts: [javier] }),
       '/api/staff/terms': () => json({ terms }),
       ...routes,
     })
@@ -182,7 +184,7 @@ describe('giving access by hand', () => {
 
   it('offers the button in each account found, for that account', async () => {
     await find('Torres', {
-      [search('Torres')]: () => json({ accounts: [mariela, javier] }),
+      [SEARCH]: () => json({ accounts: [mariela, javier] }),
       '/api/staff/terms': () => json({ terms }),
     })
     await screen.findByRole('heading', { name: javier.name })
@@ -263,7 +265,7 @@ describe('releasing a number (A-09)', () => {
 
   it('opens from Liberar número on the row with the number found, and releases it', async () => {
     const fetchMock = await find('Mariela', {
-      [search('Mariela')]: () => json({ accounts: [{ ...mariela, authorizations: [{ ...current, number: 'AX7K2P' }, ended] }] }),
+      [SEARCH]: () => json({ accounts: [{ ...mariela, authorizations: [{ ...current, number: 'AX7K2P' }, ended] }] }),
       [lookup]: () => json({ claim }),
       'DELETE /api/staff/authorizations/11': () => json(null, 204),
     })
@@ -281,7 +283,7 @@ describe('releasing a number (A-09)', () => {
     expect(screen.getByLabelText(r.number)).toHaveValue('AX7K2P')
     expect(screen.getByText(r.account(claim.name))).toBeInTheDocument()
     expect(screen.getByText(r.email(claim.email), { exact: false })).toBeInTheDocument()
-    expect(screen.getByText(r.claimedAt('4 nov 2026, 10:42 a. m.'), { exact: false })).toBeInTheDocument()
+    expect(screen.getByText(r.claimedAt('4 nov 2026, 10:42 AM'), { exact: false })).toBeInTheDocument()
     expect(screen.getByText(r.freeText('AX7K2P'))).toBeInTheDocument()
 
     // Liberar autorización only opens the confirmation: nothing is deleted yet.
@@ -290,7 +292,7 @@ describe('releasing a number (A-09)', () => {
     expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([])
     expect(within(dialog).getByText(r.confirmWho(claim.number, claim.name), { exact: false })).toBeInTheDocument()
     expect(within(dialog).getByText(claim.email, { exact: false })).toBeInTheDocument()
-    expect(within(dialog).getByText(r.claimedAt('4 nov 2026, 10:42 a. m.'), { exact: false })).toBeInTheDocument()
+    expect(within(dialog).getByText(r.claimedAt('4 nov 2026, 10:42 AM'), { exact: false })).toBeInTheDocument()
     expect(within(dialog).getByRole('heading', { name: r.confirmKeeps })).toBeInTheDocument()
     expect(within(dialog).getByText(r.confirmText)).toBeInTheDocument()
 

@@ -1,0 +1,45 @@
+version: 2
+
+# Weekly update PRs for packages, base images and workflow actions, so security fixes do not wait for a hand bump.
+# Low open-PR limits keep the review load small.
+updates:
+  - package-ecosystem: composer
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: docker
+    directories:
+      - /docker/php
+      - /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    # PHP stays on 8.3 until the docs, the SRS and the install script move with it.
+    ignore:
+      - dependency-name: php
+        update-types: [version-update:semver-major, version-update:semver-minor]
+
+  # The postgres and mailpit images in docker-compose.yml.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    # A PostgreSQL major needs a dump and restore of every existing volume, the CTI VM included, so it is planned by hand.
+    ignore:
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2

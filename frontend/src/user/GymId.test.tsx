@@ -244,7 +244,7 @@ describe('Gym ID and ended visits', () => {
 
 describe('Gimnasio occupancy', () => {
   it.each([
-    ['es', 'Actualizado a las 1:07 p. m.', 'Dato no actualizado · Último dato a las 1:07 p. m.'],
+    ['es', 'Actualizado a las 1:07 PM', 'Dato no actualizado · Último dato a las 1:07 PM'],
     ['en', 'Updated at 1:07 PM', 'Data not updated · Last data at 1:07 PM'],
   ] as const)('uses 12-hour update times with hour and minute in %s', async (locale, fresh, stale) => {
     render(<I18nProvider locale={locale}><Gym ended={ended} /></I18nProvider>)

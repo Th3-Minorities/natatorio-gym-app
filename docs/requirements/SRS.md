@@ -2,7 +2,7 @@
 
 **Project:** UPRM Weight Gym Operations and Member-Access Platform
 
-**Version:** 0.34 draft, not approved
+**Version:** 0.37 draft, not approved
 
 **Authors:** Carlos J. Pepin Delgado, Pierre G Vales Torres, Viviana V Ramos Vivoni
 
@@ -99,6 +99,9 @@
 | Team | 2026-12-11 | Team decision E-142 changed (`team.md`): the statistics period is picked from a list, as the screen does, and the first version said buttons (REQ-F-61) | 0.33 |
 | Team | 2026-12-11 | Team decision E-218 (`team.md`): Staff, as well as Administrators, enter paper log entries after an outage and void a wrong one. REQ-F-95 also states the checks built in #87: an active authorization that day, no overlap with another visit, a void reason of at least 10 characters, and no entry or void on a day whose totals are already saved (REQ-F-95, REQ-NF-31, E-218) | 0.34 |
 | Team | 2026-12-11 | Team decision E-219 (`team.md`): Staff and Administrators see the email in full on the dashboard, in a person search and on A-09. Registration lookups still mask it (REQ-NF-19, E-219) | 0.34 |
+| Team | 2026-12-11 | Team decision E-220 (`team.md`): the statistics API for other services is not built for the final delivery. REQ-F-102 moves to Appendix B as removed, and the Statistics API line leaves 5.2 (E-220) | 0.35 |
+| Team | 2026-12-12 | Team decision E-222 (`team.md`): failed User sign-ins and the lockouts they cause go to the audit log with the IP address and browser; a successful User sign-in still does not (REQ-NF-39, changes E-108) | 0.36 |
+| Team | 2026-12-11 | Team decision E-223 (`team.md`): every clock time reads `4:00 PM` in both languages, with AM or PM in capitals, no dots and always the minutes, and a time range reads `2:00 PM - 4:00 PM` (REQ-NF-38, changes E-152) | 0.37 |
 
 </details>
 
@@ -378,7 +381,6 @@ Analytics are facility statistics with aggregated counts only, no names. This ch
 |---|---|---|---|---|---|
 | REQ-F-61 | Staff and Administrators shall be able to see for a chosen period, picked from a list with day, week, month, term and year or with a free range from one date to another (E-142): (a) visits per day and per hour, also by week and month, with the peak hour; (b) high- and low-use periods; (c) estimated occupancy over time; (d) average and maximum occupancy; (e) use by athletes, student members and employee members, as three groups (REQ-F-29); manual authorizations (REQ-F-87) count as paid members for every rule (E-126); (f) distinct people, counting repeat visits once; (g) visits per sport, from the sport copied onto each visit at Check In (E-147). A re-entry after a check-out counts as a new visit (REQ-F-38). Manual entries from the paper log (REQ-F-95) are counted and can be filtered out; the filter starts with them in. A count of people without an account adds to the visits in the hour its time block starts, in the unclassified group, and not to distinct people or occupancy (E-216). Voided sessions do not count. A period with no data shows zero, not an error. A User shall be able to see today's occupancy, visits per hour with the peak hour and the quietest hour, and, for each day of the week, the average occupancy in each opening hour over the last 4 weeks (E-208). | Secondary | Medium | Clear. Manual authorizations count in the group the Administrator picked (E-148) | Proposal:186-188, 220; Team decision (E-82, E-115, E-119, E-121, E-126, E-216) |
 | REQ-F-101 | The Administrator shall be able to download the statistics of REQ-F-61 for the chosen period as a PDF file (charts and totals) or an Excel file (the numbers). The download uses the same period as the screen. Other roles see the statistics on screen only. | N/A | Medium | Clear | Team decision (E-141, E-142) |
-| REQ-F-102 | The system shall give the statistics of REQ-F-61 to other services through a read-only REST API that needs a key. The API gives counts only, with no names or other personal data, and never gives the roster. | N/A | Medium | Undefined: how keys are made. No service besides the app is expected to connect for now (E-143) | Team decision (E-143) |
 | REQ-F-103 | An Administrator shall be able to add by hand an Authorization Number that the store data does not have, with the payment email, the name, student or employee, and a reason of at least 10 characters. The entry is valid for the current term only, is marked manual and writes an audit log entry (REQ-NF-39). Only Administrators can add it. The person registers with that number the normal way (REQ-F-10). When the store sync reads the same number, it recognizes the entry and does not reject it as a repeated number (REQ-F-29). | Secondary | Low | Clear | Team decision (E-172) |
 | REQ-F-104 | Every User shall be able to open a machine guide: a list of the gym's machines with a body-zone filter and a search by name, and a page per machine with its animation, numbered steps, the muscles it works and a credits line. An Administrator shall be able to add and remove machines only from a fixed set the team prepared; nobody uploads images or writes text in the app (E-194). | Secondary | Medium | Clear | Team decision (E-194) |
 | REQ-F-105 | Staff and Administrators shall have an own-account view in the dashboard that shows their own email and role and lets them change their own password while signed in, by giving the current password and a new one that meets REQ-NF-51. | Secondary | Medium | Clear | Team decision (E-202) |
@@ -441,7 +443,6 @@ Screens by role follow the Overview table. Detailed screen design: design phase.
 ### 5.2 Software Interfaces
 
 - WooCommerce: REST API, wc/v3 orders endpoint, read only, over HTTPS, with a key kept in the server's environment file (REQ-F-28, REQ-F-97). The VM needs outbound HTTPS to the store (2.5).
-- Statistics API: a read-only REST API under `/api` that gives the statistics of REQ-F-61 to other services, with a key and no personal data (REQ-F-102).
 
 | ID | Requirement | Proposal priority | Final priority | Status | Source |
 |---|---|---|---|---|---|
@@ -507,7 +508,7 @@ Attempt limits: REQ-F-07 (sign in), REQ-F-15 (athlete link requests), REQ-F-71 (
 | REQ-NF-35 | Emails shall be sent in the language chosen by the User. | N/A | High | Clear | Team decision |
 | REQ-NF-36 | The page language attribute shall change together with the texts (WCAG 3.1.1). | N/A | High | Clear | Review gap |
 | REQ-NF-37 | Expiration, term boundaries and analytics (day, week, month) shall use the `America/Puerto_Rico` time zone. | N/A | High | Clear | Review gap |
-| REQ-NF-38 | Dates and times shall be shown in the short form of the account language, as in the wireframes, in Puerto Rico time (REQ-NF-37). Spanish: `5 nov 2026, 8:30 a. m.`; English: `Nov 5, 2026, 8:30 AM`. A time from today shows `Hoy` or `Today` instead of the date. | N/A | High | Clear | Team decision (E-22, E-152) |
+| REQ-NF-38 | Dates and times shall be shown in the short form of the account language, as in the wireframes, in Puerto Rico time (REQ-NF-37). Spanish: `5 nov 2026, 8:30 AM`; English: `Nov 5, 2026, 8:30 AM`. A time from today shows `Hoy` or `Today` instead of the date. In both languages a clock time has AM or PM in capitals with no dots and always the minutes (`4:00 PM`), and a time range reads `2:00 PM - 4:00 PM`, with a hyphen and AM or PM on both ends (E-223). | N/A | High | Clear | Team decision (E-22, E-152, E-223) |
 
 ## 8. Other Requirements
 
@@ -515,7 +516,7 @@ Attempt limits: REQ-F-07 (sign in), REQ-F-15 (athlete link requests), REQ-F-71 (
 
 | ID | Requirement | Proposal priority | Final priority | Status | Source |
 |---|---|---|---|---|---|
-| REQ-NF-39 | The system shall record in the audit log each: Staff correction (end early, void), Staff-assisted Check In (as an exception), roster change, term or schedule change, store sync (each run, from a scheduled run or "Sync now", with its counts, and each authorization it revokes, REQ-F-98), release of a claimed Authorization Number, manual grant or revoke of an authorization (with its reason), Reinstate of an athlete's authorization (with its reason, REQ-F-49), manual entry from the paper log (REQ-F-95), and each alert from the global lookup limit (REQ-F-71). Each entry has the staff account that made the change (empty for a system alert), time, IP address, device and browser, and the values before and after. The log names the person, because every Staff member and Administrator has their own account. Only Administrators can see the log. Retention: REQ-NF-05. No screen, route or command edits or deletes an entry, not even for the Administrator; entries leave only by the retention rule of REQ-NF-05 (E-108). The one exception is a restore (REQ-NF-06): it brings back the audit log as it was in the copy, and the entries created after the copy are kept in a CSV file in the backup folder (E-199). The sign in and sign out of staff accounts are also logged; User sign-ins are not (REQ-NF-21, E-108). | N/A | High | Clear | Proposal:212, 513; Team decision (E-108, E-114, E-199) |
+| REQ-NF-39 | The system shall record in the audit log each: Staff correction (end early, void), Staff-assisted Check In (as an exception), roster change, term or schedule change, store sync (each run, from a scheduled run or "Sync now", with its counts, and each authorization it revokes, REQ-F-98), release of a claimed Authorization Number, manual grant or revoke of an authorization (with its reason), Reinstate of an athlete's authorization (with its reason, REQ-F-49), manual entry from the paper log (REQ-F-95), and each alert from the global lookup limit (REQ-F-71). Each entry has the staff account that made the change (empty for a system alert or a failed sign-in), time, IP address, device and browser, and the values before and after. The log names the person, because every Staff member and Administrator has their own account. Only Administrators can see the log. Retention: REQ-NF-05. No screen, route or command edits or deletes an entry, not even for the Administrator; entries leave only by the retention rule of REQ-NF-05 (E-108). The one exception is a restore (REQ-NF-06): it brings back the audit log as it was in the copy, and the entries created after the copy are kept in a CSV file in the backup folder (E-199). The sign in and sign out of staff accounts are also logged, and so are failed sign-ins and the lockouts they cause, of staff accounts and Users (E-222). A successful User sign-in is not logged (REQ-NF-21, E-108). | N/A | High | Clear | Proposal:212, 513; Team decision (E-108, E-114, E-199, E-222) |
 | REQ-F-93 | The Administrator shall be able to search the audit log by staff account, by date range and by action (for example roster changes, which replaces a separate roster report, E-126), and export the result to a CSV or Excel file. | N/A | Medium | Clear | CTI advice; Team decision (E-108) |
 
 ### 8.2 Testing
@@ -638,6 +639,7 @@ IDs that are no longer rows. Old references resolve here.
 | REQ-F-86 | Merged: distinct people | REQ-F-61 (f) |
 | REQ-F-89 | Removed (E-114, 2026-11-04): the paper recovery code is gone. Every Staff member and Administrator has a personal account, so there is no shared gym account to recover | REQ-F-52, REQ-F-88 |
 | REQ-F-96 | Merged (E-144, 2026-11-05): the end-of-term summary is the statistics download with the term chosen | REQ-F-101 |
+| REQ-F-102 | Removed (E-220, 2026-12-11): no statistics API for other services in the final delivery. Not enough time, and not needed for the minimum product | REQ-F-61, REQ-F-101 |
 | REQ-NF-02 | Merged: uniqueness and one active session enforced in the database | REQ-F-17, REQ-F-36 |
 | REQ-NF-08 | Merged: development uses fake data | REQ-NF-07; `context.md` section 3 |
 | REQ-NF-17 | Merged: each role has only the access it needs | REQ-F-52 |
