@@ -14,7 +14,9 @@ use Illuminate\Support\Facades\RateLimiter;
  * their own, so nothing personal stays once the wait ends (E-91).
  *
  * After 100 failed sign-ins in a row the password stops working until a password reset (NIST SP 800-63B-4,
- * 3.2.2). A failure from an IP whose bucket was already empty does not count toward those 100. Reset emails are
+ * 3.2.2). One IP adds at most 20 of those 100, so one address alone cannot lock a member out; its later failures
+ * still spend its bucket and get the wrong-password answer. A failure from an IP whose bucket was already empty does
+ * not count toward those 100. Reset emails are
  * capped at 5 an hour per IP, not per email, so a stranger who knows the email cannot use up the owner's resets.
  * A password reset clears the account's counters, because it proves the owner is there; it never goes through
  * ensureNotLocked.
@@ -39,6 +41,9 @@ class SignInThrottle
 
     /** Failed sign-ins in a row after which only a password reset opens the account. */
     private const HARD_LIMIT = 100;
+
+    /** Failures one IP may add to an account's count in a row. */
+    private const HARD_LIMIT_PER_IP = 20;
 
     /** Reset emails per IP and hour. */
     private const RESET_EMAILS_PER_HOUR = 5;
@@ -80,7 +85,7 @@ class SignInThrottle
         [$ipWasEmpty, $ipEmptied] = $ip === null ? [false, false] : $this->spendIpFailure($ip);
 
         // A blocked IP only gets here with requests sent at the same time, so they do not count toward the 100 in a row.
-        if (! $ipWasEmpty) {
+        if (! $ipWasEmpty && ! $this->passwordRefused($email) && $this->takeIpShare($this->emailSubject($email), $ip)) {
             $inARow = $this->key('consecutive', $this->emailSubject($email));
             Cache::add($inARow, 0, self::HARD_LIMIT_MEMORY);
             Cache::increment($inARow);
@@ -106,6 +111,7 @@ class SignInThrottle
     {
         Cache::forget($this->key('failures', $this->emailSubject($email)));
         Cache::forget($this->key('consecutive', $this->emailSubject($email)));
+        Cache::forget($this->key('consecutive-ips', $this->emailSubject($email)));
     }
 
     /** A password reset also ends the wait and forgets the lockouts, so the owner can sign in at once. The IP keeps its count. */
@@ -115,6 +121,36 @@ class SignInThrottle
         $subject = $this->emailSubject($email);
         Cache::forget($this->key('locked_until', $subject));
         Cache::forget($this->key('lockouts', $subject));
+    }
+
+    /**
+     * True while this IP has added fewer than 20 failures to the account's count, and counts this one.
+     * The shares are one map per account, keyed by a hash of the IP, so a right password or a reset clears them with one key.
+     */
+    private function takeIpShare(string $subject, ?string $ip): bool
+    {
+        if ($ip === null) {
+            return true;
+        }
+
+        $key = $this->key('consecutive-ips', $subject);
+        $take = static function () use ($key, $ip): bool {
+            $shares = Cache::get($key, []);
+            $hash = hash('sha256', $ip);
+            if (($shares[$hash] ?? 0) >= self::HARD_LIMIT_PER_IP) {
+                return false;
+            }
+            $shares[$hash] = ($shares[$hash] ?? 0) + 1;
+            Cache::put($key, $shares, self::HARD_LIMIT_MEMORY);
+
+            return true;
+        };
+
+        try {
+            return Cache::lock("{$key}:lock", 5)->block(2, $take);
+        } catch (LockTimeoutException) {
+            return $take();
+        }
     }
 
     private function lock(string $subject): void
