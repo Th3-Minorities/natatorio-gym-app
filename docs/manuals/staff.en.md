@@ -105,7 +105,9 @@ Mark the photo as pending when the account photo is not of the person in front o
 
 From then on the person cannot Check In, either with their phone or with your help. The mark does not end a session they already have open.
 
-The app does not yet let the person upload a new photo, or the staff approve it. That part comes in a later version. Until then, send the person to the Administration.
+When the person uploads a new photo from their phone, **Find a person** and **Person and session** show the saved photo and the new one side by side. Compare them with the person in front of you, click **Approve new photo** and confirm with **Approve photo**. The app deletes the old photo for good and the person can Check In again.
+
+If the person uploads another photo before you confirm, the app says so and shows the newer one: look at it again. If you do not approve, the mark stays and the person can upload another photo.
 
 ## If the app does not work
 
