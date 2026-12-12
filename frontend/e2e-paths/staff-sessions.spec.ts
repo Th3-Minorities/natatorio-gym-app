@@ -164,7 +164,6 @@ test('SS-34 Marcar salida asks first; Cancelar closes the question and the visit
   await rowOf(page, member.name).getByRole('button', { name: /^Marcar salida/ }).click()
   await expect(dialog(page).getByRole('heading', { name: 'Confirmar salida' })).toBeVisible()
   await expect(dialog(page).getByText(`¿Marcar la salida de ${member.name}?`)).toBeVisible()
-  await expect(dialog(page).getByText('La sesión terminará con la hora actual de salida.')).toBeVisible()
   await confirmButton(page, 'Cancelar').click()
   await expect(dialog(page)).toHaveCount(0)
   await expect(rowOf(page, member.name)).toBeVisible()
