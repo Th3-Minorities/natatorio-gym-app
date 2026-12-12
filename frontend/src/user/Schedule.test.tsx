@@ -46,6 +46,7 @@ describe('C-02 Schedules', () => {
 
     expect(window.location.pathname).toBe('/schedule')
     expect(await screen.findByRole('heading', { level: 1, name: t.title })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: es.userStatistics.back })).toHaveAttribute('href', '/gym')
   })
 
   it('shows the state, the week and the coming closure to a User without an authorization', async () => {
