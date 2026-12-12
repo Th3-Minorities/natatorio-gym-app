@@ -1,0 +1,240 @@
+/* The machine guide on the dashboard (#201), after the team's mockup (2026-12-11): the same cards, borders and type
+   as the other dashboard screens. */
+
+.machine-grid,
+.machines-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--spacing-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.machine-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-8);
+  padding: var(--spacing-12);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  text-align: center;
+}
+
+/* The set's GIFs are 180 x 180 on white. */
+.machine-card__gif {
+  display: block;
+  width: 100%;
+  max-width: 180px;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background: #ffffff;
+  object-fit: contain;
+}
+
+.machine-card__gif--missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--background);
+  color: var(--muted-foreground);
+}
+
+.machine-card__name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: var(--weight-medium);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* "Quitar" under a line, in the danger color; 32px high, well over 24 x 24 pixels (WCAG 2.5.8). */
+.machine-card__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-4);
+  width: 100%;
+  min-height: 32px;
+  margin-top: auto;
+  padding: var(--spacing-8) 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--danger-text);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.machine-card__remove:hover {
+  text-decoration: underline;
+}
+
+.machine-card__remove:focus-visible {
+  outline: 2px solid var(--danger-text);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.machines-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+}
+
+/* "Modo edición", in the amber of the "Invitado" chip. */
+.machines-edit__mode {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--spacing-8);
+  margin: 0;
+  padding: var(--spacing-4) var(--spacing-12);
+  border-radius: 999px;
+  background: var(--chip-invited);
+  color: var(--chip-invited-foreground);
+  font-weight: var(--weight-medium);
+}
+
+.machines-edit__offline,
+.machines-edit__empty {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+
+.machines-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+  padding: var(--spacing-12);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+/* Wider than the other dialogs, so three choices fit in a row. */
+.modal:has(.machines-dialog) {
+  width: min(40rem, calc(100vw - 2 * var(--spacing-16)));
+}
+
+.machines-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-12);
+}
+
+.machines-dialog__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.machines-dialog__close:hover {
+  background: var(--background);
+}
+
+.machines-dialog__close:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.machines-search {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  height: 44px;
+  padding: 0 var(--spacing-12);
+  border: 1px solid var(--border-input);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted-foreground);
+}
+
+.machines-search:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.machines-search__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: var(--foreground);
+  font: inherit;
+  outline: none;
+}
+
+/* The choices scroll inside the dialog, so the buttons stay in view. */
+.machines-choices {
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  max-height: min(26rem, 50vh);
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.machine-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-8);
+  height: 100%;
+  padding: var(--spacing-12);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  text-align: center;
+  cursor: pointer;
+}
+
+.machine-choice--checked {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.machine-choice:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.machine-choice__box {
+  position: absolute;
+  top: var(--spacing-8);
+  left: var(--spacing-8);
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.machine-choice__name {
+  font-weight: var(--weight-medium);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.machines-dialog__text {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+
+.machines-dialog__count {
+  min-height: 20px;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}

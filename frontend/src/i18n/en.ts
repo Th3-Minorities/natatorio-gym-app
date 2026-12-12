@@ -456,6 +456,7 @@ export const en: Messages = {
       schedules: 'Schedules',
       notices: 'Notices',
       information: 'Information',
+      machines: 'Machines',
       statistics: 'Statistics',
     },
     adminItems: {
@@ -1203,6 +1204,7 @@ export const en: Messages = {
     where: (ip: string, device: string, browser: string) => `IP address: ${ip} · Device: ${device} · Browser: ${browser}`,
     footnote: 'Each entry is kept for 5 years. Passwords and other secrets are not logged.',
     actions: {
+      'machines.update': 'Machines changed',
       'manual_entry.add': 'Add manual entry',
       'manual_entry.void': 'Void manual entry',
       'roster.add': 'Add athlete',
@@ -1237,7 +1239,7 @@ export const en: Messages = {
       registration_lookup_slow_mode: 'Lookup alert',
     },
     lookupAlerts: 'Lookup alerts',
-    fields: { institutional_email: 'Institutional email on the roster', sport: 'Sport' },
+    fields: { institutional_email: 'Institutional email on the roster', sport: 'Sport', machines: 'Machines' },
     loadingLead: 'Loading audit entries…',
     loadingText: 'Your selected filters are kept.',
     emptyTitle: 'No entries for this filter',
@@ -1248,6 +1250,33 @@ export const en: Messages = {
     exportText: (count: number) =>
       count === 1 ? 'The entry that matches the current filters will be exported.' : `The ${count} entries that match the current filters will be exported.`,
     downloadCsv: 'Download CSV',
+  },
+
+  machines: {
+    title: 'Available machines',
+    loading: 'Loading the machines…',
+    emptyTitle: 'No machines yet',
+    emptyText: 'When the Administrator adds machines, they show up here.',
+    list: 'Machines',
+    edit: 'Edit machines',
+    editMode: 'Edit mode',
+    add: 'Add machine',
+    cancel: 'Cancel',
+    save: 'Save changes',
+    remove: 'Remove',
+    removeLabel: (name: string) => `Remove ${name}`,
+    editEmpty: 'There are no machines on the list. Add one or save the empty list.',
+    offlineText: 'Connect to change the machines.',
+    saved: 'We saved the machines.',
+    addTitle: 'Add machines',
+    close: 'Close',
+    search: 'Search machines',
+    searchPlaceholder: 'Search machines…',
+    catalogLoading: 'Loading the machines you can add…',
+    catalogEmpty: 'There are no more machines to add.',
+    searchEmpty: 'No machine matches the search.',
+    addSelected: 'Add selected',
+    selected: (count: number) => (count === 1 ? '1 selected' : `${count} selected`),
   },
 
   content: {
