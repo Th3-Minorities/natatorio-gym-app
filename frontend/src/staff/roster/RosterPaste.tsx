@@ -73,7 +73,8 @@ export function RosterPaste({ shell, onBack, onSaved, onError }: RosterPasteProp
   const [review, setReview] = useState<(Review & { sport: string; text: string }) | null>(null)
   const [problem, setProblem] = useState<ApiError | null>(null)
   const [saveProblem, setSaveProblem] = useState<ApiError | null>(null)
-  // Rows with different data are marked "Actualizar" until the Administrator unmarks them (B2).
+  // Rows with different data are marked "Actualizar" until the Administrator unmarks them (B2). Kept by athlete, not by
+  // line, so adding or deleting a line above does not move a mark to another athlete.
   const [skipped, setSkipped] = useState<Set<number>>(new Set())
   const [sending, setSending] = useState(false)
   const [scrollTop, setScrollTop] = useState(0)
@@ -139,7 +140,7 @@ export function RosterPaste({ shell, onBack, onSaved, onError }: RosterPasteProp
     repeated: rows.filter((row) => row.result === 'repeated'),
     error: rows.filter((row) => row.result === 'error'),
   }
-  const update = groups.different.filter((row) => !skipped.has(row.line)).map((row) => row.line)
+  const update = groups.different.filter((row) => !skipped.has(row.athlete_id!)).map((row) => row.line)
   const summary = t.pasteWillSave(groups.new.length, update.length)
   // Saving sends the counts of the review on screen, so it waits for the review of the text as it is now.
   const fresh = shown !== null && shown.sport === sport && shown.text === text
@@ -152,11 +153,11 @@ export function RosterPaste({ shell, onBack, onSaved, onError }: RosterPasteProp
   const lines = text.split(/\r\n|\r|\n/)
   const marks = new Map(rows.filter((row) => row.result === 'repeated' || row.result === 'error').map((row) => [row.line, row.result]))
 
-  function toggle(line: number) {
+  function toggle(athlete: number) {
     setSkipped((current) => {
       const next = new Set(current)
-      if (next.has(line)) next.delete(line)
-      else next.add(line)
+      if (next.has(athlete)) next.delete(athlete)
+      else next.add(athlete)
       return next
     })
   }
@@ -314,8 +315,8 @@ export function RosterPaste({ shell, onBack, onSaved, onError }: RosterPasteProp
                 <label className="paste__update">
                   <input
                     type="checkbox"
-                    checked={!skipped.has(row.line)}
-                    onChange={() => toggle(row.line)}
+                    checked={!skipped.has(row.athlete_id!)}
+                    onChange={() => toggle(row.athlete_id!)}
                     aria-label={`${t.pasteUpdate}, ${row.name}`}
                   />
                   <span aria-hidden="true">{t.pasteUpdate}</span>

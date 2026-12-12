@@ -599,6 +599,11 @@
     flex-direction: column;
     align-items: stretch;
   }
+
+  /* Three header buttons (Roster de atletas) wrap instead of widening the page at 320 px (WCAG 1.4.10). */
+  .page__action {
+    flex-wrap: wrap;
+  }
 }
 
 /* Menu items that open a screen (#84). Figma A-15 (100:843): the open one has a --border background and --hero text. */

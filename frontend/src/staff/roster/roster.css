@@ -538,3 +538,47 @@
 .paste__new-sport .field__input {
   flex: 1;
 }
+
+/* At 320 px the two columns stack and each row wraps, with no sideways page scroll (WCAG 1.4.10). */
+@media (max-width: 40rem) {
+  .paste {
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .paste__input {
+    flex: none;
+  }
+
+  .paste__area {
+    flex: none;
+    height: 320px;
+  }
+
+  .paste__groups,
+  .paste__footer {
+    padding: var(--spacing-16);
+  }
+
+  .paste__row,
+  .paste__footer,
+  .paste__new-sport {
+    flex-wrap: wrap;
+  }
+
+  .paste__name,
+  .paste__athlete,
+  .paste__number-cell {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .paste__row > *,
+  .paste__difference > * {
+    overflow-wrap: anywhere;
+  }
+
+  .paste__save {
+    width: 100%;
+  }
+}

@@ -169,6 +169,26 @@ describe('pasting a roster', () => {
     ])
   })
 
+  it('keeps an unmarked athlete unmarked when a line above is added', async () => {
+    const fetchMock = await openPaste({
+      [REVIEW]: (body) => {
+        const moved = (body as { rows: string }).rows.startsWith('\n')
+        const rows = moved ? ROWS.map((r) => ({ ...r, line: r.line + 1, same_as: r.same_as && r.same_as + 1 })) : ROWS
+        return json({ rows, counts: COUNTS })
+      },
+      [SAVE]: () => json({ saved: [athlete, athlete, athlete], updated: [], rows: ROWS, counts: COUNTS }, 201),
+    })
+    paste()
+    fireEvent.click(await screen.findByRole('checkbox', { name: `${t.pasteUpdate}, Atleta Ejemplo Cuatro` }))
+
+    paste(`\n${TEXT}`)
+    await waitFor(() => expect(callsTo(fetchMock, '/api/staff/roster/paste/review')).toHaveLength(2))
+    await waitFor(() => expect(screen.getByRole('button', { name: t.saveChanges })).not.toHaveAttribute('aria-disabled'))
+    expect(screen.getByRole('checkbox', { name: `${t.pasteUpdate}, Atleta Ejemplo Cuatro` })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: t.saveChanges }))
+    await waitFor(() => expect(callsTo(fetchMock, '/api/staff/roster/paste')[0][1]).toMatchObject({ update: [] }))
+  })
+
   it('sends the marked lines and says how many were added and updated', async () => {
     const fetchMock = await openPaste({
       [SAVE]: () => json({ saved: [athlete, athlete, athlete], updated: [athlete], rows: ROWS, counts: COUNTS }, 201),
