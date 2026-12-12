@@ -296,7 +296,7 @@ describe('adding and editing athletes', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: t.saveChanges }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    const status = screen.getByRole('status')
+    const status = document.querySelector('.toast-region[role="status"]') as HTMLElement
     expect(within(status).getByText(t.saved('Alina Mercado Cruz'))).toBeInTheDocument()
     expect(within(status).queryByText('Agosto - diciembre 2026')).not.toBeInTheDocument()
     expect(callsTo(fetchMock, '/api/staff/roster/1')).toEqual([

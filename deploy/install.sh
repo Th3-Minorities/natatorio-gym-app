@@ -193,9 +193,32 @@ caddyfile() {
         "# raise it to max-age=31536000 (one year) and run \"docker compose restart\" in this folder." \
         'header Strict-Transport-Security "max-age=86400"' \
         "# Compressed answers (zstd or gzip, whichever the browser takes)." \
-        "encode zstd gzip" \
-        "reverse_proxy 127.0.0.1:$port"
+        "encode zstd gzip"
+    caddy_log
+    printf '\t%s\n' "reverse_proxy 127.0.0.1:$port"
     echo "}"
+}
+
+# The access log of the site. Caddy rolls the file itself, so it never fills the disk.
+caddy_log() {
+    printf '\t%s\n' "# Access log, one JSON line per request, in the caddy_data volume: docker compose exec caddy tail /data/access.log" \
+        "# Caddy starts a new file at 10 MB and keeps 10 old ones, none older than 90 days." "log {"
+    printf '\t\t%s\n' "output file /data/access.log {"
+    printf '\t\t\t%s\n' "roll_size 10MiB" "roll_keep 10" "roll_keep_for 2160h"
+    printf '\t\t%s\n' "}"
+    caddy_log_format
+    printf '\t%s\n' "}"
+}
+
+# Sign-in, reset and invitation links carry ?token= and ?email=, and the Referer header repeats them, so the log never writes them.
+caddy_log_format() {
+    printf '\t\t%s\n' "# The links in emails carry a token and an email: the log does not keep them (query values and the Referer header)." "format filter {"
+    printf '\t\t\t%s\n' "wrap json" "fields {"
+    printf '\t\t\t\t%s\n' "request>uri query {"
+    printf '\t\t\t\t\t%s\n' "delete token" "delete email"
+    printf '\t\t\t\t%s\n' "}" "request>headers>Referer delete"
+    printf '\t\t\t%s\n' "}"
+    printf '\t\t%s\n' "}"
 }
 
 edge_compose() {
@@ -424,6 +447,27 @@ edge_update() {
             echo "Left $file as it is (it has changes of its own). It does not compress answers: README, Production, says how to add it."
         fi
     fi
+    # A Caddyfile from before the access log: the log block goes in after the site line, like the compression line above.
+    if ! grep -qE '^[[:space:]]*log([[:space:]]|$)' "$file"; then
+        if sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$file" | head -n 1 | grep -qE '^[^ ({]+ \{$'; then
+            [ -f "$file.bak-$STAMP" ] || cp -p "$file" "$file.bak-$STAMP"
+            # Written back into the same file, so it keeps its owner, mode and SELinux label.
+            { sed -n '0,/{[[:space:]]*$/p' "$file"; caddy_log; sed '0,/{[[:space:]]*$/d' "$file"; } > "$file.new"
+            cat "$file.new" > "$file" && rm -f "$file.new"
+            echo "Changed $file: access log with rotation (/data/access.log in the caddy_data volume)."
+            caddyfile_changed=1
+        else
+            echo "Left $file as it is (it has changes of its own). It has no access log: copy the log block of caddy_log() in this script into the site."
+        fi
+    fi
+    # A log block without the filter (written by an earlier copy of this script): the filter goes in after the "log {" line.
+    if grep -qE '^[[:space:]]*log[[:space:]]*\{[[:space:]]*$' "$file" && ! grep -qE '^[[:space:]]*format([[:space:]]|$)' "$file"; then
+        [ -f "$file.bak-$STAMP" ] || cp -p "$file" "$file.bak-$STAMP"
+        { sed -n '0,/^[[:space:]]*log[[:space:]]*{[[:space:]]*$/p' "$file"; caddy_log_format; sed '0,/^[[:space:]]*log[[:space:]]*{[[:space:]]*$/d' "$file"; } > "$file.new"
+        cat "$file.new" > "$file" && rm -f "$file.new"
+        echo "Changed $file: the access log no longer keeps tokens and emails of links."
+        caddyfile_changed=1
+    fi
     # A Caddyfile Caddy cannot read would stop the HTTPS front: then the old copy goes back.
     if [ -n "$caddyfile_changed" ] && ! (cd "$EDGE_DIR" && docker compose run --rm caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile </dev/null >/dev/null 2>&1); then
         cp -p "$file.bak-$STAMP" "$file"
@@ -540,8 +584,17 @@ restore() {
     count=$(dc exec -T app php artisan tinker --execute 'echo "\nCOUNT:".(App\Models\StaffAccount::count() + App\Models\User::count())."\n";' </dev/null | sed -n 's/^COUNT://p')
     [ "$count" = 0 ] || die "this server already has accounts. To go back to a copy on a server in use, use Restore on the Backups screen."
 
-    dc exec -T app sh -c "cat > /var/www/backups/$name.partial && mv /var/www/backups/$name.partial /var/www/backups/$name" < "$tmp/$name"
+    # The copy is stored encrypted with this server's APP_KEY, like every copy the app makes: the plain tar waits only
+    # while it is encrypted, then it is deleted (also when the encryption fails).
     local out
+    dc exec -T app sh -c "cat > /var/www/backups/$name.plain" < "$tmp/$name"
+    # shellcheck disable=SC2016 # PHP code, not shell.
+    out=$(dc exec -T app php artisan tinker --execute '$b = app(App\Services\Backups::class); $f = $b->folder()."/'"$name"'";
+        $o = fopen("$f.partial", "wb");
+        try { $b->writeEncrypted("$f.plain", config("app.key"), $o); } finally { fclose($o); }
+        rename("$f.partial", $f); echo "\nSTORED_OK\n";' </dev/null 2>&1) || true
+    dc exec -T app rm -f "/var/www/backups/$name.plain" "/var/www/backups/$name.partial" </dev/null
+    grep -qx 'STORED_OK' <<<"$out" || { printf '%s\n' "$out" >&2; die "the copy could not be stored encrypted in $BACKUP_DIR; nothing was restored"; }
     # The same restore as the Restore button: database, photos, sessions closed, then migrations for newer code.
     # shellcheck disable=SC2016 # PHP code, not shell.
     out=$(dc exec -T app php artisan tinker --execute '$b = app(App\Services\Backups::class); $b->start("restore", "'"$name"'");

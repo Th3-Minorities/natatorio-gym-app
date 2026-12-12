@@ -13,3 +13,12 @@ test('the API answers through the proxy', async ({ request }) => {
   expect(response.status()).toBe(200)
   expect(await response.json()).toMatchObject({ status: 'ok' })
 })
+
+test('dot-files answer 404 instead of the app page, without the nginx version', async ({ request }) => {
+  for (const path of ['/.env', '/.git/config', '/assets/.hidden']) {
+    const response = await request.get(path)
+
+    expect(response.status(), path).toBe(404)
+    expect(response.headers()['server'] ?? '', path).not.toMatch(/\d/)
+  }
+})
