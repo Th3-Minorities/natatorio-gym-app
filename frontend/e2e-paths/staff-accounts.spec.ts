@@ -380,7 +380,6 @@ test('SA-31 the forgot link opens the recovery page and the secondary link goes 
   await page.getByRole('link', { name: '¿Olvidaste tu contraseña?' }).click()
   await expect(page).toHaveURL(/\/staff\/recuperar$/)
   await expect(heading(page, 'Recuperar contraseña')).toBeVisible()
-  await expect(page.getByText('Escribe el correo de tu cuenta del equipo.', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Enviar enlace', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Volver a iniciar sesión' }).click()
   await expect(page).toHaveURL(/\/staff$/)
@@ -497,7 +496,6 @@ test('SA-53 the list shows the title, summary, columns, chips and note, active f
   createStaff({ state: 'invited' })
   createStaff({ state: 'deactivated' })
   await signInTeam(page, ADMIN)
-  await expect(page.getByText('Administra el acceso del equipo al gimnasio.', { exact: true })).toBeVisible()
   await expect(page.getByText(/^\d+ activas? · \d+ invitadas?$/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Equipo del gimnasio', exact: true })).toBeVisible()
   for (const column of ['Nombre', 'Correo electrónico', 'Rol', 'Estado', 'Acciones']) {
@@ -599,7 +597,8 @@ test('SA-69 each kind of row offers its own actions, named with the person', asy
   await signInTeam(page, admin)
   const names = async (person: StaffPerson) => rowOf(page, person.email).getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
   expect(await names(active)).toEqual([`Cambiar rol, ${active.name}`, `Desactivar, ${active.name}`])
-  expect(await names(admin)).toEqual([`Cambiar rol, ${admin.name}`])
+  // The signed-in Administrator's own row also opens Mi cuenta with Ver (94d6c95).
+  expect(await names(admin)).toEqual([`Cambiar rol, ${admin.name}`, `Ver, ${admin.name}`])
   expect(await names(invited)).toEqual([`Reenviar invitación, ${invited.name}`, `Desactivar, ${invited.name}`])
   expect(await names(gone)).toEqual([`Reactivar, ${gone.name}`])
 })

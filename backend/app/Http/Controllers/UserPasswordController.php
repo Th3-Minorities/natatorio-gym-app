@@ -19,8 +19,8 @@ class UserPasswordController extends Controller
     public function email(Request $request): JsonResponse
     {
         $input = $request->validate(['email' => ['required', 'string', 'email', 'max:255']]);
-        // Past 5 requests an hour for one email (known or not) no mail is sent, and the answer stays the same.
-        if ((new SignInThrottle('user-sign-in'))->allowResetEmail($input['email'])) {
+        // Past 5 requests an hour from one IP (for any email, known or not) no mail is sent, and the answer stays the same.
+        if ((new SignInThrottle('user-sign-in'))->allowResetEmail($request->ip())) {
             dispatch(function () use ($input) {
                 $user = $this->account($input['email']);
                 if ($user !== null) {
