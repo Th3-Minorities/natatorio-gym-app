@@ -137,6 +137,15 @@ class UserPasswordResetTest extends TestCase
         $this->fromThePwa()->postJson('/api/user/password/reset', $body)->assertNoContent();
     }
 
+    public function test_the_compromised_password_check_waits_5_seconds_at_most(): void
+    {
+        $this->app->forgetInstance(UncompromisedVerifier::class);
+        $verifier = $this->app->make(UncompromisedVerifier::class);
+
+        $this->assertInstanceOf(NotPwnedVerifier::class, $verifier);
+        $this->assertSame(5, (fn () => $this->timeout)->call($verifier));
+    }
+
     public function test_password_reset_uses_laravels_fallback_when_the_compromised_password_service_does_not_answer(): void
     {
         $this->app->forgetInstance(UncompromisedVerifier::class);
