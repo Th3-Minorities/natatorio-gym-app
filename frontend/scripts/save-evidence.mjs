@@ -25,7 +25,7 @@ const env = { ...process.env, E2E_USER_EMAIL: process.env.E2E_USER_EMAIL ?? 'use
 // The projects of playwright.config.ts, in its order.
 const BROWSER_PROJECTS = ['chromium', 'msedge', 'firefox', 'webkit', 'android', 'iphone']
 
-// What CI adds after seeding (.github/workflows/frontend.yml): the seeded hours are Monday to Friday, 6:00 to 22:00, so the
+// What CI adds after seeding (.github/workflows/frontend.yml): the seeded hours are weekdays only, 6:00 to 21:00, so the
 // flow tests need one special-hours row around now. It is not in the demo seed.
 const OPEN_GYM = "App\\Models\\ScheduleSlot::factory()->create(['type' => 'special_hours', 'weekday' => null, 'start_time' => null, 'end_time' => null, 'starts_at' => now()->subDay(), 'ends_at' => now()->addDay(), 'text_es' => 'Horario abierto de las pruebas de flujo.']);"
 
