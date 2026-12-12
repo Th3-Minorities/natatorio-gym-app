@@ -24,11 +24,14 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\Concerns\CallsTheApiFromThePwa;
 use Tests\TestCase;
 
+// Serial (backend.yml): a restore puts the app in maintenance mode, which every parallel test process would see.
 /** A-16 backups (#86): roles, the 2 kept copies, one at a time, the encrypted download and the restore. */
+#[Group('serial')]
 class BackupsTest extends TestCase
 {
     use CallsTheApiFromThePwa, RefreshDatabase;
