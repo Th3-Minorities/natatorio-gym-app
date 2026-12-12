@@ -113,7 +113,7 @@ class StoreSync
         $orders = [];
         for ($page = 1; ; $page++) {
             $response = $this->get($key, $secret, [
-                ...$query, 'page' => $page, 'per_page' => self::PER_PAGE, 'orderby' => 'id', 'order' => 'asc', '_fields' => self::FIELDS,
+                ...$query, 'page' => $page, 'per_page' => self::PER_PAGE, 'orderby' => 'id', 'order' => $onePage ? 'desc' : 'asc', '_fields' => self::FIELDS,
             ], $timeout);
             $batch = $response->json();
             if (! is_array($batch) || ! array_is_list($batch)) {

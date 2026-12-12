@@ -83,6 +83,18 @@ class StoreSyncTest extends TestCase
         });
     }
 
+    public function test_a_lookup_reads_the_newest_orders_and_a_scheduled_sync_reads_from_the_oldest(): void
+    {
+        $this->storeAnswers([$this->order(1)]);
+        $this->storeAnswers([$this->order(1)]);
+
+        app(StoreSync::class)->run('lookup');
+        $this->sync();
+
+        $directions = Http::recorded()->map(fn (array $exchange) => $exchange[0]['order'])->all();
+        $this->assertSame(['desc', 'asc'], $directions);
+    }
+
     public function test_reading_an_order_again_updates_or_confirms_the_same_record(): void
     {
         $this->storeAnswers([$this->order(1), $this->order(2)]);
