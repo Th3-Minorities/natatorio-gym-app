@@ -44,10 +44,10 @@ class UserStatisticsController extends Controller
                 'closed' => $closedToday,
                 // The same for every User: kept 2 minutes, and the pattern of past weeks 1 hour (App\Support\Answers).
                 'hours' => $closedToday ? [] : Answers::remember('user_statistics_today:'.$today->toDateString(), 120,
-                    [Answers::SCHEDULE], fn () => $this->todayHours($today, $now, $opening[$today->dayOfWeekIso] ?? null)),
+                    [Answers::SCHEDULE, Answers::MANUAL_ENTRIES], fn () => $this->todayHours($today, $now, $opening[$today->dayOfWeekIso] ?? null)),
             ],
             'pattern' => Answers::remember('user_statistics_pattern:'.$today->toDateString(), 3600,
-                [Answers::SCHEDULE], fn () => $this->pattern($today, $opening, $closed)),
+                [Answers::SCHEDULE, Answers::MANUAL_ENTRIES], fn () => $this->pattern($today, $opening, $closed)),
         ]);
     }
 
