@@ -1,0 +1,169 @@
+name: Browser paths
+
+# The browser path tests (frontend/e2e-paths, #152) in CI (#187). Each job is its own runner with its own stack, so the
+# tests can change term dates, hours and rate limits without touching another job.
+# Layers:
+# - every pull request: the main flows (rows tagged @main) on all six projects;
+# - every merge to main, every night and a manual run: every path, with desktop and Android split across shards.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # 3:00 Puerto Rico time.
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+    inputs:
+      layer:
+        description: 'full: every path. main: only the rows tagged @main.'
+        type: choice
+        options: [full, main]
+        default: full
+      shards:
+        description: 'How many parallel jobs desktop and Android each get in the full layer.'
+        type: choice
+        options: ['1', '2', '3', '4', '6', '8']
+        default: '4'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-paths-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        working-directory: .
+        env:
+          EVENT: ${{ github.event_name }}
+          LAYER: ${{ inputs.layer }}
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          layer=full
+          shards=4
+          if [ "$EVENT" = pull_request ]; then layer=main; fi
+          if [ "$EVENT" = workflow_dispatch ]; then layer="$LAYER"; shards="$SHARDS"; fi
+          entries=()
+          for project in desktop android; do
+            if [ "$layer" = main ]; then
+              entries+=("{\"project\":\"$project\",\"shard\":1,\"total\":1,\"grep\":\"@main\"}")
+            else
+              for ((i = 1; i <= shards; i++)); do
+                entries+=("{\"project\":\"$project\",\"shard\":$i,\"total\":$shards,\"grep\":\"\"}")
+              done
+            fi
+          done
+          # These four run only the @main rows in either layer (E-191); the grep lives in playwright.paths.config.ts.
+          for project in desktop-edge desktop-firefox desktop-webkit iphone; do
+            entries+=("{\"project\":\"$project\",\"shard\":1,\"total\":1,\"grep\":\"\"}")
+          done
+          matrix="{\"include\":[$(IFS=,; echo "${entries[*]}")]}"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "Layer: $layer. Jobs: ${#entries[@]}." >> "$GITHUB_STEP_SUMMARY"
+
+  paths:
+    name: paths (${{ matrix.project }} ${{ matrix.shard }}/${{ matrix.total }})
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      # The setup files reach the stack with `docker compose -p $TEST_PROJECT`, the same as on a laptop.
+      TEST_PROJECT: natatorio-paths
+      APP_PORT: '8096'
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Same start as the browser job in frontend.yml, on the path stack's project name and port, with a fresh database.
+      - name: Start the stack
+        working-directory: .
+        run: |
+          chmod -R a+rwX backend
+          docker compose -p "$TEST_PROJECT" --profile development up -d --build --wait
+          docker compose -p "$TEST_PROJECT" exec -T app composer install --no-interaction --no-progress
+          docker compose -p "$TEST_PROJECT" exec -T app sh -c 'cp .env.example .env && php artisan key:generate'
+          docker compose -p "$TEST_PROJECT" exec -T app php artisan migrate:fresh --seed --force
+
+      - run: npm ci
+      # Each project installs only what it runs on. The rows that open a second phone from a desktop or Android project
+      # start it in WebKit (setup-terms.ts), so those projects get WebKit too. Firefox skips those rows.
+      - name: Install the browsers
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: |
+          case "$PROJECT" in
+            desktop|android) browsers="chromium webkit" ;;
+            desktop-edge) browsers="msedge webkit" ;;
+            desktop-firefox) browsers="firefox" ;;
+            desktop-webkit|iphone) browsers="webkit" ;;
+          esac
+          # shellcheck disable=SC2086
+          npx playwright install --with-deps $browsers
+      - name: Set User browser test credentials
+        run: grep -E '^E2E_USER_(EMAIL|PASSWORD)=' ../backend/.env.example >> "$GITHUB_ENV"
+
+      - name: Run the path tests
+        env:
+          PROJECT: ${{ matrix.project }}
+          SHARD: ${{ matrix.shard }}/${{ matrix.total }}
+          GREP: ${{ matrix.grep }}
+        run: |
+          args=(--project="$PROJECT" --shard="$SHARD")
+          if [ -n "$GREP" ]; then args+=(--grep="$GREP"); fi
+          npm run test:e2e:paths -- "${args[@]}"
+
+      - name: Write the summary
+        if: ${{ !cancelled() }}
+        run: node scripts/paths-summary.mjs paths-results.json "${{ matrix.project }} ${{ matrix.shard }}/${{ matrix.total }}"
+
+      # Videos, traces and the report are kept only when a row failed.
+      - name: Save the report of the failed rows
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: paths-${{ matrix.project }}-${{ matrix.shard }}-of-${{ matrix.total }}
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 14
+
+      - name: Container logs
+        if: failure()
+        working-directory: .
+        run: docker compose -p "$TEST_PROJECT" --profile development logs
+
+      - name: Stop the containers
+        if: always()
+        working-directory: .
+        run: docker compose -p "$TEST_PROJECT" --profile development down --volumes
+
+  # One name for branch protection: it passes only when every path job passed.
+  browser-paths:
+    needs: paths
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every path job passed
+        working-directory: .
+        run: test "${{ needs.paths.result }}" = "success"
