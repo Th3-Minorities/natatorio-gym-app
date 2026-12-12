@@ -5,8 +5,15 @@ name: Backend
 
 on:
   pull_request:
+  # A merge queue tests each pull request on top of main before it merges.
+  merge_group:
   push:
-    branches: ['**']
+    branches: [main]
+
+# A new push to a pull request stops its older run. Runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
