@@ -92,7 +92,7 @@ For an athlete you can also open **Athlete roster**, search by name or student n
 | Photo pending an update | The photo is marked as pending |
 | Gym closed | No entry can be recorded while the gym is closed |
 | Athletes-only hours | A member must wait for general hours |
-| Already has an active session | The person is already inside. **View session** opens their session |
+| Session: Active since (time) | The person is already inside. **View session** opens their session |
 
 If you see **We could not confirm the entry**, refresh the data and check whether the session already exists before you try again.
 

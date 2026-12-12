@@ -126,7 +126,8 @@ test('AB-17 the device language English before sign in translates the install he
   await page.getByRole('button', { name: 'English', exact: true }).click()
   await page.goto('/install?registered')
   await expect(heading(page, 'Install the app', 1)).toBeVisible()
-  await expect(page.getByText('Reach the gym from your home screen.', { exact: true })).toBeVisible()
+  // #265 removed the subtitle; the Android card title is still translated.
+  await expect(page.getByText('Keep the app at hand', { exact: true })).toBeVisible()
   await tab(page, 'iPhone').click()
   await expect(page.getByRole('link', { name: 'Continue', exact: true })).toBeVisible()
   await tab(page, 'Android').click()
@@ -178,10 +179,12 @@ test('AB-20 launched as the installed app with the session ended, Mi cuenta send
 
 test('AB-21 a path outside the User routes opens the health page', async ({ page }) => {
   only('A')
-  for (const path of ['/', '/no-existe']) {
-    await page.goto(path)
-    await expect(page.getByText('API: conectada', { exact: true })).toBeVisible()
-  }
+  await page.goto('/no-existe')
+  await expect(page.getByText('API: conectada', { exact: true })).toBeVisible()
+  // The bare address is the start for new people, not the health page (3c64962).
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/welcome$/)
+  await expect(heading(page, 'Bienvenido', 1)).toBeVisible()
 })
 
 // ------------------------------------------------------------------------------------------------------ offline

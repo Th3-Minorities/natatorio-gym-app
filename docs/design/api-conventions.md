@@ -16,7 +16,7 @@ Rules every backend route follows, so errors and routes look the same across fea
 - Laravel packages that add their own paths (Sanctum) must be moved under `/api` with their prefix setting (D2).
 - Paths use lowercase nouns with hyphens: `/api/check-ins`, `/api/schedule-slots/{id}`.
 - Requests and responses are JSON. The PWA sends `Accept: application/json`.
-- Dates and times in JSON are ISO 8601 in UTC, ending in `Z`, which is Laravel's default (`2026-10-27T01:00:00.000000Z`). The PWA converts them to Puerto Rico time before showing them, in the format of REQ-NF-38 (`5 nov 2026, 8:30 a. m.` in Spanish, `Nov 5, 2026, 8:30 AM` in English).
+- Dates and times in JSON are ISO 8601 in UTC, ending in `Z`, which is Laravel's default (`2026-10-27T01:00:00.000000Z`). The PWA converts them to Puerto Rico time before showing them, in the format of REQ-NF-38 (`5 nov 2026, 8:30 AM` in Spanish, `Nov 5, 2026, 8:30 AM` in English).
 - `/api` responses are never cached by the service worker (REQ-NF-26).
 - The Administrator's lookup of a claimed Authorization Number (A-09) is `POST /api/staff/claims/lookup` with `number` in the JSON body, like `POST /api/user/registration/lookup`, and not a `GET` with the number in the address: nginx logs full URLs and the browser keeps them in its history. Administrators only (`auth:staff`, `staff.active`, `role:admin`). A-08 hands the number to A-09 in the browser history entry, not in `/staff/cuentas/liberar`.
 - The same rule holds for the two searches that take a student number: S-03's search is `POST /api/staff/people/search` with `search` in the JSON body, and the roster list that S-05 and A-05 search is `POST /api/staff/roster/search` with `status` and `search` in the body. Neither has a `GET` form. Both are for Staff and Administrators. S-05 hands the student number to S-03 in the browser history entry, not in `/staff/buscar`.
@@ -154,11 +154,11 @@ The sign-in matches the email in any case.
 | 403 | `staff_account_deactivated` | At sign-in, with the right password, for an account an Administrator deactivated |
 | 401 | `staff_account_deactivated` | On any later request, when the account was deactivated while signed in |
 | 401 | `staff_session_expired` | 2 hours without activity for Staff, 20 minutes for an Administrator |
-| 429 | `too_many_requests` | 10 failed tries for that email or IP. `Retry-After` gives the seconds to wait |
+| 429 | `too_many_requests` | 10 failed tries for that email, or an IP that used up its 100 (see Attempt limit). `Retry-After` gives the seconds to wait |
 
 ### Attempt limit
 
-After 10 failed sign-ins for one email, or from one IP, that email or IP waits (REQ-F-07). The first wait is 1 minute, then 5, then 15, then 60 for each later lockout. Failures older than an hour start again from zero, and the waits go back to 1 minute a day after the last lockout. The counters live in the `cache` table and expire on their own (E-91). A right password resets the count of the email but not the count of the IP, so one valid account cannot reset the count for guessing others.
+After 10 failed sign-ins for one email in an hour, that email waits (REQ-F-07). The first wait is 1 minute, then 5, then 15, then 60 for each later lockout, and the waits go back to 1 minute a day after the last lockout. An IP has 100 failures that refill evenly over 24 hours; with none left, it waits for the next one. After 100 failed sign-ins in a row the password stops working until a password reset, and one IP adds at most 20 of those 100. A right password resets the count of the email but not the IP's, so one valid account cannot reset the count for guessing others. The counters live in the `cache` table and expire on their own (E-91). An IP is only kept as a keyed hash, with IPv6 counted per /64 (REQ-NF-21).
 
 ### Inactivity and automatic refreshes
 

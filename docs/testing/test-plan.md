@@ -31,6 +31,13 @@ npm run test:e2e:paths -- --project=desktop-edge --project=desktop-firefox --pro
 
 The second run picks up only the rows tagged `@main`. [Where each browser path case runs](#where-each-browser-path-case-runs) lists the place of every path.
 
+GitHub Actions also runs the path tests, in the "Browser paths" workflow. Each job is its own runner with its own stack and a fresh database:
+
+- Every pull request runs the rows tagged `@main` on desktop, Android and iPhone.
+- Every merge to main, every night at 3:00 and a manual run ("Run workflow" on the Actions tab) run every path on desktop and Android, split across 4 parallel jobs each (a manual run can pick another number), plus the `@main` rows on Edge, Firefox and desktop WebKit.
+- A failed row gets one retry. A row that passes only on its retry is listed as flaky in the run summary, with the counts and the time of each job.
+- The report, the traces and the videos are saved only for jobs with a failed row.
+
 ## Seeded people for each access case
 
 | Case | Seeded account | What it has |
@@ -300,7 +307,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | TR-X06 | (android) a registration link sent before the record is withdrawn stops working on the phone | removed, covered by backend `AthleteRegistrationTest::a_link_sent_before_the_record_is_withdrawn_stops_working` |
 | TR-X07 | (android) changing the institutional email of a record on A-05 cancels the unused registration link sent to the old email | removed, covered by backend `AthleteRegistrationTest::a_new_institutional_email_stops_the_unused_link_sent_to_the_old_one` and `RosterRecordsTest::a_new_email_cancels_the_open_links_sent_to_the_old_one` |
 | TR-X08 | (${kind}) ending the current term on A-04 stops a member's access on the phone, and moving the end back gives it again | browser full |
-| TR-X09 | (android) a term added on A-04 to cover today after a gap becomes the active term on A-15, and only a member with an authorization in it can Check In | browser full |
+| TR-X09 | (android) a term added on A-04 to cover today after a gap becomes the active term on A-08, and only a member with an authorization in it can Check In | browser full |
 | TR-X10 | Staff on S-05 see an athlete the Administrator withdraws leave the list, and see the entry of an athlete who checks in on the phone | browser full |
 | TR-X11 | (android) the term and roster changes of an Administrator are the ones the phone reads: a withdrawal done by the database stand-in and by A-05 leave the same state | browser full |
 
@@ -665,11 +672,11 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | SS-55 | an Administrator can check out, end early and void from S-02 | removed, covered by backend `StaffSessionDetailTest::administrators_can_do_it_too` |
 | SS-56 | S-02 without a connection: the actions are disabled and the page says when the data was updated | browser full |
 | SS-60 | the menu opens S-03 with the start state | browser full |
-| SS-61 | search by full name finds one paid member: the card, no session, and the two verification buttons | browser full |
+| SS-61 | search by full name finds one paid member: the person panel, no session, and the two verification buttons | browser full |
 | SS-62 | search by the 9-digit student number finds the athlete and shows the number in full | removed, covered by backend `StaffAssistedCheckInTest::an_athlete_is_found_by_student_number` |
 | SS-63 | boundary: 8 and 10 digits are not a student number and find nothing | backend `StaffAssistedCheckInTest::eight_or_ten_digits_are_not_a_student_number_and_find_nobody` |
 | SS-64 | a 9-digit number of a roster record nobody claimed finds nothing (no account to enter with) | removed, covered by backend `StaffAssistedCheckInTest::a_search_finds_nobody_for_an_unknown_number_or_wildcards` |
-| SS-65 | no match: the message, "Volver a buscar" empties the box, and "Ver roster" opens S-05 | removed, covered by unit `FindPerson.test.tsx`: "says when nobody matches" |
+| SS-65 | no match: the message and "Ver roster" opens S-05 | removed, covered by unit `FindPerson.test.tsx`: "says when nobody matches" |
 | SS-66 | an empty or all-space search does nothing | unit `FindPerson.test.tsx`: "sends nothing for an empty or all-space search" |
 | SS-67 | several people with the name: "Selecciona a la persona" with masked emails, and the choice opens that person | removed, covered by unit `FindPerson.test.tsx`: "lets Staff pick the right account when names repeat, by the masked email" |
 | SS-68 | boundary: 11 people match, the list shows the first 10 | removed, covered by backend `StaffAssistedCheckInTest::a_student_number_answers_with_ten_people_at_most` |
@@ -699,9 +706,9 @@ A path with a range, such as GI-32..35, was one browser test per value.
 
 | Path | What it checks | Runs in |
 |---|---|---|
-| TR-01 | the term chip names the months and year of Término actual next to Acceso del equipo | browser full |
+| TR-01 | the term chip on Cuentas names the months and year of Término actual next to Término activo | browser full |
 | TR-02 | a term that crosses a year names both years in the chip | browser full |
-| TR-03 | with no term today the chip is replaced by the Sin término activo notice and the team list still works | browser full |
+| TR-03 | with no term today the chip on Cuentas is replaced by the Sin término activo notice and the account search still works | browser full |
 | TR-04 | when the term has ended, the dashboard shows the notice and the phone refuses the member | browser full |
 | TR-05 | on the last day of a term the chip and the phone still pass; one day later both flip | removed, covered by backend `AcademicTermsTest::a_term_is_active_on_its_first_and_last_day` |
 | TR-06 | when a new term starts today the chip shows it and the phone member has no authorization in it | browser full |
@@ -728,7 +735,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | TR-N06 | editing a term into the dates of another is refused naming the other term; the row keeps its dates | removed, covered by backend `AcademicTermsTest::a_term_does_not_overlap_itself_but_does_overlap_its_neighbour` |
 | TR-N07 | terms are for Administrators: Staff get 403 forbidden on the API and no screen, a signed-out call gets 401 | removed, covered by backend `AcademicTermsTest::staff_cannot_see_or_change_terms`; backend `AcademicTermsTest::a_signed_out_request_is_refused` |
 | TR-N08 | terms are never deleted: A-04 has no delete action and DELETE on a term is refused | removed, covered by backend `AcademicTermsTest::terms_are_never_deleted` |
-| TR-N09 | with no term today A-04, A-05 and A-15 each show the Sin término activo notice with its reason | browser full |
+| TR-N09 | with no term today A-04, A-05 and A-08 each show the Sin término activo notice with its reason | browser full |
 | TR-N30 | the terms list marks each term Activo, Próximo or Finalizado by today, hides finished ones behind a toggle and names the active one | removed, covered by backend `AcademicTermsTest::the_list_gives_each_term_its_state_newest_first` |
 | TR-N10 | the quick form keeps the sport and empties the rest after each save, shows the sport large, and writes one audit entry per athlete | browser main |
 | TR-N11 | roster field boundaries: 9 digits save, 8 or 10 digits, letters, a bad email, empty fields and over-long text are refused | backend `RosterRecordsTest::a_student_number_of_eight_digits_is_refused` |

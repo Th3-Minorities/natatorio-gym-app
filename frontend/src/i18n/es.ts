@@ -241,13 +241,14 @@ export const es = {
     emptyTitle: 'No hay horarios publicados',
     emptyText: 'Cuando la administración publique el horario, aparecerá aquí.',
     state: { open: 'Abierto ahora', athletes_only: 'Solo atletas ahora', closed: 'Cerrado ahora' },
+    now: (time: string) => `Ahora ${time}`,
+    nowClosed: (time: string) => `Ahora ${time} · Cerrado`,
     weeklyTitle: 'Horario semanal',
     datedTitle: 'Próximos cambios',
     noDated: 'No hay cierres ni horarios especiales próximos.',
     weekdays: ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
     types: { regular_hours: 'Horario regular', special_hours: 'Horario especial', closure: 'Cierre', athletes_only: 'Solo atletas' },
     range: (from: string, to: string) => `${from} a ${to}`,
-    updated: (time: string) => `Actualizado a las ${time}`,
     stale: (time?: string) => time ? `Dato no actualizado · Último dato a las ${time}` : 'Dato no actualizado',
     columns: { day: 'Día', hours: 'Horas', type: 'Tipo', when: 'Cuándo', text: 'Detalle', actions: 'Acciones' },
     add: 'Añadir horario',
@@ -410,7 +411,7 @@ export const es = {
     wrongTitle: 'No pudimos iniciar sesión',
     wrongText: 'Verifica tu correo y contraseña e intenta de nuevo.',
     waitTitle: 'Demasiados intentos',
-    // The time ends in "a. m." or "p. m.", which already closes the sentence.
+    // A time that ends in a period does not get a second one.
     waitText: (time: string) => `Intenta de nuevo a las ${time.replace(/\.$/, '')}.`,
     offlineTitle: 'Sin conexión',
     offlineText: 'Conéctate a internet para iniciar sesión. Conservamos lo que escribiste.',
@@ -630,11 +631,11 @@ export const es = {
   // S-03 "Buscar persona y Check in asistido" (Figma 4283:1011 and its states, #26).
   findPerson: {
     title: 'Buscar persona y Check in asistido',
-    search: 'Nombre del socio o número de estudiante',
+    // The text inside the box; the same words as the roster search (S-05).
+    search: 'Nombre o número de estudiante',
     submit: 'Buscar',
-    // The button next to Buscar and Volver a buscar that opens S-05 (Figma 4288:1573, 4288:1695, 4288:1920, 4288:1105).
+    // The page button that opens S-05 (Figma 4288:1573, 4288:1695, 4288:1920, 4288:1105).
     viewRoster: 'Ver roster',
-    startText: 'Socios: busca por nombre. Atletas: usa el número de estudiante completo.',
     searchingTitle: 'Buscando persona',
     searchingText: 'Estamos consultando la cuenta, la autorización y la foto. Espera un momento.',
     notFoundTitle: 'No encontramos coincidencias',
@@ -644,15 +645,17 @@ export const es = {
     failedText: 'Ocurrió un error al consultar los datos. Inténtalo de nuevo.',
     offlineTitle: 'Sin conexión',
     offlineText: 'Conéctate a internet para buscar personas o registrar entradas. No podemos confirmar si los datos están actualizados.',
-    // Buttons of the not found, refusal and offline states (Figma 4288:1105, 4288:1160, 4288:1183 to 4288:1280).
-    backToSearch: 'Volver a buscar',
     // The disabled button under "Registrando entrada" (Figma 4288:1305).
     registeringButton: 'Registrando…',
     selectTitle: 'Selecciona a la persona',
     selectText: 'Hay varias cuentas con ese nombre. Comprueba cuál corresponde a la persona presente.',
     select: 'Seleccionar',
     selectOne: (name: string) => `Seleccionar a ${name}`,
-    noSession: 'Sin sesión activa. Revisa la foto antes de continuar.',
+    // The labels of the data rows that have no match elsewhere (team, 2026-12-12).
+    waiver: 'Waiver',
+    session: 'Sesión',
+    noSession: 'Sin sesión activa',
+    activeSince: (time: string) => `Activa desde ${time}`,
     verifyTitle: 'Verifica la identidad',
     verifyText: 'Compara la foto con la persona que está frente a ti. Continuar todavía no registra la entrada.',
     photoMatches: 'La foto coincide · Continuar',
@@ -698,9 +701,6 @@ export const es = {
         text: 'Durante este horario solo pueden entrar atletas autorizados. Este socio debe esperar al horario general.',
       },
     },
-    activeTitle: 'Ya tiene una sesión activa',
-    activeText: (name: string, time: string) =>
-      `${name} ya tiene Check in registrado hoy a las ${time}. No se registró otra entrada.`,
     openActive: 'Ver sesión',
   },
 
@@ -1067,7 +1067,7 @@ export const es = {
     emptyText: 'Cuando haya atletas registrados, aparecerán aquí.',
     errorTitle: 'Error al cargar roster',
     errorText: 'No pudimos cargar el roster. Inténtalo de nuevo.',
-    // The time can end in a period already ("10:42 p. m."): no second one.
+    // A time that ends in a period does not get a second one.
     offlineText: (time: string) => `Sin conexión. Última actualización a las ${time}${time.endsWith('.') ? '' : '.'}`,
     // The disabled search of the offline panel (Figma 122:3253).
     offlineSearch: 'Nombre o número de estudiante',
@@ -1122,8 +1122,7 @@ export const es = {
     noVisits: 'No hay visitas en este período.',
     // A custom range loads nothing until Apply.
     pickRange: 'Elige las fechas y pulsa Aplicar para ver el rango.',
-    // SM-6: the time the figures on screen arrived; without a connection they stay, marked as not current.
-    updated: (time: string) => `Actualizado a las ${time}`,
+    // SM-6: without a connection the figures stay, marked as not current with the time they arrived.
     stale: (time: string) => time ? `No actualizado · Actualizado a las ${time}` : 'No actualizado',
     unclassified: 'Sin clasificar',
     noSports: 'No hay visitas por deporte en este período.',

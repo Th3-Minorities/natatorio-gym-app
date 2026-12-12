@@ -443,7 +443,6 @@
 
 .statistics-table--bars thead {
   background: transparent;
-  color: var(--muted-foreground);
 }
 
 .statistics-table--bars td {

@@ -28,7 +28,7 @@ const POLL_WAIT = 40_000
 const DESK_REASON = 'Tu salida fue registrada por el personal.'
 const AUTO_REASON = 'La sesión se cerró automáticamente.'
 const CLOSED_REASON = 'La sesión terminó por cierre del gimnasio.'
-const PHONE_TIME = /^\d{1,2}:\d{2} [ap]\. m\.$/
+const PHONE_TIME = /^\d{1,2}:\d{2} [AP]M$/
 
 const lead = (page: Page) => page.locator('.check-in-lead')
 const times = (page: Page) => page.locator('.check-in-id__time')

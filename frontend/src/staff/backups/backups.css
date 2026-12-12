@@ -33,7 +33,6 @@
 }
 
 .backups-table th {
-  color: var(--muted-foreground);
   font-weight: var(--weight-medium);
 }
 

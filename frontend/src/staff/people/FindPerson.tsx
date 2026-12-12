@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react'
 import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
 import { Button, LoadingState } from '../../components'
@@ -10,10 +11,11 @@ import { findNumberFromHistory, STAFF_PATH, STAFF_ROSTER_VIEW_PATH, staffSession
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
-import { PersonCard, type Person } from './PersonCard'
-import { ConfirmDialog, StaffLink } from './StaffParts'
+import type { Person } from './PersonCard'
+import { ConfirmDialog, PersonPhoto, StaffLink } from './StaffParts'
 import '../team/staffTeam.css'
 import '../sessions/activeSessions.css'
+import './findPerson.css'
 
 // S-03 "Buscar persona y Check in asistido" (Figma 4283:1011 and its states, REQ-F-46, #26): find a member by name or
 // an athlete by student number, compare the photo, and record the entry with the same rules as their own Check In.
@@ -62,14 +64,13 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
   const [photoReadyFor, setPhotoReadyFor] = useState<number | null>(null)
   const [photoFailedFor, setPhotoFailedFor] = useState<number | null>(null)
   const [photoAttempt, setPhotoAttempt] = useState(0)
-  const [asking, setAsking] = useState<'confirm' | 'pending' | null>(null)
+  const [asking, setAsking] = useState<'confirm' | 'pending' | 'approve' | null>(null)
   const [busy, setBusy] = useState(false)
   // While the entry is being recorded (Figma 4288:1305).
   const [registering, setRegistering] = useState(false)
   const [problem, setProblem] = useState<ApiError | null>(null)
   const searchId = useId()
   const resultTitle = useRef<HTMLHeadingElement>(null)
-  const searchInput = useRef<HTMLInputElement>(null)
   const photoConfirmButton = useRef<HTMLButtonElement>(null)
   // What was searched last, so Reintentar and Actualizar datos ask the same thing even if the box changed.
   const lastQuery = useRef('')
@@ -125,11 +126,11 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
     setView({ kind: 'person', person, refusal: refusalOf(person) })
   }
 
-  /** Starts over: an empty box, and the cursor in it. */
-  function backToSearch() {
-    setText('')
-    setView({ kind: 'start' })
-    searchInput.current?.focus()
+  /** The saved photo changed (approved here or elsewhere): load it fresh before the identity check. */
+  function reloadPhoto() {
+    setPhotoReadyFor(null)
+    setPhotoFailedFor(null)
+    setPhotoAttempt((attempt) => attempt + 1)
   }
 
   /** "Actualizar datos" (4288:1329): asks again for this person, who may have an open visit by now. */
@@ -182,6 +183,45 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
     }
   }
 
+  /**
+   * #178: Staff approve the new photo the person uploaded after the pending mark, as on S-02. The request names the
+   * photo Staff saw; a newer upload answers 409, the dialog says so and the screen shows the newer photo.
+   */
+  async function approveNewPhoto(person: Person) {
+    if (busy) return
+    setBusy(true)
+    setProblem(null)
+    try {
+      const { person: updated } = await apiRequest<{ person: Person }>(`/staff/people/${person.user_id}/new-photo/approve`, {
+        method: 'POST',
+        body: { new_photo_id: person.new_photo_id },
+      })
+      setAsking(null)
+      reloadPhoto()
+      choose(updated)
+    } catch (error) {
+      session.reportError(error)
+      setProblem(error instanceof ApiError ? error : new ApiError('server_error', 500))
+      try {
+        const { people } = await apiRequest<{ people: Person[] }>('/staff/people/search', { method: 'POST', body: { search: lastQuery.current } })
+        const updated = people.find((other) => other.user_id === person.user_id)
+        if (updated) {
+          choose(updated)
+          // No new photo waits any more (approved elsewhere): the question has nothing left to approve.
+          if (!(updated.photo_pending && updated.new_photo_id)) {
+            setAsking(null)
+            setProblem(null)
+            reloadPhoto()
+          }
+        }
+      } catch (reloadError) {
+        session.reportError(reloadError)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function markPending(person: Person) {
     setBusy(true)
     setProblem(null)
@@ -198,32 +238,35 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
   }
 
   return (
-    <DashboardShell {...shellProps} title={t.title}>
+    <DashboardShell
+      {...shellProps}
+      title={t.title}
+      action={
+        <StaffLink href={STAFF_ROSTER_VIEW_PATH} navigate={navigate} className="button button--secondary">
+          {t.viewRoster}
+        </StaffLink>
+      }
+    >
       {notice}
       {dialog()}
-      <form className="find-search" onSubmit={search} noValidate>
-        <div className="field find-search__field">
-          <label className="field__label" htmlFor={searchId}>
-            {t.search}
-          </label>
+      <section className="find-panel">
+        <form className="find-search" onSubmit={search} noValidate>
           <input
             id={searchId}
-            ref={searchInput}
-            className="field__input"
+            className="field__input find-search__input"
+            aria-label={t.search}
+            placeholder={t.search}
             autoComplete="off"
             maxLength={255}
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
-        </div>
-        <Button type="submit" variant="secondary" aria-disabled={view.kind === 'searching' || undefined}>
-          {t.submit}
-        </Button>
-        <StaffLink href={STAFF_ROSTER_VIEW_PATH} navigate={navigate} className="button button--secondary">
-          {t.viewRoster}
-        </StaffLink>
-      </form>
-      {result()}
+          <Button type="submit" variant="secondary" aria-disabled={view.kind === 'searching' || undefined}>
+            {t.submit}
+          </Button>
+        </form>
+        {result()}
+      </section>
     </DashboardShell>
   )
 
@@ -238,132 +281,241 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
   function result() {
     switch (view.kind) {
       case 'start':
-        return (
-          <section className="state">
-            <p className="state__detail">{t.startText}</p>
-          </section>
-        )
+        // Before a search the panel is only the search strip (team, 2026-12-12).
+        return null
       case 'searching':
-        return <LoadingState title={t.searchingTitle} detail={t.searchingText} />
+        return (
+          <div className="find-panel__body">
+            <LoadingState title={t.searchingTitle} detail={t.searchingText} />
+          </div>
+        )
       case 'notFound':
         return (
-          <section className="state" role="status">
-            {heading(t.notFoundTitle)}
-            <p className="state__detail">{t.notFoundText}</p>
-            <div className="find-verify__actions">
-              <Button variant="secondary" onClick={backToSearch}>
-                {t.backToSearch}
-              </Button>
-            </div>
-          </section>
+          <div className="find-panel__body">
+            <section className="state" role="status">
+              {heading(t.notFoundTitle)}
+              <p className="state__detail">{t.notFoundText}</p>
+            </section>
+          </div>
         )
       case 'failed':
       case 'offline':
         return (
-          <section className="state state--error" role="alert">
-            {heading(view.kind === 'failed' ? t.failedTitle : t.offlineTitle)}
-            <p className="state__detail">{view.kind === 'failed' ? t.failedText : t.offlineText}</p>
-            <div className="find-verify__actions">
-              {view.kind === 'failed' ? (
-                <Button variant="secondary" onClick={() => void run(lastQuery.current)}>
-                  {texts.states.retry}
-                </Button>
-              ) : (
-                // Offline (4288:1160): the entry cannot be confirmed.
-                <Button aria-disabled="true">{t.confirm}</Button>
-              )}
-            </div>
-          </section>
+          <div className="find-panel__body">
+            <section className="state state--error" role="alert">
+              {heading(view.kind === 'failed' ? t.failedTitle : t.offlineTitle)}
+              <p className="state__detail">{view.kind === 'failed' ? t.failedText : t.offlineText}</p>
+              <div className="find-verify__actions">
+                {view.kind === 'failed' ? (
+                  <Button variant="secondary" onClick={() => void run(lastQuery.current)}>
+                    {texts.states.retry}
+                  </Button>
+                ) : (
+                  // Offline (4288:1160): the entry cannot be confirmed.
+                  <Button aria-disabled="true">{t.confirm}</Button>
+                )}
+              </div>
+            </section>
+          </div>
         )
       case 'select':
         return (
-          <section className="state find-select">
-            {heading(t.selectTitle)}
-            <p className="state__detail">{t.selectText}</p>
-            <ul className="find-select__list">
-              {view.people.map((person) => (
-                <li key={person.user_id} className="find-select__item">
-                  <span>{[person.name, person.email].filter(Boolean).join(' · ')}</span>
-                  <Button variant="secondary" aria-label={t.selectOne(person.name ?? '')} onClick={() => choose(person)}>
-                    {t.select}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <div className="find-panel__body">
+            <section className="state find-select">
+              {heading(t.selectTitle)}
+              <p className="state__detail">{t.selectText}</p>
+              <ul className="find-select__list">
+                {view.people.map((person) => (
+                  <li key={person.user_id} className="find-select__item">
+                    <span>{[person.name, person.email].filter(Boolean).join(' · ')}</span>
+                    <Button variant="secondary" aria-label={t.selectOne(person.name ?? '')} onClick={() => choose(person)}>
+                      {t.select}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
         )
       case 'person':
         return personView(view)
     }
   }
 
+  /** The person's data in three groups: who, the authorization, and the waiver and visit (team, 2026-12-12). */
+  function facts(person: Person, showSession: boolean) {
+    const open = person.active_session
+    const groups: [string, string | null | false][][] = [
+      [
+        [texts.manualEntries.type, !!person.type && texts.activeSessions.types[person.type]],
+        [texts.roster.columns.studentNumber, person.student_number],
+      ],
+      [
+        [texts.roster.columns.sport, person.sport],
+        [texts.activeSessions.columns.authorization, person.authorization.current && texts.userAccounts.status.active],
+        [texts.userAccounts.columns.term, person.authorization.term],
+      ],
+      [
+        [t.waiver, !!person.waiver && dates.date(person.waiver.accepted_at)],
+        [t.session, showSession && (open ? t.activeSince(dates.time(open.started_at)) : t.noSession)],
+      ],
+    ]
+    return groups
+      .map((rows) => rows.filter(([, value]) => value))
+      .filter((rows) => rows.length > 0)
+      .map((rows, index) => (
+        <dl key={index} className="find-facts">
+          {rows.map(([label, value]) => (
+            <div key={label} className="find-facts__row">
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ))
+  }
+
   function personView(current: Extract<View, { kind: 'person' }>) {
     const { person, refusal, unconfirmed } = current
     const open = person.active_session
-
-    return (
-      <>
-        <PersonCard
-          key={person.user_id}
-          person={person}
-          photo={person.has_photo && person.authorization.current ? `/api/staff/people/${person.user_id}/photo${photoAttempt ? `?retry=${photoAttempt}` : ''}` : null}
-          onPhotoSettled={(loaded) => {
+    const d = texts.sessionDetail
+    const newPhotoId = person.photo_pending ? person.new_photo_id : null
+    const approving = refusal === 'photoPending' && !!newPhotoId
+    const blocked = refusal && !approving
+    const photo = person.has_photo && person.authorization.current ? `/api/staff/people/${person.user_id}/photo${photoAttempt ? `?retry=${photoAttempt}` : ''}` : null
+    const idPhoto = (
+      <figure className="find-photo">
+        <figcaption className="find-photo__label" aria-hidden="true">{d.photo}</figcaption>
+        <PersonPhoto
+          key={photo}
+          src={photo}
+          name={person.name}
+          size="large"
+          caption={d.photo}
+          showLoadingCaption={false}
+          onSettled={(loaded) => {
             setPhotoReadyFor(loaded ? person.user_id : null)
             setPhotoFailedFor(loaded ? null : person.user_id)
           }}
-          showLoadingCaption={false}
-          extra={!open && !refusal && photoFailedFor !== person.user_id && <p className="person-card__muted">{t.noSession}</p>}
         />
-        {open ? (
-          <section className="state">
-            {heading(t.activeTitle)}
-            <p className="state__detail">{t.activeText(person.name ?? '', dates.timeBeforePeriod(open.started_at))}</p>
-            <StaffLink href={staffSessionPath(open.id)} navigate={navigate} className="button button--secondary find-link">
+      </figure>
+    )
+
+    return (
+      <div className="find-panel__person" key={person.user_id}>
+        {blocked && (
+          <div className="notice notice--error find-notice" role="alert">
+            <CircleAlert className="find-notice__icon" size={20} aria-hidden="true" />
+            <div>
+              <h2 className="notice__title" ref={resultTitle} tabIndex={-1}>
+                {t.refusals[refusal].title}
+              </h2>
+              <p className="notice__text">{t.refusals[refusal].text}</p>
+            </div>
+          </div>
+        )}
+        <div className="find-person">
+          <div className="find-person__who">
+            {/* Focus lands here when no state title or notice says what comes next (WCAG 2.4.3). */}
+            <h2 className="find-person__name" ref={(open || approving) && !blocked ? resultTitle : undefined} tabIndex={-1}>
+              {person.name}
+            </h2>
+            <div className="find-person__groups">{facts(person, !blocked)}</div>
+          </div>
+          <div className="find-person__act">{action()}</div>
+        </div>
+      </div>
+    )
+
+    function action() {
+      if (open) {
+        return (
+          <>
+            {idPhoto}
+            <StaffLink href={staffSessionPath(open.id)} navigate={navigate} className="button button--primary find-person__button">
               {t.openActive}
             </StaffLink>
-            <StaffLink href={STAFF_PATH} navigate={navigate} className="button button--secondary find-link">
-              {texts.sessionDetail.backToSessions}
-            </StaffLink>
-          </section>
-        ) : refusal ? (
-          <section className="state state--error" role="alert">
-            {heading(t.refusals[refusal].title)}
-            <p className="state__detail">{t.refusals[refusal].text}</p>
-            <div className="find-verify__actions">
-              {refusal === 'photoRequired' || refusal === 'photoPending' ? (
-                // These two frames (4288:1207, 4288:1232) draw only the disabled button.
-                <Button aria-disabled="true">{t.confirm}</Button>
-              ) : (
-                <Button variant="secondary" onClick={backToSearch}>
-                  {t.backToSearch}
-                </Button>
-              )}
+          </>
+        )
+      }
+      if (approving) {
+        // The person uploaded a new photo after the mark (#178): Staff approve it here too, the same as on S-02.
+        return (
+          <>
+            <div className="find-photo-pair">
+              <figure className="find-photo">
+                <figcaption className="find-photo__label" aria-hidden="true">{d.savedPhoto}</figcaption>
+                <PersonPhoto key={photo} src={photo} name={person.name} size="large" caption={d.savedPhoto} />
+              </figure>
+              <figure className="find-photo">
+                <figcaption className="find-photo__label" aria-hidden="true">{d.newPhoto}</figcaption>
+                <PersonPhoto
+                  key={newPhotoId}
+                  src={`/api/staff/people/${person.user_id}/new-photo?id=${newPhotoId}`}
+                  name={person.name}
+                  size="large"
+                  caption={d.newPhoto}
+                  fresh
+                />
+              </figure>
             </div>
-          </section>
-        ) : photoReadyFor !== person.user_id ? (
-          <section className="state find-photo-loading" role="status">
-            <h2 className="state__title">{photoFailedFor === person.user_id ? t.photoFailedTitle : t.photoLoadingTitle}</h2>
-            <p className="state__detail">{photoFailedFor === person.user_id ? t.photoFailedText : t.photoLoadingText}</p>
-            <div className="find-verify__actions">
-              <Button {...{ ref: photoConfirmButton }} variant="secondary" aria-disabled="true">{t.confirm}</Button>
-              {photoFailedFor === person.user_id && (
-                <Button variant="secondary" onClick={() => {
-                  photoConfirmButton.current?.focus()
-                  setPhotoFailedFor(null)
-                  setPhotoAttempt((attempt) => attempt + 1)
-                }}>{texts.states.retry}</Button>
-              )}
-            </div>
-          </section>
-        ) : registering ? (
-          <section className="state" role="status">
-            {heading(t.registeringTitle)}
-            <p className="state__detail">{t.registeringText}</p>
-            <div className="find-verify__actions">
-              <Button aria-disabled="true">{t.registeringButton}</Button>
-            </div>
-          </section>
-        ) : (
+            <Button className="find-person__button" aria-disabled={!online || undefined} onClick={() => online && setAsking('approve')}>
+              {d.approveNewPhoto}
+            </Button>
+          </>
+        )
+      }
+      if (blocked) {
+        return (
+          <>
+            {idPhoto}
+            {(refusal === 'photoRequired' || refusal === 'photoPending') && (
+              // These two frames (4288:1207, 4288:1232) draw only the disabled button.
+              <Button className="find-person__button" aria-disabled="true">
+                {t.confirm}
+              </Button>
+            )}
+          </>
+        )
+      }
+      if (photoReadyFor !== person.user_id) {
+        return (
+          <>
+            {idPhoto}
+            <section className="state find-photo-loading" role="status">
+              <h2 className="state__title">{photoFailedFor === person.user_id ? t.photoFailedTitle : t.photoLoadingTitle}</h2>
+              <p className="state__detail">{photoFailedFor === person.user_id ? t.photoFailedText : t.photoLoadingText}</p>
+              <div className="find-verify__actions find-verify__actions--stack">
+                <Button {...{ ref: photoConfirmButton }} variant="secondary" aria-disabled="true">{t.confirm}</Button>
+                {photoFailedFor === person.user_id && (
+                  <Button variant="secondary" onClick={() => {
+                    photoConfirmButton.current?.focus()
+                    setPhotoFailedFor(null)
+                    setPhotoAttempt((attempt) => attempt + 1)
+                  }}>{texts.states.retry}</Button>
+                )}
+              </div>
+            </section>
+          </>
+        )
+      }
+      if (registering) {
+        return (
+          <>
+            {idPhoto}
+            <section className="state find-verify" role="status">
+              {heading(t.registeringTitle)}
+              <p className="state__detail">{t.registeringText}</p>
+              <div className="find-verify__actions find-verify__actions--stack">
+                <Button aria-disabled="true">{t.registeringButton}</Button>
+              </div>
+            </section>
+          </>
+        )
+      }
+      return (
+        <>
+          {idPhoto}
           <section className="state find-verify">
             {unconfirmed ? (
               <div role="alert">
@@ -376,7 +528,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
                 <p className="state__detail">{t.verifyText}</p>
               </>
             )}
-            <div className="find-verify__actions">
+            <div className="find-verify__actions find-verify__actions--stack">
               {unconfirmed ? (
                 // Figma's only action here (4288:1329).
                 <Button variant="secondary" aria-disabled={busy || !online || undefined} onClick={() => void refresh(person)}>
@@ -384,19 +536,19 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
                 </Button>
               ) : (
                 <>
-                  <Button variant="secondary" aria-disabled={!online || undefined} onClick={() => online && setAsking('confirm')}>
+                  <Button aria-disabled={!online || undefined} onClick={() => online && setAsking('confirm')}>
                     {t.photoMatches}
                   </Button>
-                  <Button className="button--danger" aria-disabled={!online || undefined} onClick={() => online && setAsking('pending')}>
+                  <Button variant="secondary" className="find-button--danger" aria-disabled={!online || undefined} onClick={() => online && setAsking('pending')}>
                     {t.photoDiffers}
                   </Button>
                 </>
               )}
             </div>
           </section>
-        )}
-      </>
-    )
+        </>
+      )
+    }
   }
 
   function dialog() {
@@ -410,6 +562,19 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
         setAsking(null)
         setProblem(null)
       },
+    }
+    if (asking === 'approve') {
+      // The same confirmation as on S-02 (4816:17932): no student number line and a green button.
+      const d = texts.sessionDetail
+      return (
+        <ConfirmDialog
+          {...common}
+          title={d.approveHeading}
+          text={d.approveText(name)}
+          confirm={d.approveConfirm}
+          onConfirm={() => void approveNewPhoto(person)}
+        />
+      )
     }
     return asking === 'confirm' ? (
       <ConfirmDialog

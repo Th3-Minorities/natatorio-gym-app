@@ -127,7 +127,7 @@ services:
       start_period: 5s
 
   db:
-    image: postgres:17.11-bookworm@sha256:665dc7b37ac52a17e298511414c21d23ffa4e6a6ef6225b3e5d59c7afb35e994
+    image: postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
     restart: always
     mem_limit: 1g
     logging: *logging
@@ -152,7 +152,7 @@ services:
       start_period: 5s
 
   mailpit:
-    image: axllent/mailpit:v1.27.11@sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     profiles: ["development"]
     restart: always
     mem_limit: 128m

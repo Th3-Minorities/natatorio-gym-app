@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Support\GymBoundary;
+use App\Support\IpKey;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -44,7 +45,7 @@ class AppServiceProvider extends ServiceProvider
 
             return $account
                 ? Limit::perMinute(240)->by($account::class.'|'.$account->getAuthIdentifier())
-                : Limit::perMinute(300)->by($request->ip());
+                : Limit::perMinute(300)->by(IpKey::for($request->ip()));
         });
         // C-05 runs uncached queries over any range back to 2000 and the exports build whole files: one request per
         // filter change or click is far below these.
@@ -62,7 +63,7 @@ class AppServiceProvider extends ServiceProvider
             'user.registration.athlete.complete' => 10, 'user.athlete-link.validate' => 30, 'user.athlete-link.complete' => 10,
             'staff.password.email' => 10, 'staff.password.validate' => 30, 'staff.password.reset' => 10] as $name => $limit) {
             RateLimiter::for($name, fn (Request $request) => Limit::perMinute($limit)
-                ->by($request->route()->getName().'|'.$request->ip()));
+                ->by($request->route()->getName().'|'.IpKey::for($request->ip())));
         }
 
         // Each invitation sends an email, so one Administrator cannot flood inboxes.

@@ -69,9 +69,10 @@
   padding-right: var(--spacing-16);
 }
 
+/* Header text is dark on every staff table (decision 2026-12-11). */
 .team-table th {
   background: var(--background);
-  color: var(--muted-foreground);
+  color: var(--foreground);
   font-weight: var(--weight-medium);
 }
 

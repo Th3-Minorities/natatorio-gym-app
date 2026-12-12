@@ -270,7 +270,7 @@
   height: var(--dash-control);
   padding: 0 var(--spacing-8);
   background: var(--background);
-  color: var(--muted-foreground);
+  color: var(--foreground);
   font-weight: var(--weight-medium);
 }
 
@@ -552,22 +552,6 @@
   color: var(--muted-foreground);
   font-size: var(--dash-text);
   line-height: var(--dash-line);
-}
-
-/* S-03's search row (4283:1102). */
-.find-search {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--spacing-16);
-  padding: var(--spacing-20);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.find-search__field {
-  flex: 1 1 320px;
 }
 
 .find-select__list {
