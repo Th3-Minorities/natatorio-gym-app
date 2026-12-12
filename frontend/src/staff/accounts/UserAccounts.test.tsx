@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
 import { releaseState, STAFF_ACCOUNTS_PATH, STAFF_RELEASE_PATH } from '../staffPath'
-import { apiError, callsTo, fakeApi, json, lorena } from '../team/fakeTeamApi'
+import { apiError, callsTo, fakeApi, goOffline, goOnline, json, lorena } from '../team/fakeTeamApi'
 
 // A-08 "Cuentas" (Figma 107:1560, 107:1761, 107:1791, 107:1813, 107:1833, 107:1845, 107:1863, 107:1851, 107:1897,
 // 107:1903) and A-09 "Liberar número" (108:1782, 108:1966), #27.
@@ -29,6 +29,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  goOnline()
   vi.unstubAllGlobals()
   window.history.pushState(null, '', '/')
 })
@@ -285,14 +286,81 @@ describe('releasing a number (A-09)', () => {
     expect(screen.getByText(r.claimedAt('4 nov 2026, 10:42 a. m.'), { exact: false })).toBeInTheDocument()
     expect(screen.getByText(r.freeText('AX7K2P'))).toBeInTheDocument()
 
+    // Liberar autorización only opens the confirmation: nothing is deleted yet.
     fireEvent.click(screen.getByRole('button', { name: r.confirm }))
-    await waitFor(() => expect(screen.getByLabelText(r.number)).toHaveValue(''))
-    expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([['DELETE', undefined]])
-    expect(screen.queryByRole('heading', { name: r.claimedTitle })).toBeNull()
-    expect(screen.getByText(r.released).closest('[role="status"]')).not.toBeNull()
+    const dialog = await screen.findByRole('dialog', { name: r.confirmTitle })
+    expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([])
+    expect(within(dialog).getByText(r.confirmWho(claim.number, claim.name), { exact: false })).toBeInTheDocument()
+    expect(within(dialog).getByText(claim.email, { exact: false })).toBeInTheDocument()
+    expect(within(dialog).getByText(r.claimedAt('4 nov 2026, 10:42 a. m.'), { exact: false })).toBeInTheDocument()
+    expect(within(dialog).getByRole('heading', { name: r.confirmKeeps })).toBeInTheDocument()
+    expect(within(dialog).getByText(r.confirmText)).toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText(r.number), { target: { value: 'B' } })
-    expect(screen.queryByText(r.released)).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: r.confirmButton }))
+    expect(await screen.findByRole('heading', { name: r.releasedTitle })).toBeInTheDocument()
+    expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([['DELETE', undefined]])
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('heading', { name: r.claimedTitle })).toBeNull()
+    expect(screen.getByText(r.releasedLead('AX7K2P'))).toBeInTheDocument()
+    expect(screen.getByText(r.releasedText(claim.name))).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: r.releasedTitle })).toHaveFocus()
+    // Focus moves to the title, so the card is not also a live region that would read it twice.
+    expect(screen.getByRole('heading', { name: r.releasedTitle }).closest('[role="status"]')).toBeNull()
+
+    // Buscar otro número starts over with the cursor in an empty box.
+    fireEvent.click(screen.getByRole('button', { name: r.findAnother }))
+    expect(screen.queryByRole('heading', { name: r.releasedTitle })).toBeNull()
+    expect(screen.getByLabelText(r.number)).toHaveValue('')
+    await waitFor(() => expect(screen.getByLabelText(r.number)).toHaveFocus())
+  })
+
+  it('closes the confirmation with Cancelar or Esc and deletes nothing', async () => {
+    window.history.pushState(releaseState('AX7K2P'), '', STAFF_RELEASE_PATH)
+    const fetchMock = fakeApi({ '/api/staff/me': () => json(lorena), [lookup]: () => json({ claim }) })
+    render(<StaffApp />)
+
+    fireEvent.click(await screen.findByRole('button', { name: r.confirm }))
+    let dialog = await screen.findByRole('dialog', { name: r.confirmTitle })
+    expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual([r.cancel, r.confirmButton])
+    fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('heading', { name: r.claimedTitle })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: r.confirm }))
+    dialog = await screen.findByRole('dialog', { name: r.confirmTitle })
+    fireEvent.click(within(dialog).getByRole('button', { name: r.cancel }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([])
+  })
+
+  it('keeps Liberar autorización disabled with no connection and opens no dialog', async () => {
+    window.history.pushState(releaseState('AX7K2P'), '', STAFF_RELEASE_PATH)
+    fakeApi({ '/api/staff/me': () => json(lorena), [lookup]: () => json({ claim }) })
+    render(<StaffApp />)
+    const button = await screen.findByRole('button', { name: r.confirm })
+
+    act(() => goOffline())
+    fireEvent.click(button)
+
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('keeps the confirmation open with the problem when the release fails', async () => {
+    window.history.pushState(releaseState('AX7K2P'), '', STAFF_RELEASE_PATH)
+    fakeApi({
+      '/api/staff/me': () => json(lorena),
+      [lookup]: () => json({ claim }),
+      'DELETE /api/staff/authorizations/11': () => apiError('server_error', 500),
+    })
+    render(<StaffApp />)
+
+    fireEvent.click(await screen.findByRole('button', { name: r.confirm }))
+    const dialog = await screen.findByRole('dialog', { name: r.confirmTitle })
+    fireEvent.click(within(dialog).getByRole('button', { name: r.confirmButton }))
+
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: r.releasedTitle })).toBeNull()
   })
 
   it('shows a revoked or expired claim with no release', async () => {

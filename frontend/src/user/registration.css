@@ -76,6 +76,7 @@
 .registration-alert { display: flex; flex-direction: column; gap: var(--spacing-8); padding: var(--spacing-12); border: var(--user-border-width) solid var(--user-danger); border-radius: var(--spacing-20); background: var(--check-in-danger-soft); }
 .registration-alert p { font-size: var(--user-body-size); line-height: var(--user-body-line); color: var(--foreground); }
 .registration-alert .registration-alert__title { display: flex; align-items: center; gap: var(--spacing-8); font-size: var(--spacing-16); font-weight: var(--user-weight-semibold); color: var(--user-danger); }
+.registration-alert--account p:not(.registration-alert__title) { font-size: var(--user-label-size); color: var(--foreground); }
 .registration-alert__title svg { width: var(--spacing-20); height: var(--spacing-20); flex: none; }
 .registration-form > .registration-label { font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--weight-medium); color: var(--foreground); }
 .registration-check { display: flex; align-items: center; gap: var(--spacing-12); min-height: var(--user-touch); font-size: var(--user-label-size); line-height: var(--spacing-20); color: var(--muted-foreground); }
