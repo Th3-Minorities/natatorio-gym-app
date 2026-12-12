@@ -2,7 +2,7 @@
 
 **Project:** UPRM Weight Gym Operations and Member-Access Platform
 
-**Version:** 0.34 draft, not approved
+**Version:** 0.37 draft, not approved
 
 **Authors:** Carlos J. Pepin Delgado, Pierre G Vales Torres, Viviana V Ramos Vivoni
 
@@ -99,6 +99,8 @@
 | Team | 2026-12-11 | Team decision E-142 changed (`team.md`): the statistics period is picked from a list, as the screen does, and the first version said buttons (REQ-F-61) | 0.33 |
 | Team | 2026-12-11 | Team decision E-218 (`team.md`): Staff, as well as Administrators, enter paper log entries after an outage and void a wrong one. REQ-F-95 also states the checks built in #87: an active authorization that day, no overlap with another visit, a void reason of at least 10 characters, and no entry or void on a day whose totals are already saved (REQ-F-95, REQ-NF-31, E-218) | 0.34 |
 | Team | 2026-12-11 | Team decision E-219 (`team.md`): Staff and Administrators see the email in full on the dashboard, in a person search and on A-09. Registration lookups still mask it (REQ-NF-19, E-219) | 0.34 |
+| Team | 2026-12-12 | Team decision E-222 (`team.md`): failed User sign-ins and the lockouts they cause go to the audit log with the IP address and browser; a successful User sign-in still does not (REQ-NF-39, changes E-108) | 0.36 |
+| Team | 2026-12-11 | Team decision E-223 (`team.md`): every clock time reads `4:00 PM` in both languages, with AM or PM in capitals, no dots and always the minutes, and a time range reads `2:00 PM - 4:00 PM` (REQ-NF-38, changes E-152) | 0.37 |
 
 </details>
 
@@ -507,7 +509,7 @@ Attempt limits: REQ-F-07 (sign in), REQ-F-15 (athlete link requests), REQ-F-71 (
 | REQ-NF-35 | Emails shall be sent in the language chosen by the User. | N/A | High | Clear | Team decision |
 | REQ-NF-36 | The page language attribute shall change together with the texts (WCAG 3.1.1). | N/A | High | Clear | Review gap |
 | REQ-NF-37 | Expiration, term boundaries and analytics (day, week, month) shall use the `America/Puerto_Rico` time zone. | N/A | High | Clear | Review gap |
-| REQ-NF-38 | Dates and times shall be shown in the short form of the account language, as in the wireframes, in Puerto Rico time (REQ-NF-37). Spanish: `5 nov 2026, 8:30 a. m.`; English: `Nov 5, 2026, 8:30 AM`. A time from today shows `Hoy` or `Today` instead of the date. | N/A | High | Clear | Team decision (E-22, E-152) |
+| REQ-NF-38 | Dates and times shall be shown in the short form of the account language, as in the wireframes, in Puerto Rico time (REQ-NF-37). Spanish: `5 nov 2026, 8:30 AM`; English: `Nov 5, 2026, 8:30 AM`. A time from today shows `Hoy` or `Today` instead of the date. In both languages a clock time has AM or PM in capitals with no dots and always the minutes (`4:00 PM`), and a time range reads `2:00 PM - 4:00 PM`, with a hyphen and AM or PM on both ends (E-223). | N/A | High | Clear | Team decision (E-22, E-152, E-223) |
 
 ## 8. Other Requirements
 
@@ -515,7 +517,7 @@ Attempt limits: REQ-F-07 (sign in), REQ-F-15 (athlete link requests), REQ-F-71 (
 
 | ID | Requirement | Proposal priority | Final priority | Status | Source |
 |---|---|---|---|---|---|
-| REQ-NF-39 | The system shall record in the audit log each: Staff correction (end early, void), Staff-assisted Check In (as an exception), roster change, term or schedule change, store sync (each run, from a scheduled run or "Sync now", with its counts, and each authorization it revokes, REQ-F-98), release of a claimed Authorization Number, manual grant or revoke of an authorization (with its reason), Reinstate of an athlete's authorization (with its reason, REQ-F-49), manual entry from the paper log (REQ-F-95), and each alert from the global lookup limit (REQ-F-71). Each entry has the staff account that made the change (empty for a system alert), time, IP address, device and browser, and the values before and after. The log names the person, because every Staff member and Administrator has their own account. Only Administrators can see the log. Retention: REQ-NF-05. No screen, route or command edits or deletes an entry, not even for the Administrator; entries leave only by the retention rule of REQ-NF-05 (E-108). The one exception is a restore (REQ-NF-06): it brings back the audit log as it was in the copy, and the entries created after the copy are kept in a CSV file in the backup folder (E-199). The sign in and sign out of staff accounts are also logged; User sign-ins are not (REQ-NF-21, E-108). | N/A | High | Clear | Proposal:212, 513; Team decision (E-108, E-114, E-199) |
+| REQ-NF-39 | The system shall record in the audit log each: Staff correction (end early, void), Staff-assisted Check In (as an exception), roster change, term or schedule change, store sync (each run, from a scheduled run or "Sync now", with its counts, and each authorization it revokes, REQ-F-98), release of a claimed Authorization Number, manual grant or revoke of an authorization (with its reason), Reinstate of an athlete's authorization (with its reason, REQ-F-49), manual entry from the paper log (REQ-F-95), and each alert from the global lookup limit (REQ-F-71). Each entry has the staff account that made the change (empty for a system alert or a failed sign-in), time, IP address, device and browser, and the values before and after. The log names the person, because every Staff member and Administrator has their own account. Only Administrators can see the log. Retention: REQ-NF-05. No screen, route or command edits or deletes an entry, not even for the Administrator; entries leave only by the retention rule of REQ-NF-05 (E-108). The one exception is a restore (REQ-NF-06): it brings back the audit log as it was in the copy, and the entries created after the copy are kept in a CSV file in the backup folder (E-199). The sign in and sign out of staff accounts are also logged, and so are failed sign-ins and the lockouts they cause, of staff accounts and Users (E-222). A successful User sign-in is not logged (REQ-NF-21, E-108). | N/A | High | Clear | Proposal:212, 513; Team decision (E-108, E-114, E-199, E-222) |
 | REQ-F-93 | The Administrator shall be able to search the audit log by staff account, by date range and by action (for example roster changes, which replaces a separate roster report, E-126), and export the result to a CSV or Excel file. | N/A | Medium | Clear | CTI advice; Team decision (E-108) |
 
 ### 8.2 Testing
