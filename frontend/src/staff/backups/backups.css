@@ -45,29 +45,6 @@
   background: var(--surface);
 }
 
-/* The account lists inside the restore card, Figma 4815:671. */
-.backups-accounts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-8);
-  align-self: stretch;
-}
-
-.backups-accounts__title {
-  margin: 0;
-  color: var(--foreground);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 24px;
-}
-
-.backups-accounts__text {
-  margin: 0;
-  color: var(--foreground);
-  font-size: var(--dash-text);
-  line-height: var(--dash-line);
-}
-
 .backups-footnote {
   margin: 0;
   color: var(--muted-foreground);
