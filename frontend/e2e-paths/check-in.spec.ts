@@ -334,7 +334,7 @@ test('CI-58 reloading at the Gym ID keeps the entry time', async ({ page, baseUR
   await expectGymId(page)
   const entry = await entryTime(page)
   await page.reload()
-  await expect(page.locator('.check-in-lead')).toHaveText('Tu entrada está registrada')
+  await expect(page.locator('.check-in-id__state')).toHaveText('Sesión activa')
   await expect(page.locator('.check-in-id__time').first()).toHaveText(entry!)
 })
 
@@ -348,7 +348,7 @@ test('CI-60 a second phone on the same account shows the same Gym ID', async ({ 
   try {
     await signInApi(second.page.request, baseURL!, member)
     await second.page.goto('/check-in')
-    await expect(second.page.locator('.check-in-lead')).toHaveText('Tu entrada está registrada')
+    await expect(second.page.locator('.check-in-id__state')).toHaveText('Sesión activa')
     await expect(second.page.locator('.check-in-id__time').first()).toHaveText(entry!)
     expect(sessionCount(member)).toBe(1)
   } finally { await second.context.close() }
@@ -430,7 +430,7 @@ test('CI-69 a lost response is recovered by the retry without a second visit', a
   await hold(page)
   await offlineScreen(page)
   await page.getByRole('button', { name: 'Reintentar conexión' }).click()
-  await expect(page.locator('.check-in-lead')).toHaveText('Tu entrada está registrada')
+  await expect(page.locator('.check-in-id__state')).toHaveText('Sesión activa')
   await expect(page.getByText('Sesión activa', { exact: true })).toBeVisible()
   expect(posts).toBe(1)
   expect(sessionCount(member)).toBe(1)
