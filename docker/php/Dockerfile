@@ -15,6 +15,8 @@ RUN apt-get update \
     && pecl install imagick-3.8.1 \
     && docker-php-ext-enable imagick \
     && rm -rf /var/lib/apt/lists/* /tmp/pear
+# Only the coders the photos need (JPEG, PNG, HEIC/HEIF); every other format is refused before it is parsed.
+COPY policy.xml /etc/ImageMagick-6/policy.xml
 
 # zip and gd for PhpWord, which writes the Word roster download (REQ-F-100): a .docx is a zip file, and
 # PhpWord 1.4, the first with a fixed phpoffice/math (CVE-2025-48882), needs gd.

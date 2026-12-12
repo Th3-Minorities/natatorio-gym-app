@@ -134,6 +134,7 @@ export const en: Messages = {
     installApp: 'Install app',
     privacyRow: 'Privacy', scrollForMore: 'Swipe to see more',
     privacyAccountLanguage: 'Shown in your account language.', privacyOfflineCaption: 'This notice is also available offline.',
+    privacyErrorDetail: 'Try again.',
     offlineBanner: 'No connection', noSavedData: 'No saved data', noSavedDataDetail: 'Connect to load your account.',
     visits: 'My visits', visitsDetail: 'View your visit history', settings: 'Settings',
     loadingVisits: 'Loading your visits…',
@@ -919,15 +920,24 @@ export const en: Messages = {
     claimedAt: (date: string) => `Claimed: ${date} (Puerto Rico)`,
     keepsTitle: 'The account is never deleted',
     keepsText:
-      'Only this authorization and its term photo will be deleted. The account, its other authorizations and its history are kept, even if this was its only authorization.',
+      'Only this authorization and its photos will be deleted. The account, its other authorizations and its history are kept, even if this was its only authorization.',
     freeText: (number: string) =>
       `${number} can be claimed again. If the person is left with no authorization, they can sign in and claim the correct number.`,
     cancel: 'Cancel',
     confirm: 'Release authorization',
+    confirmTitle: 'Confirm release',
+    confirmWho: (number: string, name: string) => (name ? `${number} · ${name}` : number),
+    confirmKeeps: 'The account is never deleted.',
+    confirmText:
+      'Only this authorization and its photos will be deleted. The account, its other authorizations and its history are kept, even if this is its only authorization.',
+    confirmButton: 'Confirm release',
     unclaimedTitle: 'Number not claimed',
     unclaimedText: 'There is no authorization to release. Check the number or find another.',
     findAnother: 'Find another number',
-    released: 'Number released.',
+    releasedTitle: 'Authorization released',
+    releasedLead: (number: string) => `${number} can be claimed again.`,
+    releasedText: (name: string) =>
+      `That authorization and its photos were deleted. The account of ${name} is kept. They can sign in and claim the correct number.`,
   },
 
   staffRoster: {
@@ -1200,6 +1210,10 @@ export const en: Messages = {
       'roster.withdraw': 'Withdraw athlete',
       'staff.sign_in': 'Sign in',
       'staff.sign_out': 'Sign out',
+      'staff.sign_in_failed': 'Failed sign in',
+      'staff.sign_in_locked': 'Sign in locked',
+      'user.sign_in_failed': 'Member failed sign in',
+      'user.sign_in_locked': 'Member sign in locked',
       'staff.invite': 'Invitation sent',
       'staff.invite_resend': 'Invitation resent',
       'staff.invite_accept': 'Invitation accepted',

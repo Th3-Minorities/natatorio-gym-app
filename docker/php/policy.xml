@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ImageMagick security policy for the app image. The app only reads registration photos (JPEG, PNG, HEIC) and writes
+  JPEG (RegistrationPhoto.php), so every other coder is refused: a file that claims to be a photo cannot reach the SVG,
+  MVG, PS, PDF, MSL, URL or TEXT coders and what they can do (read files, run programs, fetch URLs). Later lines win.
+-->
+<!DOCTYPE policymap [
+  <!ELEMENT policymap (policy)*>
+  <!ATTLIST policymap xmlns CDATA #FIXED "">
+  <!ELEMENT policy EMPTY>
+  <!ATTLIST policy xmlns CDATA #FIXED "" domain NMTOKEN #REQUIRED name NMTOKEN #IMPLIED pattern CDATA #IMPLIED
+    rights NMTOKEN #IMPLIED stealth NMTOKEN #IMPLIED value CDATA #IMPLIED>
+]>
+<policymap>
+  <policy domain="delegate" rights="none" pattern="*" />
+  <policy domain="coder" rights="none" pattern="*" />
+  <policy domain="coder" rights="read|write" pattern="{JPEG,PNG,HEIC,HEIF}" />
+  <!-- No "@file" lists of further files to read. -->
+  <policy domain="path" rights="none" pattern="@*" />
+  <!-- Upper bounds; RegistrationPhoto.php sets lower memory and map limits per photo. A 10 MB phone photo is far below. -->
+  <policy domain="resource" name="width" value="16KP" />
+  <policy domain="resource" name="height" value="16KP" />
+  <policy domain="resource" name="area" value="128MP" />
+  <policy domain="resource" name="disk" value="1GiB" />
+</policymap>
