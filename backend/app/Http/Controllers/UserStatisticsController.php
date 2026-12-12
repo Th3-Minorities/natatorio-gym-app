@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\FacilitySession;
 use App\Models\ManualVisitCount;
+use App\Services\GymSchedule;
 use App\Services\OpeningDays;
 use App\Support\Answers;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Date;
 
 /**
@@ -26,7 +28,7 @@ class UserStatisticsController extends Controller
     /** A day of the week needs this many open dates in the window before its averages mean "usual". */
     private const MIN_DATES = 2;
 
-    public function __invoke(OpeningDays $days): JsonResponse
+    public function __invoke(OpeningDays $days, GymSchedule $schedule): JsonResponse
     {
         $now = Date::now('America/Puerto_Rico')->toImmutable();
         $today = $now->startOfDay();
@@ -45,6 +47,8 @@ class UserStatisticsController extends Controller
                 // The same for every User: kept 2 minutes, and the pattern of past weeks 1 hour (App\Support\Answers).
                 'hours' => $closedToday ? [] : Answers::remember('user_statistics_today:'.$today->toDateString(), 120,
                     [Answers::SCHEDULE], fn () => $this->todayHours($today, $now, $opening[$today->dayOfWeekIso] ?? null)),
+                // Members cannot Check In in these hours, so the screen never offers one as their quiet or peak hour.
+                'athletes_only' => $closedToday ? [] : $this->athletesOnlyHours($today, $schedule),
             ],
             'pattern' => Answers::remember('user_statistics_pattern:'.$today->toDateString(), 3600,
                 [Answers::SCHEDULE], fn () => $this->pattern($today, $opening, $closed)),
@@ -89,6 +93,23 @@ class UserStatisticsController extends Controller
             static fn (int $hour): array => ['hour' => $hour, 'visits' => $hours[$hour]],
             range(min($marks), min(max($marks), $now->hour)),
         );
+    }
+
+    /**
+     * Hours today that athletes-only periods cover from start to end (G-28).
+     *
+     * @return list<int>
+     */
+    private function athletesOnlyHours(CarbonImmutable $today, GymSchedule $schedule): array
+    {
+        $periods = $schedule->periods(Carbon::instance($today))->where('type', 'athletes_only');
+
+        return array_values(array_filter(range(0, 23), function (int $hour) use ($today, $periods): bool {
+            $start = $today->addHours($hour)->getTimestamp();
+
+            return $periods->contains(fn (array $period): bool => $period['starts_at']->getTimestamp() <= $start
+                && $period['ends_at']->getTimestamp() >= $start + 3600);
+        }));
     }
 
     /**
