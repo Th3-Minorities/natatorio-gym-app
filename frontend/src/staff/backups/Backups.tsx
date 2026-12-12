@@ -12,6 +12,7 @@ import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
 import { DownloadDialog, RestoreDialog } from './BackupDialogs'
 import '../team/staffTeam.css'
+import '../roster/roster.css'
 import './backups.css'
 
 // A-16 "Respaldos" (Figma 4799:662, 4799:667, 4799:675 and the states in section 170:3067, #86). Only
@@ -26,7 +27,6 @@ type Status = {
   running_kind: 'backup' | 'restore' | null
   running_name: string | null
   backups: Backup[]
-  kept: number
   next_at: string
   failed_at: string | null
   // at: when the restore ended. The server sends more (the audit CSV, the accounts set back); the screen shows none of it.
@@ -51,7 +51,8 @@ function copyMoment(name: string): string | null {
 
 export function Backups({ shell }: { shell: ShellProps }) {
   const { notice, ...shellProps } = shell
-  const t = useMessages().backups
+  const messages = useMessages()
+  const t = messages.backups
   const session = useStaffSession()
   const format = useDateFormat()
   useDocumentTitle(t.title)
@@ -140,8 +141,25 @@ export function Backups({ shell }: { shell: ShellProps }) {
   )
   const when = (iso: string) => `${format.date(iso)} · ${format.time(iso)}`
 
+  // The numbers under the title, as on the Roster (layout K): the next automatic copy and the copies on the server.
+  const summary = data && (
+    <dl className="roster-strip">
+      {(
+        [
+          [t.nextAutomatic, format.date(data.next_at)],
+          [t.onServer, data.backups.length],
+        ] as const
+      ).map(([label, value]) => (
+        <div key={label} className="roster-strip__item">
+          <dt className="roster-strip__label">{label}</dt>
+          <dd className="roster-strip__count">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+
   return (
-    <DashboardShell {...shellProps} title={t.title} action={action}>
+    <DashboardShell {...shellProps} title={t.title} summary={summary || undefined} action={action}>
       {notice}
       {downloading && <DownloadDialog backup={downloading} onClose={() => setDownloading(null)} onError={(error) => session.reportError(error)} />}
       {restoring && !restoring.started && (
@@ -177,7 +195,7 @@ export function Backups({ shell }: { shell: ShellProps }) {
         return null
     }
 
-    const { backups, kept, next_at: nextAt, failed_at: failedAt, last_restore: lastRestore } = load.data
+    const { backups, next_at: nextAt, failed_at: failedAt, last_restore: lastRestore } = load.data
     const latest = backups[0]
     // A restore this screen did not start (another tab, another Admin) is shown the same way as one it started.
     const runningMoment = load.data.running && load.data.running_kind === 'restore' && load.data.running_name ? copyMoment(load.data.running_name) : null
@@ -257,21 +275,6 @@ export function Backups({ shell }: { shell: ShellProps }) {
 
         {latest ? (
           <>
-            <div className="backups-cards">
-              <p className="backups-card">
-                <span>{when(latest.created_at)}</span>
-                <span>{t.lastBackup}</span>
-              </p>
-              <p className="backups-card">
-                <span>{when(nextAt)}</span>
-                <span>{t.nextAutomatic}</span>
-              </p>
-              <p className="backups-card">
-                <span>{t.keptCount(backups.length, kept)}</span>
-                <span>{t.onServer}</span>
-              </p>
-            </div>
-
             <h2 className="backups-list-title" id={listId}>
               {t.listTitle}
             </h2>
@@ -282,47 +285,42 @@ export function Backups({ shell }: { shell: ShellProps }) {
                 <thead>
                   <tr>
                     <th scope="col">{t.columns.date}</th>
-                    <th scope="col">{t.columns.result}</th>
-                    <th scope="col">{t.columns.content}</th>
                     <th scope="col">{t.columns.size}</th>
-                    <th scope="col">{t.columns.download}</th>
-                    <th scope="col">{t.columns.restore}</th>
+                    <th scope="col" className="backups-actions-head">
+                      {messages.staffTeam.columns.actions}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {backups.map((backup) => (
                     <tr key={backup.name}>
                       <td>{when(backup.created_at)}</td>
-                      <td>
-                        <span className="team-chip team-chip--invited-outline">{t.correct}</span>
-                      </td>
-                      <td>{t.databaseAndPhotos}</td>
                       <td>{size(backup.size)}</td>
                       <td>
-                        <Button
-                          variant="secondary"
-                          className="backups-row-button"
-                          // The date tells the rows apart for screen readers; the visible text comes first (WCAG 2.5.3).
-                          aria-label={`${t.download}, ${when(backup.created_at)}`}
-                          aria-disabled={disabled}
-                          onClick={() => online && !running && setDownloading(backup)}
-                        >
-                          {t.download}
-                        </Button>
-                      </td>
-                      <td>
-                        <Button
-                          variant="secondary"
-                          className="backups-row-button"
-                          aria-label={`${t.restore}, ${when(backup.created_at)}`}
-                          aria-disabled={disabled}
-                          onClick={() => {
-                            if (!online || running) return
-                            setRestoring({ backup, started: false })
-                          }}
-                        >
-                          {t.restore}
-                        </Button>
+                        <div className="backups-actions">
+                          <Button
+                            variant="secondary"
+                            className="backups-row-button"
+                            // The date tells the rows apart for screen readers; the visible text comes first (WCAG 2.5.3).
+                            aria-label={`${t.download}, ${when(backup.created_at)}`}
+                            aria-disabled={disabled}
+                            onClick={() => online && !running && setDownloading(backup)}
+                          >
+                            {t.download}
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            className="backups-row-button"
+                            aria-label={`${t.restore}, ${when(backup.created_at)}`}
+                            aria-disabled={disabled}
+                            onClick={() => {
+                              if (!online || running) return
+                              setRestoring({ backup, started: false })
+                            }}
+                          >
+                            {t.restore}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -343,16 +341,6 @@ export function Backups({ shell }: { shell: ShellProps }) {
             </section>
           )
         )}
-
-        <section className="team-note backups-note">
-          <h2 className="team-note__title">{t.encryptedTitle}</h2>
-          <p className="team-note__text">{t.encryptedText}</p>
-        </section>
-        <section className="team-note backups-note">
-          <h2 className="team-note__title">{t.replacesTitle}</h2>
-          <p className="team-note__text">{t.replacesText}</p>
-        </section>
-        <p className="backups-footnote">{t.footnote}</p>
       </>
     )
   }
