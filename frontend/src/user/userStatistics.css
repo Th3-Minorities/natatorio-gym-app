@@ -15,6 +15,9 @@
 .user-statistics__chart li.is-now .user-statistics__bar { background: var(--primary); }
 .user-statistics__axis { display: flex; gap: 3px; margin-top: var(--user-space-6); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: var(--user-caption-line); }
 .user-statistics__axis span { flex: 1; min-width: 0; overflow: visible; white-space: nowrap; }
+/* In a narrow card only the first and last hours, at the two ends. */
+.user-statistics__axis--ends { justify-content: space-between; }
+.user-statistics__axis--ends span { flex: none; }
 
 .user-statistics__days { display: flex; gap: var(--user-space-6); }
 .user-statistics__days button { flex: 1; min-width: 0; min-height: var(--user-touch); padding: 0; border: 0; border-radius: 999rem; background: var(--surface); color: var(--hero); font: inherit; font-size: var(--user-label-size); font-weight: var(--user-weight-semibold); cursor: pointer; }

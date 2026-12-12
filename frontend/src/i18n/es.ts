@@ -183,8 +183,8 @@ export const es = {
     lead: 'Tu espacio para entrenar', title: 'Ocupación estimada', people: 'personas',
     updated: (time: string) => `Actualizado a las ${time}`, stale: (time?: string) => time ? `Dato no actualizado · Último dato a las ${time}` : 'Dato no actualizado',
     loading: 'Actualizando ocupación…', failed: 'No pudimos actualizar', offline: 'Sin conexión',
-    schedules: 'Horarios', notices: 'Avisos', guide: 'Guía de máquinas', bench: 'Banco de pesas', pulldown: 'Jalón al pecho',
-    learnBench: 'Aprende a usarlo →', learnPulldown: 'Aprende a usarla →', bestHours: 'Ver mejores horas para ir →',
+    schedules: 'Horarios', notices: 'Avisos', guide: 'Guía de máquinas', guideLead: 'Aprende a usar el equipo',
+    bestTime: 'Mejor horario para ir', byDay: 'Por día',
   },
   // The machine guide on the phone (#201): the list with a search and body zones, and one page per machine. Names
   // stay in English from the set; the zones, muscles and steps are translated (team choice, 2026-12-11).

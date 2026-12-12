@@ -5,7 +5,7 @@ import { formatHour, formatTime } from '../format/dateTime'
 import { es } from '../i18n/es'
 import { UserApp } from './UserApp'
 
-// C-05 for Users from the occupancy card on Gimnasio (E-208, #29).
+// C-05 for Users, on Gimnasio and on its own screen (E-208, #29).
 
 const t = es.userStatistics
 const member = { name: 'Daniel Rivera', email: 'daniel@email.com', locale: 'es', authorization: null, updated_at: '2026-12-07T14:00:00Z' }
@@ -59,13 +59,18 @@ async function open(path = '/statistics') {
 const fact = (term: string) => screen.getByText(term, { selector: 'dt' }).nextElementSibling?.textContent
 
 describe('C-05 for Users', () => {
-  it('opens from the occupancy card on Gimnasio', async () => {
+  it('shows today and the chosen day on Gimnasio, with no link to this screen', async () => {
     await open('/gym')
 
-    fireEvent.click(await screen.findByRole('link', { name: es.gym.bestHours }))
-
-    expect(window.location.pathname).toBe('/statistics')
-    expect(await screen.findByRole('heading', { level: 1, name: t.title })).toBeInTheDocument()
+    const section = await screen.findByRole('region', { name: es.gym.bestTime })
+    expect(await within(section).findByRole('list', { name: t.todayChart })).toBeInTheDocument()
+    // Thursday 10 December: the day starts on today.
+    const day = within(section).getByRole('combobox', { name: t.dayGroup })
+    expect(day).toHaveValue('4')
+    expect(within(section).getByRole('list', { name: t.weekChart('Jueves') })).toBeInTheDocument()
+    fireEvent.change(day, { target: { value: '1' } })
+    expect(within(section).getByRole('list', { name: t.weekChart('Lunes') })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /mejores horas/i })).not.toBeInTheDocument()
   })
 
   it('goes back to Gimnasio with the arrow', async () => {

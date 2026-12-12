@@ -39,6 +39,7 @@ beforeEach(() => {
       if (failOccupancy === 'server') return new Response(JSON.stringify({ error: { code: 'server_error' } }), { status: 500 })
       return json(occupancy)
     }
+    if (path.endsWith('/statistics')) return json({ max: 40, updated_at: '2026-11-07T17:07:24Z', today: { date: '2026-11-07', hour: 13, closed: false, hours: [] }, pattern: { weeks: 0, days: [] } })
     return json(status)
   }))
 })
@@ -266,16 +267,14 @@ describe('Gimnasio occupancy', () => {
     expect(screen.queryByText('18')).not.toBeInTheDocument()
   })
 
-  it('keeps future destinations visible without interactive or focusable elements', async () => {
+  it('links each destination: Horarios, Avisos and the machine guide', async () => {
     render(<Gym ended={ended} />)
     await flush()
-    // Horarios opens C-02 (#199); the machine guide waits for its own issue.
     expect(screen.getByRole('link', { name: 'Horarios' })).toHaveAttribute('href', '/schedule')
-    for (const label of ['Banco de pesas', 'Jalón al pecho', 'Aprende a usarlo →', 'Aprende a usarla →']) {
-      const text = screen.getByText(label)
-      expect(text).toBeVisible()
-      expect(text.closest('a, button, [role="link"], [role="button"], [tabindex]')).toBeNull()
-    }
+    // One card opens the machine guide (#201); its drawing has no text of its own.
+    const guide = screen.getByRole('link', { name: 'Guía de máquinas', description: 'Aprende a usar el equipo' })
+    expect(guide).toHaveAttribute('href', '/gym/machines')
+    expect(guide.querySelector('img')).toHaveAttribute('alt', '')
     // C-03 exists now (#200); no frame draws an Información shortcut.
     expect(screen.getByRole('link', { name: 'Avisos' })).toHaveAttribute('href', '/gym/notices')
     expect(screen.queryByText('Información')).toBeNull()
@@ -318,24 +317,24 @@ describe('Gimnasio occupancy', () => {
     await flush()
     visibility(true)
     await act(async () => { await vi.advanceTimersByTimeAsync(50000) })
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path.endsWith('/occupancy'))).toHaveLength(1)
     visibility(false)
     await flush()
-    expect(fetch).toHaveBeenCalledTimes(2)
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path.endsWith('/occupancy'))).toHaveLength(2)
     unmount()
     visibility(true)
     visibility(false)
     await act(async () => { await vi.advanceTimersByTimeAsync(25000) })
-    expect(fetch).toHaveBeenCalledTimes(2)
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path.endsWith('/occupancy'))).toHaveLength(2)
   })
   it('waits for visibility before requesting initial occupancy', async () => {
     visibility(true)
     render(<Gym ended={ended} />)
     await flush()
-    expect(fetch).not.toHaveBeenCalled()
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path.endsWith('/occupancy'))).toHaveLength(0)
     visibility(false)
     await flush()
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path.endsWith('/occupancy'))).toHaveLength(1)
   })
   it('hides stale numbers offline, stops requests, and refreshes on reconnect', async () => {
     await openGym()
@@ -365,7 +364,8 @@ describe('Gimnasio occupancy', () => {
   })
   it('shows the loading frame until the first answer arrives', async () => {
     let resolve!: (response: Response) => void
-    vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>((done) => { resolve = done }))
+    const answer = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((path) => String(path).endsWith('/occupancy') ? new Promise<Response>((done) => { resolve = done }) : answer(path))
     render(<Gym ended={ended} />)
     expect(screen.getByRole('status')).toHaveTextContent('Actualizando ocupación…')
     expect(screen.getByRole('region', { name: 'Ocupación estimada' })).toHaveAttribute('aria-busy', 'true')

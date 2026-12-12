@@ -5,7 +5,7 @@
 .gym .user-content > p { font-size: var(--user-body-size); line-height: var(--user-body-line); }
 .gym .user-offline + .user-content { padding-top: var(--spacing-12); }
 .gym .user-offline { margin: var(--user-space-6) 0 0; padding: 0.5625rem var(--spacing-24); background: var(--check-in-danger-soft); color: var(--user-danger); }
-.gym-occupancy { display: flex; flex-direction: column; gap: var(--spacing-12); min-height: 11.875rem; padding: var(--spacing-20); border-radius: var(--spacing-20); background: var(--user-sage-soft); color: var(--hero); }
+.gym-occupancy { display: flex; flex-direction: column; gap: var(--spacing-12); padding: var(--spacing-20); border-radius: var(--spacing-20); background: var(--user-sage-soft); color: var(--hero); }
 .gym-occupancy__heading { display: flex; align-items: center; justify-content: space-between; }
 .gym .gym-occupancy h2 { font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--user-weight-semibold); }
 .gym-occupancy svg { width: var(--spacing-24); height: var(--spacing-24); flex: none; }
@@ -16,23 +16,49 @@
 .gym-occupancy__bar > div { height: 100%; border-radius: inherit; background: var(--primary); }
 .gym .gym-caption { font-size: var(--spacing-12); line-height: var(--user-caption-line); }
 .gym .gym-occupancy__problem { color: var(--hero); font-size: var(--user-title-size); line-height: var(--user-title-line); font-weight: var(--user-weight-semibold); }
-.gym .gym-occupancy__more { margin-top: auto; padding-top: var(--spacing-12); border-top: var(--user-border-width) solid var(--sage); color: var(--primary); font-size: var(--spacing-12); line-height: var(--user-caption-line); font-weight: var(--user-weight-semibold); text-decoration: none; }
-/* The link covers the card, so a tap anywhere on it opens C-05. */
-.gym-occupancy { position: relative; }
-.gym-occupancy__more::after { content: ''; position: absolute; inset: 0; }
-.gym-occupancy:has(.gym-occupancy__more:hover) .gym-occupancy__more { text-decoration: underline; }
-.gym-occupancy:has(.gym-occupancy__more:focus-visible) { outline: 2px solid var(--hero); outline-offset: 2px; }
-.gym-occupancy__more:focus-visible { outline: none; }
 .gym-occupancy__skeleton { width: min(100%, 9.375rem); height: var(--user-account-title-line); border-radius: var(--spacing-12); background: var(--border); }
 .gym-shortcuts { display: flex; gap: var(--spacing-8); }
-.gym-shortcuts > div, .gym-shortcuts > a { text-decoration: none; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--user-space-6); min-height: 4.5rem; padding: var(--user-input-padding); border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-20); color: var(--hero); font-size: var(--user-nav-size); font-weight: var(--weight-medium); }
+.gym-shortcuts > div, .gym-shortcuts > a { text-decoration: none; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: var(--spacing-8); min-height: var(--user-large-control-height); padding: var(--spacing-8) var(--user-input-padding); border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-16); color: var(--hero); font-size: var(--user-nav-size); font-weight: var(--weight-medium); }
 .gym-shortcuts svg { width: var(--user-navigation-account-icon-size); height: var(--user-navigation-account-icon-size); flex: none; }
-.gym .gym-guide-title { color: var(--hero); font-size: var(--user-title-size); line-height: var(--user-title-line); }
-.gym-machine { display: flex; align-items: center; gap: var(--spacing-8); min-height: 4.75rem; padding: var(--spacing-12); border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-20); }
-.gym-machine > svg { width: 2.25rem; height: 2.25rem; color: var(--muted-foreground); stroke-width: 0.5; flex: none; }
-.gym-machine > div { min-width: 0; overflow-wrap: anywhere; }
-.gym-machine h3 { margin: 0; color: var(--hero); font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--user-weight-semibold); }
-.gym-machine p { font-size: var(--spacing-12); line-height: var(--user-caption-line); }
+/* Design B (2026-12-11): the drawing on the left, a thin line, then the title and its line. */
+.gym-guide { display: flex; align-items: center; gap: var(--spacing-16); padding: var(--spacing-12) var(--spacing-16); border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-20); color: var(--hero); text-decoration: none; }
+.gym-guide img { width: auto; height: 4rem; flex: none; }
+.gym-guide__text { display: flex; flex-direction: column; gap: var(--spacing-4); min-width: 0; padding-left: var(--spacing-16); border-left: var(--user-border-width) solid var(--border); overflow-wrap: anywhere; }
+.gym-guide__title { font-size: var(--user-title-size); line-height: var(--user-title-line); font-weight: var(--user-weight-bold); }
+.gym-guide__lead { color: var(--muted-foreground); font-size: var(--user-body-size); line-height: var(--user-body-line); }
+
+/* C-05 on Gimnasio (design B): today and a chosen day in two small sage cards. */
+.gym-best { display: flex; flex-direction: column; gap: var(--spacing-8); }
+.gym .gym-best h2 { color: var(--hero); font-size: var(--user-title-size); line-height: var(--user-title-line); font-weight: var(--user-weight-bold); }
+.gym-best__cards { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--spacing-8); }
+.gym-best__card { display: flex; flex-direction: column; gap: var(--spacing-8); min-width: 0; padding: var(--spacing-12); border-radius: var(--spacing-16); background: var(--user-sage-soft); color: var(--hero); }
+.gym .gym-best__card h3 { margin: 0; font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--user-weight-semibold); }
+.gym .gym-best__note { font-size: var(--spacing-12); line-height: var(--user-caption-line); }
+.gym-best__skeleton { height: 5rem; border-radius: var(--spacing-12); background: var(--border); }
+.gym-best .user-statistics__chart { margin-top: auto; }
+.gym-best .user-statistics__chart ol { height: 4.5rem; gap: 2px; }
+.gym-best .user-statistics__axis { font-size: 0.6875rem; }
+.gym-best__select { position: relative; display: flex; }
+.gym-best__select select { width: 100%; min-height: var(--user-touch); padding: 0 var(--spacing-32) 0 var(--spacing-12); border: 0; border-radius: 999rem; background: var(--surface); color: var(--hero); font: inherit; font-size: var(--user-label-size); font-weight: var(--user-weight-semibold); appearance: none; cursor: pointer; }
+.gym-best__select select:focus-visible { outline: 2px solid var(--hero); outline-offset: 2px; }
+.gym-best__select svg { position: absolute; right: var(--spacing-12); top: 50%; width: var(--spacing-16); height: var(--spacing-16); transform: translateY(-50%); pointer-events: none; color: var(--hero); }
+.gym-guide:focus-visible { outline: 2px solid var(--hero); outline-offset: 2px; }
+
+/* A tap shows at once: the card darkens a little and sinks, so it is clear the press landed. */
+.gym-shortcuts > a, .gym-guide, .machine-guide__card, .machine-guide__zones button {
+  transition: background-color 120ms ease, transform 120ms ease, border-color 120ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+  .gym-shortcuts > a:hover, .gym-guide:hover, .machine-guide__card:hover { border-color: var(--sage); background: var(--user-sage-soft); }
+}
+.gym-shortcuts > a:active, .gym-guide:active, .machine-guide__card:active { border-color: var(--sage); background: var(--user-sage-soft); transform: scale(0.98); }
+.machine-guide__zones button:active { transform: scale(0.96); }
+@media (prefers-reduced-motion: reduce) {
+  .gym-shortcuts > a, .gym-guide, .machine-guide__card, .machine-guide__zones button { transition: none; }
+  .gym-shortcuts > a:active, .gym-guide:active, .machine-guide__card:active, .machine-guide__zones button:active { transform: none; }
+}
+
 /* C-03 and C-04 on the phone (Figma 4816:21468, 4816:21513, 4816:21940): each notice and topic in a bordered card. */
 .gym-content .user-account-heading { gap: var(--spacing-12); }
 .gym-content .user-account-heading + p { margin-bottom: var(--spacing-4); }

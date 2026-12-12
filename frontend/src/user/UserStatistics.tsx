@@ -1,79 +1,16 @@
 import { TriangleAlert, WifiOff } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { ApiError, apiRequest } from '../api/client'
+import { useState } from 'react'
 import { Button } from '../components'
 import { useDateFormat } from '../format/dateTime'
 import { useLocale, useMessages } from '../i18n'
 import { occupancyLevel, type OccupancyLevel, useOccupancy } from '../occupancy/useOccupancy'
-import { useConnection } from './useConnection'
+import { isoWeekday, MIN_WEEKS, useUserStatistics } from './userStatisticsData'
 import { AccountHeading, UserPage } from './ui'
 import './gym.css'
 import './userStatistics.css'
 
-// C-05 for Users, from the occupancy card on Gimnasio (E-208, #29): today's Check Ins per hour and, for each day
+// C-05 for Users (E-208, #29): today's Check Ins per hour and, for each day
 // of the week, the usual occupancy per opening hour. Quiet and busy use the levels of the C-01 badge.
-
-type Stats = {
-  max: number
-  updated_at: string
-  /** closed: the Administrator closed the gym today in Horarios. hour: the hour now, 0 to 23. */
-  today: { date: string; hour: number; closed: boolean; hours: { hour: number; visits: number }[] }
-  /** weekday: 1 is Monday, 7 is Sunday. enough: at least 2 open dates of that day in the window. */
-  pattern: { weeks: number; days: { weekday: number; enough: boolean; hours: { hour: number; average: number }[] }[] }
-}
-
-/** Below 2 whole weeks the averages say little, so the pattern is not shown (E-208). */
-const MIN_WEEKS = 2
-
-/** Today keeps moving, so the screen asks again every minute while it is open and online. */
-const REFRESH_MS = 60_000
-
-function useUserStatistics(ended: (error: unknown) => boolean) {
-  const online = useConnection()
-  const [data, setData] = useState<Stats | null>(null)
-  const [problem, setProblem] = useState<'offline' | 'error' | null>(null)
-  const [asked, setAsked] = useState(0)
-
-  useEffect(() => {
-    if (!online) return
-    let current = true
-    apiRequest<Stats>('/user/statistics').then(
-      (next) => {
-        if (!current) return
-        setData(next)
-        setProblem(null)
-      },
-      (error: unknown) => {
-        if (!current || ended(error)) return
-        setProblem(error instanceof ApiError && error.code === 'offline' ? 'offline' : 'error')
-      },
-    )
-    return () => {
-      current = false
-    }
-  }, [online, ended, asked])
-
-  useEffect(() => {
-    if (!online) return
-    const timer = window.setInterval(() => setAsked((n) => n + 1), REFRESH_MS)
-    return () => window.clearInterval(timer)
-  }, [online])
-
-  return {
-    data, problem, online,
-    offline: !online || problem === 'offline',
-    refresh: () => {
-      setProblem(null)
-      setAsked((n) => n + 1)
-    },
-  }
-}
-
-/** The ISO weekday (1 Monday to 7 Sunday) of a Puerto Rico date. */
-function isoWeekday(date: string): number {
-  const day = new Date(`${date}T12:00:00-04:00`).getUTCDay()
-  return day === 0 ? 7 : day
-}
 
 /** Hours that share the highest (or lowest) value; none when every value is 0 for the highest. */
 function extreme(rows: { hour: number; value: number }[], pick: 'max' | 'min'): number[] {
@@ -188,8 +125,10 @@ export function UserStatistics({ ended }: { ended: (error: unknown) => boolean }
 }
 
 /** Bars for one day. The bars are drawn for the eye; the list gives the same values to a screen reader. */
-function Bars({ label, rows, top, now, describe, hourLabel }: {
+export function Bars({ label, rows, top, now, describe, hourLabel, ends = false }: {
   label: string
+  /** In a narrow card only the first and last hours are written under the bars. */
+  ends?: boolean
   rows: { hour: number; value: number }[]
   top: number
   now?: number
@@ -204,8 +143,10 @@ function Bars({ label, rows, top, now, describe, hourLabel }: {
         <span className="visually-hidden">{describe(row)}</span>
       </li>)}
     </ol>
-    <div className="user-statistics__axis" aria-hidden="true">
+    {ends ? <div className="user-statistics__axis user-statistics__axis--ends" aria-hidden="true">
+      <span>{hourLabel(rows[0].hour)}</span>{rows.length > 1 && <span>{hourLabel(rows[rows.length - 1].hour)}</span>}
+    </div> : <div className="user-statistics__axis" aria-hidden="true">
       {rows.map((row, index) => <span key={row.hour}>{index % step === 0 ? hourLabel(row.hour) : ''}</span>)}
-    </div>
+    </div>}
   </figure>
 }
