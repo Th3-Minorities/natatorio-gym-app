@@ -222,7 +222,7 @@ test('SS-X-10 after the phone Check In, S-03 finds the person already inside and
     await deskPage(page, baseURL, 'staff', '/staff/buscar')
     await findBox(page).fill(member.name)
     await page.getByRole('button', { name: 'Buscar', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 2, name: 'Ya tiene una sesión activa' })).toBeVisible()
+    await expect(page.getByText(/^Activa desde /)).toBeVisible()
     await page.getByRole('link', { name: 'Ver sesión' }).click()
     await expect(page.locator('.session-card__head .team-chip')).toHaveText('Activa')
     expect(visitsOf(member)).toHaveLength(1)

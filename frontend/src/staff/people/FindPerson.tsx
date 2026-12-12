@@ -385,7 +385,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
     const photo = person.has_photo && person.authorization.current ? `/api/staff/people/${person.user_id}/photo${photoAttempt ? `?retry=${photoAttempt}` : ''}` : null
     const idPhoto = (
       <figure className="find-photo">
-        <figcaption className="find-photo__label">{d.photo}</figcaption>
+        <figcaption className="find-photo__label" aria-hidden="true">{d.photo}</figcaption>
         <PersonPhoto
           key={photo}
           src={photo}
@@ -417,7 +417,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
         <div className="find-person">
           <div className="find-person__who">
             {/* Focus lands here when no state title or notice says what comes next (WCAG 2.4.3). */}
-            <h2 className="find-person__name" ref={open || approving ? resultTitle : undefined} tabIndex={-1}>
+            <h2 className="find-person__name" ref={(open || approving) && !blocked ? resultTitle : undefined} tabIndex={-1}>
               {person.name}
             </h2>
             <div className="find-person__groups">{facts(person, !blocked)}</div>
@@ -444,11 +444,11 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
           <>
             <div className="find-photo-pair">
               <figure className="find-photo">
-                <figcaption className="find-photo__label">{d.savedPhoto}</figcaption>
+                <figcaption className="find-photo__label" aria-hidden="true">{d.savedPhoto}</figcaption>
                 <PersonPhoto key={photo} src={photo} name={person.name} size="large" caption={d.savedPhoto} />
               </figure>
               <figure className="find-photo">
-                <figcaption className="find-photo__label">{d.newPhoto}</figcaption>
+                <figcaption className="find-photo__label" aria-hidden="true">{d.newPhoto}</figcaption>
                 <PersonPhoto
                   key={newPhotoId}
                   src={`/api/staff/people/${person.user_id}/new-photo?id=${newPhotoId}`}
