@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Models\WaiverAcceptance;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -106,11 +107,8 @@ class FakeDataSeeder extends Seeder
             FacilityInformation::factory()->create(['topic' => $topic]);
         }
 
-        // Monday to Friday regular hours, Saturday morning for athletes only, and one closure.
-        foreach (range(1, 5) as $weekday) {
-            ScheduleSlot::factory()->create(['weekday' => $weekday, 'start_time' => '06:00', 'end_time' => '22:00']);
-        }
-        ScheduleSlot::factory()->create(['type' => 'athletes_only', 'weekday' => 6, 'start_time' => '08:00', 'end_time' => '12:00']);
+        // The semester weekly hours, the same ones the install loads (LoadBaseSchedule::SLOTS), and one closure.
+        Artisan::call('schedule:load-base');
         ScheduleSlot::factory()->dated()->create();
     }
 
