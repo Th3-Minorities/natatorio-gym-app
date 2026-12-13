@@ -618,7 +618,7 @@ describe('User destinations', () => {
     const heading = screen.getByRole('heading', { level: 1, name: 'Página no encontrada' })
     expect(heading).toHaveAttribute('tabindex', '-1')
     expect(screen.getByText('Esta dirección no existe en la app.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ir al inicio' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Ir al inicio' })).toHaveAttribute('href', '/account')
     expect(screen.queryByRole('link', { name: es.user.back })).toBeNull()
     expect(screen.getByText(es.user.brand)).toBeInTheDocument()
     expect(screen.queryByText('API: conectada')).toBeNull()
@@ -630,7 +630,7 @@ describe('User destinations', () => {
     window.history.replaceState({}, '', '/holaaa')
     render(<UserEntry />)
     expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Go to start' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Go to start' })).toHaveAttribute('href', '/account')
   })
 
   it('opens the welcome screen collapsed, then expands it with the Figma copy and its links', () => {

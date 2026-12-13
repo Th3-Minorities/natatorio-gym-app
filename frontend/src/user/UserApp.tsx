@@ -112,7 +112,7 @@ function NotFound() {
   return <UserPage back={null}>
     <h1 tabIndex={-1}>{t.title}</h1>
     <p>{t.text}</p>
-    <a className="button button--primary user-action" href="/">{t.home}</a>
+    <a className="button button--primary user-action" href="/account">{t.home}</a>
   </UserPage>
 }
 

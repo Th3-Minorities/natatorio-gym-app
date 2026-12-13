@@ -182,9 +182,8 @@ test('AB-21 a path outside the User routes opens Página no encontrada', async (
   await page.goto('/no-existe')
   await expect(heading(page, 'Página no encontrada', 1)).toBeVisible()
   await page.getByRole('link', { name: 'Ir al inicio' }).click()
-  // The bare address is the start for new people (3c64962).
-  await expect(page).toHaveURL(/\/welcome$/)
-  await expect(heading(page, 'Bienvenido', 1)).toBeVisible()
+  // Ir al inicio opens Mi cuenta, where the installed app starts; signed out, that asks to sign in.
+  await expect(page).toHaveURL(/\/sign-in$/)
 })
 
 // ------------------------------------------------------------------------------------------------------ offline
