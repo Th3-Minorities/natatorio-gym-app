@@ -245,7 +245,7 @@ Backend framework & Laravel (PHP 8.3) & CTI recommends it and uses it itself. Si
 \addlinespace
 Database & PostgreSQL, relational & The one-open-visit rule is an exclusion constraint on time ranges, which MySQL and MariaDB do not have. \\
 \addlinespace
-Infrastructure & CTI VM, Rocky Linux 10, \texttt{docker-compose} & Student data stays on UPRM servers instead of cloud free plans. The same containers run on each member's computer and on the VM, so what is tested is what runs in production. \\
+Infrastructure & CTI VM, Rocky Linux 10, \texttt{docker-compose} & Student data stays on UPRM servers instead of cloud free plans. The same containers run on each member's computer and on the VM, so the tests run on the same setup as production. \\
 \addlinespace
 Protocols & HTTPS, JSON REST API, polling every 25 s & Occupancy changes only with a Check In, a check-out, or a close, so polling is enough; server-sent events did not work through the development tunnel. \\
 \end{longtable}
