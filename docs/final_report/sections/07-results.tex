@@ -20,7 +20,7 @@
 \endhead
 \bottomrule
 \endfoot
-\final{O1 One correct access decision} & \final{Met} & \final{Every defined case returns the expected decision: valid and expired paid, valid and removed athlete, missing authorization, unmatched record, cancelled order, and a double claim; simultaneous claims of one number create one account. Paid lookups read the live store with a read-only key.} \pending{(close before submitting: store connection merged and the gym staff key set up)} \\
+\final{O1 One correct access decision} & \final{Met} & \final{Every defined case returns the expected decision: valid and expired paid, valid and removed athlete, missing authorization, unmatched record, cancelled order, and a double claim; simultaneous claims of one number create one account. Paid lookups use test orders until the store connection merges and gets its key.} \pending{(close before submitting: store connection merged and the gym staff key set up)} \\
 \addlinespace
 \final{O2 Check In and sessions through the 2-hour close} & \final{Met in tests} & \final{Inside and outside the boundary, denied permission, poor accuracy, duplicate Check In, Staff check-out, the 2-hour close, closures, and simultaneous Check Ins each reach the expected state, through the real API from sign in to occupancy. Limit: the boundary is not measured at the gym.} \\
 \addlinespace
@@ -88,15 +88,15 @@ The seeded test data covers every authorization case of Objective 1: valid paid,
 \endfoot
 \multicolumn{4}{l}{\final{\textbf{(a) Predictable, in CI}}} \\
 \addlinespace
-\final{Backend and database} & \final{PHPUnit on PostgreSQL, 84 files, including concurrency, occupancy, roles, statistics, and retention} & \final{1151 tests (1083 parallel, 68 serial), 1 skipped, 10939 assertions} & \final{O1 to O5} \\
+\final{Backend and database} & \final{PHPUnit on PostgreSQL, 85 files, including concurrency, occupancy, roles, statistics, and retention} & \final{1175 tests (1107 parallel, 68 serial), 1 skipped, 11045 assertions} & \final{O1 to O5} \\
 \addlinespace
-\final{Unit, frontend} & \final{Vitest, 52 files} & \final{947 passed} & \final{O1 to O5} \\
+\final{Unit, frontend} & \final{Vitest, 54 files} & \final{976 passed} & \final{O1 to O5} \\
 \addlinespace
 \final{Browser, full stack} & \final{Playwright: Chromium, Android, and iPhone profiles on each pull request; Firefox, WebKit, and Edge on \texttt{main} and nightly} & \final{Chromium 13, Edge 16, Firefox 16, WebKit 16, Android 22, iPhone 18 passed; 3 Android-only tests skipped on iPhone} & \final{O1 to O4} \\
 \addlinespace
 \final{Browser, mocked API} & \final{Screens and states with a fake API} & \final{135 passed} & \final{O1 to O5} \\
 \addlinespace
-\final{Browser paths} & \final{One test per path of each flow: desktop Chrome 101 and Android 184 (full set); iPhone 22, Edge 15, WebKit 15, Firefox 11 (main flows)} & \final{348 passed, 0 failed} & \final{O1 to O4} \\
+\final{Browser paths} & \final{One test per path of each flow: desktop Chrome 101 and Android 183 (full set); iPhone 22, Edge 15, WebKit 15, Firefox 11 (main flows)} & \final{347 passed, 0 failed} & \final{O1 to O4} \\
 \addlinespace
 \final{Accessibility, automatic} & \final{axe scan with WCAG 2.2 AA rules in the browser tests; linter rules} & \final{0 violations; lint passed} & \final{O1 to O5} \\
 \addlinespace
@@ -124,7 +124,7 @@ The seeded test data covers every authorization case of Objective 1: valid paid,
 \end{longtable}
 }
 
-\final{CI lists every test that passes only on its retry as flaky in the job summary, and each night Chromium runs every browser test twice and fails on any flaky test. Of the 655 browser path rows, 289 stay in the browser, 80 moved to backend or unit tests, and 286 were removed because a lower test checks the same rule.}
+\final{CI lists every test that passes only on its retry as flaky in the job summary, and each night Chromium runs every browser test twice and fails on any flaky test. Of the 650 browser path rows, 288 stay in the browser, 77 moved to backend or unit tests, and 285 were removed because a lower test checks the same rule.}
 
 Table~\ref{tab:test-trace} groups the test files on \texttt{main} by area and objective.
 
