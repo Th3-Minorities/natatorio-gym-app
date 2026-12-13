@@ -120,14 +120,14 @@ describe('C-04 facility information', () => {
     answer = async (path) => path.endsWith('/me') ? json(account) : json({ ...information, contact_email: 'gimnasio@uprm.edu' })
     open('/gym/information')
 
-    expect(await screen.findByRole('link', { name: 'gimnasio@uprm.edu' })).toHaveAttribute('href', 'mailto:gimnasio@uprm.edu')
+    expect(await screen.findByRole('link', { name: t.writeTo('gimnasio@uprm.edu') })).toHaveAttribute('href', 'mailto:gimnasio@uprm.edu')
   })
 
   it('encodes the contact email in the mail link, so a ? or & in it cannot add mail headers', async () => {
     answer = async (path) => path.endsWith('/me') ? json(account) : json({ ...information, contact_email: 'a?cc=x&bcc=y@uprm.edu' })
     open('/gym/information')
 
-    expect(await screen.findByRole('link', { name: 'a?cc=x&bcc=y@uprm.edu' })).toHaveAttribute('href', 'mailto:a%3Fcc%3Dx%26bcc%3Dy@uprm.edu')
+    expect(await screen.findByRole('link', { name: t.writeTo('a?cc=x&bcc=y@uprm.edu') })).toHaveAttribute('href', 'mailto:a%3Fcc%3Dx%26bcc%3Dy@uprm.edu')
   })
 
   it('shows a topic title with markup as plain text, never as an element', async () => {

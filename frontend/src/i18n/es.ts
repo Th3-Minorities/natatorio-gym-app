@@ -1392,6 +1392,7 @@ export const es = {
     topicEmpty: 'Aún no hay información.',
     contactTitle: 'Contacto',
     call: (number: string) => `Llamar al ${number}`,
+    writeTo: (email: string) => `Escribir a ${email}`,
     failed: 'No pudimos cargar la información.',
     stale: (time: string) => `Información sin actualizar · Último dato a las ${time}`,
     // A-11, the Administrator's notices editor.

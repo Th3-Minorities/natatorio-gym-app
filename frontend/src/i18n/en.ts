@@ -1287,6 +1287,7 @@ export const en: Messages = {
     topicEmpty: 'No information yet.',
     contactTitle: 'Contact',
     call: (number: string) => `Call ${number}`,
+    writeTo: (email: string) => `Email ${email}`,
     failed: 'We could not load the information.',
     stale: (time: string) => `Information not current · Last update at ${time}`,
     createNotice: 'Create notice',
