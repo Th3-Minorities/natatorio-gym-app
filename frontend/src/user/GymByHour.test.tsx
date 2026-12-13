@@ -251,23 +251,6 @@ describe('Occupancy by hour on Gimnasio', () => {
     expect(within(section).queryByText(t.now)).not.toBeInTheDocument()
   })
 
-  it('scrolls the pressed chip into view, today\'s first and then the one tapped', async () => {
-    const scrollIntoView = vi.fn()
-    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView })
-    try {
-      await open()
-
-      const section = await screen.findByRole('region', { name: t.byHour })
-      const today = await within(section).findByRole('button', { name: 'Hoy Jue' })
-      await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(today))
-      expect(scrollIntoView).toHaveBeenLastCalledWith({ inline: 'nearest', block: 'nearest' })
-      fireEvent.click(within(section).getByRole('button', { name: 'Lun' }))
-      expect(scrollIntoView.mock.contexts.at(-1)).toBe(within(section).getByRole('button', { name: 'Lun' }))
-    } finally {
-      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
-    }
-  })
-
   it('asks again every minute', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await open()
@@ -339,6 +322,14 @@ describe('Occupancy by hour room on a closed day', () => {
     const off = rule(".gym-hours__toggle[aria-pressed='false'] .gym-hours__swatch")
     expect(off).toContain('background: transparent')
     expect(off).toContain('box-shadow: inset 0 0 0 2px var(--muted-foreground)')
+  })
+
+  it('lays the days out as one bar that shares its width and never scrolls sideways', () => {
+    expect(rule('.gym-hours__days')).not.toMatch(/overflow/)
+    const day = rule('.gym-hours__days button')
+    expect(day).toContain('flex: 1 1 0')
+    expect(day).toContain('min-width: 0')
+    expect(day).toContain('min-height: var(--user-touch)')
   })
 
   it('keeps the note as tall as the chart, with the note in its middle', () => {
