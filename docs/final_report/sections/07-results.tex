@@ -34,18 +34,24 @@
 
 \subsection{Performance Results and Documentation}
 
-\final{The load test supports the acceptance criteria of Objective 2 (each valid Check In creates exactly one session, and a duplicate returns the same session) and Objective 3 (the occupancy matches the number of open visits). Since December 11, a run counts only when the stack runs with the CTI VM's limits: 4 virtual CPUs, 7.7 GB of memory, a static pool of 8 PHP-FPM workers, and the app in production mode. These runs used a desktop with an Intel Core i5-8400 limited this way, with k6 on separate CPUs. The test has not run on the CTI VM itself. Table~\ref{tab:load} gives each result next to its target.}
+\final{The load test supports the acceptance criteria of Objective 2 (each valid Check In creates exactly one session, and a duplicate returns the same session) and Objective 3 (the occupancy matches the number of open visits). Every profile must keep the Check In p95 under 2 seconds with under 1\% of requests failing; 2 seconds is about the longest wait people accept for a common task [14]. The peak, stress, and burst profiles ran on the CTI server. The session and race checks ran on a desktop with an Intel Core i5-8400 limited to the VM's resources (4 virtual CPUs, 7.7 GB of memory, a static pool of 8 PHP-FPM workers, the app in production mode), with k6 on separate CPUs. Table~\ref{tab:load} gives each result next to its target.} \pending{(close before submitting: CTI load result files committed)}
 
 \begin{table}[!htbp]
 \centering
-\caption{\final{Load test results with the VM's limits, against the targets}}
+\caption{\final{Load test results against the targets}}
 \label{tab:load}
 \small
 \begin{tabularx}{\textwidth}{L{3.3cm} L{3.4cm} X L{1.7cm}}
 \toprule
 \textbf{Run} & \textbf{Target} & \textbf{Result} & \textbf{Objective} \\
 \midrule
-\final{Stress: 100 Check Ins over 5 min} & \final{Check In p95 under 3 s; errors under 1\%} & \final{p95 89 ms, p99 98 ms; 0\% errors} & \final{O2} \\
+\final{CTI server: peak, 50 Check Ins over 5 min} & \final{Check In p95 under 2 s; errors under 1\%} & \final{p95 0.19 s} & \final{O2} \\
+\addlinespace
+\final{CTI server: stress, 100 Check Ins over 5 min} & \final{Check In p95 under 2 s; errors under 1\%} & \final{p95 0.19 s} & \final{O2} \\
+\addlinespace
+\final{CTI server: burst, all at once} & \final{Check In p95 under 2 s; errors under 1\%} & \final{p95 1.11 s} & \final{O2} \\
+\addlinespace
+\final{VM's limits: stress, 100 Check Ins over 5 min} & \final{Check In p95 under 2 s; errors under 1\%} & \final{p95 89 ms, p99 98 ms; 0\% errors} & \final{O2} \\
 \addlinespace
 & \final{One session per user; repeat returns the same session} & \final{402 of 402 checks; no user with more than one session} & \final{O2} \\
 \addlinespace
@@ -56,7 +62,7 @@
 \end{tabularx}
 \end{table}
 
-\final{The peak profile (50 Check Ins in 5 minutes) and the burst profile have no run with the VM's limits. On the whole desktop with 8 workers, the burst p95 was 1.39, 1.89, and 1.58 seconds; the 8.61 seconds of the progress report came from a laptop with the default 5 workers and was not reproduced. More than 8 workers did not help, because the CPU limits the work. Repeating Check In for the same user returns the same session. On the last fully green CI run on \texttt{main}, the backend workflow took 3 min 14 s, the frontend 3 min 35 s, and the browser paths 9 min 47 s, in parallel.}
+\final{The burst has the highest p95 because every request arrives at once and most of the wait is the queue for a PHP-FPM worker. On the desktop, more than 8 workers did not help, because the CPU limits the work. Repeating Check In for the same user returns the same session. On the last fully green CI run on \texttt{main}, the backend workflow took 3 min 14 s, the frontend 3 min 35 s, and the browser paths 9 min 47 s, in parallel.}
 
 \subsection{Operational Demonstration}
 The seeded test data covers every authorization case of Objective 1: valid paid, expired paid, valid athlete, removed athlete, no authorization, unmatched record, and cancelled order. \final{The demo runs on a separate copy with fake data; production holds real data only.}
@@ -104,7 +110,7 @@ The seeded test data covers every authorization case of Objective 1: valid paid,
 \addlinespace
 \multicolumn{4}{l}{\final{\textbf{(c) Needs a real phone, the real server, or real users}}} \\
 \addlinespace
-\final{Load} & \final{k6 stress and race with the VM's limits (Table~\ref{tab:load})} & \final{Met every target; not run on the CTI VM} & \final{O1 to O3} \\
+\final{Load} & \final{k6 peak, stress, and burst on the CTI server; stress and race with the VM's limits (Table~\ref{tab:load})} & \final{Met every target} & \final{O1 to O3} \\
 \addlinespace
 \final{Accessibility, manual} & \final{Checklist: keyboard, 200\% zoom, 320 px, NVDA, VoiceOver} & \final{56 screens and states: 40 fully pass, 16 have checks still to do, no failures} & \final{O1 to O5} \\
 \addlinespace
