@@ -127,9 +127,9 @@ class UserStatisticsTest extends TestCase
         ScheduleSlot::factory()->create(['weekday' => 4, 'start_time' => '06:00', 'end_time' => '22:00']);
         $this->visit('2026-12-10 21:10', 30);
 
-        // The last open hour is 9 p.m., and the hour now (11 p.m.) is past it, so no hour is still running.
+        // The last open hour is 9 p.m., and the gym is closed now (11 p.m.), so no hour is still running.
         $response = $this->signIn()->getJson('/api/user/statistics')->assertOk()
-            ->assertJsonPath('today.hour', 23)
+            ->assertJsonPath('today.hour', null)
             ->assertJsonCount(16, 'today.hours');
         $this->assertEquals(['hour' => 21, 'inside' => 0.5], $response->json('today.hours.15'));
     }
@@ -168,8 +168,10 @@ class UserStatisticsTest extends TestCase
             ->assertJsonPath('pattern.days.0.hours.4', ['hour' => 10, 'average' => 0.8])
             ->assertJsonPath('pattern.days.0.hours.5', ['hour' => 11, 'average' => 0.1])
             ->assertJsonPath('pattern.days.6.weekday', 7);
-        // Thursday and Sunday have no weekly hours and no visits in the window, so they show as closed.
-        $response->assertJsonPath('pattern.days.3.hours', [])->assertJsonPath('pattern.days.6.hours', []);
+        // Thursday and Sunday have no weekly hours, so they are closed and keep the Monday to Friday columns, empty.
+        $response->assertJsonPath('pattern.days.3.open', false)->assertJsonPath('pattern.days.6.open', false)
+            ->assertJsonCount(16, 'pattern.days.6.hours');
+        $this->assertSame([0.0], array_values(array_unique(array_map('floatval', array_column($response->json('pattern.days.6.hours'), 'average')))));
     }
 
     public function test_a_new_gym_averages_only_the_dates_it_has_data_for(): void
@@ -184,7 +186,7 @@ class UserStatisticsTest extends TestCase
             ->assertJsonPath('pattern.days.1.enough', true)
             ->assertJsonPath('pattern.days.1.hours', [['hour' => 10, 'average' => 0.5]])
             // Monday 7 December is the only Monday so far: one date is not "usual".
-            ->assertJsonPath('pattern.days.0', ['weekday' => 1, 'enough' => false, 'athletes_only' => [], 'hours' => []]);
+            ->assertJsonPath('pattern.days.0', ['weekday' => 1, 'open' => true, 'enough' => false, 'athletes_only' => [], 'hours' => []]);
     }
 
     public function test_no_visits_at_all_gives_an_empty_pattern(): void
@@ -195,7 +197,7 @@ class UserStatisticsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('today.hours', [])
             ->assertJsonPath('pattern.weeks', 0)
-            ->assertJsonPath('pattern.days.0', ['weekday' => 1, 'enough' => false, 'athletes_only' => [], 'hours' => []]);
+            ->assertJsonPath('pattern.days.0', ['weekday' => 1, 'open' => true, 'enough' => false, 'athletes_only' => [], 'hours' => []]);
     }
 
     public function test_dates_closed_in_horarios_are_left_out_of_the_pattern(): void
@@ -215,13 +217,49 @@ class UserStatisticsTest extends TestCase
         $this->closure('2026-11-17 00:00', '2026-11-18 00:00');
         $this->closure('2026-11-24 00:00', '2026-11-25 00:00');
         $this->closure('2026-12-01 00:00', '2026-12-02 00:00');
+        $this->visit('2026-12-08 18:00', 60);
 
         // Divided by the 2 open Mondays, not by 4: one person, not half a person.
-        $this->signIn()->getJson('/api/user/statistics')
+        $response = $this->signIn()->getJson('/api/user/statistics')
             ->assertOk()
             ->assertJsonPath('pattern.days.0.enough', true)
             ->assertJsonPath('pattern.days.0.hours.12', ['hour' => 18, 'average' => 1])
-            ->assertJsonPath('pattern.days.1', ['weekday' => 2, 'enough' => false, 'athletes_only' => [], 'hours' => []]);
+            // One open date is not enough to call it usual, but the day keeps its columns, 6 a.m. to 9 p.m.
+            ->assertJsonPath('pattern.days.1.enough', false)
+            ->assertJsonCount(16, 'pattern.days.1.hours');
+        // The one open Tuesday had a visit at 6 p.m., yet a day that is not usual reports no average at any hour.
+        $this->assertSame([0.0], array_unique(array_map('floatval', array_column($response->json('pattern.days.1.hours'), 'average'))));
+    }
+
+    public function test_a_day_the_gym_never_opens_keeps_the_weekday_columns_with_no_hour_now(): void
+    {
+        // Sunday 13 December, at 10:30 a.m.: the gym opens Monday and Wednesday only.
+        $this->travelTo(CarbonImmutable::parse('2026-12-13T10:30:00-04:00'));
+        ScheduleSlot::factory()->create(['weekday' => 1, 'start_time' => '06:00', 'end_time' => '19:00']);
+        ScheduleSlot::factory()->create(['weekday' => 3, 'start_time' => '08:00', 'end_time' => '21:00']);
+        $this->visit('2026-12-13 00:30', 60);
+
+        $response = $this->signIn()->getJson('/api/user/statistics')->assertOk()
+            ->assertJsonPath('today.closed', false)
+            ->assertJsonPath('today.hour', null)
+            ->assertJsonPath('pattern.days.0.open', true)
+            ->assertJsonPath('pattern.days.5.open', false)
+            ->assertJsonPath('pattern.days.6.open', false);
+        // Monday to Friday open from 6 a.m. until 9 p.m., so the columns run 6 a.m. to 8 p.m.; the visit after midnight is outside them.
+        $this->assertSame(range(6, 10), array_column($response->json('today.hours'), 'hour'));
+        $this->assertSame([0, 0, 0, 0, 0], array_map('intval', array_column($response->json('today.hours'), 'inside')));
+        $this->assertSame(range(6, 20), array_column($response->json('pattern.days.6.hours'), 'hour'));
+    }
+
+    public function test_a_closure_now_leaves_no_hour_now(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10T09:30:00-04:00'));
+        ScheduleSlot::factory()->create(['weekday' => 4, 'start_time' => '06:00', 'end_time' => '22:00']);
+        $this->closure('2026-12-10 09:00', '2026-12-10 11:00');
+
+        $this->signIn()->getJson('/api/user/statistics')->assertOk()
+            ->assertJsonPath('today.closed', false)
+            ->assertJsonPath('today.hour', null);
     }
 
     public function test_a_day_closed_in_horarios_says_so_today(): void

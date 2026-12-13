@@ -6,7 +6,7 @@ import { api, fakeLocation, frontDeskCheckOut, holdToCheckIn, INSIDE, memberWith
 
 test.setTimeout(240_000)
 
-/** The count and level Gimnasio shows; the level is a third of GYM_OCCUPANCY_MAX each (40 in .env.example). */
+/** The count and level Gimnasio shows; the level is a third of GYM_OCCUPANCY_MAX each (30 in .env.example). */
 async function gym(page: Page) {
   await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Gimnasio' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Gimnasio' })).toBeVisible()
@@ -14,7 +14,7 @@ async function gym(page: Page) {
   // Read the count only after the answer arrived (CI read it too early once).
   await expect(page.getByText(/^Actualizado a las /)).toBeVisible()
   const count = Number(await page.locator('.gym-occupancy__count strong').textContent())
-  await expect(page.locator('.gym-occupancy__badge')).toHaveText(count < 40 / 3 ? 'Baja' : count <= 80 / 3 ? 'Moderada' : 'Alta')
+  await expect(page.locator('.gym-occupancy__badge')).toHaveText(count < 30 / 3 ? 'Baja' : count <= 60 / 3 ? 'Moderada' : 'Alta')
   return count
 }
 
