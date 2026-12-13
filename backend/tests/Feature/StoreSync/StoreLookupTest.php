@@ -9,6 +9,7 @@ use App\Models\ImportedMembership;
 use App\Models\Setting;
 use App\Models\StoreConnection;
 use App\Services\MembershipStore;
+use App\Support\IpKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -88,7 +89,7 @@ class StoreLookupTest extends TestCase
         ]]);
 
         // The ask went through the per-IP limit (REQ-F-71).
-        $this->assertSame(1, RateLimiter::attempts('registration:ip:'.hash('sha256', '127.0.0.1')));
+        $this->assertSame(1, RateLimiter::attempts('registration:ip:'.IpKey::for('127.0.0.1')));
         // A person's lookup is not a sync run: no failed entry, and the Administrator's screen shows no error.
         $this->assertNull(StoreConnection::query()->value('last_error'));
         $this->assertSame(0, AuditLogEntry::query()->where('action', 'like', 'store_sync.%')->count());
