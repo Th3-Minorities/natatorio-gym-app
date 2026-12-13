@@ -105,7 +105,9 @@ Marca la foto como pendiente cuando la foto de la cuenta no es de la persona que
 
 Desde ese momento la persona no puede hacer Check In, ni con su teléfono ni con tu ayuda. La marca no termina la sesión que ya tiene abierta.
 
-La app todavía no deja a la persona subir una foto nueva, ni al personal aprobarla. Esa parte llega en una próxima versión. Mientras tanto, envía a la persona a Administración.
+Cuando la persona sube una foto nueva desde su teléfono, **Buscar persona** y **Persona y sesión** muestran la foto guardada y la nueva, una al lado de la otra. Compáralas con la persona que tienes enfrente, haz clic en **Aprobar foto nueva** y confirma con **Aprobar foto**. La app borra la foto anterior para siempre y la persona puede hacer Check In otra vez.
+
+Si la persona sube otra foto antes de que confirmes, la app lo avisa y muestra la más nueva: revísala de nuevo. Si no la apruebas, la marca sigue y la persona puede subir otra foto.
 
 ## Si la app no funciona
 
