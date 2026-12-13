@@ -201,8 +201,10 @@ On a computer with git and Docker (Linux, macOS or WSL), in your clone of the re
 ```bash
 git fetch origin
 bash deploy/package.sh origin/main
-scp natatorio-<commit>.tar.gz estudiante@gimnasiopesas.uprm.edu:
+scp natatorio-<commit>.tar.gz estudiante@<server SSH address>:
 ```
+
+`<server SSH address>` is the address you use for SSH (on the CTI VM, its address on the VPN).
 
 `deploy/package.sh` takes a commit (default `HEAD`) and writes `natatorio-<commit>.tar.gz` in the current folder, with that commit's `deploy/install.sh`, its code as a git bundle, its app images (PHP and proxy, built for x86_64 like the CTI VM), its PHP packages (`backend/vendor`, installed by Composer in that PHP image) and a copy of `media/`. Building the images downloads packages from several sites, and one of them is GitHub, which is why it happens on your computer and not on the server.
 
@@ -270,7 +272,7 @@ bash ~/app/deploy/install.sh update ~/natatorio-<commit>.tar.gz
 
 It checks the package before it stops anything, makes a backup, puts the app in maintenance, moves the code to the package's commit, puts in its app images, PHP packages and media files, runs the migrations (it prints each one) and brings the app back. If a step fails, the app stays in maintenance: fix the cause and run the update again. That second run keeps the backup made before the failed one instead of making a new one, because only the two newest backups are kept.
 
-Media: the package's files replace the files with the same name in `~/app/media`, and files that are only on the server stay. Until the app answers again, the update keeps the folder as it was in `~/deploy/media-before-update`. If an older update left `~/app/media` owned by root (Docker makes the folder as root when it is missing at start), the update gives it back to your user.
+Media: the package's files replace the files with the same name in `~/app/media`, and files that are only on the server stay. If an older update left `~/app/media` owned by root (Docker makes the folder as root when it is missing at start), the update gives it back to your user.
 
 The update keeps your own changes in `~/deploy/prod.yml`, `~/edge/Caddyfile` and `~/app/.env`. It changes them only where they still hold a default of an older version of the script (a Caddyfile exactly as an older script wrote it, which gets HSTS and loses `tls internal`; `MAIL_MAILER=log` in a `.env` an older script wrote; a backup folder without the SELinux label). A file you edited by hand is left as it is, and the update says so. A backup folder line in `prod.yml` with another option instead of `:z` stops the update, which says what to change; the app stays in maintenance until you run it again. It keeps a copy of each changed file next to it (`.bak-<date>`) and prints each change. On a test machine, run it with `TLS_INTERNAL=1 MAIL_MAILER=log` to keep the own certificate and the mail log. To replace `prod.yml` and the Caddyfile with today's defaults, run it with `REWRITE_CONFIG=1`.
 
@@ -284,7 +286,7 @@ bash install.sh update natatorio-<commit>.tar.gz
 
 `system` may ask for a reboot: reboot, sign in again and run `system` again before the update. The update also removes the git remote that pointed to GitHub. Later updates use the copy in `~/app/deploy`.
 
-Each update keeps the package's code, app images and PHP packages on the server. To go back to the version of a package this server installed before, name its commit: `REF=<commit> bash ~/app/deploy/install.sh update ~/natatorio-<commit>.tar.gz` (any package works there, for its media files). For any other version, update with its package. Going back does not undo database changes. For that, restore the backup the update made, from the Backups screen. For a commit with no package installed here, which includes every commit from before update packages (December 12, 2026), the update says so and stops before it changes anything.
+Each update keeps the package's code, app images and PHP packages on the server. To go back to the version of a package this server installed before, name its commit: `REF=<old-commit> bash ~/app/deploy/install.sh update ~/natatorio-<any-commit>.tar.gz` (any package works there, for its media files). The commits you can name, with their descriptions: `git -C ~/app for-each-ref refs/packages --format='%(refname:lstrip=2) %(subject)'`. The server keeps the 3 newest packages by commit date, besides the one it runs, and deletes the older ones. For any other version, update with its package. Going back does not undo database changes. For that, restore the backup the update made, from the Backups screen. For a commit with no package installed here, which includes every commit from before update packages (December 12, 2026), the update says so and stops before it changes anything.
 
 ### Restore on a new server
 

@@ -74,11 +74,21 @@ package_open() {
 
 # Everything of the package's commit is kept on the server, so a later REF=<commit> can go back to it: its code in the
 # code folder's git (a ref of its own), its images in Docker (tagged with the commit), its PHP packages in DEPLOY_DIR.
+# Only the 3 newest packages (by commit date) stay, besides the one the code folder is on and this one.
 package_keep() {
     git fetch -q "$PKG/code.bundle" "refs/heads/package:refs/packages/$PKG_COMMIT"
     docker load -q -i "$PKG/images.tar.gz" >/dev/null
     mkdir -p "$DEPLOY_DIR"
     cp "$PKG/vendor.tar.gz" "$DEPLOY_DIR/vendor-$PKG_COMMIT.tar.gz"
+    local keep head sha
+    keep=$(git for-each-ref --count=3 --sort=-committerdate --format='%(refname:lstrip=2)' refs/packages | tr '\n' ' ')
+    head=$(git rev-parse -q --verify HEAD || true)
+    for sha in $(git for-each-ref --format='%(refname:lstrip=2)' refs/packages); do
+        case " $keep$head $PKG_COMMIT " in *" $sha "*) continue ;; esac
+        docker rmi "natatorio-package-php:$sha" "natatorio-package-proxy:$sha" >/dev/null 2>&1 || true
+        rm -f "$DEPLOY_DIR/vendor-$sha.tar.gz"
+        git update-ref -d "refs/packages/$sha"
+    done
 }
 
 # docker-compose.yml mounts media/ into the app. When the folder is missing at "up", Docker makes it as root, and then
@@ -91,14 +101,11 @@ media_owner() {
     fi
 }
 
-# media/ holds files that are not all in git (the machine guide set). The package's files replace the ones with the same
-# name, and files only on the server stay. Files the new code's git removed come back from the copy update made first.
-# Done before any "up", so Docker always finds the folder and never makes it as root.
+# media/ is not in git (the machine guide set): it comes with the package. Its files replace the ones with the same name,
+# and files only on the server stay. Done before any "up", so Docker always finds the folder and never makes it as root.
 media_update() {
-    local before=$DEPLOY_DIR/media-before-update
     media_owner
     mkdir -p media
-    [ ! -d "$before" ] || cp -a --update=none "$before/." media/
     [ ! -d "$PKG/media" ] || cp -a --remove-destination "$PKG/media/." media/
 }
 
@@ -620,12 +627,6 @@ update() {
 
     # If a step below fails, the app stays in maintenance: fix it, then run this again.
     dc exec -T app php artisan down </dev/null
-    # media/ as it was, kept until the app answers again (hard links: no extra space). A stopped update keeps its copy.
-    local before=$DEPLOY_DIR/media-before-update
-    media_owner
-    if [ -d media ] && [ ! -d "$before" ]; then
-        cp -al media "$before" 2>/dev/null || { rm -rf "$before"; cp -a media "$before"; }
-    fi
     git checkout -q --detach "$ref"
     # The rest runs with the new code's script, so a change to these steps applies in this same update.
     if [ "$(sha256sum < deploy/install.sh)" != "$SELF_SUM" ]; then
@@ -654,7 +655,6 @@ update_rest() {
     # A new proxy container reads the nginx file of the new code; a running one keeps the file it started with.
     dc up -d --wait --no-deps --force-recreate proxy
     health
-    rm -rf "$DEPLOY_DIR/media-before-update"
     edge_update
     echo "Now on $(git log --oneline -1)."
 }
