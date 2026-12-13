@@ -21,7 +21,7 @@ If an authorized user is at the gym without a smartphone, Staff check the curren
 
 \subsection{Operations and Facility Information}
 
-\final{Staff view active sessions and Gym IDs, assist with Check In exceptions, correct sessions, enter the paper log kept during an outage, and approve new photos. Administrators also maintain terms, the athlete roster, staff and User accounts, schedules, closures, notices, facility information (rules, towel and footwear), backups, and the audit log; the Technical Approach lists the details. Users see schedules, closures, notices, and facility information in the app. The system stores a liability-waiver acceptance, with the version of the text accepted, and an emergency contact (name and phone), and nothing more. The app still shows the draft waiver with a checkbox; the team has not built the department's official waiver with a drawn signature. Users see today's occupancy, visits per hour, the peak and quietest hours, and a 4-week weekly pattern; Staff and Administrators see the full statistics with a PDF download, in counts without names.} \pending{machine guide: say built if PR 321 merges before submission} \final{A machine guide with equipment-use instructions is designed; the Gimnasio tab shows placeholder cards until it is merged.}
+\final{Staff view active sessions and Gym IDs, assist with Check In exceptions, correct sessions, enter the paper log kept during an outage, and approve new photos. Administrators also maintain terms, the athlete roster, staff and User accounts, schedules, closures, notices, facility information (rules, towel and footwear), backups, and the audit log; the Technical Approach lists the details. Users see schedules, closures, notices, and facility information in the app. The system stores a liability-waiver acceptance, with the version of the text accepted, and an emergency contact (name and phone), and nothing more. The app still shows the draft waiver with a checkbox; the team has not built the department's official waiver with a drawn signature. Users see today's occupancy, visits per hour, the peak and quietest hours, and a 4-week weekly pattern; Staff and Administrators see the full statistics with a PDF download, in counts without names.} \final{The Gimnasio tab has a machine guide with equipment-use instructions.} \pending{(close before submitting: PR 321 merged)}
 
 \subsection{Gap with Existing Solutions}
 
@@ -97,7 +97,7 @@ The platform connects UPRM's existing WooCommerce process and athlete authorizat
 
 \subsection{Scope Prioritization}
 
-\final{The MVP and most Secondary features are built and tested. Two items are not done: the automated WooCommerce sync (registration checks the Authorization Number against imported orders, with test orders only, and the live connection waits on CTI confirming the server can reach the store) and the drawn signature on the waiver; the app shows the Department's official waiver text, accepted with a checkbox. \pending{(close before submitting: PR 334 merged)} Stretch features remain future work.}
+\final{The MVP and most Secondary features are built and tested. The live store connection reads paid memberships with a read-only key. \pending{(close before submitting: store connection merged and the gym staff key set up)} One item is not done: the drawn signature on the waiver; the app shows the Department's official waiver text, accepted with a checkbox. \pending{(close before submitting: PR 334 merged)} Stretch features remain future work.}
 
 \begin{center}
 \small

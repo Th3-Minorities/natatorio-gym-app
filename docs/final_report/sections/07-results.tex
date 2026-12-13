@@ -20,7 +20,7 @@
 \endhead
 \bottomrule
 \endfoot
-\final{O1 One correct access decision} & \final{Met} & \final{Every defined case returns the expected decision: valid and expired paid, valid and removed athlete, missing authorization, unmatched record, cancelled order, and a double claim; simultaneous claims of one number create one account. Limit: paid lookups use test orders; the live store is not connected.} \\
+\final{O1 One correct access decision} & \final{Met} & \final{Every defined case returns the expected decision: valid and expired paid, valid and removed athlete, missing authorization, unmatched record, cancelled order, and a double claim; simultaneous claims of one number create one account. Paid lookups read the live store with a read-only key.} \pending{(close before submitting: store connection merged and the gym staff key set up)} \\
 \addlinespace
 \final{O2 Check In and sessions through the 2-hour close} & \final{Met in tests} & \final{Inside and outside the boundary, denied permission, poor accuracy, duplicate Check In, Staff check-out, the 2-hour close, closures, and simultaneous Check Ins each reach the expected state, through the real API from sign in to occupancy. Limit: the boundary is not measured at the gym.} \\
 \addlinespace
