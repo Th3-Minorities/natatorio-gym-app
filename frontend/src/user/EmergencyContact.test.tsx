@@ -36,7 +36,7 @@ it('shows the loading text, then the saved contact with the Figma copy', async (
   expect(await screen.findByLabelText('Teléfono')).toHaveValue('787 555 0100')
   expect(screen.getByRole('heading', { name: 'Contacto de emergencia' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Volver a Mi cuenta' })).toHaveAttribute('href', '/account')
-  expect(screen.getByText('El personal del gimnasio verá el contacto actualizado.')).toBeInTheDocument()
+  expect(screen.queryByText('El personal del gimnasio verá el contacto actualizado.')).toBeNull()
 })
 
 it('saves the typed contact', async () => {

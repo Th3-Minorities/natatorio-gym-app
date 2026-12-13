@@ -67,7 +67,7 @@ describe('S-05 athlete roster, read only', () => {
     window.history.pushState(null, '', '/staff')
     fakeApi({
       '/api/staff/me': () => json(lorena),
-      '/api/staff/occupancy': () => json({ count: 0, max: 40, updated_at: new Date().toISOString(), gym: 'open' }),
+      '/api/staff/occupancy': () => json({ count: 0, max: 30, updated_at: new Date().toISOString(), gym: 'open' }),
       '/api/staff/sessions': () => json({ sessions: [] }),
       [ROSTER]: roster([camilaRow]),
     })
