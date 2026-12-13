@@ -85,7 +85,7 @@ throw new ApiException('authorization_number_invalid', 422);
 - Pick a code that names the case, not the screen: `authorization_number_invalid`, not `registration_error`.
 - Pass the code as a plain string, as the first argument.
 - Add the text to both `frontend/src/i18n/es.ts` and `en.ts`, under `errors.<code>`. A frontend test reads the codes in `backend/app`, `backend/routes` and `backend/bootstrap` and fails if a code has no text in both files. A backend test fails if a code is not snake_case or not a plain string.
-- A new validation rule works the same way: add `validation.<rule>` to both files. A rule object is named by its class name in snake_case, for example `password` for `Password::min(10)->uncompromised()`.
+- A new validation rule works the same way: add `validation.<rule>` to both files. A rule object is named by its class name in snake_case, for example `password` for `Password::min(15)->uncompromised()`.
 - `ApiException` errors are expected, so they are not written to the error log.
 - List the new code in the OpenAPI contract for that route.
 - Do not use `abort(404, 'text')` to send text to the person: the API sends no text. Use `ApiException`.

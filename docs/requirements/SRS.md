@@ -2,7 +2,7 @@
 
 **Project:** UPRM Weight Gym Operations and Member-Access Platform
 
-**Version:** 0.38 draft, not approved
+**Version:** 0.40 draft, not approved
 
 **Authors:** Carlos J. Pepin Delgado, Pierre G Vales Torres, Viviana V Ramos Vivoni
 
@@ -103,6 +103,7 @@
 | Team | 2026-12-12 | Team decision E-222 (`team.md`): failed User sign-ins and the lockouts they cause go to the audit log with the IP address and browser; a successful User sign-in still does not (REQ-NF-39, changes E-108) | 0.36 |
 | Team | 2026-12-11 | Team decision E-223 (`team.md`): every clock time reads `4:00 PM` in both languages, with AM or PM in capitals, no dots and always the minutes, and a time range reads `2:00 PM - 4:00 PM` (REQ-NF-38, changes E-152) | 0.37 |
 | Team | 2026-12-12 | Team decision E-224 (`team.md`): CI runs by stage. Pull requests run the backend, frontend checks, secrets scan and Chromium, Android and iPhone; main and a nightly run add Firefox, desktop WebKit and Edge; main requires the `test`, `check`, `e2e` and `gitleaks` checks and uses a merge queue (changes E-190) | 0.38 |
+| Team | 2026-12-12 | Team decision of 2026-12-12: every password, for Users, Staff and Administrators, needs at least 15 characters, because NIST SP 800-63B-4 asks for 15 when the password is the only factor and one rule is simpler. The deviation to 10 is gone (REQ-NF-51, changes E-63) | 0.40 |
 
 </details>
 
@@ -488,7 +489,7 @@ Attempt limits: REQ-F-07 (sign in), REQ-F-15 (athlete link requests), REQ-F-71 (
 | REQ-NF-23 | Developers shall be outside the gym roles and shall not have routine access to safety or emergency data in production. | N/A | High | Decided: the team keeps its SSH, sudo and VPN access after delivery, to maintain the server, and has no Administrator account in the app, so this requirement holds for access in the app (E-213). Pending: whether CTI finds team members with sudo on the VM acceptable (M-16). The two department secretaries look after the system after December (gym, G-01). The access process is answered: CTI gives a sudo account to the owner, who passes it on | Proposal:437, 509; Team decision (E-213) |
 | REQ-NF-24 | Uploaded photos shall be JPEG, PNG or HEIC, up to 10 MB. The server converts them to JPEG, shrinks them to about 0.5 MB (about 1,200 pixels on the long side, E-138) and strips location metadata. | N/A | High | Clear | Review gap; Team decision |
 | REQ-NF-25 | The system shall show a privacy notice in Spanish and English before collecting personal data. The team drafts it. | N/A | High | Pending: gym approves the text (G-24) | Team decision |
-| REQ-NF-51 | Passwords of User accounts and staff accounts shall have at least 10 characters, and the system shall accept at least 64. There are no composition rules (no required mix of letters, numbers or symbols). When a password is set or changed, the system checks it against known compromised passwords with an external service (haveibeenpwned.com, through Laravel's `uncompromised` rule, which uses the k-anonymity model; see 1.4) and rejects a compromised one. The check sends only the first 5 characters of a hash of the password. No student data leaves the VM, so the check is not submitted to M-11 (2.4). Deviation: NIST SP 800-63B-4, section 3.1.1.2, asks for at least 15 characters for passwords used as a single factor; the team chose 10 because people type the password on a phone. | N/A | High | Clear. Staff accounts assumed to follow the same rule (team to confirm). A test covers the case when the external service does not answer | Team decision (E-63, E-98) |
+| REQ-NF-51 | Passwords of User accounts and staff accounts (Staff and Administrators) shall have at least 15 characters, and the system shall accept at least 64. There are no composition rules (no required mix of letters, numbers or symbols). When a password is set or changed, the system checks it against known compromised passwords with an external service (haveibeenpwned.com, through Laravel's `uncompromised` rule, which uses the k-anonymity model; see 1.4) and rejects a compromised one. The check sends only the first 5 characters of a hash of the password. No student data leaves the VM, so the check is not submitted to M-11 (2.4). The minimum is 15 because NIST SP 800-63B-4, section 3.1.1.2, asks for at least 15 characters when the password is the only factor, and one rule for every account is simpler. | N/A | High | Clear. A test covers the case when the external service does not answer | Team decision (E-63, E-98; team decision of 2026-12-12) |
 
 ### 6.4 Other Quality Attributes
 
