@@ -116,7 +116,10 @@
 .user-skeleton span:nth-of-type(1) { max-width: var(--user-skeleton-short); }
 .user-skeleton span:nth-of-type(3) { max-width: var(--user-skeleton-medium); }
 .user-content .user-account-title { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); font-weight: var(--user-weight-bold); }
-.user-account-heading { display: flex; align-items: center; gap: var(--spacing-8); }
+.user-account-heading { display: flex; align-items: flex-start; gap: var(--spacing-8); }
+/* Every title with a back arrow has Mi cuenta's size and starts at Mi cuenta's height; the taller arrow centers on its first line. */
+.user-content .user-account-heading h1 { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); font-weight: var(--user-weight-bold); }
+.user-account-heading .user-back { margin-block: calc((var(--user-account-title-line) - var(--user-touch)) / 2); }
 .user-account-heading .user-back { color: var(--hero); }
 .user-account-heading .user-back:focus-visible { outline-color: var(--hero); }
 .user-offline + .user-content > .user-account-heading { margin-top: calc(-1 * var(--spacing-8)); }
@@ -280,7 +283,6 @@
 .user-visits .user-content > * { position: relative; }
 .user-content > .user-visits__waves { position: absolute; top: 0; left: 0; width: 100%; height: 660px; pointer-events: none; }
 .user-visits .user-account-heading .user-back, .user-visits .user-account-heading h1 { color: var(--visits-ink); }
-.user-visits .user-account-heading h1 { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); font-weight: var(--user-weight-bold); }
 .user-visits .user-notice .notice { background: var(--visits-soft); }
 .user-visits .user-notice > svg { color: var(--visits-ink); }
 .user-visits .button--primary { background: var(--visits-action); border-color: var(--visits-action); }

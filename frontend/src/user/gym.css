@@ -1,6 +1,7 @@
 .gym { border-radius: var(--user-large-radius); }
 .gym .user-navigation { padding-bottom: var(--user-icon-small); }
-.gym .user-content { gap: var(--spacing-8); padding-top: 3.125rem; }
+/* The title sits where Mi cuenta's does; the extra space at the bottom keeps the last card clear of the band above the menu. */
+.gym .user-content { gap: var(--spacing-8); padding-bottom: calc(var(--spacing-20) + var(--spacing-24)); }
 .gym .user-content h1 { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); font-weight: var(--user-weight-bold); color: var(--hero); }
 .gym .user-content > p { font-size: var(--user-body-size); line-height: var(--user-body-line); }
 .gym .user-offline + .user-content { padding-top: var(--spacing-12); }
