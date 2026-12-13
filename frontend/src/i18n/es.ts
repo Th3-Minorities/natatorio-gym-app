@@ -180,11 +180,52 @@ export const es = {
   // and the member confirmation 4104:719).
   gym: {
     low: 'Baja', moderate: 'Moderada', high: 'Alta',
-    lead: 'Tu espacio para entrenar', title: 'Ocupación estimada', people: 'personas',
+    title: 'Ocupación estimada', people: 'personas',
     updated: (time: string) => `Actualizado a las ${time}`, stale: (time?: string) => time ? `Dato no actualizado · Último dato a las ${time}` : 'Dato no actualizado',
     loading: 'Actualizando ocupación…', failed: 'No pudimos actualizar', offline: 'Sin conexión',
-    schedules: 'Horarios', notices: 'Avisos', guide: 'Guía de máquinas', bench: 'Banco de pesas', pulldown: 'Jalón al pecho',
-    learnBench: 'Aprende a usarlo →', learnPulldown: 'Aprende a usarla →', bestHours: 'Ver mejores horas para ir →',
+    schedules: 'Horarios', notices: 'Avisos', guide: 'Guía de máquinas', guideLead: 'Aprende a usar el equipo',
+    byHour: 'Ocupación por hora', peak: 'Hora pico', now: 'Ahora', usual: 'Lo normal', today: 'Hoy',
+    todayChart: 'Personas dentro por hora, hoy y lo normal',
+    hourToday: (hour: string, today: string, usual?: string) => usual ? `${hour}: hoy ${today}, lo normal ${usual}` : `${hour}: hoy ${today}`,
+    hourUsual: (hour: string, usual: string) => `${hour}: lo normal ${usual}`,
+    back: 'Volver a Gimnasio', dayGroup: 'Día de la semana', days: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
+    dayChart: (day: string) => `Ocupación usual por hora, ${day}`,
+    closedDay: 'Cerrado este día.', closedToday: 'Hoy el gimnasio está cerrado.', noHoursToday: 'Todavía no hay horas abiertas hoy.',
+  },
+  // The machine guide on the phone (#201): the list with a search and body zones, and one page per machine. Names
+  // stay in English from the set; the zones, muscles and steps are translated (team choice, 2026-12-11).
+  machineGuide: {
+    title: 'Máquinas',
+    loading: 'Cargando las máquinas…',
+    failed: 'No pudimos cargar las máquinas.',
+    stale: (time: string) => `Puede haber cambios. Último dato a las ${time}.`,
+    search: 'Buscar máquina',
+    searchPlaceholder: 'Buscar máquina',
+    zones: 'Zona del cuerpo',
+    all: 'Todas',
+    zoneNames: {
+      legs: 'Piernas', back: 'Espalda', chest: 'Pecho', shoulders: 'Hombros', arms: 'Brazos', waist: 'Abdomen', cardio: 'Cardio',
+    } as Record<string, string>,
+    list: 'Máquinas del gimnasio',
+    empty: 'Todavía no hay máquinas en la guía.',
+    noMatch: 'Ninguna máquina coincide.',
+    count: (count: number) => (count === 1 ? '1 máquina' : `${count} máquinas`),
+    notFoundTitle: 'Esta máquina ya no está en la guía',
+    backToList: 'Ver las máquinas',
+    howTo: 'Cómo usarla',
+    muscles: 'Músculos trabajados',
+    main: 'Principal',
+    secondary: 'También trabaja',
+    front: 'De frente',
+    rear: 'De espalda',
+    muscleNames: {
+      abdominals: 'Abdomen', abductors: 'Abductores', adductors: 'Aductores', biceps: 'Bíceps', calves: 'Pantorrillas',
+      'cardiovascular system': 'Sistema cardiovascular', deltoids: 'Deltoides', 'erector spinae': 'Espalda baja',
+      forearms: 'Antebrazos', glutes: 'Glúteos', hamstrings: 'Isquiotibiales', 'latissimus dorsi': 'Dorsales',
+      pectorals: 'Pectorales', quadriceps: 'Cuádriceps', trapezius: 'Trapecio', triceps: 'Tríceps', 'upper back': 'Espalda alta',
+      'ankle stabilizers': 'Estabilizadores del tobillo', 'hip flexors': 'Flexores de la cadera', obliques: 'Oblicuos',
+      'rear deltoids': 'Deltoides posteriores', rhomboids: 'Romboides', soleus: 'Sóleo',
+    } as Record<string, string>,
   },
   photoUpdate: {
     // U-02 (Figma 4668:9228).
@@ -209,31 +250,6 @@ export const es = {
     offline: 'Necesitas conexión para guardar tu foto.',
   },
   // C-05 for Users, from the occupancy card on Gimnasio (E-208, #29).
-  userStatistics: {
-    title: 'Mejores horas para ir',
-    back: 'Volver a Gimnasio',
-    lead: 'Cómo va el día y cómo suele estar el gimnasio cada día de la semana.',
-    loadingTitle: 'Cargando estadísticas',
-    loadingText: 'Un momento.',
-    now: 'Ocupación ahora',
-    today: 'Hoy',
-    todayChart: 'Entradas por hora hoy',
-    peakHour: 'Hora pico',
-    quietHour: 'Hora más tranquila',
-    entries: (count: number) => count === 1 ? '1 entrada' : `${count} entradas`,
-    noHoursToday: 'Todavía no hay horas abiertas hoy.',
-    closedToday: 'Hoy el gimnasio está cerrado.',
-    week: 'Cada día de la semana',
-    dayGroup: 'Día de la semana',
-    weekdays: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
-    weekChart: (day: string) => `Ocupación usual por hora, ${day}`,
-    closed: 'Cerrado este día.',
-    usual: 'Ocupación usual',
-    range: (from: string, to: string) => `${from} a ${to}`,
-    basis: (weeks: number) => `Promedio de las últimas ${weeks} semanas.`,
-    notEnough: 'Todavía no hay suficientes datos. Vuelve en unas semanas.',
-    notEnoughDay: 'Todavía no hay suficientes datos para este día.',
-  },
   schedule: {
     title: 'Horarios',
     loadingTitle: 'Cargando horarios',
@@ -388,11 +404,11 @@ export const es = {
     },
   },
 
-  health: {
-    waiting: 'Comprobando la API...',
-    connected: 'API: conectada',
-    error: (code: string) => `API: error (${code})`,
-    offline: 'API: sin conexión',
+  // N-00, an address the app does not have (Figma 4871:5045), on the phone and in the dashboard.
+  notFound: {
+    title: 'Página no encontrada',
+    text: 'Esta dirección no existe en la app.',
+    home: 'Ir al inicio',
   },
 
   // A time from today shows this word instead of the date (REQ-NF-38, E-152).
@@ -474,6 +490,7 @@ export const es = {
       schedules: 'Horarios',
       notices: 'Avisos',
       information: 'Información',
+      machines: 'Máquinas',
       statistics: 'Estadísticas',
     },
     adminItems: {
@@ -507,7 +524,6 @@ export const es = {
   // S-01, Figma 121:2841 (#26). The level, bar and "not current" texts come from gym (C-01, E-178).
   activeSessions: {
     title: 'Sesiones activas',
-    description: 'Verifica la foto de cada persona y registra su salida al dejar el gimnasio.',
     inside: 'Personas dentro ahora',
     closeRule: 'Las sesiones se cierran automáticamente 2 horas después del Check In.',
     // The chip top right (Figma 121:3026). Only "Gimnasio abierto" is drawn on S-01; the other two are S-03's titles (4288:1256, 4288:1280).
@@ -768,7 +784,6 @@ export const es = {
   // A-04 "Términos", Figma 101:1526, 4007:1310 and the states in section 170:1373 (#21).
   terms: {
     title: 'Términos',
-    description: 'Crea y ajusta las fechas de los períodos académicos.',
     create: 'Crear término',
     activeChip: 'Término activo',
     noActiveChip: 'Sin término activo',
@@ -1080,7 +1095,6 @@ export const es = {
     previousPeriod: 'No se pudo actualizar. Estas cifras corresponden al período anterior.',
     chartKeyboardHelp: 'Usa las flechas izquierda y derecha para explorar los valores. Inicio va al primer valor y Fin al último. Escape cierra el valor.',
     peopleInside: 'Personas dentro',
-    description: 'Uso del gimnasio durante el período seleccionado',
     week: 'Semana',
     month: 'Mes',
     periodLabel: 'Período',
@@ -1138,7 +1152,6 @@ export const es = {
       'El archivo descargado está cifrado y necesita una contraseña para abrirse. Contiene todos los datos personales y las fotos. Descarga una copia cada viernes y guárdala fuera del servidor. Es la única copia que sobrevive si se pierde el servidor.',
     replacesTitle: 'Restaurar reemplaza los datos actuales',
     replacesText: 'Al restaurar una copia se reemplaza todo lo guardado después de ese respaldo. El registro de auditoría posterior se guarda en un archivo aparte.',
-    footnote: 'Se guardan las 2 copias más recientes en el servidor. Horas de Puerto Rico.',
     loadingTitle: 'Cargando…',
     loadingText: 'Espera un momento mientras se consultan los datos.',
     emptyTitle: 'Sin respaldo todavía',
@@ -1188,7 +1201,6 @@ export const es = {
     activeTerm: 'Término activo',
     noTermText: 'Puedes ingresar la hoja de papel igual.',
     title: 'Entradas manuales',
-    description: 'Ingresa las visitas del registro en papel después de una caída de la app.',
     newEntry: 'Nueva entrada',
     loadingTitle: 'Cargando entradas',
     loadingText: 'Buscando las entradas del registro en papel.',
@@ -1282,6 +1294,7 @@ export const es = {
     where: (ip: string, device: string, browser: string) => `Dirección IP: ${ip} · Dispositivo: ${device} · Navegador: ${browser}`,
     // Figma draws the first four names; the others were approved by the team (2026-12-09). An unknown action shows its code.
     actions: {
+      'machines.update': 'Máquinas cambiadas',
       'manual_entry.add': 'Añadir entrada manual',
       'manual_entry.void': 'Anular entrada manual',
       'roster.add': 'Añadir atleta',
@@ -1322,7 +1335,7 @@ export const es = {
     // The option in the Acción menu (Figma 132:3812).
     lookupAlerts: 'Alertas de búsqueda',
     // The field names drawn in Figma; any other field shows its code.
-    fields: { institutional_email: 'Correo institucional en el roster', sport: 'Deporte' } as Record<string, string>,
+    fields: { institutional_email: 'Correo institucional en el roster', sport: 'Deporte', machines: 'Máquinas' } as Record<string, string>,
     loadingLead: 'Cargando entradas de auditoría…',
     loadingText: 'Conservamos los filtros seleccionados.',
     emptyTitle: 'Sin entradas para el filtro',
@@ -1336,6 +1349,35 @@ export const es = {
         ? 'Se exportará la entrada con los filtros actuales.'
         : `Se exportarán las ${count} entradas con los filtros actuales.`,
     downloadCsv: 'Descargar CSV',
+  },
+
+  // The machine guide on the dashboard (#201): Staff see it, the Administrator adds and removes machines. Machine
+  // names come in English from the exercise set (team choice, 2026-12-11).
+  machines: {
+    title: 'Máquinas disponibles',
+    loading: 'Cargando las máquinas…',
+    emptyTitle: 'Todavía no hay máquinas',
+    emptyText: 'Cuando el Administrador añada máquinas, salen aquí.',
+    list: 'Máquinas',
+    edit: 'Editar máquinas',
+    editHint: 'Nada cambia hasta que pulses Guardar cambios.',
+    add: 'Añadir máquina',
+    cancel: 'Cancelar',
+    save: 'Guardar cambios',
+    remove: 'Quitar',
+    removeLabel: (name: string) => `Quitar ${name}`,
+    editEmpty: 'No hay máquinas en la lista. Añade una o guarda la lista vacía.',
+    offlineText: 'Conéctate para cambiar las máquinas.',
+    saved: 'Guardamos las máquinas.',
+    addTitle: 'Añadir máquinas',
+    close: 'Cerrar',
+    search: 'Buscar máquina',
+    searchPlaceholder: 'Buscar máquina…',
+    catalogLoading: 'Cargando las máquinas que puedes añadir…',
+    catalogEmpty: 'No hay más máquinas para añadir.',
+    searchEmpty: 'Ninguna máquina coincide con la búsqueda.',
+    addSelected: 'Añadir seleccionadas',
+    selected: (count: number) => (count === 1 ? '1 seleccionada' : `${count} seleccionadas`),
   },
 
   // C-03, C-04, A-11 and A-12 (#200). No Figma frame yet: the screens reuse the dashboard and User app parts.

@@ -46,7 +46,7 @@ describe('C-02 Schedules', () => {
 
     expect(window.location.pathname).toBe('/schedule')
     expect(await screen.findByRole('heading', { level: 1, name: t.title })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: es.userStatistics.back })).toHaveAttribute('href', '/gym')
+    expect(screen.getByRole('link', { name: es.gym.back })).toHaveAttribute('href', '/gym')
   })
 
   it('shows the week and the coming closure, without the state chip, to a User without an authorization', async () => {
@@ -73,7 +73,7 @@ describe('C-02 Schedules', () => {
     try {
       await open()
 
-      const group = await screen.findByRole('group', { name: es.userStatistics.dayGroup })
+      const group = await screen.findByRole('group', { name: es.gym.dayGroup })
       // Short names on screen, full names for screen readers.
       expect(within(group).getAllByRole('button').map((button) => button.querySelector('[aria-hidden]')?.textContent)).toEqual(['Lun', 'Mar'])
       expect(within(group).getAllByRole('button').map((button) => button.textContent?.trim())).toEqual(['LunLunes', 'Hoy MarMartes'])
@@ -101,7 +101,7 @@ describe('C-02 Schedules', () => {
     try {
       await open()
 
-      await screen.findByRole('group', { name: es.userStatistics.dayGroup })
+      await screen.findByRole('group', { name: es.gym.dayGroup })
       expect(rows()).toEqual(['6:00 AM - 2:00 PM', 'Ahora 2:30 PM', '2:00 PM - 4:00 PMSolo atletasNatación', '4:00 PM - 10:00 PM'])
       expect(document.querySelector('.timeline-now--closed')).toBeNull()
     } finally {
@@ -116,7 +116,7 @@ describe('C-02 Schedules', () => {
     try {
       await open()
 
-      const group = await screen.findByRole('group', { name: es.userStatistics.dayGroup })
+      const group = await screen.findByRole('group', { name: es.gym.dayGroup })
       expect(within(group).getByRole('button', { name: 'Lunes' })).toHaveAttribute('aria-pressed', 'true')
       expect(within(group).getByRole('button', { name: 'Martes' })).toBeInTheDocument()
       expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(/^Lunes$/)
@@ -157,7 +157,7 @@ describe('C-02 Schedules', () => {
     try {
       await open()
 
-      await screen.findByRole('group', { name: es.userStatistics.dayGroup })
+      await screen.findByRole('group', { name: es.gym.dayGroup })
       expect(rows()).toEqual(['Ahora 1:30 PM · Cerrado', '6:00 AM - 2:00 PM', '2:00 PM - 4:00 PMSolo atletasNatación', '4:00 PM - 10:00 PM'])
       expect(document.querySelector('.timeline-now--closed')).not.toBeNull()
     } finally {
@@ -176,7 +176,7 @@ describe('C-02 Schedules', () => {
     try {
       await open()
 
-      await screen.findByRole('group', { name: es.userStatistics.dayGroup })
+      await screen.findByRole('group', { name: es.gym.dayGroup })
       expect(rows()).toContain(mark)
     } finally {
       vi.useRealTimers()
