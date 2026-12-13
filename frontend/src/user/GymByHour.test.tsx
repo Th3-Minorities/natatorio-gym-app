@@ -63,8 +63,8 @@ describe('Occupancy by hour on Gimnasio', () => {
 
     const section = await screen.findByRole('region', { name: t.byHour })
     expect(await within(section).findByRole('list', { name: t.todayChart })).toBeInTheDocument()
-    // Only days with open hours get a chip, and "Hoy" sits on Thursday's, which opens chosen.
-    expect(within(within(section).getByRole('group', { name: t.dayGroup })).getAllByRole('button').map((button) => button.textContent)).toEqual(['Lun', 'Hoy Jue'])
+    // Every day gets a chip, Monday to Sunday, and "Hoy" sits on Thursday's, which opens chosen.
+    expect(within(within(section).getByRole('group', { name: t.dayGroup })).getAllByRole('button').map((button) => button.textContent)).toEqual(['Lun', 'Mar', 'Mié', 'Hoy Jue', 'Vie', 'Sáb', 'Dom'])
     expect(within(section).getByRole('button', { name: 'Hoy Jue' })).toHaveAttribute('aria-pressed', 'true')
     // Today, 7 a. m. had the most people inside: 3 today against 25 on a usual Thursday.
     expect(within(section).getByText(hour(7), { selector: 'strong' })).toBeInTheDocument()
@@ -176,7 +176,7 @@ describe('Occupancy by hour on Gimnasio', () => {
   })
 
   it('on a day the gym never opens, says so in place of the chart, and the other chips still chart', async () => {
-    // Sunday 13 December: the gym opens Monday only, so Saturday gets no chip and Sunday shows the closed note.
+    // Sunday 13 December: the gym opens Monday only. Every day still gets a chip, and Sunday shows the closed note.
     answer = async () => new Response(JSON.stringify({
       ...stats,
       today: { date: '2026-12-13', hour: null, closed: false, hours: [{ hour: 6, inside: 0 }, { hour: 7, inside: 0 }] },
@@ -190,12 +190,21 @@ describe('Occupancy by hour on Gimnasio', () => {
 
     const section = await screen.findByRole('region', { name: t.byHour })
     expect(await within(section).findByText(t.closedToday)).toBeInTheDocument()
-    expect(within(within(section).getByRole('group', { name: t.dayGroup })).getAllByRole('button').map((button) => button.textContent)).toEqual(['Lun', 'Hoy Dom'])
+    expect(within(within(section).getByRole('group', { name: t.dayGroup })).getAllByRole('button').map((button) => button.textContent)).toEqual(['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Hoy Dom'])
     expect(within(section).queryByRole('list')).not.toBeInTheDocument()
     expect(section.querySelector('.gym-hours__peak, .gym-hours__key')).toBeNull()
     fireEvent.click(within(section).getByRole('button', { name: 'Lun' }))
     expect(within(section).getByRole('list', { name: t.dayChart('Lunes') })).toBeInTheDocument()
     expect(within(section).queryByText(t.closedToday)).not.toBeInTheDocument()
+    // Saturday does not open, though its old hours are still in the window: it can be chosen and shows the closed note, no chart.
+    fireEvent.click(within(section).getByRole('button', { name: 'Sáb' }))
+    expect(within(section).getByRole('button', { name: 'Sáb' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(section).getByText(t.closedDay)).toHaveClass('gym-hours__note')
+    expect(within(section).queryByRole('list')).not.toBeInTheDocument()
+    expect(section.querySelector('.gym-hours__peak, .gym-hours__key, .gym-hours__levels')).toBeNull()
+    // A day missing from the window altogether (Tuesday) is closed too.
+    fireEvent.click(within(section).getByRole('button', { name: 'Mar' }))
+    expect(within(section).getByText(t.closedDay)).toBeInTheDocument()
   })
 
   it('shows the peak at any hour on a day the gym opens, but no hour now while it is closed', async () => {

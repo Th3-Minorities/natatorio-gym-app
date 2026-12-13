@@ -53,9 +53,9 @@ export function Gym({ ended, athlete = false }: { ended: (error: unknown) => boo
 type Hour = { hour: number; usual?: number; today?: number }
 
 /**
- * C-05 on Gimnasio itself, inside the occupancy card (team's design, 2026-12-12). One chip per open day, with
- * "Hoy" over today's. Every day shows its usual people inside per hour; today's chip also shows today's in front,
- * so a glance says whether now is quieter or busier than usual. On today's chip either one can be turned off. The busiest hour is marked; the hour now is orange.
+ * C-05 on Gimnasio itself, inside the occupancy card (team's design, 2026-12-12). One chip per weekday, Monday to Sunday
+ * (2026-12-13), with "Hoy" over today's; a day the gym does not open says so in the chart's room. Every day shows its
+ * usual people inside per hour; today's chip also shows today's in front, so a glance says whether now is quieter or busier than usual. On today's chip either one can be turned off. The busiest hour is marked; the hour now is orange.
  */
 function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlete: boolean }) {
   const t = useMessages().gym
@@ -78,17 +78,18 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
   }
 
   const todayWeekday = isoWeekday(data.today.date)
-  const usualDays = data.pattern.weeks < MIN_WEEKS ? [] : data.pattern.days.filter((day) => day.enough && day.hours.length > 0)
-  // A chip for each day the gym opens, and always one for today, even closed or with no usual day behind it yet.
-  const chips = [...new Set([...usualDays.filter((day) => day.open !== false).map((day) => day.weekday), todayWeekday])].sort((x, y) => x - y)
+  const usualDays = data.pattern.weeks < MIN_WEEKS ? [] : data.pattern.days.filter((day) => day.enough && day.hours.length > 0 && day.open !== false)
+  // All seven days in a fixed order, whatever the schedule. Under 2 weeks there is no usual day yet, so today is all there is.
+  const chips = data.pattern.weeks < MIN_WEEKS ? [todayWeekday] : [1, 2, 3, 4, 5, 6, 7]
   const weekday = chosen ?? todayWeekday
   const isToday = weekday === todayWeekday
   const usualDay = usualDays.find((day) => day.weekday === weekday)
   const usual = usualDay?.hours ?? []
+  const patternDay = data.pattern.days.find((day) => day.weekday === weekday)
   // A day the gym does not open, or one an Administrator closed, shows the note instead of the chart.
-  const closedToday = isToday && (data.today.closed || data.pattern.days.find((day) => day.weekday === weekday)?.open === false)
-  // One column for each usual hour of the day, filled or not.
-  const columns = data.pattern.days.find((day) => day.weekday === weekday)?.hours ?? []
+  const closedToday = isToday && (data.today.closed || patternDay?.open === false)
+  // One column for each usual hour of the day, filled or not; none on a day the gym does not open, so it shows the note.
+  const columns = patternDay?.open === false ? [] : patternDay?.hours ?? []
   // With no usual day behind, today is all there is, so it always shows.
   const front = isToday && (showToday || usual.length === 0)
   const behind = !isToday || showUsual || !front
