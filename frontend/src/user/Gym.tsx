@@ -1,5 +1,5 @@
 import { Calendar, Megaphone, TriangleAlert, Users, WifiOff } from 'lucide-react'
-import { type CSSProperties, useState } from 'react'
+import { type CSSProperties, useEffect, useState } from 'react'
 import { useDateFormat } from '../format/dateTime'
 import { useMessages } from '../i18n'
 import { occupancyLevel, occupancyPercent, useOccupancy } from '../occupancy/useOccupancy'
@@ -67,7 +67,14 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
   // On today's chip either layer can be turned off, to read today alone or the usual day alone. One always stays on.
   const [showUsual, setShowUsual] = useState(true)
   const [showToday, setShowToday] = useState(true)
-  const fade = useEdgeFade<HTMLDivElement>()
+  const { update: updateFade, ...fade } = useEdgeFade<HTMLDivElement>()
+  const hasData = !!data
+
+  // Today's chip, or the one tapped, stays in view when the row scrolls sideways.
+  useEffect(() => {
+    fade.ref.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
+    updateFade()
+  }, [chosen, hasData]) // oxlint-disable-line react-hooks/exhaustive-deps
 
   // Offline the card above already says so, so nothing here repeats it.
   if (!data && offline) return null
@@ -87,13 +94,14 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
   const isToday = weekday === todayWeekday
   const usualDay = usualDays.find((day) => day.weekday === weekday)
   const usual = usualDay?.hours ?? []
+  // A day the gym does not open, or one an Administrator closed, shows the note instead of the chart.
+  const closedToday = isToday && (data.today.closed || data.pattern.days.find((day) => day.weekday === weekday)?.open === false)
   // One column for each usual hour of the day, filled or not.
   const columns = data.pattern.days.find((day) => day.weekday === weekday)?.hours ?? []
   // With no usual day behind, today is all there is, so it always shows.
   const front = isToday && (showToday || usual.length === 0)
   const behind = !isToday || showUsual || !front
-  // While the gym is closed there is no hour now (hour is null), so no bar is marked as now and no hour as the peak.
-  const closedNow = isToday && data.today.hour === null
+  // While the gym is closed there is no hour now (hour is null), so no bar is marked as now.
   const nowHour = data.today.hours.some(({ hour }) => hour === data.today.hour) ? data.today.hour ?? undefined : undefined
 
   // Today runs to closing time: later hours show only what is usual, so the next hours can be read ahead.
@@ -108,12 +116,14 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
   // A member cannot Check In in athletes-only hours (today's, or the weekly ones of another day), so none of them is their peak; the bars keep it.
   const athletesOnly = athlete ? [] : (isToday ? data.today.athletes_only : usualDay?.athletes_only) ?? []
   const peakValue = Math.max(0, ...hours.filter((row) => !athletesOnly.includes(row.hour)).map(value))
-  const peak = peakValue > 0 && !closedNow ? hours.find((row) => !athletesOnly.includes(row.hour) && value(row) === peakValue) : undefined
+  const peak = peakValue > 0 ? hours.find((row) => !athletesOnly.includes(row.hour) && value(row) === peakValue) : undefined
   const level = (count: number) => t[occupancyLevel({ count, max: data.max, updated_at: '' })]
   const height = (count?: number) => `${Math.max(3, top ? ((count ?? 0) / top) * 100 : 0)}%`
   const describe = (row: Hour) => row.today === undefined
     ? behind && row.usual !== undefined ? t.hourUsual(dates.hour(row.hour), level(row.usual ?? 0)) : dates.hour(row.hour)
     : t.hourToday(dates.hour(row.hour), level(row.today), row.usual === undefined || !behind ? undefined : level(row.usual))
+  // The today layer is worth naming and switching only when it draws something: a bar with people, or the hour now.
+  const todayDrawn = data.today.hours.some(({ hour, inside }) => inside > 0 || hour === nowHour)
   const dayName = (value: number) => weekdays[value % 7]
   // Turning a layer off when the other is already off turns the other back on, so the chart is never empty.
   const toggleToday = () => { if (front && !behind) setShowUsual(true); setShowToday(!front) }
@@ -130,7 +140,7 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
           {t.days[item - 1]}
         </button>)}
       </div>}
-      {isToday && data.today.closed ? <p className="gym-hours__note">{t.closedToday}</p>
+      {closedToday ? <p className="gym-hours__note">{t.closedToday}</p>
         : hours.length === 0 ? <p className="gym-hours__note">{isToday ? t.noHoursToday : t.closedDay}</p> : <>
           {peak && <p className="gym-hours__peak"><span className="gym-hours__peak-mark" aria-hidden="true" />{t.peak} <strong>{dates.hour(peak.hour)}</strong></p>}
           <figure className={front ? 'gym-hours__chart' : 'gym-hours__chart is-usual-only'}>
@@ -139,7 +149,7 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
                 style={row === peak ? { '--peak': height(Math.max(behind ? row.usual ?? 0 : 0, row.today ?? 0)) } as CSSProperties : undefined}>
                 {/* An hour with nobody stays an empty column. */}
                 {behind && !!row.usual && <span className="gym-hours__usual" aria-hidden="true" style={{ height: height(row.usual) }} />}
-                {!!row.today && <span className="gym-hours__bar" aria-hidden="true" style={{ height: height(row.today) }} />}
+                {(!!row.today || (front && row.hour === nowHour)) && <span className="gym-hours__bar" aria-hidden="true" style={{ height: height(row.today) }} />}
                 <span className="visually-hidden">{describe(row)}</span>
               </li>)}
             </ol>
@@ -150,17 +160,17 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
             </div>
           </figure>
           <div className="gym-hours__key">
-            {isToday && (usual.length > 0
+            {isToday && todayDrawn && (usual.length > 0
               ? <button type="button" className="gym-hours__toggle" aria-pressed={front} onClick={toggleToday}>
                 <span className="gym-hours__swatch gym-hours__swatch--today" aria-hidden="true" />{t.today}
               </button>
               : <span><span className="gym-hours__swatch gym-hours__swatch--today" aria-hidden="true" />{t.today}</span>)}
-            {usual.length > 0 && (isToday
+            {usual.length > 0 && (isToday && todayDrawn
               ? <button type="button" className="gym-hours__toggle" aria-pressed={behind} onClick={toggleUsual}>
                 <span className="gym-hours__swatch gym-hours__swatch--usual" aria-hidden="true" />{t.usual}
               </button>
               : <span><span className="gym-hours__swatch gym-hours__swatch--usual" aria-hidden="true" />{t.usual}</span>)}
-            {isToday && nowHour !== undefined && <span><span className="gym-hours__swatch gym-hours__swatch--now" aria-hidden="true" />{t.now}</span>}
+            {isToday && front && nowHour !== undefined && <span><span className="gym-hours__swatch gym-hours__swatch--now" aria-hidden="true" />{t.now}</span>}
           </div>
         </>}
     </div>

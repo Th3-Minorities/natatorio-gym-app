@@ -174,8 +174,8 @@ describe('Occupancy by hour on Gimnasio', () => {
     expect(chart.querySelector('.is-now')).toBeNull()
   })
 
-  it('on a day the gym never opens, keeps the usual columns empty, with no hour now and no peak', async () => {
-    // Sunday 13 December: the gym opens Monday only, so Saturday gets no chip and Sunday shows Monday's hours, empty.
+  it('on a day the gym never opens, says so in place of the chart, and the other chips still chart', async () => {
+    // Sunday 13 December: the gym opens Monday only, so Saturday gets no chip and Sunday shows the closed note.
     answer = async () => new Response(JSON.stringify({
       ...stats,
       today: { date: '2026-12-13', hour: null, closed: false, hours: [{ hour: 6, inside: 0 }, { hour: 7, inside: 0 }] },
@@ -188,21 +188,83 @@ describe('Occupancy by hour on Gimnasio', () => {
     await open()
 
     const section = await screen.findByRole('region', { name: t.byHour })
+    expect(await within(section).findByText(t.closedToday)).toBeInTheDocument()
     expect(within(within(section).getByRole('group', { name: t.dayGroup })).getAllByRole('button').map((button) => button.textContent)).toEqual(['Lun', 'Hoy Dom'])
-    const chart = await within(section).findByRole('list', { name: t.todayChart })
-    expect(chart.querySelectorAll('li')).toHaveLength(3)
-    expect(chart.querySelector('.is-now, .is-peak, .gym-hours__bar, .gym-hours__usual')).toBeNull()
-    expect(section.querySelector('.gym-hours__peak')).toBeNull()
+    expect(within(section).queryByRole('list')).not.toBeInTheDocument()
+    expect(section.querySelector('.gym-hours__peak, .gym-hours__key')).toBeNull()
+    fireEvent.click(within(section).getByRole('button', { name: 'Lun' }))
+    expect(within(section).getByRole('list', { name: t.dayChart('Lunes') })).toBeInTheDocument()
+    expect(within(section).queryByText(t.closedToday)).not.toBeInTheDocument()
   })
 
-  it('marks no hour now and no peak while a closure covers now', async () => {
+  it('shows the peak at any hour on a day the gym opens, but no hour now while it is closed', async () => {
     answer = async () => new Response(JSON.stringify({ ...stats, today: { ...stats.today, hour: null } }))
     await open()
 
     const section = await screen.findByRole('region', { name: t.byHour })
     const chart = await within(section).findByRole('list', { name: t.todayChart })
-    expect(chart.querySelector('.is-now, .is-peak')).toBeNull()
-    expect(section.querySelector('.gym-hours__peak')).toBeNull()
+    expect(chart.querySelector('.is-now')).toBeNull()
+    expect(section.querySelector('.gym-hours__swatch--now')).toBeNull()
+    expect(within(section).getByText(hour(7), { selector: 'strong' })).toBeInTheDocument()
+  })
+
+  it('keeps the peak before the gym opens, from the open day\'s own chart', async () => {
+    answer = async () => new Response(JSON.stringify({
+      ...stats,
+      today: { ...stats.today, hour: null, hours: [{ hour: 6, inside: 2 }, { hour: 7, inside: 0 }] },
+      pattern: { ...stats.pattern, days: stats.pattern.days.map((day) => day.weekday === 4 ? { ...day, open: true } : day) },
+    }))
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    expect(await within(section).findByText(hour(6), { selector: 'strong' })).toBeInTheDocument()
+    expect(section.querySelector('.is-now')).toBeNull()
+  })
+
+  it('spreads the width over every hour of the day, so one busy hour is one column', async () => {
+    const monday = { weekday: 1, enough: true, hours: [{ hour: 6, average: 0 }, { hour: 7, average: 0 }, { hour: 8, average: 5 }, { hour: 9, average: 0 }, { hour: 10, average: 0 }] }
+    answer = async () => new Response(JSON.stringify({ ...stats, pattern: { ...stats.pattern, days: [monday, ...stats.pattern.days.slice(1)] } }))
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    fireEvent.click(await within(section).findByRole('button', { name: 'Lun' }))
+    const chart = within(section).getByRole('list', { name: t.dayChart('Lunes') })
+    expect(chart.querySelectorAll('li')).toHaveLength(5)
+    expect(chart.querySelectorAll('.gym-hours__usual')).toHaveLength(1)
+  })
+
+  it('draws the hour now in orange even with nobody inside', async () => {
+    await open()
+
+    const chart = await screen.findByRole('list', { name: t.todayChart })
+    expect(chart.querySelector('li.is-now .gym-hours__bar')).not.toBeNull()
+  })
+
+  it('names Hoy and Ahora in the key only when something of today is drawn', async () => {
+    answer = async () => new Response(JSON.stringify({ ...stats, today: { date: '2026-12-10', hour: 5, closed: false, hours: [] } }))
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    expect(await within(section).findByText(t.hourUsual(hour(8), t.high))).toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: t.today })).not.toBeInTheDocument()
+    expect(within(section).queryByText(t.now)).not.toBeInTheDocument()
+  })
+
+  it('scrolls the pressed chip into view, today\'s first and then the one tapped', async () => {
+    const scrollIntoView = vi.fn()
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView })
+    try {
+      await open()
+
+      const section = await screen.findByRole('region', { name: t.byHour })
+      const today = await within(section).findByRole('button', { name: 'Hoy Jue' })
+      await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(today))
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ inline: 'nearest', block: 'nearest' })
+      fireEvent.click(within(section).getByRole('button', { name: 'Lun' }))
+      expect(scrollIntoView.mock.contexts.at(-1)).toBe(within(section).getByRole('button', { name: 'Lun' }))
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
   })
 
   it('asks again every minute', async () => {

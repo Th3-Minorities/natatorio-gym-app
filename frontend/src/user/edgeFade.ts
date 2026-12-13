@@ -7,11 +7,12 @@ export function useEdgeFade<T extends HTMLElement>() {
     const row = ref.current
     if (row) row.toggleAttribute('data-fade', row.scrollLeft + row.clientWidth < row.scrollWidth - 1)
   }, [])
-  // After every render, since the chips can change; and when the phone turns.
+  // After every render, since the chips can change.
+  useEffect(update)
+  // When the phone turns.
   useEffect(() => {
-    update()
     window.addEventListener('resize', update)
     return () => window.removeEventListener('resize', update)
-  })
-  return { ref, onScroll: update }
+  }, [update])
+  return { ref, onScroll: update, update }
 }
