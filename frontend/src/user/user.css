@@ -35,8 +35,6 @@
 .user-brand strong { font-size: var(--user-brand-size); line-height: var(--user-brand-line); font-weight: var(--user-weight-extra-bold); }
 .user-brand span { font-size: var(--user-brand-caption); line-height: var(--spacing-12); font-weight: var(--user-weight-semibold); }
 .user-top { height: var(--spacing-12); flex: none; }
-/* Figma 4468:2653 starts the heading 24 px from the top, with no spacer above the content. */
-.user-app--privacy .user-top { display: none; }
 .user-content {
   display: flex;
   flex: 1;
