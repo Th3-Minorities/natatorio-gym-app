@@ -225,6 +225,13 @@ class MachinesTest extends TestCase
         $this->asStaff('GET', '/api/staff/machines/'.self::ROW.'/gif')->assertNotFound();
     }
 
+    public function test_a_signed_in_user_is_refused_on_the_staff_machine_routes(): void
+    {
+        foreach (['/api/staff/machines', '/api/staff/machines/catalog', '/api/staff/machines/'.self::ROW.'/gif', '/api/staff/machines/'.self::ROW.'/still'] as $uri) {
+            $this->asUser($uri)->assertUnauthorized();
+        }
+    }
+
     private function asUser(string $uri): TestResponse
     {
         $user = User::factory()->create(['current_session_id' => 'device']);
