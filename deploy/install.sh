@@ -331,16 +331,12 @@ app() {
     docker info >/dev/null 2>&1 || die "Docker is not reachable: run the system part, then sign out and back in"
     package_open app
 
-    local fresh=''
-    [ -d "$dir/.git" ] || { git -c init.defaultBranch=main init -q "$dir"; fresh=1; }
+    [ -d "$dir/.git" ] || git -c init.defaultBranch=main init -q "$dir"
     cd "$dir"
     package_keep
-    if [ -n "$fresh" ]; then
-        git checkout -q --detach "$PKG_COMMIT"
-        echo "Code folder $dir on $(git log --oneline -1)."
-    fi
+    # No commit yet: the first run, or one that failed before the checkout.
+    git rev-parse -q --verify HEAD >/dev/null || { git checkout -q --detach "$PKG_COMMIT"; echo "Code folder $dir on $(git log --oneline -1)."; }
     mkdir -p "$DEPLOY_DIR" "$BACKUP_DIR"
-    media_update
 
     if [ ! -f .env ]; then
         # A new password would not open the existing database: Postgres keeps the one it was created with.
@@ -371,6 +367,8 @@ EOF
         echo "Wrote $DEPLOY_DIR/prod.yml."
     fi
 
+    # After .env and prod.yml: its chown runs in a container of this stack.
+    media_update
     images
 
     if [ ! -f backend/.env ]; then
@@ -409,6 +407,11 @@ EOF
         [ -f "$EDGE_DIR/Caddyfile" ] || caddyfile "$domain" "$APP_PORT" > "$EDGE_DIR/Caddyfile"
         [ -f "$EDGE_DIR/compose.yml" ] || edge_compose > "$EDGE_DIR/compose.yml"
         (cd "$EDGE_DIR" && docker compose up -d)
+        # The first request fails for about a second while Caddy starts.
+        for _ in $(seq 30); do
+            curl -skf --resolve "$domain:443:127.0.0.1" "https://$domain/api/health" >/dev/null && break
+            sleep 1
+        done
         if grep -q '^[[:space:]]*tls internal' "$EDGE_DIR/Caddyfile"; then
             echo "HTTPS front is up with its own certificate: https://$domain"
         else
@@ -579,11 +582,17 @@ update() {
     package_open update
     [ -z "${UPDATE_NEW_SCRIPT:-}" ] || { update_rest; return; }
 
-    # Checked before anything is stopped, so a package or name error never leaves the app in maintenance.
-    package_keep || die "could not read $PACKAGE. The app was not touched."
+    # Checked before anything is stopped, so a package or name error never leaves the app in maintenance. A step that
+    # fails stops the script with the ERR trap's line and the command's own message: nothing is stopped yet.
     local ref
-    ref=$(git rev-parse --verify -q "${REF:-$PKG_COMMIT}^{commit}") || die "${REF:-} is not a known commit. The app was not touched."
+    if [ -n "${REF:-}" ]; then
+        ref=$(git rev-parse --verify -q "$REF^{commit}") || die "$REF is not a known commit. The app was not touched."
+    else
+        ref=$PKG_COMMIT
+    fi
     git diff --quiet HEAD || die "the code folder has local changes: undo them first. The app was not touched."
+    # An older package's code, images and PHP packages are already here (checked below): only the package's own commit is loaded.
+    if [ "$ref" = "$PKG_COMMIT" ]; then package_keep; fi
     # Only a commit whose package this server installed has its images and PHP packages here. That also refuses a commit
     # from before packages (December 12, 2026), which would download its code and packages.
     { docker image inspect "natatorio-package-php:$ref" "natatorio-package-proxy:$ref" >/dev/null 2>&1 && [ -f "$DEPLOY_DIR/vendor-$ref.tar.gz" ]; } \
