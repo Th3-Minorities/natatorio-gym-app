@@ -100,10 +100,20 @@ function RouteScreen({ route, context }: { route: Route; context: RouteContext }
 
 const isUserPath = (path: string) => Object.hasOwn(USER_ROUTES, path)
 
-export function UserEntry({ children }: { children: ReactNode }) {
+export function UserEntry() {
   // The bare address is where new people start; the installed app opens /account (manifest start_url).
   if (window.location.pathname === '/') window.history.replaceState({}, '', '/welcome')
-  return isUserPath(window.location.pathname) ? <UserApp /> : children
+  return isUserPath(window.location.pathname) ? <UserApp /> : <I18nProvider locale={storedLocale()}><NotFound /></I18nProvider>
+}
+
+/** N-00 (Figma 4871:5045): an address the app does not have. */
+function NotFound() {
+  const t = useMessages().notFound
+  return <UserPage back={null}>
+    <h1 tabIndex={-1}>{t.title}</h1>
+    <p>{t.text}</p>
+    <a className="button button--primary user-action" href="/account">{t.home}</a>
+  </UserPage>
 }
 
 export function UserApp() {

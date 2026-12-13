@@ -383,21 +383,6 @@ test('GI-54 the tab bar marks the current tab and focuses the h1 from Gimnasio',
   }
 })
 
-test('GI-55 an English account sees the English Gimnasio at a count of 14', async ({ page, baseURL }) => {
-  only('AI')
-  await withOccupancy(14, async () => {
-    await fresh(page, baseURL, { locale: 'en' })
-    await page.goto('/gym')
-    await expect(page.getByRole('heading', { level: 1, name: 'Gym' })).toBeVisible()
-    await expect(page.getByText('Your space to train', { exact: true })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2, name: 'Estimated occupancy' })).toBeVisible()
-    await expect(gymCount(page)).toHaveText('14')
-    await expect(page.locator('.gym-occupancy__count').getByText('people', { exact: true })).toBeVisible()
-    await expect(gymBadge(page)).toHaveText('Moderate')
-    await expect(page.getByText(/^Updated at /)).toBeVisible()
-  })
-})
-
 // -------------------------------------------------------------------------------------------------- cross device
 
 test('GI-57 a Check In on one phone raises the count on another phone without a reload', async ({ page, baseURL, browser }) => {

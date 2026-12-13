@@ -605,16 +605,37 @@ describe('User destinations', () => {
   it('sends the bare address to the welcome screen without a history entry', () => {
     window.history.replaceState({}, '', '/')
     const historyLength = window.history.length
-    render(<UserEntry><p>Health page</p></UserEntry>)
+    render(<UserEntry />)
     expect(window.location.pathname).toBe('/welcome')
     expect(window.history.length).toBe(historyLength)
     expect(screen.getByRole('heading', { name: 'Bienvenido' })).toBeInTheDocument()
-    expect(screen.queryByText('Health page')).toBeNull()
+    expect(screen.queryByRole('heading', { name: es.notFound.title })).toBeNull()
+  })
+
+  it('shows N-00 for an address the app does not have, with no back arrow and a button to the start', () => {
+    window.history.replaceState({}, '', '/holaaa')
+    render(<UserEntry />)
+    const heading = screen.getByRole('heading', { level: 1, name: 'Página no encontrada' })
+    expect(heading).toHaveAttribute('tabindex', '-1')
+    expect(screen.getByText('Esta dirección no existe en la app.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir al inicio' })).toHaveAttribute('href', '/account')
+    expect(screen.queryByRole('link', { name: es.user.back })).toBeNull()
+    expect(screen.getByText(es.user.brand)).toBeInTheDocument()
+    expect(screen.queryByText('API: conectada')).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('shows N-00 in the language chosen on this device', () => {
+    localStorage.setItem('user-locale', 'en')
+    window.history.replaceState({}, '', '/holaaa')
+    render(<UserEntry />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to start' })).toHaveAttribute('href', '/account')
   })
 
   it('opens the welcome screen collapsed, then expands it with the Figma copy and its links', () => {
     window.history.replaceState({}, '', '/welcome')
-    render(<UserEntry><p>Health page</p></UserEntry>)
+    render(<UserEntry />)
     expect(screen.getByRole('heading', { name: 'Bienvenido' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Comenzar' })).toBeNull()
     expandWelcome()
@@ -624,7 +645,7 @@ describe('User destinations', () => {
     expect(screen.getByRole('link', { name: 'Comenzar' })).toHaveAttribute('href', '/register')
     expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/sign-in')
     expect(screen.getByRole('button', { name: 'Español' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByText('Health page')).toBeNull()
+    expect(screen.queryByRole('heading', { name: es.notFound.title })).toBeNull()
     expect(screen.queryByText('Instalar app')).toBeNull()
     expect(screen.queryByText(/Ayuda para instalar/)).toBeNull()
   })

@@ -1,0 +1,44 @@
+/* N-00 in the dashboard, measured from Figma 4874:5290: no menu, one centered column on the cream page. */
+
+.not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-12);
+  min-height: 100vh;
+  padding: var(--spacing-32);
+  background: var(--background);
+  text-align: center;
+}
+
+.not-found__icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--user-sage-soft);
+  color: var(--primary);
+}
+
+.not-found h1 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.not-found p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--dash-text);
+  line-height: 1.2;
+}
+
+/* 216 x 40, 32px below the text (the 12px gap plus 20px). */
+.not-found__home {
+  width: 216px;
+  margin-top: var(--spacing-20);
+}
