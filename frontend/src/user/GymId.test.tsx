@@ -29,7 +29,7 @@ beforeEach(() => {
   connection(true)
   visibility(false)
   status = { session, athletes_period: null, account_type: 'member', member_group: 'student' }
-  occupancy = { count: 18, max: 40, updated_at: '2026-11-07T17:07:24Z' }
+  occupancy = { count: 18, max: 30, updated_at: '2026-11-07T17:07:24Z' }
   failOccupancy = null
   ended.mockClear()
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
@@ -39,7 +39,7 @@ beforeEach(() => {
       if (failOccupancy === 'server') return new Response(JSON.stringify({ error: { code: 'server_error' } }), { status: 500 })
       return json(occupancy)
     }
-    if (path.endsWith('/statistics')) return json({ max: 40, updated_at: '2026-11-07T17:07:24Z', today: { date: '2026-11-07', hour: 13, closed: false, hours: [] }, pattern: { weeks: 0, days: [] } })
+    if (path.endsWith('/statistics')) return json({ max: 30, updated_at: '2026-11-07T17:07:24Z', today: { date: '2026-11-07', hour: 13, closed: false, hours: [] }, pattern: { weeks: 0, days: [] } })
     return json(status)
   }))
 })
@@ -289,7 +289,7 @@ describe('Gimnasio occupancy', () => {
     await openGym()
     expect(screen.getByText('18')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Gimnasio' })).toHaveAttribute('aria-current', 'page')
-    occupancy = { count: 0, max: 40, updated_at: '2026-11-07T17:07:49Z' }
+    occupancy = { count: 0, max: 30, updated_at: '2026-11-07T17:07:49Z' }
     await act(async () => { await vi.advanceTimersByTimeAsync(25000) })
     expect(screen.getByText('0')).toBeInTheDocument()
     expect(screen.getByText('Baja')).toBeInTheDocument()
@@ -373,12 +373,12 @@ describe('Gimnasio occupancy', () => {
     await flush()
     expect(screen.getByText('18')).toBeInTheDocument()
   })
-  // Was paths GI-32, GI-33, GI-34, GI-35 and GI-36: the edges of each level with the real maximum of 40.
+  // Was paths GI-32, GI-33, GI-34, GI-35 and GI-36: the edges of each level with the real maximum of 30.
   it.each([
-    [13, 'Baja', 13 / 40 * 100], [14, 'Moderada', 14 / 40 * 100], [26, 'Moderada', 26 / 40 * 100],
-    [27, 'Alta', 27 / 40 * 100], [40, 'Alta', 100], [41, 'Alta', 100],
-  ])('shows %i of 40 as %s with the bar at the right width', async (count, level, percent) => {
-    occupancy = { count, max: 40, updated_at: '2026-11-07T17:07:24Z' }
+    [9, 'Baja', 9 / 30 * 100], [10, 'Moderada', 10 / 30 * 100], [20, 'Moderada', 20 / 30 * 100],
+    [21, 'Alta', 21 / 30 * 100], [30, 'Alta', 100], [31, 'Alta', 100],
+  ])('shows %i of 30 as %s with the bar at the right width', async (count, level, percent) => {
+    occupancy = { count, max: 30, updated_at: '2026-11-07T17:07:24Z' }
     render(<Gym ended={ended} />)
     await flush()
     expect(document.querySelector('.gym-occupancy__count strong')).toHaveTextContent(String(count))
