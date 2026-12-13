@@ -328,10 +328,11 @@ describe('Occupancy by hour room on a closed day', () => {
   })
 
   it('keeps the note as tall as the chart, with the note in its middle', () => {
-    expect(rule('.gym-hours__chart ol')).toContain('height: 9rem')
+    expect(rule('.gym-hours__chart ol')).toContain('height: 7.375rem')
     expect(rule('.gym-hours__key')).toContain('min-height: var(--user-touch)')
     const note = rule('.gym-hours__days + .gym-hours__note')
-    expect(note).toContain('min-height: calc(var(--user-body-line) + 9rem + var(--user-space-6) + var(--user-caption-line) + var(--user-touch) + 2 * var(--spacing-12))')
+    expect(note).toContain('min-height: calc(var(--user-body-line) + 7.375rem + var(--user-space-6) + var(--user-caption-line) + var(--user-touch) + 2 * var(--spacing-8))')
+    expect(rule('.gym-hours__panel')).toContain('gap: var(--spacing-8)')
     expect(note).toContain('align-items: center')
     expect(note).toContain('justify-content: center')
   })
