@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { en } from '../i18n/en'
 import { es } from '../i18n/es'
@@ -58,6 +58,7 @@ describe('the machine list', () => {
     expect(cards()[0]).toHaveAttribute('href', `/gym/machine?id=${extension.id}`)
     expect(cards()[0].querySelector('img')).toHaveAttribute('src', `/api/user/machines/${extension.id}/gif`)
     expect(screen.getByRole('link', { name: es.user.back })).toHaveAttribute('href', '/gym')
+    expect(cards()[0].querySelector('img')).toHaveAttribute('alt', '')
   })
 
   it('offers only the body zones the machines have, and filters by one', async () => {
@@ -125,6 +126,12 @@ describe('one machine', () => {
     expect(muscles.querySelector('.machine-guide__body')).toHaveAttribute('aria-hidden', 'true')
   })
 
+  it('names the machine in the large GIF, while the GIFs in the list stay decorative next to their names', async () => {
+    open(`/gym/machine?id=${extension.id}`)
+
+    expect(await screen.findByRole('img', { name: 'Machine Leg Extension' })).toHaveAttribute('src', `/api/user/machines/${extension.id}/gif`)
+  })
+
   it('shows the English steps and muscles to a User who reads in English', async () => {
     answer = async (path) => path.endsWith('/me') ? json({ ...account, locale: 'en' }) : guide([extension])(path)
     open(`/gym/machine?id=${extension.id}`)
@@ -157,5 +164,21 @@ describe('one machine', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Machine Seated Row' })).toBeInTheDocument()
     expect(window.location.search).toBe(`?id=${row.id}`)
+  })
+
+  it('opens from the list without connection, with the guide the list loaded marked as not current', async () => {
+    open('/gym/machines')
+    await screen.findByText('Machine Leg Extension')
+    const calls = vi.mocked(fetch).mock.calls.length
+
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+    act(() => { window.dispatchEvent(new Event('offline')) })
+    expect(screen.getByText('Machine Seated Row')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: 'Machine Seated Row' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Machine Seated Row' })).toBeInTheDocument()
+    expect(screen.getByText('Hala las agarraderas.')).toBeInTheDocument()
+    expect(document.querySelector('.gym-caption')).toHaveTextContent(t.stale('').split('.')[0])
+    expect(vi.mocked(fetch).mock.calls.length).toBe(calls)
   })
 })

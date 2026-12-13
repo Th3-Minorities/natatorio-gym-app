@@ -1,5 +1,5 @@
 import { Dumbbell, Search, TriangleAlert } from 'lucide-react'
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import Model, { type Muscle } from 'react-body-highlighter'
 import { Button } from '../components'
 import { useContent } from '../content/content'
@@ -26,6 +26,9 @@ export type GuideMachine = {
 }
 
 type Guide = { machines: GuideMachine[] }
+
+/** The last guide a guide page loaded, so the other guide page still has it without connection. */
+let remembered: { guide: Guide; loadedAt: Date } | null = null
 
 export const MACHINES_PATH = '/gym/machines'
 export const MACHINE_PATH = '/gym/machine'
@@ -65,7 +68,14 @@ function GuidePage({ title, back, ended, children }: { title?: string; back: str
   const t = texts.machineGuide
   const dates = useDateFormat()
   const report = useCallback((error: unknown) => { ended(error) }, [ended])
-  const { data, status, loadedAt, stale, online, retry } = useContent<Guide>('/user/machines', report)
+  const load = useContent<Guide>('/user/machines', report)
+  const { status, online, retry } = load
+  useEffect(() => { if (load.data && load.loadedAt) remembered = { guide: load.data, loadedAt: load.loadedAt } }, [load.data, load.loadedAt])
+  // Without connection, a guide page opened after another one shows the guide that page loaded, marked as not current.
+  const fallback = load.data === null && (!online || status === 'offline') ? remembered : null
+  const data = load.data ?? fallback?.guide ?? null
+  const loadedAt = load.loadedAt ?? fallback?.loadedAt ?? null
+  const stale = load.stale || fallback !== null
 
   return <UserPage header={false} current="gym" offline={!online} className="gym gym-content machine-guide">
     {title !== undefined && <AccountHeading title={title} back={back} backLabel={texts.user.back} />}
@@ -80,13 +90,13 @@ function GuidePage({ title, back, ended, children }: { title?: string; back: str
   </UserPage>
 }
 
-function MachineGif({ id, large = false }: { id: string; large?: boolean }) {
+/** In the list the name next to it says which machine it is, so the GIF has no text; the large one has the name. */
+function MachineGif({ id, alt = '' }: { id: string; alt?: string }) {
   const [failed, setFailed] = useState(false)
-  const className = large ? 'machine-guide__gif machine-guide__gif--large' : 'machine-guide__gif'
-  // The name next to it says which machine it is, so the GIF has no text of its own.
+  const className = alt ? 'machine-guide__gif machine-guide__gif--large' : 'machine-guide__gif'
   return failed
     ? <span className={`${className} machine-guide__gif--missing`}><Dumbbell aria-hidden="true" /></span>
-    : <img className={className} src={gifUrl(id)} alt="" loading="lazy" width={180} height={180} onError={() => setFailed(true)} />
+    : <img className={className} src={gifUrl(id)} alt={alt} loading="lazy" width={180} height={180} onError={() => setFailed(true)} />
 }
 
 export function GymMachines({ ended }: { ended: Ended }) {
@@ -166,7 +176,7 @@ function MachineDetail({ machine }: { machine: GuideMachine }) {
 
   return <>
     <AccountHeading title={machine.name} back={MACHINES_PATH} backLabel={texts.user.back} />
-    <MachineGif id={machine.id} large />
+    <MachineGif id={machine.id} alt={machine.name} />
     {steps.length > 0 && <section className="machine-guide__section" aria-labelledby="machine-how">
       <h2 id="machine-how">{t.howTo}</h2>
       <ol className="machine-guide__steps">

@@ -1,17 +1,18 @@
 /// <reference types="node" />
 import { runInNewContext } from 'node:vm'
 import { expect, test, vi } from 'vitest'
-import { serviceWorkerSource } from '../service-worker'
+import { GIF_CACHE, serviceWorkerSource } from '../service-worker'
 
 function worker() {
   const listeners = new Map<string, (event: unknown) => void>()
   const shell = new Response('<html>shell</html>')
   const match = vi.fn(async () => shell)
   const addAll = vi.fn(async () => {})
-  const cache = { match, addAll }
+  const put = vi.fn(async () => {})
+  const cache = { match, addAll, put }
   const caches = {
     open: vi.fn(async () => cache),
-    keys: async () => ['natatorio-shell-old', 'another-app'],
+    keys: async () => ['natatorio-shell-old', 'another-app', 'natatorio-machine-gifs-0', GIF_CACHE],
     delete: vi.fn(async () => true),
   }
   const fetch = vi.fn(async () => new Response('network'))
@@ -22,10 +23,10 @@ function worker() {
       skipWaiting: async () => {}, clients: { claim: async () => {} },
     }, caches, fetch, URL, Request: class { constructor(url: string, init: RequestInit) { Object.assign(this, { url, init }) } },
   })
-  return { listeners, caches, fetch, match, addAll, shell }
+  return { listeners, caches, fetch, match, addAll, put, shell }
 }
 
-test.each(['/api', '/api/health', '/api/accounts?locale=en'])('worker never reads cached API responses for %s', async (path) => {
+test.each(['/api', '/api/health', '/api/accounts?locale=en', '/api/user/machines', '/api/staff/machines/0b0d5b7e-1c1a-4c43-9d3b-2f6f4a1e9a11/gif'])('worker never reads cached API responses for %s', async (path) => {
   const { listeners, fetch, caches } = worker()
   const request = { url: `https://gym.test${path}`, method: 'GET', mode: 'navigate' }
   let response: Promise<Response> | undefined
@@ -80,5 +81,45 @@ test('install precaches only build files and activation removes only older app c
   expect(addAll).toHaveBeenCalledWith(['/index.html', '/assets/app.js'].map((url) => expect.objectContaining({ url, init: { cache: 'reload' } })))
   listeners.get('activate')!(event)
   await work
-  expect(caches.delete).toHaveBeenCalledExactlyOnceWith('natatorio-shell-old')
+  expect(caches.delete).toHaveBeenCalledTimes(2)
+  expect(caches.delete).toHaveBeenCalledWith('natatorio-shell-old')
+  expect(caches.delete).toHaveBeenCalledWith('natatorio-machine-gifs-0')
+})
+
+const GIF_URL = 'https://gym.test/api/user/machines/0b0d5b7e-1c1a-4c43-9d3b-2f6f4a1e9a11/gif'
+
+function askGif(listeners: Map<string, (event: unknown) => void>) {
+  const request = { url: GIF_URL, method: 'GET', mode: 'no-cors' }
+  let response: Promise<Response> | undefined
+  listeners.get('fetch')!({ request, respondWith: (value: Promise<Response>) => { response = value } })
+  return { request, response: response! }
+}
+
+test('a machine GIF seen once comes from its own cache, without the network', async () => {
+  const { listeners, caches, fetch, match, shell } = worker()
+  const { request, response } = askGif(listeners)
+  expect(await response).toBe(shell)
+  expect(caches.open).toHaveBeenCalledWith(GIF_CACHE)
+  expect(match).toHaveBeenCalledWith(request)
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+test('a machine GIF not cached yet is fetched and stored for later', async () => {
+  const { listeners, fetch, match, put } = worker()
+  match.mockResolvedValueOnce(undefined as unknown as Response)
+  const gif = new Response('gif')
+  fetch.mockResolvedValueOnce(gif)
+  const { request, response } = askGif(listeners)
+  expect(await response).toBe(gif)
+  expect(fetch).toHaveBeenCalledWith(request, { cache: 'no-store' })
+  expect(put).toHaveBeenCalledWith(request, expect.any(Response))
+})
+
+test('a failed machine GIF answer is not stored', async () => {
+  const { listeners, fetch, match, put } = worker()
+  match.mockResolvedValueOnce(undefined as unknown as Response)
+  fetch.mockResolvedValueOnce(new Response('', { status: 401 }))
+  const { response } = askGif(listeners)
+  expect((await response).status).toBe(401)
+  expect(put).not.toHaveBeenCalled()
 })
