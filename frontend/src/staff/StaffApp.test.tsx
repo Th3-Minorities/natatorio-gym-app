@@ -33,6 +33,8 @@ const offline = () => {
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token; path=/'
+  // The app only runs on /staff paths; any other one would be an address with no screen (N-00).
+  window.history.replaceState(null, '', STAFF_PATH)
 })
 
 afterEach(() => {
@@ -97,23 +99,24 @@ describe('signing in and out', () => {
     expect(screen.getByRole('button', { name: en.dashboard.signOut })).toBeInTheDocument()
   })
 
-  it('shows N-00 inside the dashboard for an address with no screen, and its button goes to Sesiones activas', async () => {
+  it('shows N-00 as a full page without the menu for an address with no screen, and its button goes to Sesiones activas', async () => {
     window.history.pushState(null, '', '/staff/holaaa')
     fakeApi({ '/api/staff/me': () => json(lorena) })
 
     render(<StaffApp />)
 
-    expect(await screen.findByRole('heading', { level: 1, name: es.notFound.title })).toBeInTheDocument()
+    const heading = await screen.findByRole('heading', { level: 1, name: es.notFound.title })
+    expect(heading).toHaveAttribute('tabindex', '-1')
     expect(screen.getByText(es.notFound.text)).toBeInTheDocument()
-    expect(screen.getByRole('navigation', { name: es.dashboard.menu })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: es.dashboard.menu })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: es.dashboard.signOut })).not.toBeInTheDocument()
     expect(window.location.pathname).toBe('/staff/holaaa')
     expect(document.title).toBe(`${es.notFound.title} · ${es.dashboard.brandName}`)
 
-    const home = screen.getByRole('link', { name: es.notFound.home })
-    expect(home).toHaveAttribute('href', STAFF_PATH)
-    fireEvent.click(home)
+    fireEvent.click(screen.getByRole('button', { name: es.notFound.home }))
     expect(await screen.findByRole('heading', { level: 1, name: es.activeSessions.title })).toBeInTheDocument()
     expect(window.location.pathname).toBe(STAFF_PATH)
+    expect(screen.getByRole('navigation', { name: es.dashboard.menu })).toBeInTheDocument()
   })
 
   it('shows N-11 and nothing else for an address with no screen when nobody is signed in', async () => {
