@@ -316,7 +316,7 @@ test('GI-27 Gimnasio before the visit shows the count and the level', { tag: '@m
   await withOccupancy(5, async () => {
     await fresh(page, baseURL)
     await openGym(page)
-    await expect(page.getByText('Tu espacio para entrenar', { exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Ocupación por hora' })).toBeVisible()
     await expect(page.getByRole('heading', { level: 2, name: 'Ocupación estimada' })).toBeVisible()
     await expect(gymCount(page)).toHaveText('5')
     await expect(page.locator('.gym-occupancy__count').getByText('personas', { exact: true })).toBeVisible()

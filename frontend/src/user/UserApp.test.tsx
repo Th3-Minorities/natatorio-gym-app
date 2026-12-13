@@ -2,6 +2,13 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UserApp, UserEntry } from './UserApp'
 import { es } from '../i18n/es'
+import { GIF_CACHE } from '../../service-worker'
+import { forgetGuide } from './Machines'
+
+vi.mock('./Machines', async (original) => {
+  const machines = await original<typeof import('./Machines')>()
+  return { ...machines, forgetGuide: vi.fn(machines.forgetGuide) }
+})
 
 const account = {
   name: 'María Rodríguez', email: 'm***z@upr.edu', locale: 'es', account_type: null, authorization: null,
@@ -571,6 +578,23 @@ describe('U-03 and U-05', () => {
   })
 
   it('signs out only after the server accepts and returns to sign-in', async () => {
+    open('/account/settings')
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+  })
+
+  it('forgets the machine guide and its cached GIFs when the User signs out', async () => {
+    const deleteCache = vi.fn(async () => true)
+    vi.stubGlobal('caches', { delete: deleteCache })
+    open('/account/settings')
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+    expect(forgetGuide).toHaveBeenCalled()
+    expect(deleteCache).toHaveBeenCalledWith(GIF_CACHE)
+  })
+
+  it('signs out in a browser without Cache Storage', async () => {
+    vi.stubGlobal('caches', undefined)
     open('/account/settings')
     fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()

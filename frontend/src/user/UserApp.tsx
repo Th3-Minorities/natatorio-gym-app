@@ -13,8 +13,9 @@ import { Gym } from './Gym'
 import { MyVisits } from './MyVisits'
 import { PhotoUpdate } from './PhotoUpdate'
 import { GymInformation, GymNotices } from './GymContent'
+import { GIF_CACHE } from '../../service-worker'
+import { forgetGuide, GymMachine, GymMachines } from './Machines'
 import { Schedule } from './Schedule'
-import { UserStatistics } from './UserStatistics'
 import { UserAccess } from './UserAccess'
 import { Registration } from './Registration'
 import { AccountHeading, OfflineBanner, UserLoading, UserNotice, UserPage } from './ui'
@@ -72,8 +73,12 @@ const USER_ROUTES: Record<string, Route> = {
   '/account/visits': { protected: true, render: (c) => <MyVisits profile={c.profile} ended={c.ended} /> },
   '/athlete-link': { render: (c) => <AthleteLink navigate={c.navigate} /> },
   '/check-in': { protected: true, render: (c) => <CheckIn profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} /> },
-  '/gym': { protected: true, render: (c) => <Gym ended={c.ended} /> },
+  '/gym': { protected: true, render: (c) => <Gym ended={c.ended}
+    athlete={(c.profile?.authorization?.type ?? c.profile?.account_type) === 'athlete'} /> },
   '/gym/information': { protected: true, render: (c) => <GymInformation ended={c.ended} /> },
+  // The machine guide (#201): the list, and one machine's page (/gym/machine?id=...).
+  '/gym/machine': { protected: true, render: (c) => <GymMachine ended={c.ended} /> },
+  '/gym/machines': { protected: true, render: (c) => <GymMachines ended={c.ended} /> },
   '/gym/notices': { protected: true, render: (c) => <GymNotices ended={c.ended} /> },
   '/install': { render: () => <InstallHelp /> },
   '/privacy': register,
@@ -87,8 +92,6 @@ const USER_ROUTES: Record<string, Route> = {
   '/register/waiver': register,
   '/reset-password': access('reset'),
   '/schedule': { protected: true, render: (c) => <Schedule ended={c.ended} /> },
-  '/statistics': { protected: true, render: (c) => <UserStatistics ended={c.ended}
-    athlete={(c.profile?.authorization?.type ?? c.profile?.account_type) === 'athlete'} /> },
   '/sign-in': access('sign-in'),
   '/welcome': { render: (c) => <Welcome locale={c.deviceLocale} chooseLocale={c.chooseLocale} /> },
 }
@@ -198,6 +201,8 @@ export function UserApp() {
     setActionFailed(false)
     try {
       await apiRequest('/user/sign-out', { method: 'POST' })
+      forgetGuide()
+      if (typeof caches !== 'undefined') void caches.delete(GIF_CACHE).catch(() => {})
       epoch.current += 1
       setProfile(null)
       setReplaced(false)

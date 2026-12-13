@@ -16,6 +16,7 @@ import {
   STAFF_FORGOT_PATH,
   STAFF_INFORMATION_PATH,
   STAFF_INVITE_PATH,
+  STAFF_MACHINES_PATH,
   STAFF_NOTICES_PATH,
   STAFF_PATH,
   STAFF_RELEASE_PATH,
@@ -36,6 +37,7 @@ import { Backups } from './backups/Backups'
 import { ManualEntries } from './manual/ManualEntries'
 import { InformationScreen } from './content/InformationScreen'
 import { NoticesScreen } from './content/NoticesScreen'
+import { MachinesScreen } from './machines/MachinesScreen'
 import { AthleteRoster } from './roster/AthleteRoster'
 import { StaffRoster } from './roster/StaffRoster'
 import { ActiveSessions } from './sessions/ActiveSessions'
@@ -79,6 +81,7 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
     schedules: STAFF_SCHEDULE_PATH,
     notices: STAFF_NOTICES_PATH,
     information: STAFF_INFORMATION_PATH,
+    machines: STAFF_MACHINES_PATH,
   }
   const visitId = sessionIdIn(path)
   const admin = account.role === 'admin'
@@ -123,6 +126,7 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   // C-03 and C-04 for both roles; Administrators get the editors A-11 and A-12 on the same screens (#200).
   if (path === STAFF_NOTICES_PATH) return <NoticesScreen shell={shell} admin={admin} />
   if (path === STAFF_INFORMATION_PATH) return <InformationScreen shell={shell} admin={admin} />
+  if (path === STAFF_MACHINES_PATH) return <MachinesScreen shell={shell} admin={admin} />
   if (visitId !== null) return <SessionDetail key={visitId} shell={shell} sessionId={visitId} />
 
   if (path === STAFF_STATISTICS_PATH) return <StaffStatistics shell={shell} />
