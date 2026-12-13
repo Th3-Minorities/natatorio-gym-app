@@ -116,7 +116,7 @@ class FakeDataSeeder extends Seeder
         // The migrations make the rules, towel and footwear topics; the test data fills in their texts.
         foreach ([['Reglas', 'Rules'], ['Toalla', 'Towel'], ['Calzado', 'Footwear']] as $position => [$es, $en]) {
             FacilityInformation::query()->updateOrCreate(['title_es' => $es],
-                FacilityInformation::factory()->raw(['title_en' => $en, 'position' => $position + 1]));
+                FacilityInformation::factory()->raw(['title_es' => $es, 'title_en' => $en, 'position' => $position + 1]));
         }
 
         // The semester weekly hours, the same ones the install loads (LoadBaseSchedule::SLOTS), and one closure.
