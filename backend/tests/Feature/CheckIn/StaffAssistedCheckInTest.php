@@ -77,6 +77,7 @@ class StaffAssistedCheckInTest extends TestCase
             ->assertJsonPath('people.0.email', 'camila@example.com');
 
         $this->assertArrayNotHasKey('emergency_contact', $response->json('people.0'), 'Only S-02 shows it.');
+        $this->assertArrayNotHasKey('observations', $response->json('people.0'), 'Only S-02 shows it.');
     }
 
     public function test_a_paid_member_is_found_by_part_of_the_name(): void

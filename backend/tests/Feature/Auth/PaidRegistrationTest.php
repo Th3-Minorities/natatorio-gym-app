@@ -399,6 +399,19 @@ class PaidRegistrationTest extends TestCase
         $this->assertSame('Uso el carril lento.', $waiver->observations);
     }
 
+    public function test_a_png_of_exactly_100_kb_is_accepted(): void
+    {
+        $this->membership();
+        $this->acknowledge();
+        $this->savedPhoto();
+        $png = base64_decode(self::PNG);
+        $png .= str_repeat('x', 100 * 1024 - strlen($png));
+        $payload = [...$this->payload(), 'signature' => 'data:image/png;base64,'.base64_encode($png)];
+        unset($payload['signature_name']);
+        $this->post('/api/user/registration/complete', $payload, ['Accept' => 'application/json'])->assertCreated();
+        $this->assertSame(100 * 1024, strlen(base64_decode(WaiverAcceptance::query()->sole()->signature_png)));
+    }
+
     #[DataProvider('invalidSignatures')]
     public function test_the_signature_and_observations_are_checked_on_the_server(array $changes, string $field, string $rule): void
     {
