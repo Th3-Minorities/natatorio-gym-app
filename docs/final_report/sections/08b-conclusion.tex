@@ -2,15 +2,24 @@
 \section{Conclusion}
 %=====================================================================
 
-\final{The platform is built and running on the CTI server at \texttt{gimnasiopesas.uprm.edu} with a trusted certificate. Against the five objectives: one access decision for paid members and athletes (O1), Check In with a 2-hour session (O2), one occupancy number on every screen (O3), role-controlled tools for Staff and Administrators (O4), and utilization statistics (O5) each meet their acceptance criteria in automated tests on controlled data. The load test with the VM's limits kept one session per user and the right occupancy, with a Check In p95 of 89 ms against a 3 second target.}
+\final{The gym now has one place to decide who may enter, record each visit, and count who is inside, in place of paper records and manual checks. The platform runs on the CTI server at \texttt{gimnasiopesas.uprm.edu} with a trusted certificate, and all five objectives meet their acceptance criteria in automated tests on controlled data. Every access case gives the expected decision, simultaneous Check Ins never open a second session, the occupancy number is the same on every screen, every route checks the role, and each statistic matches its known value. Under the VM's limits, the Check In p95 was 89 ms against a 3 second target.}
+
+\subsection{What We Learned}
+
+\begin{itemize}
+\item \final{\textbf{The database is the last guard.} Two requests that arrive in the same instant can both pass a check in the code. A PostgreSQL exclusion constraint and a unique index made one session per user and one account per Authorization Number hold, and the race tests proved it through the real server.}
+\item \final{\textbf{Measure on the server you will run on.} A burst of 50 Check Ins took 8.61 seconds on a laptop. With the CTI VM's limits and the PHP workers tuned to them, the same burst took under 2 seconds. Numbers from a development machine did not predict the server.}
+\item \final{\textbf{Build for texts that are not final.} The waiver and the store connection depended on the Department and on CTI. Keeping the waiver text and its version in one setting, and the store behind one interface, let the official waiver go in with one settings file, a label, and the tests, on the day it arrived.}
+\item \final{\textbf{Test at the cheapest layer that can catch the bug.} Browser tests that repeated backend rules were slow and sometimes failed for timing reasons. Moving those checks to backend tests, and running the full browser suite only on \texttt{main} and at night, kept every pull request checked in about 10 minutes.}
+\item \final{\textbf{Ask the client and other offices early.} Server access, the subdomain, mail, and the store key each waited on CTI, and the acceptance test waited on the gym. The work that depended only on the team finished first.}
+\end{itemize}
 
 \subsection{Limitations and Next Steps}
 
 \begin{itemize}
+\item \final{\textbf{Gym closed for renovations.} The gym boundary was not measured on site, and the acceptance test with gym staff and real users did not run. Both move to next semester; until then, the gym center in the settings is a placeholder.}
 \item \final{\textbf{Live store connection.} Registration works against test orders. Reading the live WooCommerce store waits on CTI confirming that the server can reach the store, and on a read-only key.}
-\item \final{\textbf{Gym closed for renovations.} The gym was closed this semester, so the gym boundary was not measured on site and the user acceptance test with gym staff and real users was not run. Both move to next semester. Until the boundary is measured, the gym center in the settings is a placeholder.}
-\item \final{\textbf{Load test on the real server.} The runs that count used the VM's limits on a desktop. The peak and burst profiles and a run on the CTI VM itself are still to do.}
-\item \final{\textbf{Real phones.} Two screens passed on an iPhone and an Android phone. The full flow on real phones, with GPS, camera, permissions, and install, needs the gym open and moves to next semester.}
+\item \final{\textbf{Real phones and the real server.} Two screens passed on an iPhone and an Android phone; the full flow with GPS, camera, and install needs the gym open. The load test still has to run on the CTI VM itself.}
 \item \final{\textbf{Waiver signature.} The app shows the Department's official waiver, accepted with a checkbox. The drawn signature the Department also asks for moves to next semester.} \pending{(close before submitting: PR 334 merged)}
 \item \final{\textbf{Machine guide.} The guide is in review.} \pending{machine guide: say built if PR 321 merges before submission}
 \item \final{\textbf{Security and accessibility records.} A checklist of each ASVS level 1 and 2 requirement, accessibility rows for the newer screens, and an alert on many failed sign-ins.}
