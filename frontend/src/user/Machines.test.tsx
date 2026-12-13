@@ -4,7 +4,9 @@ import { en } from '../i18n/en'
 import { es } from '../i18n/es'
 import { forgetGuide } from './Machines'
 import { UserApp } from './UserApp'
-import styles from './machines.css?raw'
+import { readFileSync } from 'node:fs'
+
+const styles = readFileSync('src/user/machines.css', 'utf8')
 
 // The machine guide on the phone (#201): the list with a search and body zones, and one page per machine.
 

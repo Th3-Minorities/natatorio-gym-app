@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest'
-import base from './base.css?raw'
+import { readFileSync } from 'node:fs'
+
+// Read from disk: loading base.css through Vitest would apply it to every jsdom test.
+const base = readFileSync('src/styles/base.css', 'utf8')
 
 // jsdom draws no focus ring, so this checks the rules themselves.
 it('keeps the focus ring on controls and drops it only on headings that a screen focuses by itself', () => {
