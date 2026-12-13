@@ -24,11 +24,11 @@ class ContentAndScheduleTablesTest extends TestCase
         $this->assertRejected('23505', fn () => DB::table('settings')->insert(['name' => 'contact_phone', 'value' => 'other']));
     }
 
-    public function test_facility_topic_must_be_a_known_topic(): void
+    public function test_a_facility_topic_needs_a_spanish_title(): void
     {
-        DB::table('facility_information')->insert(['topic' => 'towel', 'text_es' => 'Traiga toalla.']);
+        DB::table('facility_information')->insert(['title_es' => 'Piscina', 'text_es' => 'Trae gorro.']);
 
-        $this->assertRejected('23514', fn () => DB::table('facility_information')->insert(['topic' => 'pool', 'text_es' => 'Piscina.']));
+        $this->assertRejected('23502', fn () => DB::table('facility_information')->insert(['text_es' => 'Sin título.']));
     }
 
     public function test_a_slot_is_weekly_or_dated_never_both(): void
@@ -72,7 +72,8 @@ class ContentAndScheduleTablesTest extends TestCase
 
         $this->assertSame(1, DB::table('settings')->count());
         $this->assertSame(1, DB::table('notices')->count());
-        $this->assertSame(1, DB::table('facility_information')->count());
+        // The migrations add the rules, towel and footwear topics (#349).
+        $this->assertSame(4, DB::table('facility_information')->count());
         $this->assertSame(1, DB::table('schedule_slots')->whereNotNull('weekday')->count());
         $this->assertSame(1, DB::table('schedule_slots')->whereNotNull('starts_at')->count());
     }
