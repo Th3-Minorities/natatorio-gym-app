@@ -12,6 +12,13 @@ describe('Screen titles', () => {
     expect(padding('checkIn', /check-in--(confirmed|ended)/)).toEqual([])
   })
 
+  it('keeps the small bottom space on Gimnasio only, and the last card clear of the menu on the screens that scroll', () => {
+    const body = (selector: string) => rules('gym').find((rule) => rule.selector === selector)?.body
+    expect(body('.gym:not(.gym-content) .user-content')).toContain('padding-bottom: var(--spacing-4)')
+    expect(body('.gym-content .user-content')).toContain('padding-bottom: calc(var(--spacing-20) + var(--spacing-24))')
+    expect(rules('gym').filter(({ selector }) => selector === '.gym .user-content')).toEqual([])
+  })
+
   it('gives every title with a back arrow Mi cuenta\'s size and line', () => {
     const rule = rules('user').find(({ selector }) => selector === '.user-content .user-account-heading h1')
     expect(rule?.body).toContain('font-size: var(--user-brand-size)')

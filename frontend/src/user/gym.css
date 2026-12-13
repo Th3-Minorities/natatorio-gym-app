@@ -1,8 +1,10 @@
 .gym { border-radius: var(--user-large-radius); }
 .gym .user-navigation { padding-bottom: var(--user-icon-small); }
-/* The title sits where Mi cuenta's does. The small space at the bottom leaves the Guía card about 14px above the Check-in
-   circle, so on a 390x844 phone the whole screen fits above the menu with no scroll (team's option A, 2026-12-13). */
-.gym .user-content { gap: var(--spacing-8); padding-bottom: var(--spacing-4); }
+/* The title sits where Mi cuenta's does. On Gimnasio the small space at the bottom leaves the Guía card about 14px above the
+   Check-in circle, so on a 390x844 phone the whole screen fits above the menu with no scroll (team's option A, 2026-12-13).
+   The screens that scroll (Horarios, Avisos, Información, Máquinas) keep their last card clear of the menu. */
+.gym:not(.gym-content) .user-content { gap: var(--spacing-8); padding-bottom: var(--spacing-4); }
+.gym-content .user-content { gap: var(--spacing-8); padding-bottom: calc(var(--spacing-20) + var(--spacing-24)); }
 .gym .user-content h1 { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); font-weight: var(--user-weight-bold); color: var(--hero); }
 .gym .user-content > p { font-size: var(--user-body-size); line-height: var(--user-body-line); }
 .gym .user-offline + .user-content { padding-top: var(--spacing-12); }
@@ -74,7 +76,7 @@
 .gym-hours__key { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--spacing-16); min-height: var(--user-touch); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: var(--user-caption-line); }
 /* A day with no chart keeps the chart's room (peak line, 7.375rem of bars, axis, key at a touch target's height), so the card
    is as tall on a closed day as on an open one; the note sits in the middle of that room. */
-.gym-hours__days + .gym-hours__note { display: flex; align-items: center; justify-content: center; min-height: calc(var(--user-body-line) + 7.375rem + var(--user-space-6) + var(--user-caption-line) + var(--user-touch) + 2 * var(--spacing-8)); text-align: center; }
+.gym-hours__note--room { display: flex; align-items: center; justify-content: center; min-height: calc(var(--user-body-line) + 7.375rem + var(--user-space-6) + var(--user-caption-line) + var(--user-touch) + 2 * var(--spacing-8)); text-align: center; }
 .gym-hours__key > span { display: flex; align-items: center; gap: var(--user-space-6); }
 /* Each key item is a round dot of its layer's colour and its word (team's design L2, 2026-12-13). On today's chip Hoy and
    Promedio are switches drawn as check boxes (team's design K, 2026-12-13): a square of the layer's colour with a check

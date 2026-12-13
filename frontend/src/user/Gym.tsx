@@ -136,8 +136,8 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
           {t.days[item - 1]}
         </button>)}
       </div>}
-      {closedToday ? <p className="gym-hours__note">{t.closedToday}</p>
-        : hours.length === 0 ? <p className="gym-hours__note">{isToday ? t.noHoursToday : t.closedDay}</p> : <>
+      {closedToday ? <p className="gym-hours__note gym-hours__note--room">{t.closedToday}</p>
+        : hours.length === 0 ? <p className="gym-hours__note gym-hours__note--room">{isToday ? t.noHoursToday : t.closedDay}</p> : <>
           {peak && <p className="gym-hours__peak"><span className="gym-hours__peak-mark" aria-hidden="true" />{t.peak} <strong>{dates.hour(peak.hour)}</strong></p>}
           <figure className={front ? 'gym-hours__chart' : 'gym-hours__chart is-usual-only'}>
             {marks.length > 0 && <div className="gym-hours__grid" aria-hidden="true">

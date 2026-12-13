@@ -199,7 +199,7 @@ describe('Occupancy by hour on Gimnasio', () => {
     // Saturday does not open, though its old hours are still in the window: it can be chosen and shows the closed note, no chart.
     fireEvent.click(within(section).getByRole('button', { name: 'Sáb' }))
     expect(within(section).getByRole('button', { name: 'Sáb' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(section).getByText(t.closedDay)).toHaveClass('gym-hours__note')
+    expect(within(section).getByText(t.closedDay)).toHaveClass('gym-hours__note', 'gym-hours__note--room')
     expect(within(section).queryByRole('list')).not.toBeInTheDocument()
     expect(section.querySelector('.gym-hours__peak, .gym-hours__key, .gym-hours__grid')).toBeNull()
     // A day missing from the window altogether (Tuesday) is closed too.
@@ -403,7 +403,7 @@ describe('Occupancy by hour room on a closed day', () => {
   it('keeps the note as tall as the chart, with the note in its middle', () => {
     expect(rule('.gym-hours__chart ol')).toContain('height: 7.375rem')
     expect(rule('.gym-hours__key')).toContain('min-height: var(--user-touch)')
-    const note = rule('.gym-hours__days + .gym-hours__note')
+    const note = rule('.gym-hours__note--room')
     expect(note).toContain('min-height: calc(var(--user-body-line) + 7.375rem + var(--user-space-6) + var(--user-caption-line) + var(--user-touch) + 2 * var(--spacing-8))')
     expect(rule('.gym-hours__panel')).toContain('gap: var(--spacing-8)')
     expect(note).toContain('align-items: center')
