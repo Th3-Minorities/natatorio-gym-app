@@ -22,11 +22,11 @@ An installable web app for the Weight Gym at the UPRM Natatorio Complex, built a
 
 | Objective | Status |
 |---|---|
-| 1. Decide who may enter, from paid memberships and the athlete roster | Done. Paid member and athlete registration, renewal for a new term, and one account per Authorization Number. Paid lookups read the online store with a read-only key |
+| 1. Decide who may enter, from paid memberships and the athlete roster | Done. Paid member and athlete registration, renewal for a new term, and one account per Authorization Number |
 | 2. Check In that opens a visit and closes it on its own | Done. Check In with location, the Gym ID, Staff check-out, assisted Check In, the 2-hour close and closures. The location boundary is measured at the gym next semester |
 | 3. Show the same occupancy estimate across the app | Done. The User app and the Staff dashboard show the same count |
 | 4. Tools for Staff and Administrators | Done. Staff and Administrator accounts, the front desk screens, terms and the athlete roster, hours and closures, notices, User accounts and manual access, backups and restore, and the audit log |
-| 5. Gym use statistics | Done. Visits by period, busy and quiet hours, occupancy by hour for Users, and a PDF download for Staff and Administrators. They run on test data until the gym reopens |
+| 5. Gym use statistics | Done. Visits by period, busy and quiet hours, occupancy by hour for Users, and a PDF or Excel download for Administrators. They run on test data until the gym reopens |
 
 ## Demo
 
