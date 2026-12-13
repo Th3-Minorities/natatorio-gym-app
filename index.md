@@ -34,13 +34,13 @@ Three recordings of the app running on test data, with no editing and no sound.
 
 ### Dashboard (desktop)
 
-Staff check a person out, find a member and check them in after comparing the photo, and look up an athlete on the roster. An Administrator then opens terms, the athlete roster and the Staff accounts.
+Staff check a person out, find a member and check them in after comparing the photo, and look up an athlete on the roster. An Administrator then goes through terms, the athlete roster, Staff accounts, hours and closures, notices, statistics, User accounts, backups and the audit log.
 
 <video controls preload="none" width="100%" poster="media/poster-1.png" src="media/demo-1.webm"></video>
 
 ### Paid member (phone)
 
-A member registers with the Authorization Number from their payment, adds a photo and accepts the waiver. They sign in, check in from inside the gym and show their Gym ID, and occupancy goes up by one.
+A member registers with the Authorization Number from their payment, adds a photo, accepts the waiver and adds an emergency contact. They check in from inside the gym and show their Gym ID, and occupancy goes up by one.
 
 <video controls preload="none" width="320" poster="media/poster-2.png" src="media/demo-2.webm"></video>
 
