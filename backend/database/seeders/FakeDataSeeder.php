@@ -114,8 +114,10 @@ class FakeDataSeeder extends Seeder
         Notice::factory()->count(2)->create();
 
         // The migrations make the rules, towel and footwear topics; the test data fills in their texts.
-        FacilityInformation::query()->each(fn (FacilityInformation $topic) => $topic->update(
-            FacilityInformation::factory()->raw(['title_es' => $topic->title_es, 'title_en' => $topic->title_en])));
+        foreach ([['Reglas', 'Rules'], ['Toalla', 'Towel'], ['Calzado', 'Footwear']] as $position => [$es, $en]) {
+            FacilityInformation::query()->updateOrCreate(['title_es' => $es],
+                FacilityInformation::factory()->raw(['title_en' => $en, 'position' => $position + 1]));
+        }
 
         // The semester weekly hours, the same ones the install loads (LoadBaseSchedule::SLOTS), and one closure.
         Artisan::call('schedule:load-base');

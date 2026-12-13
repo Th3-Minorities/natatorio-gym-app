@@ -29,6 +29,16 @@ class FacilityInformationTest extends TestCase
     {
         parent::setUp();
         $this->admin = StaffAccount::factory()->admin()->create();
+        // The three topics the migration leaves on a new install; set here, since other tests may empty the table.
+        FacilityInformation::query()->delete();
+        foreach ([['Reglas', 'Rules'], ['Toalla', 'Towel'], ['Calzado', 'Footwear']] as $position => [$es, $en]) {
+            FacilityInformation::query()->create(['title_es' => $es, 'title_en' => $en, 'text_es' => null, 'position' => $position + 1]);
+        }
+    }
+
+    private function migration(): object
+    {
+        return require database_path('migrations/2026_12_13_000001_turn_facility_topics_into_records.php');
     }
 
     private function asAdmin(string $method, string $uri, array $data = []): TestResponse
@@ -51,8 +61,12 @@ class FacilityInformationTest extends TestCase
 
     // Reading
 
-    public function test_the_migration_keeps_rules_towel_and_footwear_with_their_titles_and_order(): void
+    public function test_on_a_new_install_the_migration_makes_rules_towel_and_footwear_with_their_titles_and_order(): void
     {
+        $this->migration()->down();
+        DB::table('facility_information')->delete();
+        $this->migration()->up();
+
         $this->asUser('/api/user/facility-information')->assertOk()
             ->assertJsonPath('topics.*.title_es', ['Reglas', 'Toalla', 'Calzado'])
             ->assertJsonPath('topics.*.title_en', ['Rules', 'Towel', 'Footwear'])
@@ -62,8 +76,9 @@ class FacilityInformationTest extends TestCase
 
     public function test_the_migration_moves_saved_texts_in_screen_order_and_drops_the_unshown_topics(): void
     {
-        $migration = require database_path('migrations/2026_12_13_000001_turn_facility_topics_into_records.php');
+        $migration = $this->migration();
         $migration->down();
+        DB::table('facility_information')->delete();
         DB::table('facility_information')->insert([
             ['topic' => 'footwear', 'text_es' => 'Tenis cerrados', 'text_en' => 'Closed shoes'],
             ['topic' => 'machines', 'text_es' => 'De la guía', 'text_en' => null],

@@ -64,6 +64,7 @@ class ContentAndScheduleTablesTest extends TestCase
 
     public function test_the_factories_make_valid_rows(): void
     {
+        DB::table('facility_information')->delete();
         Setting::factory()->create();
         Notice::factory()->create();
         FacilityInformation::factory()->create();
@@ -72,8 +73,7 @@ class ContentAndScheduleTablesTest extends TestCase
 
         $this->assertSame(1, DB::table('settings')->count());
         $this->assertSame(1, DB::table('notices')->count());
-        // The migrations add the rules, towel and footwear topics (#349).
-        $this->assertSame(4, DB::table('facility_information')->count());
+        $this->assertSame(1, DB::table('facility_information')->count());
         $this->assertSame(1, DB::table('schedule_slots')->whereNotNull('weekday')->count());
         $this->assertSame(1, DB::table('schedule_slots')->whereNotNull('starts_at')->count());
     }
