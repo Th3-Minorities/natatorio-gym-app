@@ -188,7 +188,7 @@ export const es = {
     hourToday: (hour: string, today: string, usual?: string) => usual ? `${hour}: hoy ${today}, promedio ${usual}` : `${hour}: hoy ${today}`,
     hourUsual: (hour: string, usual: string) => `${hour}: promedio ${usual}`,
     back: 'Volver a Gimnasio', dayGroup: 'Día de la semana', days: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
-    dayChart: (day: string) => `Ocupación usual por hora, ${day}`,
+    dayChart: (day: string) => `Ocupación promedio por hora, ${day}`,
     closedDay: 'Cerrado este día.', closedToday: 'Hoy el gimnasio está cerrado.', noHoursToday: 'Todavía no hay horas abiertas hoy.',
   },
   // The machine guide on the phone (#201): the list with a search and body zones, and one page per machine. Names

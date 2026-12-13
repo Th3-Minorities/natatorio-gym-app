@@ -180,7 +180,7 @@ export const en: Messages = {
     hourToday: (hour: string, today: string, usual?: string) => usual ? `${hour}: today ${today}, average ${usual}` : `${hour}: today ${today}`,
     hourUsual: (hour: string, usual: string) => `${hour}: average ${usual}`,
     back: 'Back to Gym', dayGroup: 'Day of the week', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-    dayChart: (day: string) => `Usual occupancy by hour, ${day}`,
+    dayChart: (day: string) => `Average occupancy by hour, ${day}`,
     closedDay: 'Closed on this day.', closedToday: 'The gym is closed today.', noHoursToday: 'No open hours yet today.',
   },
   machineGuide: {
