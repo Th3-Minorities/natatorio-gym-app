@@ -9,6 +9,16 @@
   list-style: none;
 }
 
+/* Holds the cards under the floating confirmation (SavedCard) on A-12, where the first card's links sit at the top. */
+.toast--space {
+  align-self: flex-end;
+  visibility: hidden;
+}
+
+.toast--space .toast__text::before {
+  content: attr(data-text);
+}
+
 .content-card {
   display: flex;
   flex-direction: column;

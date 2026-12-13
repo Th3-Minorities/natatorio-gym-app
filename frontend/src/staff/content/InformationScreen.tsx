@@ -111,6 +111,15 @@ export function InformationScreen({ shell, admin }: { shell: ShellProps; admin: 
     const { information, settings } = load
     return (
       <div className="content-list">
+        {/* The confirmation floats over the top of the page, where the first card's links are. This invisible copy of it
+            (same size, so the same wrapping) keeps the cards below it. */}
+        {saved && (
+          <div className="toast toast--space" aria-hidden="true">
+            <span className="toast__icon" />
+            <div className="toast__body"><p className="toast__text" data-text={saved} /></div>
+            <span className="toast__close" />
+          </div>
+        )}
         {information.topics.length === 0 && (
           <section className="state">
             <h2 className="state__title">{t.topicEmpty}</h2>
