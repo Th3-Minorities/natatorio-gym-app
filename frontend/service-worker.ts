@@ -26,11 +26,12 @@ self.addEventListener('fetch', (event) => {
   // Non-GET requests go straight to the network: Safari can drop a File body when a service worker re-sends a multipart POST (Discussion #142).
   if (request.method !== 'GET') return;
   if (GIF.test(url.pathname)) {
+    // Cache Storage never decides whether the GIF shows: if it fails, the network answer is returned as it is.
     event.respondWith(caches.open(GIF_CACHE).then((cache) => cache.match(request).then((cached) => cached
       || fetch(request, { cache: 'no-store' }).then((response) => {
-        if (response.ok) return cache.put(request, response.clone()).then(() => response);
+        if (response.ok) event.waitUntil(cache.put(request, response.clone()).catch(() => {}));
         return response;
-      }))));
+      }))).catch(() => fetch(request, { cache: 'no-store' })));
     return;
   }
   if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {

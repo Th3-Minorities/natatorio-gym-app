@@ -30,6 +30,10 @@ type Guide = { machines: GuideMachine[] }
 /** The last guide a guide page loaded, so the other guide page still has it without connection. */
 let remembered: { guide: Guide; loadedAt: Date } | null = null
 
+/** Forgets the remembered guide when the User signs out, so the next person on the phone does not see it. */
+// oxlint-disable-next-line react/only-export-components
+export function forgetGuide() { remembered = null }
+
 export const MACHINES_PATH = '/gym/machines'
 export const MACHINE_PATH = '/gym/machine'
 
@@ -91,9 +95,9 @@ function GuidePage({ title, back, ended, children }: { title?: string; back: str
 }
 
 /** In the list the name next to it says which machine it is, so the GIF has no text; the large one has the name. */
-function MachineGif({ id, alt = '' }: { id: string; alt?: string }) {
+function MachineGif({ id, alt = '', large = false }: { id: string; alt?: string; large?: boolean }) {
   const [failed, setFailed] = useState(false)
-  const className = alt ? 'machine-guide__gif machine-guide__gif--large' : 'machine-guide__gif'
+  const className = large ? 'machine-guide__gif machine-guide__gif--large' : 'machine-guide__gif'
   return failed
     ? <span className={`${className} machine-guide__gif--missing`}><Dumbbell aria-hidden="true" /></span>
     : <img className={className} src={gifUrl(id)} alt={alt} loading="lazy" width={180} height={180} onError={() => setFailed(true)} />
@@ -176,7 +180,7 @@ function MachineDetail({ machine }: { machine: GuideMachine }) {
 
   return <>
     <AccountHeading title={machine.name} back={MACHINES_PATH} backLabel={texts.user.back} />
-    <MachineGif id={machine.id} alt={machine.name} />
+    <MachineGif id={machine.id} alt={machine.name} large />
     {steps.length > 0 && <section className="machine-guide__section" aria-labelledby="machine-how">
       <h2 id="machine-how">{t.howTo}</h2>
       <ol className="machine-guide__steps">

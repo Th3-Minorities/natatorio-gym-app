@@ -91,8 +91,9 @@ const GIF_URL = 'https://gym.test/api/user/machines/0b0d5b7e-1c1a-4c43-9d3b-2f6f
 function askGif(listeners: Map<string, (event: unknown) => void>) {
   const request = { url: GIF_URL, method: 'GET', mode: 'no-cors' }
   let response: Promise<Response> | undefined
-  listeners.get('fetch')!({ request, respondWith: (value: Promise<Response>) => { response = value } })
-  return { request, response: response! }
+  const waits: Promise<unknown>[] = []
+  listeners.get('fetch')!({ request, respondWith: (value: Promise<Response>) => { response = value }, waitUntil: (value: Promise<unknown>) => { waits.push(value) } })
+  return { request, response: response!, waits }
 }
 
 test('a machine GIF seen once comes from its own cache, without the network', async () => {
@@ -122,4 +123,26 @@ test('a failed machine GIF answer is not stored', async () => {
   const { response } = askGif(listeners)
   expect((await response).status).toBe(401)
   expect(put).not.toHaveBeenCalled()
+})
+
+test('a machine GIF is still returned when Cache Storage refuses to store it', async () => {
+  const { listeners, fetch, match, put } = worker()
+  match.mockResolvedValueOnce(undefined as unknown as Response)
+  put.mockRejectedValueOnce(new Error('quota'))
+  const gif = new Response('gif')
+  fetch.mockResolvedValueOnce(gif)
+  const { response, waits } = askGif(listeners)
+  expect(await response).toBe(gif)
+  await expect(Promise.all(waits)).resolves.toBeDefined()
+  expect(put).toHaveBeenCalled()
+})
+
+test('a machine GIF still comes from the network when Cache Storage cannot be opened', async () => {
+  const { listeners, fetch, caches } = worker()
+  caches.open.mockRejectedValueOnce(new Error('denied'))
+  const gif = new Response('gif')
+  fetch.mockResolvedValueOnce(gif)
+  const { request, response } = askGif(listeners)
+  expect(await response).toBe(gif)
+  expect(fetch).toHaveBeenCalledWith(request, { cache: 'no-store' })
 })

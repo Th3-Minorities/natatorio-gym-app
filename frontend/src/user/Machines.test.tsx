@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { en } from '../i18n/en'
 import { es } from '../i18n/es'
+import { forgetGuide } from './Machines'
 import { UserApp } from './UserApp'
 
 // The machine guide on the phone (#201): the list with a search and body zones, and one page per machine.
@@ -180,5 +181,20 @@ describe('one machine', () => {
     expect(screen.getByText('Hala las agarraderas.')).toBeInTheDocument()
     expect(document.querySelector('.gym-caption')).toHaveTextContent(t.stale('').split('.')[0])
     expect(vi.mocked(fetch).mock.calls.length).toBe(calls)
+  })
+})
+
+describe('forgetting the guide', () => {
+  it('drops the remembered guide, so the next User offline sees no stale machines', async () => {
+    window.history.replaceState({}, '', '/gym/machines')
+    const first = render(<UserApp />)
+    await screen.findByText('Machine Leg Extension')
+    first.unmount()
+
+    forgetGuide()
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+    render(<UserApp />)
+    await screen.findByRole('heading', { level: 1, name: t.title })
+    expect(screen.queryByText('Machine Leg Extension')).not.toBeInTheDocument()
   })
 })

@@ -13,7 +13,8 @@ import { Gym } from './Gym'
 import { MyVisits } from './MyVisits'
 import { PhotoUpdate } from './PhotoUpdate'
 import { GymInformation, GymNotices } from './GymContent'
-import { GymMachine, GymMachines } from './Machines'
+import { GIF_CACHE } from '../../service-worker'
+import { forgetGuide, GymMachine, GymMachines } from './Machines'
 import { Schedule } from './Schedule'
 import { UserAccess } from './UserAccess'
 import { Registration } from './Registration'
@@ -200,6 +201,8 @@ export function UserApp() {
     setActionFailed(false)
     try {
       await apiRequest('/user/sign-out', { method: 'POST' })
+      forgetGuide()
+      if (typeof caches !== 'undefined') void caches.delete(GIF_CACHE).catch(() => {})
       epoch.current += 1
       setProfile(null)
       setReplaced(false)
