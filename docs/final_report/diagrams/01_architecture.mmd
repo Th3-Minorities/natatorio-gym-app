@@ -1,5 +1,4 @@
-%% 01_architecture.png is the proposal's original figure, kept unchanged because the design it shows did not change.
-%% This source mirrors that figure for future edits; render it only if the design changes.
+%% Architecture. Render with mermaid-cli (see 04_checkin_session.mmd).
 flowchart TB
   ST["Staff"] --> SI["Staff / Admin<br/>Interface"]
   AD["Administrator"] --> SI
@@ -14,7 +13,7 @@ flowchart TB
   BE --> FI["Facility<br/>Information"]
   BE --> UA["Utilization<br/>Analytics"]
   BE --> AUTH["Authentication and<br/>Account Management"]
-  EM["Institutional Email<br/>Verification"] -.-> AUTH
+  AUTH -.-> EM["UPRM Mail<br/>(mail.uprm.edu)"]
   AM --> DB[("Application<br/>Database")]
   CI --> DB
   OC --> DB
