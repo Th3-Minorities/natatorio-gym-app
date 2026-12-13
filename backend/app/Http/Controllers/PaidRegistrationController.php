@@ -143,7 +143,7 @@ class PaidRegistrationController extends Controller
         }
         $input = $request->validate([
             ...$numberRules,
-            'password' => ['required', 'string', 'max:255', 'confirmed', Password::min(10)->uncompromised()],
+            'password' => ['required', 'string', 'max:255', 'confirmed', Password::min(15)->uncompromised()],
             'password_confirmation' => ['required', 'string', 'max:255'],
             'photo' => [
                 'bail', 'required', 'file', 'max:10240', 'mimetypes:image/jpeg,image/png,image/heic,image/heif',

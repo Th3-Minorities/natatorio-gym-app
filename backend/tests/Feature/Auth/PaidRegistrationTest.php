@@ -693,8 +693,8 @@ class PaidRegistrationTest extends TestCase
     public static function refusedEdges(): array
     {
         return [
-            'PR-29 a password of 9 characters' => ['password', 'abcdefghi'],
-            'PR-32 a password of 5 emoji (10 UTF-16 units)' => ['password', '😀😀😀😀😀'],
+            'PR-29 a password of 14 characters' => ['password', 'abcdefghijklmn'],
+            'PR-32 a password of 8 emoji (16 UTF-16 units)' => ['password', '😀😀😀😀😀😀😀😀'],
             'PR-43 an empty photo file' => ['photo', 'empty file'],
             'PR-48 a contact name of only spaces' => ['emergency_contact_name', '   '],
             'PR-49 a phone with 6 digits' => ['emergency_contact_phone', '555010'],
@@ -719,7 +719,7 @@ class PaidRegistrationTest extends TestCase
     public static function acceptedEdges(): array
     {
         return [
-            'PR-29 a password of 10 characters' => ['password', 'abcdefghij'],
+            'PR-29 a password of 15 characters' => ['password', 'abcdefghijklmno'],
             'PR-48 a contact name of 255 characters' => ['emergency_contact_name', str_repeat('n', 255)],
             'PR-48 a contact name with accents' => ['emergency_contact_name', 'José Ñandú'],
             'PR-49 a phone with 7 digits' => ['emergency_contact_phone', '5550100'],

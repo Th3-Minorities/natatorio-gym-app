@@ -132,6 +132,19 @@ class UserPasswordResetTest extends TestCase
         $this->fromThePwa()->postJson('/api/user/password/reset', $this->resetBody($user, $token))->assertUnprocessable();
     }
 
+    public function test_a_new_password_of_14_characters_is_refused_and_15_is_saved(): void
+    {
+        $user = User::factory()->create();
+        $token = Password::broker()->createToken($user);
+        $body = [...$this->resetBody($user, $token), 'password' => 'abcdefghijklmn', 'password_confirmation' => 'abcdefghijklmn'];
+        $this->fromThePwa()->postJson('/api/user/password/reset', $body)->assertUnprocessable()
+            ->assertJsonPath('error.details.password', ['password']);
+
+        $body['password'] = $body['password_confirmation'] = 'abcdefghijklmno';
+        $this->fromThePwa()->postJson('/api/user/password/reset', $body)->assertNoContent();
+        $this->assertTrue(Hash::check('abcdefghijklmno', $user->fresh()->password));
+    }
+
     public function test_long_passwords_without_composition_rules_are_allowed(): void
     {
         $user = User::factory()->create();

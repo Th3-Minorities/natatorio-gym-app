@@ -492,8 +492,8 @@ class AthleteRegistrationTest extends TestCase
     public static function passwordEdges(): array
     {
         return [
-            '9 characters' => ['abcdefghi', false],
-            '10 characters' => ['abcdefghij', true],
+            '14 characters' => ['abcdefghijklmn', false],
+            '15 characters' => ['abcdefghijklmno', true],
             '255 characters' => [str_repeat('abcde', 51), true],
             '256 characters' => [str_repeat('abcde', 51).'f', false],
         ];
