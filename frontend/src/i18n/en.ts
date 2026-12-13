@@ -500,7 +500,6 @@ export const en: Messages = {
 
   activeSessions: {
     title: 'Active sessions',
-    description: "Check each person's photo and record their check-out when they leave the gym.",
     inside: 'People inside now',
     closeRule: 'Sessions close automatically 2 hours after Check In.',
     gymState: { open: 'Gym open', closed: 'Gym closed', athletes_only: 'Athletes-only hours' },
@@ -733,7 +732,6 @@ export const en: Messages = {
 
   terms: {
     title: 'Terms',
-    description: 'Create and adjust the dates of the academic terms.',
     create: 'Create term',
     activeChip: 'Active term',
     noActiveChip: 'No active term',
@@ -1006,7 +1004,6 @@ export const en: Messages = {
     previousPeriod: 'Could not update. These figures are from the previous period.',
     chartKeyboardHelp: 'Use the left and right arrow keys to explore values. Home goes to the first value and End to the last. Escape dismisses the value.',
     peopleInside: 'People inside',
-    description: 'Gym use during the selected period',
     week: 'Week',
     month: 'Month',
     periodLabel: 'Period',
@@ -1064,7 +1061,6 @@ export const en: Messages = {
       'The downloaded file is encrypted and needs a password to open. It holds all the personal data and the photos. Download a copy every Friday and keep it off the server. It is the only copy that survives if the server is lost.',
     replacesTitle: 'Restoring replaces the current data',
     replacesText: 'Restoring a copy replaces everything saved after that backup. Audit log entries made after it are saved to a separate file.',
-    footnote: 'The 2 most recent copies are kept on the server. Puerto Rico time.',
     loadingTitle: 'Loading…',
     loadingText: 'Wait a moment while the data loads.',
     emptyTitle: 'No backup yet',
@@ -1109,7 +1105,6 @@ export const en: Messages = {
     activeTerm: 'Active term',
     noTermText: 'You can still enter the paper log.',
     title: 'Manual entries',
-    description: 'Enter the visits from the paper log after the app was down.',
     newEntry: 'New entry',
     loadingTitle: 'Loading entries',
     loadingText: 'Looking for the paper log entries.',

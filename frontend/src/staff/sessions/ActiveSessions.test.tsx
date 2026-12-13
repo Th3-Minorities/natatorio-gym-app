@@ -50,7 +50,6 @@ describe('S-01 occupancy', () => {
     const fetchMock = openScreen()
 
     expect(await screen.findByRole('heading', { level: 1, name: t.title })).toBeInTheDocument()
-    expect(screen.getByText(t.description)).toBeInTheDocument()
     const card = screen.getByRole('region', { name: t.inside })
     expect(await screen.findByText('18')).toBeInTheDocument()
     expect(card).toHaveTextContent(gym.moderate)

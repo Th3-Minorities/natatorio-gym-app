@@ -524,7 +524,6 @@ export const es = {
   // S-01, Figma 121:2841 (#26). The level, bar and "not current" texts come from gym (C-01, E-178).
   activeSessions: {
     title: 'Sesiones activas',
-    description: 'Verifica la foto de cada persona y registra su salida al dejar el gimnasio.',
     inside: 'Personas dentro ahora',
     closeRule: 'Las sesiones se cierran automáticamente 2 horas después del Check In.',
     // The chip top right (Figma 121:3026). Only "Gimnasio abierto" is drawn on S-01; the other two are S-03's titles (4288:1256, 4288:1280).
@@ -785,7 +784,6 @@ export const es = {
   // A-04 "Términos", Figma 101:1526, 4007:1310 and the states in section 170:1373 (#21).
   terms: {
     title: 'Términos',
-    description: 'Crea y ajusta las fechas de los períodos académicos.',
     create: 'Crear término',
     activeChip: 'Término activo',
     noActiveChip: 'Sin término activo',
@@ -1097,7 +1095,6 @@ export const es = {
     previousPeriod: 'No se pudo actualizar. Estas cifras corresponden al período anterior.',
     chartKeyboardHelp: 'Usa las flechas izquierda y derecha para explorar los valores. Inicio va al primer valor y Fin al último. Escape cierra el valor.',
     peopleInside: 'Personas dentro',
-    description: 'Uso del gimnasio durante el período seleccionado',
     week: 'Semana',
     month: 'Mes',
     periodLabel: 'Período',
@@ -1155,7 +1152,6 @@ export const es = {
       'El archivo descargado está cifrado y necesita una contraseña para abrirse. Contiene todos los datos personales y las fotos. Descarga una copia cada viernes y guárdala fuera del servidor. Es la única copia que sobrevive si se pierde el servidor.',
     replacesTitle: 'Restaurar reemplaza los datos actuales',
     replacesText: 'Al restaurar una copia se reemplaza todo lo guardado después de ese respaldo. El registro de auditoría posterior se guarda en un archivo aparte.',
-    footnote: 'Se guardan las 2 copias más recientes en el servidor. Horas de Puerto Rico.',
     loadingTitle: 'Cargando…',
     loadingText: 'Espera un momento mientras se consultan los datos.',
     emptyTitle: 'Sin respaldo todavía',
@@ -1205,7 +1201,6 @@ export const es = {
     activeTerm: 'Término activo',
     noTermText: 'Puedes ingresar la hoja de papel igual.',
     title: 'Entradas manuales',
-    description: 'Ingresa las visitas del registro en papel después de una caída de la app.',
     newEntry: 'Nueva entrada',
     loadingTitle: 'Cargando entradas',
     loadingText: 'Buscando las entradas del registro en papel.',
