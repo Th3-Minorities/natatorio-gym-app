@@ -230,7 +230,11 @@ test.describe('athlete registration paths', () => {
     await goOffline(page)
     await expect(page.getByText('Sin conexión', { exact: true })).toBeVisible()
     await expect(next(page)).toBeDisabled()
+    // Back online, the page reloads the privacy notice and clears the offline state when it answers; wait for it, or it
+    // can land after the failed lookup below and hide the offline texts.
+    const reloaded = page.waitForResponse((response) => response.url().includes('/api/user/registration/privacy'))
     await goOnline(page)
+    await reloaded
     await expect(next(page)).toBeEnabled()
     await page.route('**/api/user/registration/lookup', (route) => route.abort('internetdisconnected'), { times: 1 })
     await next(page).click()

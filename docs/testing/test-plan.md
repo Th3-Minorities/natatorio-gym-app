@@ -16,7 +16,7 @@ npx vitest run
 npx playwright test --workers=1
 ```
 
-The seeder never runs in production. Every seeded password is `password`. The seeded hours are Monday to Friday, 6:00 to 22:00, Puerto Rico time.
+The seeder never runs in production. Every seeded password is `password`. The seeded hours are the semester schedule, Puerto Rico time: Monday to Friday 6:00 to 21:00, with athletes-only periods on Monday, Wednesday and Friday 6:00 to 8:00, on Tuesday and Thursday 10:00 to 12:00, and every weekday 19:00 to 21:00. Saturday and Sunday are closed.
 The browser path tests change term dates, hours and rate limits, so they run on their own stack and never on the one you work with. Give it a separate project name and port, migrate it as above, then run the full set and the main flows from `frontend/`:
 
 ```powershell
@@ -30,6 +30,13 @@ npm run test:e2e:paths -- --project=desktop-edge --project=desktop-firefox --pro
 ```
 
 The second run picks up only the rows tagged `@main`. [Where each browser path case runs](#where-each-browser-path-case-runs) lists the place of every path.
+
+GitHub Actions also runs the path tests, in the "Browser paths" workflow. Each job is its own runner with its own stack and a fresh database:
+
+- Every pull request runs the rows tagged `@main` on desktop, Android and iPhone.
+- Every merge to main, every night at 3:00 and a manual run ("Run workflow" on the Actions tab) run every path on desktop and Android, split across 4 parallel jobs each (a manual run can pick another number), plus the `@main` rows on Edge, Firefox and desktop WebKit.
+- A failed row gets one retry. A row that passes only on its retry is listed as flaky in the run summary, with the counts and the time of each job.
+- The report, the traces and the videos are saved only for jobs with a failed row.
 
 ## Seeded people for each access case
 
@@ -129,7 +136,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | AB-18 | the manifest, the icons and the worker are linked and served | browser main |
 | AB-19 | launched as the installed app and signed in, Mi cuenta shows the profile and the install row that leads to all set | browser full |
 | AB-20 | launched as the installed app with the session ended, Mi cuenta sends to sign in with no error | browser full |
-| AB-21 | a path outside the User routes opens the health page | browser full |
+| AB-21 | a path outside the User routes opens Página no encontrada | browser full |
 | AB-22 | the worker takes control, caches the app once and never the API | browser full |
 | AB-23 | Welcome opens offline in its collapsed state | browser main |
 | AB-24 | Welcome offline disables both actions and enables them back online | browser full |
@@ -300,7 +307,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | TR-X06 | (android) a registration link sent before the record is withdrawn stops working on the phone | removed, covered by backend `AthleteRegistrationTest::a_link_sent_before_the_record_is_withdrawn_stops_working` |
 | TR-X07 | (android) changing the institutional email of a record on A-05 cancels the unused registration link sent to the old email | removed, covered by backend `AthleteRegistrationTest::a_new_institutional_email_stops_the_unused_link_sent_to_the_old_one` and `RosterRecordsTest::a_new_email_cancels_the_open_links_sent_to_the_old_one` |
 | TR-X08 | (${kind}) ending the current term on A-04 stops a member's access on the phone, and moving the end back gives it again | browser full |
-| TR-X09 | (android) a term added on A-04 to cover today after a gap becomes the active term on A-15, and only a member with an authorization in it can Check In | browser full |
+| TR-X09 | (android) a term added on A-04 to cover today after a gap becomes the active term on A-08, and only a member with an authorization in it can Check In | browser full |
 | TR-X10 | Staff on S-05 see an athlete the Administrator withdraws leave the list, and see the entry of an athlete who checks in on the phone | browser full |
 | TR-X11 | (android) the term and roster changes of an Administrator are the ones the phone reads: a withdrawal done by the database stand-in and by A-05 leave the same state | browser full |
 
@@ -429,7 +436,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | GI-52 | a staff session is refused on the occupancy endpoint | removed, covered by backend `OccupancyTest::staff_sign_in_does_not_grant_user_access` |
 | GI-53 | the occupancy endpoint answers count, max and updated_at | removed, covered by backend `OccupancyTest::counts_only_non_void_ranges_containing_now_with_an_exclusive_end` |
 | GI-54 | the tab bar marks the current tab and focuses the h1 from Gimnasio | browser full |
-| GI-55 | an English account sees the English Gimnasio at a count of 14 | browser full |
+| GI-55 | an English account sees the English Gimnasio at a count of 14 | removed, covered by browser GI-23 and unit `GymId.test.tsx`: "shows the level and capped bar for %i of %i" |
 | GI-56 | two Check Ins at the same moment both count | backend `OccupancyTest::two_people_who_start_at_the_same_moment_both_count` |
 | GI-57 | a Check In on one phone raises the count on another phone without a reload | browser full |
 | GI-58 | a desk check-out ends the visit on one phone and lowers the count on the other | browser full |
@@ -665,28 +672,28 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | SS-55 | an Administrator can check out, end early and void from S-02 | removed, covered by backend `StaffSessionDetailTest::administrators_can_do_it_too` |
 | SS-56 | S-02 without a connection: the actions are disabled and the page says when the data was updated | browser full |
 | SS-60 | the menu opens S-03 with the start state | browser full |
-| SS-61 | search by full name finds one paid member: the card, no session, and the two verification buttons | browser full |
+| SS-61 | search by full name finds one paid member: the person panel, no session, and the two verification buttons | browser full |
 | SS-62 | search by the 9-digit student number finds the athlete and shows the number in full | removed, covered by backend `StaffAssistedCheckInTest::an_athlete_is_found_by_student_number` |
 | SS-63 | boundary: 8 and 10 digits are not a student number and find nothing | backend `StaffAssistedCheckInTest::eight_or_ten_digits_are_not_a_student_number_and_find_nobody` |
 | SS-64 | a 9-digit number of a roster record nobody claimed finds nothing (no account to enter with) | removed, covered by backend `StaffAssistedCheckInTest::a_search_finds_nobody_for_an_unknown_number_or_wildcards` |
-| SS-65 | no match: the message, "Volver a buscar" empties the box, and "Ver roster" opens S-05 | removed, covered by unit `FindPerson.test.tsx`: "says when nobody matches" |
+| SS-65 | no match: "No encontramos coincidencias", the search stays in the box with no other button, and "Ver roster" in the page header opens S-05 | removed, covered by unit `FindPerson.test.tsx`: "says when nobody matches"; "keeps the search in the box when nobody matches, with no other button (team, 2026-12-12)"; "has "Ver roster" once, in the page header, also when nothing matches"; "opens the roster from "Ver roster"" |
 | SS-66 | an empty or all-space search does nothing | unit `FindPerson.test.tsx`: "sends nothing for an empty or all-space search" |
-| SS-67 | several people with the name: "Selecciona a la persona" with masked emails, and the choice opens that person | removed, covered by unit `FindPerson.test.tsx`: "lets Staff pick the right account when names repeat, by the masked email" |
+| SS-67 | several people with the name: "Selecciona a la persona" lists each one with name and email, and the choice opens that person | removed, covered by unit `FindPerson.test.tsx`: "lets Staff pick the right account when names repeat, by the masked email" |
 | SS-68 | boundary: 11 people match, the list shows the first 10 | removed, covered by backend `StaffAssistedCheckInTest::a_student_number_answers_with_ten_people_at_most` |
 | SS-69 | an athlete can also be found by name, in any letter case | removed, covered by backend `StaffAssistedCheckInTest::an_athlete_is_also_found_by_name_in_any_letter_case` |
 | SS-70 | assisted Check In of a paid member: confirm, back on S-01 with the welcome and the highlighted row, logged as an exception | browser main |
 | SS-71 | assisted Check In of an athlete found by student number | removed, covered by unit `FindPerson.test.tsx`: "finds an athlete, checks the photo and records the entry after asking" |
 | SS-72 | Cancelar on the Check In question registers nothing | removed, covered by unit `FindPerson.test.tsx`: "closes the confirmation with Cancelar and records nothing" |
 | SS-73 | "La foto no coincide": the question, then the mark; no entry, the refusal shows and the confirm button is off | browser full |
-| SS-74..77 | a past term only, a term not started, a revoked authorization or no authorization: "Sin autorización vigente", no entry and a way back to the search | removed, covered by backend `StaffAssistedCheckInTest::the_same_rules_as_check_in_apply` |
+| SS-74..77 | a past term only, a term not started, a revoked authorization or no authorization: "Sin autorización vigente" with the photo, no photo question, no confirm button and no entry | removed, covered by backend `StaffAssistedCheckInTest::the_same_rules_as_check_in_apply` (no authorization); backend `CheckInTest::a_revoked_or_ended_authorization_is_no_authorization`; backend `CheckInTest::the_day_after_the_term_ended_has_no_authorization`; backend `CheckInTest::an_authorization_only_in_a_future_term_is_no_authorization`; unit `FindPerson.test.tsx`: "shows only the notice and the photo when the account has no authorization (4288:1183)" |
 | SS-78 | no term photo: "Falta la foto del término" with the confirm button off | removed, covered by backend `StaffAssistedCheckInTest::the_same_rules_as_check_in_apply`; unit `FindPerson.test.tsx`: "draws only a disabled Confirmar Check in for no photo (4288:1207)" |
-| SS-79 | photo already pending: "Foto pendiente de actualizar" with the confirm button off | removed, covered by backend `StaffAssistedCheckInTest::the_same_rules_as_check_in_apply` |
+| SS-79 | photo already pending and no new photo uploaded yet: "Foto pendiente de actualizar", no photo question, a disabled "Confirmar Check in" and no approval button | removed, covered by backend `StaffAssistedCheckInTest::the_same_rules_as_check_in_apply`; unit `FindPerson.test.tsx`: "explains a pending photo before any entry, with no way to confirm"; "draws only a disabled Confirmar Check in for a pending photo (4288:1232)"; "offers no approval while the person has not uploaded a new photo" |
 | SS-80 | a person already inside: "Ya tiene una sesión activa" with the time, a link to S-02, and no second visit | removed, covered by backend `StaffAssistedCheckInTest::a_second_visit_is_refused_and_names_the_open_one` |
 | SS-81 | the connection fails when the entry is confirmed: "No pudimos confirmar la entrada", and Actualizar datos checks again | removed, covered by unit `FindPerson.test.tsx`: "checks again for the entry from Actualizar datos when it could not be confirmed (4288:1329)" |
 | SS-82 | a double click on the confirm button makes one visit | browser full |
-| SS-83 | no connection on S-03: searching says "Sin conexión" and the confirm button is off | removed, covered by unit `FindPerson.test.tsx`: "says when there is no connection" |
+| SS-83 | no connection on S-03: searching says "Sin conexión" and a disabled "Confirmar Check in" shows | removed, covered by unit `FindPerson.test.tsx`: "says when there is no connection"; "shows a disabled Confirmar Check in when there is no connection (4288:1160)" |
 | SS-84 | coming from S-05: the box is filled and the search runs once, with the number in no address | removed, covered by unit `FindPerson.test.tsx`: "fills the box from the student number in the address and searches once" |
-| SS-85 | the search itself fails: "No pudimos buscar a la persona" with Reintentar | removed, covered by unit `FindPerson.test.tsx`: "says when the search fails or there is no connection" |
+| SS-85 | the search itself fails: "No pudimos buscar a la persona", and Reintentar asks the same search again | removed, covered by unit `FindPerson.test.tsx`: "says when the search fails or there is no connection"; "asks the same search again from Reintentar (4288:1135)" |
 | SS-86 | an Administrator can run the assisted Check In | removed, covered by backend `StaffRolesTest::administrators_can_do_both` |
 | SS-87 | the assisted Check In API refuses a missing or unknown person (422, 404) and a photo mark on a person with no authorization (409) | removed, covered by backend `StaffAssistedCheckInTest::the_person_is_checked` |
 | SS-88 | after a check-out the same person can be checked in again: a second visit, the first kept | backend `StaffAssistedCheckInTest::after_a_check_out_the_desk_starts_a_second_visit_and_keeps_the_first` |
@@ -694,14 +701,16 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | SS-90 | the welcome address is read once: a foreign ?registrado= shows no welcome and the address is cleaned | browser full |
 | SS-91 | gym closed by a closure: the chip says it, the desk Check In is refused with "Gimnasio cerrado" and nothing is recorded | removed, covered by backend `StaffAssistedCheckInTest::the_same_rules_as_check_in_apply` |
 | SS-92 | athletes-only period: a paid member is refused at the desk, an athlete is accepted, and the chip says it | removed, covered by backend `StaffAssistedCheckInTest::the_same_rules_as_check_in_apply` |
+| SS-93 | a person who uploaded a new photo after the pending mark: Buscar persona shows the saved and the new photo, "Aprobar foto nueva" and its question approve the one Staff saw, the old photo is deleted and the normal Check In comes back; Cancelar approves nothing; a newer upload meanwhile answers 409 and shows the newer photo; with no new photo there is no approval button | backend `NewPhotoApprovalTest::staff_see_the_new_photo`; backend `NewPhotoApprovalTest::approving_replaces_the_photo_clears_the_mark_and_deletes_the_old_file`; backend `NewPhotoApprovalTest::check_in_works_again_right_after_the_approval`; backend `NewPhotoApprovalTest::a_photo_uploaded_after_staff_looked_is_not_approved`; backend `NewPhotoApprovalTest::there_is_nothing_to_approve_without_a_new_photo`; unit `FindPerson.test.tsx`: "shows the saved and the new photo and approves the one Staff saw after asking, then offers the normal Check In"; "cancels without approving"; "keeps the mark and shows the newer photo when the person uploaded again meanwhile (409)"; "closes the question when the reload shows no new photo waiting any more"; "offers no approval while the person has not uploaded a new photo" |
+| SS-94 | a person who uploaded a new photo after the pending mark: Persona y sesión shows the saved and the new photo side by side under "Foto nueva por aprobar", "Aprobar foto nueva" and its question approve the one Staff saw, and the page goes back to the usual actions; Cancelar approves nothing; a newer upload meanwhile answers 409 and shows the newer photo; with no new photo there is no approval button; an Administrator can approve and a member cannot | backend `NewPhotoApprovalTest::staff_see_the_new_photo`; backend `NewPhotoApprovalTest::approving_replaces_the_photo_clears_the_mark_and_deletes_the_old_file`; backend `NewPhotoApprovalTest::a_photo_uploaded_after_staff_looked_is_not_approved`; backend `NewPhotoApprovalTest::there_is_nothing_to_approve_without_a_new_photo`; backend `NewPhotoApprovalTest::an_administrator_may_approve`; backend `NewPhotoApprovalTest::a_user_is_refused`; unit `SessionDetail.test.tsx`: "shows the saved and the new photo side by side and approves the one Staff saw after asking"; "cancels without approving"; "keeps the mark and shows the newer photo when the person uploaded again meanwhile"; "offers no approval while the person has not uploaded a new photo" |
 
 ### terms-roster.spec.ts
 
 | Path | What it checks | Runs in |
 |---|---|---|
-| TR-01 | the term chip names the months and year of Término actual next to Acceso del equipo | browser full |
+| TR-01 | the term chip on Cuentas names the months and year of Término actual next to Término activo | browser full |
 | TR-02 | a term that crosses a year names both years in the chip | browser full |
-| TR-03 | with no term today the chip is replaced by the Sin término activo notice and the team list still works | browser full |
+| TR-03 | with no term today the chip on Cuentas is replaced by the Sin término activo notice and the account search still works | browser full |
 | TR-04 | when the term has ended, the dashboard shows the notice and the phone refuses the member | browser full |
 | TR-05 | on the last day of a term the chip and the phone still pass; one day later both flip | removed, covered by backend `AcademicTermsTest::a_term_is_active_on_its_first_and_last_day` |
 | TR-06 | when a new term starts today the chip shows it and the phone member has no authorization in it | browser full |
@@ -728,7 +737,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | TR-N06 | editing a term into the dates of another is refused naming the other term; the row keeps its dates | removed, covered by backend `AcademicTermsTest::a_term_does_not_overlap_itself_but_does_overlap_its_neighbour` |
 | TR-N07 | terms are for Administrators: Staff get 403 forbidden on the API and no screen, a signed-out call gets 401 | removed, covered by backend `AcademicTermsTest::staff_cannot_see_or_change_terms`; backend `AcademicTermsTest::a_signed_out_request_is_refused` |
 | TR-N08 | terms are never deleted: A-04 has no delete action and DELETE on a term is refused | removed, covered by backend `AcademicTermsTest::terms_are_never_deleted` |
-| TR-N09 | with no term today A-04, A-05 and A-15 each show the Sin término activo notice with its reason | browser full |
+| TR-N09 | with no term today A-04, A-05 and A-08 each show the Sin término activo notice with its reason | browser full |
 | TR-N30 | the terms list marks each term Activo, Próximo or Finalizado by today, hides finished ones behind a toggle and names the active one | removed, covered by backend `AcademicTermsTest::the_list_gives_each_term_its_state_newest_first` |
 | TR-N10 | the quick form keeps the sport and empties the rest after each save, shows the sport large, and writes one audit entry per athlete | browser main |
 | TR-N11 | roster field boundaries: 9 digits save, 8 or 10 digits, letters, a bad email, empty fields and over-long text are refused | backend `RosterRecordsTest::a_student_number_of_eight_digits_is_refused` |

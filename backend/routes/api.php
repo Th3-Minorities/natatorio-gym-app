@@ -13,6 +13,7 @@ use App\Http\Controllers\EmergencyContactController;
 use App\Http\Controllers\FacilityInformationController;
 use App\Http\Controllers\GymSettingsController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\MachineController;
 use App\Http\Controllers\ManualEntryController;
 use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\OccupancyController;
@@ -43,7 +44,9 @@ use Illuminate\Support\Facades\Route;
 
 // Every route here is served under /api (docs/design/api-conventions.md).
 
-Route::get('/health', HealthController::class);
+// Not rate limited: the limiter keeps its counters in the database, so a throttled health check could not answer 503
+// when the database is down.
+Route::get('/health', HealthController::class)->withoutMiddleware('throttle:api');
 
 // The privacy notice data (N-08) for any visitor or signed-in User; the registration step has its own route.
 Route::get('/privacy', [PrivacyNoticeController::class, 'show']);
@@ -81,10 +84,12 @@ Route::prefix('staff')->group(function () {
         Route::get('/me', [StaffSessionController::class, 'me']);
         // S-01 shows the same occupancy as C-01 on the User side (REQ-F-41, #26).
         Route::get('/occupancy', OccupancyController::class);
-        Route::get('/statistics', StatisticsController::class);
+        Route::get('/statistics', StatisticsController::class)->middleware('throttle:staff.statistics');
         Route::post('/sessions/{session}/check-out', CheckOutController::class)->whereNumber('session');
         // S-01's list of who is inside and each one's photo (#26, REQ-F-44, REQ-F-45).
         Route::get('/sessions', [ActiveSessionsController::class, 'index']);
+        // The search is a POST with the name in the body, so names stay out of the access logs.
+        Route::post('/sessions/search', [ActiveSessionsController::class, 'index']);
         Route::get('/sessions/{session}/photo', [ActiveSessionsController::class, 'photo'])->where('session', '[0-9]{1,18}');
         // S-02: the visit and the person, and the corrections on an active visit (REQ-F-48, REQ-NF-19).
         Route::get('/sessions/{session}', [ActiveSessionsController::class, 'show'])->where('session', '[0-9]{1,18}');
@@ -104,11 +109,15 @@ Route::prefix('staff')->group(function () {
         // C-03 and C-04 from the dashboard menu (REQ-F-55, #200).
         Route::get('/notices', [NoticeController::class, 'current']);
         Route::get('/facility-information', [FacilityInformationController::class, 'show']);
+        // The machine guide in the dashboard menu, and each machine's animation (#201).
+        Route::get('/machines', [MachineController::class, 'index']);
+        Route::get('/machines/{id}/gif', [MachineController::class, 'gif'])->whereUuid('id');
+        Route::get('/machines/{id}/still', [MachineController::class, 'still'])->whereUuid('id');
     });
 
     // C-05: only Administrators download the statistics, as PDF or Excel (REQ-F-101, E-141).
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
-        Route::get('/statistics/download', StatisticsDownloadController::class);
+        Route::get('/statistics/download', StatisticsDownloadController::class)->middleware('throttle:staff.export');
     });
 
     // A-10 Schedules editor (REQ-F-55, #199): only Administrators change the schedule.
@@ -124,6 +133,9 @@ Route::prefix('staff')->group(function () {
         Route::put('/facility-information/{topic}', [FacilityInformationController::class, 'update'])->where('topic', '[a-z]{1,30}');
         Route::get('/gym-settings', [GymSettingsController::class, 'show']);
         Route::put('/gym-settings', [GymSettingsController::class, 'update']);
+        // The Administrator adds machines to the guide from the exercise set and removes them (#201).
+        Route::get('/machines/catalog', [MachineController::class, 'catalog']);
+        Route::put('/machines', [MachineController::class, 'update']);
     });
 
     // Staff accounts screen (A-15, REQ-F-88).
@@ -140,7 +152,8 @@ Route::prefix('staff')->group(function () {
     // A-08 User accounts (#27): find an account, grant or revoke an authorization by hand, delete the account when
     // asked; A-09: release a claimed Authorization Number.
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
-        Route::get('/users', [UserAccessController::class, 'index']);
+        // A POST with the email or name in the body, so it stays out of the access logs.
+        Route::post('/users/search', [UserAccessController::class, 'index']);
         Route::post('/users/{user}/authorizations', [UserAccessController::class, 'grant'])->where('user', '[0-9]{1,18}');
         Route::post('/claims/lookup', [UserAccessController::class, 'claim']);
         Route::delete('/authorizations/{authorization}', [UserAccessController::class, 'release'])->where('authorization', '[0-9]{1,18}');
@@ -159,7 +172,8 @@ Route::prefix('staff')->group(function () {
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
         Route::get('/backups', [BackupController::class, 'index']);
         Route::post('/backups', [BackupController::class, 'store']);
-        Route::post('/backups/{backup}/download', [BackupController::class, 'download'])->where('backup', Backups::NAME_PATTERN);
+        Route::post('/backups/{backup}/download', [BackupController::class, 'download'])->where('backup', Backups::NAME_PATTERN)
+            ->middleware('throttle:staff.export');
         Route::post('/backups/{backup}/restore', [BackupController::class, 'restore'])->where('backup', Backups::NAME_PATTERN);
     });
 
@@ -182,7 +196,7 @@ Route::prefix('staff')->group(function () {
     // A-13 audit log (#69, REQ-NF-39): read and export only; no route edits or deletes an entry (E-108).
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
         Route::get('/audit-log', [AuditLogController::class, 'index']);
-        Route::get('/audit-log/export', [AuditLogController::class, 'export']);
+        Route::get('/audit-log/export', [AuditLogController::class, 'export'])->middleware('throttle:staff.export');
     });
 
     // Athlete roster: Staff read the active athletes (E-59); Administrators add and edit them on A-05 (REQ-F-49).
@@ -192,7 +206,7 @@ Route::prefix('staff')->group(function () {
     });
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
         // The whole roster as Word or PDF (REQ-F-100); Staff cannot download it (E-140).
-        Route::get('/roster/download', RosterDownloadController::class);
+        Route::get('/roster/download', RosterDownloadController::class)->middleware('throttle:staff.export');
         Route::post('/roster', [RosterController::class, 'store']);
         // One sport's rows pasted from the department's list: the review saves nothing (E-196, #207).
         Route::post('/roster/paste/review', [RosterPasteController::class, 'review']);
@@ -235,6 +249,10 @@ Route::prefix('user')->group(function () {
         // C-03 and C-04 from Gimnasio; no gym authorization needed (REQ-F-55, #200).
         Route::get('/notices', [NoticeController::class, 'current']);
         Route::get('/facility-information', [FacilityInformationController::class, 'show']);
+        // The machine guide from Gimnasio, and each machine's animation; no gym authorization needed (#201).
+        Route::get('/machines', [MachineController::class, 'forUsers']);
+        Route::get('/machines/{id}/gif', [MachineController::class, 'gif'])->whereUuid('id');
+        Route::get('/machines/{id}/still', [MachineController::class, 'still'])->whereUuid('id');
         Route::post('/sign-out', [UserSessionController::class, 'signOut']);
         Route::patch('/locale', [UserAccountController::class, 'locale']);
         Route::delete('/account', [UserAccountController::class, 'delete']);

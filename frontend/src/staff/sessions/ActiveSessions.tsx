@@ -44,7 +44,7 @@ export function ActiveSessions({ shell }: { shell: ShellProps }) {
   const chip = state && <span className={`team-chip staff-gym staff-gym--${state}`}>{t.gymState[state]}</span>
 
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description} action={chip || undefined}>
+    <DashboardShell {...shellProps} title={t.title} action={chip || undefined}>
       {notice}
       <OccupancyCard occupancy={occupancy} />
       <SessionsList navigate={shellProps.navigation?.onNavigate} onOccupancy={counted} onFailure={failed} />
@@ -79,7 +79,7 @@ function OccupancyCard({ occupancy }: { occupancy: OccupancyState }) {
             <div className="staff-occupancy__bar" aria-hidden="true">
               <div style={{ width: `${occupancyPercent(data)}%` }} />
             </div>
-            <p className="staff-occupancy__caption">{gym.updated(dates.time(data.updated_at, true))}</p>
+            <p className="staff-occupancy__caption">{gym.updated(dates.time(data.updated_at))}</p>
           </>
         ) : offline ? (
           // Figma 122:2983: the title, the chip, why, and when the number was last right.

@@ -126,7 +126,8 @@ test('AB-17 the device language English before sign in translates the install he
   await page.getByRole('button', { name: 'English', exact: true }).click()
   await page.goto('/install?registered')
   await expect(heading(page, 'Install the app', 1)).toBeVisible()
-  await expect(page.getByText('Reach the gym from your home screen.', { exact: true })).toBeVisible()
+  // #265 removed the subtitle; the Android card title is still translated.
+  await expect(page.getByText('Keep the app at hand', { exact: true })).toBeVisible()
   await tab(page, 'iPhone').click()
   await expect(page.getByRole('link', { name: 'Continue', exact: true })).toBeVisible()
   await tab(page, 'Android').click()
@@ -176,12 +177,13 @@ test('AB-20 launched as the installed app with the session ended, Mi cuenta send
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
-test('AB-21 a path outside the User routes opens the health page', async ({ page }) => {
+test('AB-21 a path outside the User routes opens Página no encontrada', async ({ page }) => {
   only('A')
-  for (const path of ['/', '/no-existe']) {
-    await page.goto(path)
-    await expect(page.getByText('API: conectada', { exact: true })).toBeVisible()
-  }
+  await page.goto('/no-existe')
+  await expect(heading(page, 'Página no encontrada', 1)).toBeVisible()
+  await page.getByRole('link', { name: 'Ir al inicio' }).click()
+  // Ir al inicio opens Mi cuenta, where the installed app starts; signed out, that asks to sign in.
+  await expect(page).toHaveURL(/\/sign-in$/)
 })
 
 // ------------------------------------------------------------------------------------------------------ offline

@@ -145,7 +145,7 @@ test.describe('Staff dashboard, desktop', () => {
   test('S-03 find a person', async ({ page }) => {
     await staffSignIn(page)
     await openStaffScreen(page, 'Buscar persona', 'Buscar persona y Check in asistido')
-    await page.getByLabel('Nombre del socio o número de estudiante').fill('de prueba')
+    await page.getByLabel('Nombre o número de estudiante').fill('de prueba')
     await page.getByRole('button', { name: 'Buscar' }).click()
     await expect(page.getByRole('heading', { name: 'Selecciona a la persona' })).toBeVisible()
     await shot(page, '09-s03-buscar-persona')

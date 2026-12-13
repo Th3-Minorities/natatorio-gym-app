@@ -24,6 +24,7 @@ class EnsureUserSessionIsCurrent
         }
 
         // The guard read the row for this request: a second device or a password reset may have revoked this session.
+        // No refresh() only because PHP-FPM reads the User row fresh per request; under Octane or a long-running worker, bring it back.
         if ($user->deleted_at !== null || $user->current_session_id === null) {
             throw new ApiException('user_session_replaced', 401);
         }

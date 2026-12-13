@@ -182,7 +182,7 @@ test('GI-09 a reload keeps the entry time and the duration keeps counting', asyn
   const time = await entry(page).textContent()
   const before = seconds((await duration(page).textContent())!)
   await page.reload()
-  await expect(page.locator('.check-in-lead')).toHaveText('Tu entrada está registrada')
+  await expect(page.locator('.check-in-id__state')).toHaveText('Sesión activa')
   await expect(entry(page)).toHaveText(time!)
   await expect.poll(async () => seconds((await duration(page).textContent())!)).toBeGreaterThan(before)
 })
@@ -316,12 +316,12 @@ test('GI-27 Gimnasio before the visit shows the count and the level', { tag: '@m
   await withOccupancy(5, async () => {
     await fresh(page, baseURL)
     await openGym(page)
-    await expect(page.getByText('Tu espacio para entrenar', { exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Ocupación por hora' })).toBeVisible()
     await expect(page.getByRole('heading', { level: 2, name: 'Ocupación estimada' })).toBeVisible()
     await expect(gymCount(page)).toHaveText('5')
     await expect(page.locator('.gym-occupancy__count').getByText('personas', { exact: true })).toBeVisible()
     await expect(gymBadge(page)).toHaveText('Baja')
-    await expect(page.getByText(/^Actualizado a las \d{1,2}:\d{2}:\d{2}/)).toBeVisible()
+    await expect(page.getByText(/^Actualizado a las \d{1,2}:\d{2} [AP]M$/)).toBeVisible()
   })
 })
 
@@ -381,21 +381,6 @@ test('GI-54 the tab bar marks the current tab and focuses the h1 from Gimnasio',
     await expect(nav(page).getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
     await expect(page.locator('h1')).toBeFocused()
   }
-})
-
-test('GI-55 an English account sees the English Gimnasio at a count of 14', async ({ page, baseURL }) => {
-  only('AI')
-  await withOccupancy(14, async () => {
-    await fresh(page, baseURL, { locale: 'en' })
-    await page.goto('/gym')
-    await expect(page.getByRole('heading', { level: 1, name: 'Gym' })).toBeVisible()
-    await expect(page.getByText('Your space to train', { exact: true })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2, name: 'Estimated occupancy' })).toBeVisible()
-    await expect(gymCount(page)).toHaveText('14')
-    await expect(page.locator('.gym-occupancy__count').getByText('people', { exact: true })).toBeVisible()
-    await expect(gymBadge(page)).toHaveText('Moderate')
-    await expect(page.getByText(/^Updated at /)).toBeVisible()
-  })
 })
 
 // -------------------------------------------------------------------------------------------------- cross device

@@ -20,6 +20,9 @@ class Answers
     /** The schedule slots (A-10). */
     public const SCHEDULE = 'schedule_changed_at';
 
+    /** Paper-log entries added or voided (A-17). */
+    public const MANUAL_ENTRIES = 'manual_entries_changed_at';
+
     public static function store(): Repository
     {
         return Cache::store('answers');

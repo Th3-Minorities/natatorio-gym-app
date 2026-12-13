@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" stroke="#204e2a" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+  <!-- A cable station with a bench, in outlined line art, for the Guía de máquinas card on Gimnasio (#201). -->
+  <!-- The top beam, in two parts so the posts sit in front of it. -->
+  <path d="M258 36H86a15 15 0 0 0 0 30h172M288 36h152M288 66h152"/>
+  <!-- The two posts. -->
+  <rect x="258" y="18" width="30" height="476" rx="15"/>
+  <rect x="440" y="18" width="30" height="476" rx="15"/>
+  <!-- The guide rods and the weight stack with its plates. -->
+  <path d="M334 66v164M384 66v164"/>
+  <rect x="310" y="230" width="108" height="264" rx="10"/>
+  <path d="M310 274h108M310 318h108M310 362h108M310 406h108M310 450h108"/>
+  <!-- The cable and its bar. -->
+  <path d="M106 66v96"/>
+  <path d="M72 190l20-26h40l18 22 8 34"/>
+  <!-- The bench. -->
+  <rect x="40" y="322" width="218" height="44" rx="22"/>
+  <path d="M112 366v128M140 366v128"/>
+</svg>

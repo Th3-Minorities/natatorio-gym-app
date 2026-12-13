@@ -21,7 +21,7 @@ This document turns the logical data model in `design-notes.md` into PostgreSQL 
 
 ## 1. Overview: tables and links
 
-All 19 tables and how they relate. Fields are in sections 2 to 4.
+All 20 tables and how they relate. Fields are in sections 2 to 4.
 
 ### 1. All tables and links
 
@@ -58,6 +58,9 @@ erDiagram
     bigint id PK
   }
   facility_information {
+    bigint id PK
+  }
+  gym_machines {
     bigint id PK
   }
   settings {
@@ -353,6 +356,12 @@ erDiagram
     text text_es
     text text_en "NULL shows the Spanish text"
   }
+  gym_machines {
+    bigint id PK
+    uuid exercise_id UK "the exercise in the set, and the name of its animation file"
+    varchar(150) name "kept so the guide lists the machine without the set"
+    smallint position "order on the guide, from 1"
+  }
   settings {
     varchar(50) name PK
     text value "for example the gym contact number"
@@ -367,8 +376,9 @@ Notes:
 - The affected record is `subject_table` plus `subject_id`, with no foreign key. Deleting a User or an order never removes or changes an audit entry, which stays until the retention rule removes it (E-131, REQ-NF-05, REQ-NF-39, REQ-F-09).
 - The audit log names the staff account that made each change, so it says who did what (D13, #62 questions 1 to 3). A staff account is deleted only 5 years after its last deactivation, when every audit entry that names it is already gone (E-145), so an entry never loses its person. `ip_address` comes from the proxy header, not the proxy's own address (design-notes).
 - Decided (E-108): nobody can edit or delete an entry through the app, not even the Administrator; no screen and no route for it. Optional enforcement, a team idea: a trigger that rejects UPDATE, and DELETE only by the retention task (E-131, REQ-NF-05).
-- Decided (E-108): new `action` values for staff account sign in and sign out. User sign-ins are not logged (D4, REQ-NF-21).
+- Decided (E-108): new `action` values for staff account sign in and sign out. A successful User sign-in is not logged (D4, REQ-NF-21). Failed sign-ins and lockouts, of staff and Users, are logged (E-222).
 - The location boundary is not a setting: it is configured per environment (REQ-NF-29).
+- `gym_machines` holds the machines the machine guide shows (REQ-F-104, E-225). The steps, muscles and animations come from the exercise set in `media/`, outside git and outside the database; the table keeps only which machines show, their names and their order. The first migration adds the 20 machines the gym has. Adding or removing machines writes an audit log entry.
 
 ## 5. Database rules
 

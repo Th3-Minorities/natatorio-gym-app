@@ -266,7 +266,7 @@ class StaffPasswordResetTest extends TestCase
         $this->fromThePwa()->postJson('/api/staff/sign-in', ['email' => $this->account->email, 'password' => $long])->assertOk();
     }
 
-    public function test_the_sixth_reset_request_in_an_hour_sends_nothing_and_answers_the_same(): void
+    public function test_the_sixth_reset_request_in_an_hour_from_one_ip_sends_nothing_and_answers_the_same(): void
     {
         $this->freezeTime();
         $ask = function (string $email) {
@@ -308,6 +308,24 @@ class StaffPasswordResetTest extends TestCase
         $this->assertSame($answers['mariel.velez@example.edu'], $answers['nobody@example.edu']);
         $this->assertSame([200, '{"status":"received"}'], $answers['nobody@example.edu'][6]);
         Notification::assertSentTimes(StaffPasswordReset::class, 5);
+    }
+
+    public function test_one_ip_cannot_use_up_another_persons_reset_emails(): void
+    {
+        $this->freezeTime();
+        for ($i = 0; $i < 8; $i++) {
+            $this->fromThePwa()->withServerVariables(['REMOTE_ADDR' => '198.51.100.21'])
+                ->postJson('/api/staff/password/email', ['email' => $this->account->email])->assertOk();
+            $this->forgetEarlierMailJobs();
+            $this->travel(61)->seconds();
+        }
+        Notification::assertSentTimes(StaffPasswordReset::class, 5);
+
+        $this->fromThePwa()->withServerVariables(['REMOTE_ADDR' => '192.0.2.30'])
+            ->postJson('/api/staff/password/email', ['email' => $this->account->email])->assertOk()->assertExactJson(['status' => 'received']);
+        $this->forgetEarlierMailJobs();
+
+        Notification::assertSentTimes(StaffPasswordReset::class, 6);
     }
 
     /**

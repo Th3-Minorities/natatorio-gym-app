@@ -74,7 +74,7 @@ class UserAccessTest extends TestCase
             ->create(['name' => 'Verano 2025', 'starts_on' => '2025-06-02', 'ends_on' => '2025-07-31'])->id, 'status' => 'revoked']);
 
         foreach (['torres riv', 'MARIELA.TORRES@'] as $search) {
-            $this->asAdmin('GET', '/api/staff/users?'.http_build_query(['search' => $search]))->assertOk()
+            $this->asAdmin('POST', '/api/staff/users/search', ['search' => $search])->assertOk()
                 ->assertJsonCount(1, 'accounts')
                 ->assertJsonPath('accounts.0.name', 'Mariela Torres Rivera')
                 ->assertJsonPath('accounts.0.email', 'mariela.torres@example.edu')
@@ -95,14 +95,14 @@ class UserAccessTest extends TestCase
     {
         $this->user->forceFill(['email' => null, 'deleted_at' => now()])->save();
 
-        $this->asAdmin('GET', '/api/staff/users?search=Mariela')->assertOk()->assertJsonCount(0, 'accounts');
-        $this->asAdmin('GET', '/api/staff/users?search=%25')->assertOk()->assertJsonCount(0, 'accounts');
+        $this->asAdmin('POST', '/api/staff/users/search', ['search' => 'Mariela'])->assertOk()->assertJsonCount(0, 'accounts');
+        $this->asAdmin('POST', '/api/staff/users/search', ['search' => '%'])->assertOk()->assertJsonCount(0, 'accounts');
     }
 
     public function test_like_wildcards_and_backslashes_are_searched_as_plain_text(): void
     {
         foreach (['%', '_', '\\', 'mariela_torres', 'mariela\\'] as $search) {
-            $this->asAdmin('GET', '/api/staff/users?'.http_build_query(['search' => $search]))->assertOk()
+            $this->asAdmin('POST', '/api/staff/users/search', ['search' => $search])->assertOk()
                 ->assertJsonCount(0, 'accounts');
         }
     }
@@ -110,16 +110,16 @@ class UserAccessTest extends TestCase
     public function test_the_search_must_be_a_short_string(): void
     {
         foreach (['', str_repeat('a', 256)] as $search) {
-            $this->asAdmin('GET', '/api/staff/users?'.http_build_query(['search' => $search]))
+            $this->asAdmin('POST', '/api/staff/users/search', ['search' => $search])
                 ->assertStatus(422)->assertJsonPath('error.code', 'validation_failed');
         }
-        $this->asAdmin('GET', '/api/staff/users?search[]=a')->assertStatus(422);
+        $this->asAdmin('POST', '/api/staff/users/search', ['search' => ['a']])->assertStatus(422);
     }
 
     public function test_sql_or_script_in_the_search_finds_nothing_and_is_not_echoed(): void
     {
         foreach (["' OR '1'='1", "x'; DROP TABLE users; --", '<script>alert(1)</script>'] as $search) {
-            $this->asAdmin('GET', '/api/staff/users?'.http_build_query(['search' => $search]))->assertOk()
+            $this->asAdmin('POST', '/api/staff/users/search', ['search' => $search])->assertOk()
                 ->assertJsonCount(0, 'accounts')->assertDontSee('<script>', escape: false);
         }
         $this->assertTrue(Schema::hasTable('users'));
@@ -183,7 +183,7 @@ class UserAccessTest extends TestCase
         $this->assertSame('active', $athlete->fresh()->status);
         $this->assertNull($athlete->fresh()->reason);
         $this->assertSame(0, AuditLogEntry::query()->count());
-        $this->asAdmin('GET', '/api/staff/users?search=Mariela')->assertOk()
+        $this->asAdmin('POST', '/api/staff/users/search', ['search' => 'Mariela'])->assertOk()
             ->assertJsonPath('accounts.0.authorizations.0.revocable', false);
     }
 
@@ -242,7 +242,7 @@ class UserAccessTest extends TestCase
         $authorization = $this->authorization();
         $staff = StaffAccount::factory()->create();
         $routes = [
-            ['GET', '/api/staff/users?search=Mariela', []],
+            ['POST', '/api/staff/users/search', ['search' => 'Mariela']],
             ['POST', "/api/staff/authorizations/{$authorization->id}/revoke", ['reason' => self::REASON]],
             ['DELETE', "/api/staff/users/{$this->user->id}", []],
         ];
@@ -382,7 +382,7 @@ class UserAccessTest extends TestCase
             ->assertJsonPath('claim.email', 'mariela.torres@example.edu')
             ->assertJsonPath('claim.claimed_at', $authorization->fresh()->created_at->toIso8601String())
             ->assertJsonPath('claim.releasable', true);
-        $this->asAdmin('GET', '/api/staff/users?search=Mariela')->assertOk()
+        $this->asAdmin('POST', '/api/staff/users/search', ['search' => 'Mariela'])->assertOk()
             ->assertJsonPath('accounts.0.authorizations.0.number', 'AX7K2P');
     }
 

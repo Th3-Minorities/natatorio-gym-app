@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Clock,
   Database,
+  Dumbbell,
   Info,
   LogOut,
   Megaphone,
@@ -62,6 +63,8 @@ export type DashboardNavigation = {
   /** C-03 and A-11, C-04 and A-12 (#200). */
   notices: string
   information: string
+  /** The machine guide (#201). */
+  machines?: string
 }
 
 /** Icons as drawn: 18px, line 1.5 (2 for Información and Cuentas del staff), orange only for the first two. */
@@ -148,6 +151,8 @@ type DashboardShellProps = {
   /** Without a title (no screen built yet), the page still has a heading for screen readers, hidden on screen. */
   title?: string
   description?: string
+  /** Shown under the title, such as A-05's numbers. The buttons then line up with the title's top. */
+  summary?: ReactNode
   /** The page's main button, top right. */
   action?: ReactNode
   children: ReactNode
@@ -159,6 +164,7 @@ export function DashboardShell({
   navigation,
   title,
   description,
+  summary,
   action,
   children,
 }: DashboardShellProps) {
@@ -211,6 +217,7 @@ export function DashboardShell({
               { label: general.schedules, icon: Clock, href: navigation?.schedules },
               { label: general.notices, icon: Megaphone, href: navigation?.notices },
               { label: general.information, icon: Info, strokeWidth: 2, href: navigation?.information },
+              { label: general.machines, icon: Dumbbell, href: navigation?.machines },
               { label: general.statistics, icon: ChartColumn, href: navigation?.statistics },
             ]}
           />
@@ -271,12 +278,13 @@ export function DashboardShell({
         {/* Confirmations float here (SavedCard). On the page before any text, so the text is announced (WCAG 4.1.3). */}
         <div className="toast-region" role="status" ref={setConfirmations} />
         {title ? (
-          <div className="page__top">
+          <div className={summary ? 'page__top page__top--summary' : 'page__top'}>
             <div className="page__heading">
               <h1 className="page__title" tabIndex={-1}>
                 {title}
               </h1>
               {description && <p className="page__description">{description}</p>}
+              {summary}
             </div>
             {action && <div className="page__action">{action}</div>}
           </div>

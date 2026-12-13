@@ -95,7 +95,7 @@ export function AcademicTerms({ shell }: { shell: ShellProps }) {
   )
 
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description} action={action}>
+    <DashboardShell {...shellProps} title={t.title} action={action}>
       {notice}
       {editing && (
         <TermDialog

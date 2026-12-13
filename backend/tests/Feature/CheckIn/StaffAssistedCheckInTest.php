@@ -300,6 +300,9 @@ class StaffAssistedCheckInTest extends TestCase
     {
         $camila = $this->athlete();
         $first = FacilitySession::factory()->athlete()->startedMinutesAgo(min(30, (int) today()->diffInMinutes(now())))->create(['user_id' => $camila->id]);
+        // The test runs in one transaction, so its now() stays put while the clock moves on, like a Check In whose
+        // transaction began before the check-out. A full second apart, the rounded times always differ.
+        usleep(1_000_000);
         $this->send('POST', "/api/staff/sessions/{$first->id}/check-out")->assertOk();
         $this->flushSession();
 

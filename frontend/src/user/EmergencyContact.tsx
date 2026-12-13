@@ -93,7 +93,6 @@ export function EmergencyContact({ ended }: { ended: (error: unknown) => boolean
       <TextField ref={phoneField} label={r.phone} value={phone} maxLength={30} type="tel" autoComplete="off" required
         error={invalid.phone ? t.contactPhoneInvalid : undefined}
         onChange={(event) => { edited.current.phone = true; setSaved(false); setPhone(event.target.value); setInvalid({ ...invalid, phone: false }) }} />
-      <p className="user-caption">{t.contactStaff}</p>
       <Button type="submit" className="user-action" disabled={busy || !online}>{t.saveChanges}</Button>
       {saved && <UserNotice title={t.contactSaved} success>{t.contactSavedDetail}</UserNotice>}
       {offline && <p className="user-caption">{t.offlineContact}</p>}
