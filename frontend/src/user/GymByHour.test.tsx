@@ -318,11 +318,20 @@ describe('Occupancy by hour room on a closed day', () => {
     .map(([, selector, body]) => ({ selector: selector.trim(), body }))
   const rule = (selector: string) => rules.find((item) => item.selector === selector)?.body ?? ''
 
+  it('draws the key as round dots, with the switches a touch target tall but not pills', () => {
+    expect(rule('.gym-hours__swatch')).toContain('border-radius: 50%')
+    const toggle = rule('.gym-hours__toggle')
+    expect(toggle).toContain('min-height: var(--user-touch)')
+    expect(toggle).toContain('border: 0')
+    expect(toggle).toContain('background: transparent')
+    expect(toggle).not.toContain('999rem')
+  })
+
   it('keeps the note as tall as the chart, with the note in its middle', () => {
     expect(rule('.gym-hours__chart ol')).toContain('height: 9rem')
-    expect(rule('.gym-hours__key')).toContain('min-height: var(--spacing-32)')
+    expect(rule('.gym-hours__key')).toContain('min-height: var(--user-touch)')
     const note = rule('.gym-hours__days + .gym-hours__note')
-    expect(note).toContain('min-height: calc(var(--user-body-line) + 9rem + var(--user-space-6) + var(--user-caption-line) + var(--spacing-32) + 2 * var(--spacing-12))')
+    expect(note).toContain('min-height: calc(var(--user-body-line) + 9rem + var(--user-space-6) + var(--user-caption-line) + var(--user-touch) + 2 * var(--spacing-12))')
     expect(note).toContain('align-items: center')
     expect(note).toContain('justify-content: center')
   })

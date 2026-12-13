@@ -61,19 +61,21 @@
 /* The busiest hour gets the same triangle as the line above the chart, just over its tallest bar. */
 .gym-hours__chart li.is-peak::before { content: ''; position: absolute; bottom: calc(var(--peak) + 4px); left: 50%; transform: translateX(-50%); border-inline: 6px solid transparent; border-top: 8px solid var(--hero); }
 .gym-hours__axis { display: flex; justify-content: space-between; margin-top: var(--user-space-6); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: var(--user-caption-line); white-space: nowrap; }
-.gym-hours__key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-4) var(--spacing-16); min-height: var(--spacing-32); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: var(--user-caption-line); }
-/* A day with no chart keeps the chart's room (peak line, 9rem of bars, axis, key at a switch's height), so the card
+.gym-hours__key { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--spacing-16); min-height: var(--user-touch); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: var(--user-caption-line); }
+/* A day with no chart keeps the chart's room (peak line, 9rem of bars, axis, key at a touch target's height), so the card
    is as tall on a closed day as on an open one; the note sits in the middle of that room. */
-.gym-hours__days + .gym-hours__note { display: flex; align-items: center; justify-content: center; min-height: calc(var(--user-body-line) + 9rem + var(--user-space-6) + var(--user-caption-line) + var(--spacing-32) + 2 * var(--spacing-12)); text-align: center; }
+.gym-hours__days + .gym-hours__note { display: flex; align-items: center; justify-content: center; min-height: calc(var(--user-body-line) + 9rem + var(--user-space-6) + var(--user-caption-line) + var(--user-touch) + 2 * var(--spacing-12)); text-align: center; }
 .gym-hours__key > span { display: flex; align-items: center; gap: var(--user-space-6); }
-/* "Lo normal" on today's chip is a switch: a pill, filled while the usual day shows, empty when it is off. */
-.gym-hours__toggle { display: flex; align-items: center; gap: var(--user-space-6); min-height: var(--spacing-32); padding: 0 var(--spacing-12) 0 var(--spacing-8); border: var(--user-border-width) solid var(--border-input); border-radius: 999rem; background: transparent; color: var(--muted-foreground); font: inherit; cursor: pointer; transition: background-color 120ms ease; }
-.gym-hours__toggle[aria-pressed='true'] { border-color: var(--sage); background: var(--surface); color: var(--hero); }
+/* Each key item is a round dot of its layer's colour and its word (team's design L2, 2026-12-13). On today's chip Hoy and
+   Promedio are switches that look the same: the dot is filled while the layer shows, a ring when it is off, and the tap
+   area is a touch target tall. */
+.gym-hours__toggle { display: flex; align-items: center; gap: var(--user-space-6); min-height: var(--user-touch); padding: 0; border: 0; background: transparent; color: var(--muted-foreground); font: inherit; cursor: pointer; }
+.gym-hours__toggle[aria-pressed='true'] { color: var(--hero); }
 .gym-hours__toggle[aria-pressed='false'] .gym-hours__swatch--usual { background: transparent; box-shadow: inset 0 0 0 1.5px var(--border-input); }
 .gym-hours__toggle:focus-visible { outline: 2px solid var(--hero); outline-offset: 2px; }
 .gym-hours__toggle:active { transform: scale(0.96); }
-@media (prefers-reduced-motion: reduce) { .gym-hours__toggle { transition: none; } .gym-hours__toggle:active { transform: none; } }
-.gym-hours__swatch { width: 0.75rem; height: 0.75rem; border-radius: 2px; }
+@media (prefers-reduced-motion: reduce) { .gym-hours__toggle:active { transform: none; } }
+.gym-hours__swatch { width: 0.75rem; height: 0.75rem; flex: none; border-radius: 50%; }
 .gym-hours__swatch--today { background: var(--hero); }
 .gym-hours__swatch--usual { background: var(--sage); }
 .gym-hours__swatch--now { background: var(--accent); }
