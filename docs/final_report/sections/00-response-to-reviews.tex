@@ -1,0 +1,46 @@
+%=====================================================================
+\section*{Response to Progress Report Reviews}
+\addcontentsline{toc}{section}{Response to Progress Report Reviews}
+%=====================================================================
+
+\final{The progress report received five comments. Each row below says what the team changed and where to find it in this report.} \ifshowchanges\final{Text in blue is new or rewritten in this final report.} \fi{}\final{The last rows list the design decisions updated since the progress report; the rest of the report describes the system as it is built.}
+
+\begin{center}
+\footnotesize
+\begin{longtable}{L{3.6cm} L{8.2cm} L{3.4cm}}
+\toprule
+\textbf{Comment} & \textbf{What we changed} & \textbf{Where in this report} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Comment} & \textbf{What we changed} & \textbf{Where in this report} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\final{\textbf{5(b) Diagrams.} The sequence diagram used notes for alternative flows; academic terms appeared as strings in the data model.} & \final{The Check In sequence now uses \texttt{alt} and \texttt{opt} fragments for an invalid authorization, an existing session, an invalid or unavailable location, and a new session. The data model was redrawn from the database migrations: academic terms, roster records, store orders, authorizations, visits, staff accounts, the audit log, schedules, and notices are tables with their keys.} & \final{Technical Approach, System Diagrams} \\
+\addlinespace
+\final{\textbf{5(e) Standards.} A 10-character password minimum is not justified by typing on phones; Administrators need stricter rules.} & \final{Removed the phone argument. The code uses a 10-character minimum for every account today; the team's decision is still open.} \pending{password minimum: team decides between raising it (15, as NIST asks for passwords used alone, at least for Staff and Administrators) or a different reason; the code today uses 10 for everyone} & \final{Technical Approach, Engineering Standards} \\
+\addlinespace
+\final{\textbf{6(b) Timetable.} Add the status of each milestone.} & \final{Added a Status column: Done, Partly done, or Moved to next semester.} & \final{Project Plan, Timetable} \\
+\addlinespace
+\final{\textbf{8(a) Performance.} Connect the performance result to the objectives.} & \final{Each load test number now sits next to its target and the objective it supports: one session per user (Objective 2) and the same occupancy (Objective 3).} & \final{Results, Performance} \\
+\addlinespace
+\final{\textbf{8(c) Testing evidence.} Separate flaky tests from predictable ones; test on real phones; run user acceptance tests.} & \final{The results now split predictable CI tests, tests that passed only on a retry, and tests that need a real phone, the real server, or real users. The gym was closed this semester for renovations, so the acceptance test and the on-site location check move to next semester.} \pending{real-phone results from the hand check (GPS, camera, permissions, offline); say what ran and on which phones} & \final{Results, Testing Plan Execution; Conclusion} \\
+\addlinespace
+\midrule
+\multicolumn{3}{l}{\final{\textbf{Design decisions updated since the progress report}}} \\
+\midrule
+\final{\textbf{Server and backups.}} & \final{The CTI VM has 4 virtual CPUs, 7.7 GB of memory, and one 50 GB disk, with no second disk. Backups every two weeks stay on that disk (last 2 kept); a weekly encrypted download by the Administrator is the only copy off the server.} & \final{Solution Approach; Technical Approach} \\
+\addlinespace
+\final{\textbf{HTTPS.}} & \final{Caddy, in its own container, ends HTTPS with a Let's Encrypt certificate at \texttt{gimnasiopesas.uprm.edu} and passes requests to nginx, which still routes \texttt{/api} and the PWA.} & \final{Technical Approach} \\
+\addlinespace
+\final{\textbf{Sign-in limits and privacy.}} & \final{Limits per email and per address, with a hard stop after 100 failures in a row. Counters keep a keyed hash of the address, never the address. Failed User sign-ins go to the audit log.} & \final{Technical Approach} \\
+\addlinespace
+\final{\textbf{Statistics.}} & \final{Users see today's occupancy, visits per hour, the peak and quietest hours, and a 4-week weekly pattern. Staff and Administrators see the full statistics with a PDF download.} & \final{Solution Approach} \\
+\addlinespace
+\final{\textbf{Built since then.}} & \final{Schedules and closures, notices, statistics, Accounts, the audit log screen, backups and restore, the 5-year deletion, the paper log, photo renewal and approval, My visits, and the install script.} & \final{Solution Approach; Results} \\
+\addlinespace
+\final{\textbf{CI by stage.}} & \final{Pull requests run Chromium, Android, and iPhone; \texttt{main} and a nightly run add Firefox, WebKit, and Edge.} & \final{Results} \\
+\end{longtable}
+\end{center}

@@ -1,0 +1,117 @@
+---
+config:
+  themeCSS: ".edgeLabel, .edgeLabel * { font-size: 22px !important; white-space: nowrap !important; } foreignObject { overflow: visible !important; }"
+  er:
+    fontSize: 18
+    entityPadding: 8
+    minEntityWidth: 80
+---
+erDiagram
+  users ||--o{ authorizations : holds
+  users ||--o| waiver_acceptances : accepts
+  users |o--o{ sign_in_sessions : signs_in_on
+  users ||--o{ facility_sessions : opens
+  academic_terms ||--o{ authorizations : valid_during
+  academic_terms ||--o{ imported_memberships : contains
+  imports ||--o{ imported_memberships : brings
+  imported_memberships |o--o| authorizations : claimed_by
+  roster_records |o--o{ authorizations : claimed_by
+  roster_records ||--o{ email_links : link_for
+  authorizations |o--o{ facility_sessions : used_for
+  staff_accounts |o--o{ facility_sessions : checks_out
+  staff_accounts |o--o{ audit_log_entries : records
+  staff_accounts |o--o{ manual_visit_counts : enters
+
+  users {
+    bigint id PK
+    string email UK
+    string current_session_id
+    timestamp deleted_at
+  }
+  sign_in_sessions {
+    string id PK
+    bigint user_id FK
+  }
+  waiver_acceptances {
+    bigint user_id FK,UK
+    string full_name
+    string emergency_contact
+    string waiver_version
+  }
+  academic_terms {
+    bigint id PK
+    string name
+    date starts_on
+    date ends_on
+  }
+  imported_memberships {
+    bigint id PK
+    bigint academic_term_id FK
+    string authorization_number UK
+    string order_status
+    string member_group
+  }
+  roster_records {
+    bigint id PK
+    string student_number UK
+    string institutional_email UK
+    string sport
+    timestamp removed_at
+  }
+  authorizations {
+    bigint id PK
+    bigint user_id FK
+    bigint academic_term_id FK
+    string type
+    string status
+    bigint imported_membership_id FK,UK
+    bigint roster_record_id FK
+    string photo_path
+  }
+  facility_sessions {
+    bigint id PK
+    bigint user_id FK
+    bigint authorization_id FK
+    timestamp started_at
+    timestamp ends_at
+    string status
+  }
+  staff_accounts {
+    bigint id PK
+    string email UK
+    string role
+    timestamp deactivated_at
+  }
+  audit_log_entries {
+    bigint id PK
+    bigint staff_account_id FK
+    string action
+    jsonb before_values
+    jsonb after_values
+  }
+  manual_visit_counts {
+    bigint id PK
+    timestamp starts_at
+    int visits
+  }
+  imports {
+    bigint id PK
+    string file_name
+  }
+  email_links {
+    bigint id PK
+    string purpose
+    timestamp expires_at
+  }
+  schedule_slots {
+    bigint id PK
+    string type
+  }
+  notices {
+    bigint id PK
+    timestamp shown_from
+  }
+  daily_visit_totals {
+    date day PK
+    jsonb totals
+  }

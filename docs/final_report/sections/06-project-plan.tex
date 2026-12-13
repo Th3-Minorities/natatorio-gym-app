@@ -1,0 +1,75 @@
+\section{Project Plan}
+%=====================================================================
+
+\subsection{Activities and Process}
+
+The team works in one-week Scrum sprints. At planning, it selects objective-linked backlog tasks, splitting oversized work; several weekly standups report progress, plans, and blockers. Blockers affecting the sprint are handled the same day, while others return to the backlog. Each sprint ends with an acceptance-criteria review and retrospective that revises the backlog and test plan. The five objectives generally proceed in dependency order, with independent later tasks pulled forward when practical; all three members contribute by layer.
+
+\subsection{Timetable, Milestones, and Deliverables}
+
+\final{The Status column gives the state of each milestone on the date of this report. Sprints 1 to 3 lack only the live store connection; Sprints 4 to 5 lack only the on-site boundary check, which moved to next semester; in Sprint 11, analytics are not in the integration chain and the demo videos are not re-recorded. The gym was closed this semester for renovations, which moved the last row.}
+
+\begin{center}
+\small
+\begin{longtable}{L{1.3cm} L{2.4cm} L{9.0cm} L{1.9cm}}
+\toprule
+\textbf{Sprints} & \textbf{Dates} & \textbf{Work} & \final{\textbf{Status}} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Sprints} & \textbf{Dates} & \textbf{Work} & \final{\textbf{Status}} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+1 to 3 & Sep 30 to Oct 20 & Repository, environment, schema, WooCommerce export, paid and athlete authorization, account creation, and controlled fixes. & \final{Partly done} \\
+\addlinespace
+4 to 5 & Oct 21 to Nov 3 & Check In UI, geolocation and boundary checks, one-session creation, Staff check-out, the 2-hour automatic close, duplicate handling, Gym ID, and scenario tests. & \final{Done} \\
+\addlinespace
+6 & Nov 4 to 10 & Occupancy calculation, interface consistency, and controlled tests. & \final{Done} \\
+\addlinespace
+7 to 8 & Nov 11 to 24 & Staff dashboard, Administrator tools, role matrix, and fixes. & \final{Done} \\
+\addlinespace
+9 to 10 & Nov 25 to Dec 8 & Utilization calculations by period, high/low use, and authorization type; analytics view and tests. & \final{Done} \\
+\addlinespace
+11 & Dec 9 to 11 & Integrated end-to-end testing, documentation, and submission. & \final{Partly done} \\
+\addlinespace
+\final{Next} & \final{Next semester} & \final{Acceptance test with gym staff and real users, on-site location check, and the load test on the CTI VM.} & \final{Moved to next semester} \\
+\end{longtable}
+\end{center}
+
+\subsection{Team Responsibilities}
+
+\revised{Each member owns work areas and reviews the others' pull requests. All three met with CTI and the gym and wrote this report. Table~\ref{tab:team} lists what each member did and owns.} \final{Since the progress report, Pierre reviewed 61 of the merged pull requests.}
+
+\begin{table}[!htbp]
+\centering
+\caption{Work done and owned by each member}
+\label{tab:team}
+\small
+\begin{tabularx}{\textwidth}{L{3.2cm} X}
+\toprule
+\textbf{Member} & \textbf{Work done and owned} \\
+\midrule
+Carlos J. Pepin Delgado & Software Requirements Specification and design documents: architecture, data model, registration, Check In and administration flows, and the screen map by role. Team rules, issue templates, and the wireframe guide. Frontend base and its CI. User app base: phone layout, navigation, install help, and offline support. User sign in on one device, password reset, and account deletion. Check In with location. Gym ID and occupancy. Paid member and athlete registration. Test data for Objective 1 and the load test. Automatic accessibility checks and the flow tests. Project home page. Server requests to CTI. \final{Since the progress report: the install script and deploy on the VM, and its speed; the 5-year deletion; backups and restore; Accounts, manual access, and the audit log screen; the own account for Staff and Administrators; emergency contact and My visits; security scans, headers, and rate limits; the integration and race tests and CI by stage; the manuals.} \\
+\addlinespace
+Pierre G. Vales Torres & Containers, database, Laravel API, and backend CI. Database tables and rules, and the fake test data. Staff and Administrator accounts: sign in, roles, invitations, password reset, and the audit log. Dashboard base: layout, menu, design tokens, and Spanish and English texts. Staff check-out and the automatic 2-hour close. Academic terms and the athlete roster, with the Word and PDF download. Staff panel: who is inside, assisted Check In, and visit corrections. Occupancy on the dashboard. Security updates and the review of merged pull requests. The load test. \final{Since the progress report: schedules and their editor; notices and facility information; renewal for a new term; photo upload and Staff approval of a new photo; roster paste by sport; restore rules for staff changes; sign-in limits without stored addresses; the browser path tests moved to lower layers and run by stage in CI.} \\
+\addlinespace
+Viviana V. Ramos Vivoni & Wireframes in Figma for registration, Check In and Gym ID, sign in and account, and Staff screens. The open design decisions of the screen map. User app code: Welcome and install help, sign in, Check In, the Gym ID and occupancy, paid member and athlete registration, and emergency contact. Manual accessibility check. Project website on GitHub Pages and the design document updates. \final{Since the progress report: statistics for Staff, Administrators, and Users; Check In counts updated at once; the paper log screen for Staff; the machine guide (open pull request).} \pending{Viviana: confirm design work since Nov 10} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Testing Plan}
+
+Each test is linked to an objective, and every case uses a controlled dataset. One seed command loads the same fake data into a fresh local database, and the automated tests and the live demo both run on it, so the demo shows the cases the tests prove.
+
+\final{\textbf{By objective.} Authorization: valid and expired paid memberships, valid and removed athletes, missing authorization, and unmatched users against expected decisions. Check In and sessions: location inside and outside the boundary, denied permission, poor accuracy, duplicate Check Ins, Staff check-out, the 2-hour close, closures, assisted Check In, and simultaneous requests that must create at most one session. Occupancy: expected counts after each kind of event, equal on every screen. Roles: the permission matrix. Analytics: each metric against a known result. Integration: one dataset from sign in through Check In to occupancy. Engineering Constraints and Verification gives the other pass conditions.}
+
+\textbf{Accessibility.} An axe-core scan [11] with the WCAG 2.0, 2.1, and 2.2 A and AA rules runs on each screen inside the browser tests [12] and fails the build on a violation, and the linter's accessibility rules are on. A manual checklist covers what a scan cannot: keyboard only, visible focus never covered by the bottom bar, NVDA on Windows, VoiceOver on iPhone, 200\% zoom, a 320 pixel wide screen, and status messages read aloud. Results claim no automatically detectable violations plus the manual checks, not full WCAG conformance.
+
+\textbf{Stress testing with k6.} k6 scripts [13] sign in the fake users before the timed part and then run the profiles. Sizes come from the estimate of about 150 visits a day: a peak of 50 Check Ins over 5 minutes, a stress run of 100 over 5 minutes, and a burst of 50 members at once. \final{A race script sends 10 identical Check Ins at once for each of 20 users and 10 registrations at once for the same Authorization Number.} A run passes with a Check In p95 under 3 seconds, errors under 1\%, and every check passing; after the run, the test counts sessions per user and reads the occupancy number. \final{A result counts only when the stack runs with the CTI VM's limits (4 virtual CPUs, 7.7 GB, 8 PHP-FPM workers) and k6 runs on CPUs the stack does not use.} Separately, the Check In button must be usable in under 3 seconds on mobile data on a mid-range phone, which needs a real phone.
+
+\textbf{Acceptance testing.} Gym staff and real users, both paid members and athletes, run the main flows on their own phones and computers: registration, Check In, Gym ID, Staff-assisted Check In, and check-out. The gym records accepted or not accepted for each flow and the problems found, and each problem becomes an issue. \final{The gym was closed this semester for renovations, so this test moves to next semester, when the gym reopens.}
+
+%=====================================================================

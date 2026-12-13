@@ -1,0 +1,17 @@
+%=====================================================================
+\section{Conclusion}
+%=====================================================================
+
+\final{The platform is built and running on the CTI server at \texttt{gimnasiopesas.uprm.edu} with a trusted certificate. Against the five objectives: one access decision for paid members and athletes (O1), Check In with a 2-hour session (O2), one occupancy number on every screen (O3), role-controlled tools for Staff and Administrators (O4), and utilization statistics (O5) each meet their acceptance criteria in automated tests on controlled data. The load test with the VM's limits kept one session per user and the right occupancy, with a Check In p95 of 89 ms against a 3 second target.}
+
+\subsection{Limitations and Next Steps}
+
+\begin{itemize}
+\item \final{\textbf{Live store connection.} Registration works against test orders. Reading the live WooCommerce store waits on CTI confirming that the server can reach the store, and on a read-only key.}
+\item \final{\textbf{Gym closed for renovations.} The gym was closed this semester, so the gym boundary was not measured on site and the user acceptance test with gym staff and real users was not run. Both move to next semester. Until the boundary is measured, the gym center in the settings is a placeholder.}
+\item \final{\textbf{Load test on the real server.} The runs that count used the VM's limits on a desktop. The peak and burst profiles and a run on the CTI VM itself are still to do.}
+\item \final{\textbf{Real phones.} The hand check of GPS, camera, permissions, install, and offline on real phones has no recorded result.} \pending{real-phone results (\#174): add what ran, or keep this item}
+\item \final{\textbf{Official waiver.} The app shows the draft waiver with a checkbox; the department's official waiver with a drawn signature is not built.}
+\item \final{\textbf{Machine guide.} The guide is in review.} \pending{machine guide: say built if PR 321 merges before submission}
+\item \final{\textbf{Records still to write.} The ASVS level 1 and 2 checks, accessibility rows for the newer screens, and an alert on many failed sign-ins.}
+\end{itemize}

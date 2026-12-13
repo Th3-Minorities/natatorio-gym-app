@@ -1,0 +1,125 @@
+%=====================================================================
+\section{Results}
+%=====================================================================
+
+\subsection{Objectives Status}
+
+\final{Table~\ref{tab:objectives} gives the status of each objective against its acceptance criteria, with the evidence. The test plan defines each case and the tests that pass it.}
+
+{
+\footnotesize
+\begin{longtable}{L{2.6cm} L{1.4cm} L{11.2cm}}
+\caption{\final{Status of the five objectives}}\label{tab:objectives} \\
+\toprule
+\textbf{Objective} & \textbf{Status} & \textbf{Evidence and limits} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Objective} & \textbf{Status} & \textbf{Evidence and limits} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\final{O1 One correct access decision} & \final{Met} & \final{Every defined case returns the expected decision: valid and expired paid, valid and removed athlete, missing authorization, unmatched record, cancelled order, and a double claim; simultaneous claims of one number create one account. Limit: paid lookups use test orders; the live store is not connected.} \\
+\addlinespace
+\final{O2 Check In and sessions through the 2-hour close} & \final{Met in tests} & \final{Inside and outside the boundary, denied permission, poor accuracy, duplicate Check In, Staff check-out, the 2-hour close, closures, and simultaneous Check Ins each reach the expected state, through the real API from sign in to occupancy. Limit: the boundary is not measured at the gym.} \\
+\addlinespace
+\final{O3 Same occupancy everywhere} & \final{Met} & \final{The count matches the open visits after Check Ins, check-outs, closes, corrections, closures, the end of a term, and simultaneous requests; the Staff and User routes give the same answer, and every screen polls every 25 seconds.} \\
+\addlinespace
+\final{O4 Role-controlled tools} & \final{Met} & \final{Every route is checked by role in the backend tests, and 270 scripted access checks matched. Schedules, closures, terms, the roster, staff accounts, User accounts, backups, and the audit log are built and tested.} \\
+\addlinespace
+\final{O5 Utilization metrics} & \final{Met in tests} & \final{Visits by period, unique people, peak and quietest hours, average and maximum occupancy, visits by member group and sport, the 4-week pattern, and the paper log on and off match exact values on controlled data (24 tests plus the PDF tests). Limit: no real gym data yet.} \\
+\end{longtable}
+}
+
+\subsection{Performance Results and Documentation}
+
+\final{The load test supports the acceptance criteria of Objective 2 (each valid Check In creates exactly one session, and a duplicate returns the same session) and Objective 3 (the occupancy matches the number of open visits). Since December 11, a run counts only when the stack runs with the CTI VM's limits: 4 virtual CPUs, 7.7 GB of memory, a static pool of 8 PHP-FPM workers, and the app in production mode. These runs used a desktop with an Intel Core i5-8400 limited this way, with k6 on separate CPUs. The test has not run on the CTI VM itself. Table~\ref{tab:load} gives each result next to its target.}
+
+\begin{table}[!htbp]
+\centering
+\caption{\final{Load test results with the VM's limits, against the targets}}
+\label{tab:load}
+\small
+\begin{tabularx}{\textwidth}{L{3.3cm} L{3.4cm} X L{1.7cm}}
+\toprule
+\textbf{Run} & \textbf{Target} & \textbf{Result} & \textbf{Objective} \\
+\midrule
+\final{Stress: 100 Check Ins over 5 min} & \final{Check In p95 under 3 s; errors under 1\%} & \final{p95 89 ms, p99 98 ms; 0\% errors} & \final{O2} \\
+\addlinespace
+& \final{One session per user; repeat returns the same session} & \final{402 of 402 checks; no user with more than one session} & \final{O2} \\
+\addlinespace
+& \final{Occupancy equals open visits} & \final{3 to 103 (3 seeded plus 100 users)} & \final{O3} \\
+\addlinespace
+\final{Race: 10 identical Check Ins at once for each of 20 users, and 10 claims of one number} & \final{Every check passes: one session per user, one account per number} & \final{43 of 43 checks in each of 3 runs; p95 of all requests 2.34 s, 1.39 s, and 2.37 s (no time target)} & \final{O1, O2} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\final{The peak profile (50 Check Ins in 5 minutes) and the burst profile have no run with the VM's limits. On the whole desktop with 8 workers, the burst p95 was 1.39, 1.89, and 1.58 seconds; the 8.61 seconds of the progress report came from a laptop with the default 5 workers and was not reproduced. More than 8 workers did not help, because the work is limited by the CPU. Repeating Check In for the same user returns the same session. On the last fully green CI run on \texttt{main}, the backend workflow took 3 min 14 s, the frontend 3 min 35 s, and the browser paths 9 min 47 s, in parallel.}
+
+\subsection{Operational Demonstration}
+The seeded test data covers every authorization case of Objective 1: valid paid, expired paid, valid athlete, removed athlete, no authorization, unmatched record, and cancelled order. \final{The demo runs on a separate copy with fake data; production holds real data only.}
+
+\input{sections/07b-screenshots}
+
+\subsection{Testing Plan Execution}
+\final{Table~\ref{tab:test-exec} splits the tests into three groups, as the review asked: (a) predictable automated tests that run in CI on every change, (b) tests that passed only on a retry, and (c) tests that need a real phone, the real server, or real users. The CI numbers come from the last run on \texttt{main} where every workflow passed.}
+
+{
+\footnotesize
+\begin{longtable}{L{2.4cm} L{5.2cm} L{5.4cm} L{1.7cm}}
+\caption{Testing plan execution by group}\label{tab:test-exec} \\
+\toprule
+\textbf{Test type} & \textbf{What ran} & \textbf{Result} & \textbf{Objectives} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Test type} & \textbf{What ran} & \textbf{Result} & \textbf{Objectives} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{4}{l}{\final{\textbf{(a) Predictable, in CI}}} \\
+\addlinespace
+\final{Backend and database} & \final{PHPUnit on PostgreSQL, 84 files, including concurrency, occupancy, roles, statistics, and retention} & \final{1151 tests (1083 parallel, 68 serial), 1 skipped, 10939 assertions} & \final{O1 to O5} \\
+\addlinespace
+\final{Unit, frontend} & \final{Vitest, 52 files} & \final{947 passed} & \final{O1 to O5} \\
+\addlinespace
+\final{Browser, full stack} & \final{Playwright: Chromium, Android, and iPhone profiles on each pull request; Firefox, WebKit, and Edge on \texttt{main} and nightly} & \final{Chromium 13, Edge 16, Firefox 16, WebKit 16, Android 22, iPhone 18 passed; 3 Android-only tests skipped on iPhone} & \final{O1 to O4} \\
+\addlinespace
+\final{Browser, mocked API} & \final{Screens and states with a fake API} & \final{135 passed} & \final{O1 to O5} \\
+\addlinespace
+\final{Browser paths} & \final{One test per path of each flow: desktop Chrome 101 and Android 184 (full set); iPhone 22, Edge 15, WebKit 15, Firefox 11 (main flows)} & \final{348 passed, 0 failed} & \final{O1 to O4} \\
+\addlinespace
+\final{Accessibility, automatic} & \final{axe scan with WCAG 2.2 AA rules in the browser tests; linter rules} & \final{0 violations; lint passed} & \final{O1 to O5} \\
+\addlinespace
+\final{Security} & \final{ZAP baseline on production; ZAP full and API scans, sqlmap, and 270 access checks on a local copy; testssl.sh; package audits (in CI)} & \final{2 High and 4 Medium findings, all fixed; OWASP Top 10 (2025): 9 of 10 pass, A09 partly (no alert on many failed sign-ins)} & \final{O4} \\
+\addlinespace
+\multicolumn{4}{l}{\final{\textbf{(b) Passed only on a retry (flaky)}}} \\
+\addlinespace
+\final{Browser flow} & \final{Paid member registration flow on the iPhone profile} & \final{Passed on its one retry; listed in the run summary} & \final{O1} \\
+\addlinespace
+\final{Unit, frontend} & \final{A focus check in the paper log screen test} & \final{Failed once on the latest \texttt{main} (946 of 947) and passed before; under review} & \final{O4} \\
+\addlinespace
+\multicolumn{4}{l}{\final{\textbf{(c) Needs a real phone, the real server, or real users}}} \\
+\addlinespace
+\final{Load} & \final{k6 stress and race with the VM's limits (Table~\ref{tab:load})} & \final{Met every target; not run on the CTI VM} & \final{O1 to O3} \\
+\addlinespace
+\final{Accessibility, manual} & \final{Checklist: keyboard, 200\% zoom, 320 px, NVDA, VoiceOver} & \final{56 screens and states: 40 fully pass, 16 have checks still to do, no failures} & \final{O1 to O5} \\
+\addlinespace
+\final{Real phones} & \final{Check In time on mobile data, GPS, camera, permissions, install, and offline on an iPhone and an Android phone} & \final{No recorded run} \pending{real-phone results (GPS, camera, permissions, offline) from the hand check; say which phones} & \final{O2, O3} \\
+\addlinespace
+\final{Location at the gym} & \final{Check In inside and outside the weight room} & \final{Moved to next semester: gym closed for renovations} & \final{O2} \\
+\addlinespace
+\final{Integration} & \final{Sign in to Check In to occupancy through the real API; simultaneous Check Ins and claims through the server} & \final{Passed; analytics not in the same chain} & \final{O1 to O3} \\
+\addlinespace
+\final{Acceptance} & \final{Main flows run by gym staff and real users} & \final{Moved to next semester: gym closed for renovations} & \final{O1 to O5} \\
+\end{longtable}
+}
+
+\final{CI lists every test that passes only on its retry as flaky in the job summary, and each night Chromium runs every browser test twice and fails on any flaky test. Of the 655 browser path rows, 289 stay in the browser, 80 moved to backend or unit tests, and 286 were removed because a lower test checks the same rule.}
+
+Table~\ref{tab:test-trace} groups the test files on \texttt{main} by area and objective.
+
+\input{sections/07c-test-traceability}
