@@ -92,7 +92,7 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
   const privacyPage = !accepted || path === '/register' || path === '/privacy'
   const passwordPage = path === '/register/password' && lookup?.state === 'ready'
   // Later steps keep everything in page memory only; the account is created at the last one (REG-8).
-  const ready = lookup?.state === 'ready' && password.length >= 10 && confirmation === password
+  const ready = lookup?.state === 'ready' && password.length >= 15 && confirmation === password
   const photoPage = path === '/register/photo' && ready
   const contactPage = path === '/register/contact' && ready && photo !== null
   const waiverPage = path === '/register/waiver' && ready && photo !== null && waiver !== null
@@ -296,7 +296,7 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
   function keepPassword(event: FormEvent) {
     event.preventDefault()
     setPasswordErrors(true)
-    if (password.length >= 10 && confirmation === password) navigate('/register/photo')
+    if (password.length >= 15 && confirmation === password) navigate('/register/photo')
   }
 
   function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
@@ -592,7 +592,7 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
         <form onSubmit={keepPassword}>
           <PasswordField label={u.password} placeholder={t.passwordPlaceholder} value={password}
             onChange={(value) => { setPassword(value); setPasswordError('') }} hint={u.passwordHint}
-            error={passwordErrors && password.length < 10 ? u.passwordHint : passwordError || undefined} />
+            error={passwordErrors && password.length < 15 ? u.passwordHint : passwordError || undefined} />
           <PasswordField label={u.confirmPassword} placeholder={t.confirmPlaceholder} value={confirmation} onChange={setConfirmation}
             error={passwordErrors && confirmation !== password ? u.confirmationInvalid : undefined} />
           <Button className="user-action" type="submit">{t.continue}</Button>

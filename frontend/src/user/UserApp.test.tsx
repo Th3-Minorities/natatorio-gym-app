@@ -340,14 +340,14 @@ describe('N-06 and N-07', () => {
     fireEvent.change(await screen.findByLabelText('Nueva contraseña'), { target: { value: 'short' } })
     fireEvent.change(screen.getByLabelText('Confirmar contraseña'), { target: { value: 'other' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }))
-    expect(await screen.findByText('Usa al menos 10 caracteres y evita contraseñas comprometidas.')).toBeInTheDocument()
+    expect(await screen.findByText('Usa al menos 15 caracteres y evita contraseñas comprometidas.')).toBeInTheDocument()
     expect(screen.getByText('Las contraseñas deben coincidir.')).toBeInTheDocument()
     const field = screen.getByLabelText('Nueva contraseña')
     const described = field.getAttribute('aria-describedby')!.split(' ')
     const [hint, fieldError] = described.map((id) => document.getElementById(id)!)
     expect(hint.compareDocumentPosition(fieldError) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(described.map((id) => document.getElementById(id)?.textContent)).toEqual([
-      'Usa al menos 10 caracteres.', 'Usa al menos 10 caracteres y evita contraseñas comprometidas.',
+      'Usa al menos 15 caracteres.', 'Usa al menos 15 caracteres y evita contraseñas comprometidas.',
     ])
     expectAccessLayout(2, false)
   })
@@ -678,14 +678,14 @@ describe('User destinations', () => {
   it('ties the password hint to the new-password field', async () => {
     open('/reset-password?token=token&email=user%40example.com')
     const password = await screen.findByLabelText('Nueva contraseña')
-    expect(password).toHaveAccessibleDescription('Usa al menos 10 caracteres.')
+    expect(password).toHaveAccessibleDescription('Usa al menos 15 caracteres.')
   })
 
   it('keeps the password hint associated with the field while offline', async () => {
     open('/reset-password?token=token&email=user%40example.com')
     const password = await screen.findByLabelText('Nueva contraseña')
     fireEvent(window, new Event('offline'))
-    expect(password).toHaveAccessibleDescription('Usa al menos 10 caracteres.')
+    expect(password).toHaveAccessibleDescription('Usa al menos 15 caracteres.')
   })
 })
 
