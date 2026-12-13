@@ -489,7 +489,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | PR-44 | a corrupt image is refused and the number is still free for a good photo | removed, covered by backend `PaidRegistrationTest::corrupt_jpeg_content_fails_photo_processing_without_creating_registration_data`; backend `PaidRegistrationTest::photo_failure_leaves_number_free_and_retry_can_succeed` |
 | PR-45 | a large JPEG with EXIF is stored resized, light, upright and without EXIF | backend `RegistrationPhotoTest::a_jpeg_rotated_by_its_exif_orientation_is_stored_upright` |
 | PR-46 | Crear cuenta names each missing field and each error clears when its field is edited | browser full |
-| PR-47 | the full waiver opens, shows its text and version, and Volver keeps the form | browser full |
+| PR-47 | the full waiver opens, shows its text without a version, and Volver keeps the form | browser full |
 | PR-48 | the contact name rejects spaces, stops at 255 characters and accepts accents | backend `PaidRegistrationTest::the_final_step_refuses_values_just_outside_the_rules`; backend `PaidRegistrationTest::the_final_step_accepts_values_just_inside_the_rules` |
 | PR-49 | a phone with 6 digits or no digits is refused by the server, 7 digits is accepted | backend `PaidRegistrationTest::the_final_step_refuses_values_just_outside_the_rules`; backend `PaidRegistrationTest::the_final_step_accepts_values_just_inside_the_rules` |
 | PR-50 | four phone formats are accepted and letters are refused | backend `PaidRegistrationTest::the_final_step_refuses_values_just_outside_the_rules`; backend `PaidRegistrationTest::the_final_step_accepts_values_just_inside_the_rules` |

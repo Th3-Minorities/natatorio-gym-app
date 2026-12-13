@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { storeLocale } from './deviceLocale'
 import { UserApp } from './UserApp'
 
+const waiverLoaded = () => waitFor(() => expect(screen.getByRole('button', { name: 'Leer relevo completo' })).toBeEnabled())
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 // Focus moves after a fetch settles and, for a new step, on the next animation frame; a busy full run can pass the default 1 s wait.
 const FOCUS_WAIT = { timeout: 3000 }
@@ -61,7 +62,7 @@ async function reachContact() {
   await reachPhoto()
   choose()
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-  await screen.findByText('Versión oficial-2026-12-12')
+  await waiverLoaded()
 }
 
 function sign() {
@@ -87,14 +88,15 @@ it('collects photo, waiver and contact, creates the account once, then opens ins
   expect(screen.getByRole('img', { name: 'Vista previa de la foto elegida' })).toHaveAttribute('src', 'blob:photo')
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   expect(await screen.findByRole('heading', { name: 'Relevo y contacto de emergencia' })).toBeInTheDocument()
-  expect(await screen.findByText('Versión oficial-2026-12-12')).toBeInTheDocument()
+  await waiverLoaded()
+  expect(screen.queryByText(/Versión/)).not.toBeInTheDocument()
   expect(screen.queryByText(/Pendiente del texto oficial/)).not.toBeInTheDocument()
   expect(screen.queryByText(/BORRADOR/)).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeEnabled()
   fillContact()
   fireEvent.click(screen.getByRole('button', { name: 'Leer relevo completo' }))
   expect(await screen.findByRole('heading', { name: 'Relevo' })).toBeInTheDocument()
-  expect(screen.getByText('Versión oficial-2026-12-12')).toBeInTheDocument()
+  expect(screen.queryByText(/Versión/)).not.toBeInTheDocument()
   expect(screen.queryByText(/Texto provisional/)).not.toBeInTheDocument()
   expect(screen.getByText('Segundo párrafo.')).toBeInTheDocument()
   // The official text is only in Spanish (E-195), so it is marked Spanish for screen readers in either language (WCAG 3.1.2).
@@ -217,7 +219,7 @@ it('blocks account creation when the waiver cannot load and retries it', async (
   expect(screen.queryByRole('button', { name: 'Crear cuenta' })).not.toBeInTheDocument()
   waiver = () => json(WAIVER)
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
-  expect(await screen.findByText('Versión oficial-2026-12-12')).toBeInTheDocument()
+  await waiverLoaded()
 })
 
 it('shows the waiver-failed screen for a 502 HTML response and loads the waiver on Reintentar', async () => {
@@ -228,7 +230,7 @@ it('shows the waiver-failed screen for a 502 HTML response and loads the waiver 
   expect(await screen.findByRole('heading', { name: 'No pudimos cargar el relevo' })).toBeInTheDocument()
   waiver = () => json(WAIVER)
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
-  expect(await screen.findByText('Versión oficial-2026-12-12')).toBeInTheDocument()
+  await waiverLoaded()
 })
 
 async function failOnPhoto(response: () => Response) {
@@ -359,7 +361,8 @@ it('reloads a rejected waiver version and requires a new acceptance before creat
   waiver = () => json({ ...WAIVER, version: 'oficial-2026-12-13' })
   const oldPad = screen.getByRole('img', { name: 'Recuadro para dibujar tu firma' })
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
-  expect(await screen.findByText('Versión oficial-2026-12-13')).toBeInTheDocument()
+  await screen.findByRole('alert')
+  await waiverLoaded()
   // A new canvas node: the old drawing is gone from the screen, not only from the state.
   expect(screen.getByRole('img', { name: 'Recuadro para dibujar tu firma' })).not.toBe(oldPad)
   expect(window.location.pathname).toBe('/register/contact')
@@ -371,7 +374,7 @@ it('reloads a rejected waiver version and requires a new acceptance before creat
   // The signature was for the old text, so the new one needs its own.
   expect(screen.getByText('Firma para crear tu cuenta.')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Leer relevo completo' }))
-  expect(await screen.findByText('Versión oficial-2026-12-13')).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Relevo' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Volver al registro' }))
   fireEvent.click(screen.getByLabelText('He leído y acepto el relevo de responsabilidad.'))
   sign()
@@ -414,7 +417,8 @@ it('keeps the language chosen on Welcome: English privacy can continue and the w
   await screen.findByRole('heading', { name: 'Your ID photo' })
   choose()
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-  expect(await screen.findByText('Version oficial-2026-12-12')).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Read the full release' })).toBeEnabled())
+  expect(screen.queryByText(/Version/)).not.toBeInTheDocument()
   expect(screen.queryByText(/Pending the Department/)).not.toBeInTheDocument()
   const waiverCall = vi.mocked(fetch).mock.calls.find(([path]) => String(path).includes('/waiver'))!
   expect(String(waiverCall[0])).toContain('locale=en')

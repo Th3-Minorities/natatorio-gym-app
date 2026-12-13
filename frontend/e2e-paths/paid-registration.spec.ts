@@ -77,11 +77,11 @@ async function toContact(page: Page, number: string, options: { password?: strin
   await choosePhoto(page, options.file)
   await next(page).click()
   await expect(page).toHaveURL(/\/register\/contact$/)
-  await expect(page.getByText(/^Versión /)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Leer relevo completo' })).toBeEnabled()
 }
 
 async function fillContact(page: Page, name = 'Contacto de Prueba', phone = '787-555-0100') {
-  await expect(page.getByText(/^Versión /)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Leer relevo completo' })).toBeEnabled()
   await page.getByLabel('He leído y acepto el relevo de responsabilidad.').check()
   await signWaiver(page)
   await page.getByLabel('Nombre completo').fill(name)
@@ -519,7 +519,7 @@ test.describe('paid member registration paths', () => {
     await expect(phoneError).toHaveCount(0)
   })
 
-  test('PR-47 the full waiver opens, shows its text and version, and Volver keeps the form', async ({ page }, info) => {
+  test('PR-47 the full waiver opens, shows its text without a version, and Volver keeps the form', async ({ page }, info) => {
     onlyOn(info, A, I)
     const order = createOrder('PR')
     await toContact(page, order.number)
@@ -528,7 +528,7 @@ test.describe('paid member registration paths', () => {
     await expect(page).toHaveURL(/\/register\/waiver$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Relevo', exact: true })).toBeVisible()
     await expect(page.getByText(/Yo declaro que he decidido utilizar voluntariamente/)).toBeVisible()
-    await expect(page.getByText(/^Versión oficial-2026-12-12$/)).toBeVisible()
+    await expect(page.getByText(/^Versión/)).toHaveCount(0)
     await page.getByRole('button', { name: 'Volver al registro' }).click()
     await expect(page).toHaveURL(/\/register\/contact$/)
     await expect(page.getByLabel('He leído y acepto el relevo de responsabilidad.')).toBeChecked()

@@ -208,7 +208,7 @@ test('SS-40 S-02 of a paid student: identity, authorization, term, waiver, emerg
   await expect(page.locator('.person-card')).toContainText('Socio estudiante')
   await expect(page.locator('.person-card')).toContainText('Autorización activa')
   await expect(page.locator('.person-card')).toContainText('Término: Término actual')
-  await expect(page.locator('.person-card')).toContainText(/Waiver aceptado el .+ · Versión /)
+  await expect(page.locator('.person-card__line').filter({ hasText: /^Waiver aceptado el [^·]+$/ })).toBeVisible()
   await expect(page.getByText('Contacto de emergencia', { exact: true })).toBeVisible()
   await expect(page.locator('.person-card__line').filter({ hasText: /787-555-\d{4}/ })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Sesión actual' })).toBeVisible()

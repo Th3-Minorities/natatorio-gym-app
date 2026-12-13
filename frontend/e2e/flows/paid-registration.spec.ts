@@ -66,7 +66,7 @@ test('a paid member registers from Welcome and reaches Check In', async ({ page 
   // 6. Waiver and emergency contact: required fields, then the full waiver
   await expect(page).toHaveURL(/\/register\/contact$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Relevo y contacto de emergencia' })).toBeVisible()
-  await expect(page.getByText('Versión oficial-2026-12-12')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Leer relevo completo' })).toBeEnabled()
   const create = page.getByRole('button', { name: 'Crear cuenta' })
   await create.click()
   await expect(page.getByText('Acepta el relevo para crear tu cuenta.')).toBeVisible()

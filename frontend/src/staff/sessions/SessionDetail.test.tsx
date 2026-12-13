@@ -41,7 +41,7 @@ describe('S-02 detail', () => {
     expect(screen.getByText(es.activeSessions.types.athlete)).toBeInTheDocument()
     expect(screen.getByText(`Baloncesto femenino · ${t.authorizationActive}`)).toBeInTheDocument()
     expect(screen.getByText(t.term('Agosto - diciembre 2026'))).toBeInTheDocument()
-    expect(screen.getByText(t.waiver('12 ago 2026', '3'))).toBeInTheDocument()
+    expect(screen.getByText(t.waiver('12 ago 2026'))).toBeInTheDocument()
     expect(screen.getByText('Marisol Santiago · 787-555-0146')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: t.photo })).toHaveAttribute('src', '/api/staff/sessions/11/photo')
     const session = screen.getByRole('region', { name: t.currentSession })
