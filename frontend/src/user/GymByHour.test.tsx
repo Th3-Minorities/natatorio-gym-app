@@ -201,7 +201,7 @@ describe('Occupancy by hour on Gimnasio', () => {
     expect(within(section).getByRole('button', { name: 'Sáb' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(section).getByText(t.closedDay)).toHaveClass('gym-hours__note')
     expect(within(section).queryByRole('list')).not.toBeInTheDocument()
-    expect(section.querySelector('.gym-hours__peak, .gym-hours__key, .gym-hours__levels')).toBeNull()
+    expect(section.querySelector('.gym-hours__peak, .gym-hours__key, .gym-hours__grid')).toBeNull()
     // A day missing from the window altogether (Tuesday) is closed too.
     fireEvent.click(within(section).getByRole('button', { name: 'Mar' }))
     expect(within(section).getByText(t.closedDay)).toBeInTheDocument()
@@ -260,21 +260,34 @@ describe('Occupancy by hour on Gimnasio', () => {
     expect(within(section).queryByText(t.now)).not.toBeInTheDocument()
   })
 
-  it('draws the Moderada and Alta lines on the chart scale, and leaves out a line above the chart', async () => {
+  it('draws a line every 10 people up to the chart top, every 5 under a top of 20, and none under 5', async () => {
+    const monday = (average: number) => ({ weekday: 1, enough: true, hours: [{ hour: 6, average }, { hour: 7, average: 1 }] })
+    const withMonday = (average: number) => async () => new Response(JSON.stringify({ ...stats, pattern: { ...stats.pattern, days: [monday(average), ...stats.pattern.days.slice(1)] } }))
+    answer = withMonday(12)
     await open()
 
     const section = await screen.findByRole('region', { name: t.byHour })
     await within(section).findByRole('list', { name: t.todayChart })
-    // Thursday's tallest bar is 45 and the top is 60: Moderada starts at 20 (20/45 of the height), Alta at 40 (40/45).
-    const lines = () => [...section.querySelectorAll<HTMLElement>('.gym-hours__levels > span')].map((line) => [line.textContent, parseFloat(line.style.bottom)])
-    expect(lines()).toEqual([[t.moderate, expect.closeTo(44.44, 1)], [t.high, expect.closeTo(88.89, 1)]])
-    expect(section.querySelector('.gym-hours__levels')).toHaveAttribute('aria-hidden', 'true')
-    expect(within(section.querySelector<HTMLElement>('.gym-hours__key')!).queryByText(t.moderate)).not.toBeInTheDocument()
+    // Thursday's tallest bar is 45: lines at 10, 20, 30 and 40, each at its share of 45; none at 50, above the chart.
+    const lines = () => [...section.querySelectorAll<HTMLElement>('.gym-hours__grid > span')].map((line) => [line.textContent, parseFloat(line.style.bottom)])
+    expect(lines()).toEqual([['10', expect.closeTo(22.22, 1)], ['20', expect.closeTo(44.44, 1)], ['30', expect.closeTo(66.67, 1)], ['40', expect.closeTo(88.89, 1)]])
+    expect(section.querySelector('.gym-hours__grid')).toHaveAttribute('aria-hidden', 'true')
+    expect(within(section).queryByText(t.moderate)).not.toBeInTheDocument()
 
-    // Monday's tallest bar is 1, under both lines, so neither is drawn.
+    // Monday's tallest bar is 12, under 20: lines at 5 and 10.
     fireEvent.click(within(section).getByRole('button', { name: 'Lun' }))
     await within(section).findByRole('list', { name: t.dayChart(es.schedule.weekdays[1]) })
-    expect(lines()).toEqual([])
+    expect(lines()).toEqual([['5', expect.closeTo(41.67, 1)], ['10', expect.closeTo(83.33, 1)]])
+  })
+
+  it('draws no line when the tallest bar is under 5 people', async () => {
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    fireEvent.click(await within(section).findByRole('button', { name: 'Lun' }))
+    await within(section).findByRole('list', { name: t.dayChart(es.schedule.weekdays[1]) })
+    // Monday's tallest bar is 1.
+    expect(section.querySelector('.gym-hours__grid')).toBeNull()
   })
 
   it('asks again every minute', async () => {
@@ -358,16 +371,19 @@ describe('Occupancy by hour room on a closed day', () => {
     expect(day).toContain('min-height: var(--user-touch)')
   })
 
-  it('draws each level word over the bars on the panel colour, while its line stays behind them', () => {
-    expect(rule('.gym-hours__levels')).toContain('pointer-events: none')
-    expect(rule('.gym-hours__levels > span')).toContain('dashed')
-    expect(rule('.gym-hours__levels > span')).not.toContain('z-index')
-    const word = rule('.gym-hours__levels > span > span')
-    expect(word).toContain('position: relative')
-    expect(word).toContain('z-index: 1')
-    expect(word).toContain('background: var(--user-sage-soft)')
-    expect(rule('.gym-hours__panel')).toContain('background: var(--user-sage-soft)')
-    expect(word).toContain('padding-inline: var(--spacing-4)')
+  it('keeps the lines over the bars\' room and behind them, with each number in a column of its own right of the bars', () => {
+    const chart = rule('.gym-hours__chart')
+    expect(chart).toMatch(/--gym-hours-scale: \d/)
+    expect(chart).toContain('padding-right: var(--gym-hours-scale)')
+    const grid = rule('.gym-hours__grid')
+    expect(grid).toContain('right: var(--gym-hours-scale)')
+    expect(grid).toContain('pointer-events: none')
+    expect(rule('.gym-hours__grid > span')).toContain('dashed')
+    expect(rule('.gym-hours__grid > span')).not.toContain('z-index')
+    const number = rule('.gym-hours__grid > span > span')
+    expect(number).toContain('left: calc(100% + ')
+    expect(number).toContain('translateY(50%)')
+    expect(number).not.toContain('background')
   })
 
   it('keeps the note as tall as the chart, with the note in its middle', () => {
