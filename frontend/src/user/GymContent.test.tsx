@@ -123,6 +123,23 @@ describe('C-04 facility information', () => {
     expect(await screen.findByRole('link', { name: 'gimnasio@uprm.edu' })).toHaveAttribute('href', 'mailto:gimnasio@uprm.edu')
   })
 
+  it('encodes the contact email in the mail link, so a ? or & in it cannot add mail headers', async () => {
+    answer = async (path) => path.endsWith('/me') ? json(account) : json({ ...information, contact_email: 'a?cc=x&bcc=y@uprm.edu' })
+    open('/gym/information')
+
+    expect(await screen.findByRole('link', { name: 'a?cc=x&bcc=y@uprm.edu' })).toHaveAttribute('href', 'mailto:a%3Fcc%3Dx%26bcc%3Dy@uprm.edu')
+  })
+
+  it('shows a topic title with markup as plain text, never as an element', async () => {
+    const title = '<img src=x onerror=alert(1)>'
+    answer = async (path) => path.endsWith('/me') ? json(account)
+      : json({ ...information, topics: [{ id: 9, title_es: title, title_en: null, text_es: null, text_en: null }] })
+    open('/gym/information')
+
+    expect(await screen.findByRole('heading', { level: 2, name: title })).toBeInTheDocument()
+    expect(document.querySelector('img[src="x"]')).toBeNull()
+  })
+
   it('says there is no information yet when there are no topics', async () => {
     answer = async (path) => path.endsWith('/me') ? json(account) : json({ ...information, topics: [] })
     open('/gym/information')

@@ -73,7 +73,7 @@ export function GymInformation({ ended }: { ended: Ended }) {
       <section className="gym-content__card gym-content__card--contact" aria-labelledby="topic-contact">
         <h2 id="topic-contact"><Phone aria-hidden="true" />{t.contactTitle}</h2>
         <a className="button button--secondary gym-content__call" href={`tel:${contact_number.replace(/[^\d+]/g, '')}`}>{t.call(contact_number)}</a>
-        {contact_email && <a className="button button--secondary gym-content__call" href={`mailto:${contact_email}`}>{contact_email}</a>}
+        {contact_email && <a className="button button--secondary gym-content__call" href={`mailto:${encodeURIComponent(contact_email).replace('%40', '@')}`}>{contact_email}</a>}
       </section>
     </>}
   </ContentPage>
