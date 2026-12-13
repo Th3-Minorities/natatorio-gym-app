@@ -687,7 +687,7 @@ test.describe('paid member registration paths', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Release and emergency contact' })).toBeVisible()
     await page.getByRole('button', { name: 'Read the full release' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Release', exact: true })).toBeVisible()
-    await expect(page.locator('.registration-document')).not.toContainText('Yo declaro que he decidido')
+    await expect(page.locator('.registration-document')).toContainText('Yo declaro que he decidido')
     await page.getByRole('button', { name: 'Back to registration' }).click()
     await page.getByLabel('I have read and accept the release of liability.').check()
     await page.getByLabel('Full name').fill('Test Contact')
