@@ -166,18 +166,18 @@ it('does not save an account when the password step continues to the photo', asy
   expect(requests.some((request) => request.path.endsWith('/complete'))).toBe(false)
 })
 
-it('shows the short password sentence once for 14 characters, as the error with no grey hint above it', async () => {
+it('shows the short password sentence once, as the error with no grey hint above it', async () => {
   render(<UserApp />)
   await reachIdentification()
   fireEvent.change(screen.getByLabelText('Número de estudiante o autorización'), { target: { value: '12345A' } })
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   await screen.findByRole('heading', { name: 'Crea una contraseña' })
-  fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'abcdefghijklmn' } })
-  fireEvent.change(screen.getByLabelText('Confirmar contraseña'), { target: { value: 'abcdefghijklmn' } })
+  fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'short' } })
+  fireEvent.change(screen.getByLabelText('Confirmar contraseña'), { target: { value: 'short' } })
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   const field = screen.getByLabelText('Contraseña')
   expect(field).toHaveAttribute('aria-invalid', 'true')
-  expect(screen.getAllByText('Usa al menos 15 caracteres.')).toHaveLength(1)
+  expect(screen.getAllByText('Usa al menos 10 caracteres.')).toHaveLength(1)
   const described = field.getAttribute('aria-describedby')!.split(' ')
   expect(described.map((id) => document.getElementById(id)?.className)).toEqual(['field__error'])
 })

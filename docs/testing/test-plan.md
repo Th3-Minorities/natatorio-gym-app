@@ -189,7 +189,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | AR-32 | a server error on the link check shows No pudimos verificar tu enlace and Reintentar checks again | browser full |
 | AR-33 | a signed-in member or staff cannot use the link page and the link stays unused | removed, covered by backend `AthleteRegistrationTest::staff_and_signed_in_users_cannot_use_the_link_page` |
 | AR-34 | reloading the password step asks for the link again and Back from it leaves the link page without Verificando | browser full |
-| AR-35 | passwords of 14 and 15 characters, a mismatch and 255 characters follow the rules | backend `AthleteRegistrationTest::the_final_step_checks_the_password_length_at_its_edges` |
+| AR-35 | passwords of 9 and 10 characters, a mismatch and 255 characters follow the rules | backend `AthleteRegistrationTest::the_final_step_checks_the_password_length_at_its_edges` |
 | AR-36 | photo rows: a taken or uploaded photo shows a preview and a photo error does not use up the link | browser full |
 | AR-37 | with the camera denied or missing only Subir foto is offered | browser full |
 | AR-38 | Crear cuenta names each missing field, the full waiver opens and phone formats follow the rules | removed, covered by backend `AthleteRegistrationTest::the_final_step_checks_the_waiver_and_the_emergency_contact`; unit `RegistrationSteps.test.tsx`: "shows the three Figma errors and focuses the checkbox when Crear cuenta is pressed with nothing filled" and "collects photo, waiver and contact, creates the account once, then opens install help that leads to Check In" |
@@ -473,10 +473,10 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | PR-26 | tapping Continuar twice sends one lookup | browser full |
 | PR-27 | a signed-in visitor cannot open the registration | removed, covered by backend `PaidRegistrationTest::staff_and_signed_in_users_cannot_register_or_lookup` |
 | PR-28 | a valid password moves on and the show buttons reveal both fields | browser full |
-| PR-29 | a password of 14 characters is refused, 15 is accepted | backend `PaidRegistrationTest::the_final_step_refuses_values_just_outside_the_rules`; backend `PaidRegistrationTest::the_final_step_accepts_values_just_inside_the_rules` |
+| PR-29 | a password of 9 characters is refused, 10 is accepted | backend `PaidRegistrationTest::the_final_step_refuses_values_just_outside_the_rules`; backend `PaidRegistrationTest::the_final_step_accepts_values_just_inside_the_rules` |
 | PR-30 | a confirmation that differs is refused | removed, covered by backend `PaidRegistrationTest::server_rejects_invalid_inputs_before_creating_an_account` |
 | PR-31 | a password of 255 characters is accepted and the 256th is not typed | browser full |
-| PR-32 | a password of 8 emoji (16 UTF-16 units) goes back to the password step with the server message | backend `PaidRegistrationTest::the_final_step_refuses_values_just_outside_the_rules` |
+| PR-32 | a password of 5 emoji (10 UTF-16 units) goes back to the password step with the server message | backend `PaidRegistrationTest::the_final_step_refuses_values_just_outside_the_rules` |
 | PR-33 | a compromised password goes back to the password step and the error clears on edit | removed, covered by backend `PaidRegistrationTest::compromised_password_is_rejected_before_storage` |
 | PR-34 | a photo is taken or chosen on the camera input and shows a preview | browser full |
 | PR-35 | an uploaded photo replaces the taken one and a cancelled picker keeps it | browser full |
@@ -805,7 +805,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | SI-43 | a used link shows the expired screen | removed, covered by backend `UserPasswordResetTest::password_reset_is_single_use_and_invalidates_existing_sign_ins` |
 | SI-44 | a missing or wrong link shows the expired screen and the email case does not matter | backend `UserPasswordResetTest::the_link_works_whatever_the_letter_case_of_the_email_and_not_for_another_account` |
 | SI-45 | the link is checked first and the button waits for it | browser full |
-| SI-46 | the new password needs 15 characters and a matching confirmation | removed, covered by backend `UserPasswordResetTest::short_mismatched_and_compromised_passwords_are_rejected`; backend `UserPasswordResetTest::a_new_password_of_14_characters_is_refused_and_15_is_saved` |
+| SI-46 | the new password needs 10 characters and a matching confirmation | removed, covered by backend `UserPasswordResetTest::short_mismatched_and_compromised_passwords_are_rejected`; backend `UserPasswordResetTest::a_new_password_of_9_characters_is_refused_and_10_is_saved` |
 | SI-47 | a compromised new password shows the same field error | removed, covered by backend `UserPasswordResetTest::short_mismatched_and_compromised_passwords_are_rejected` |
 | SI-48 | a 255 character new password is saved and signs in | backend `UserPasswordResetTest::a_new_password_of_255_characters_is_saved_and_signs_in` |
 | SI-49 | a reset ends the other session and only the new password works | removed, covered by backend `UserPasswordResetTest::password_reset_is_single_use_and_invalidates_existing_sign_ins` |

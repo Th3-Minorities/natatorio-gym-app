@@ -117,7 +117,7 @@ export const en: Messages = {
     receivedText: 'If an account with that email exists, we sent a link to reset the password.',
     newPassword: 'New password', newDescription: 'Choose a new password for your account.',
     newPlaceholder: 'Enter your new password', confirmPassword: 'Confirm password', confirmPlaceholder: 'Repeat your new password',
-    passwordHint: 'Use at least 15 characters.', passwordInvalid: 'Use at least 15 characters and avoid compromised passwords.',
+    passwordHint: 'Use at least 10 characters.', passwordInvalid: 'Use at least 10 characters and avoid compromised passwords.',
     confirmationInvalid: 'Passwords must match.', save: 'Save password', validating: 'We are checking the link…',
     expiredTitle: 'The link is no longer valid', expiredNotice: 'Request a new link', expiredText: 'This link expired or has already been used.',
     requestAgain: 'Request another link', account: 'My account', loadingAccount: 'Loading your account…',

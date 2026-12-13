@@ -148,7 +148,7 @@ it('sends a compromised password back to the password step', async () => {
   fillContact()
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
   const error = await screen.findByText('Esta contraseña apareció en una filtración. Elige otra.')
-  const hint = screen.getByText('Usa al menos 15 caracteres.')
+  const hint = screen.getByText('Usa al menos 10 caracteres.')
   expect(hint.compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(screen.getByLabelText('Contraseña').getAttribute('aria-describedby')).toBe(`${hint.id} ${error.id}`)
   expect(screen.getByRole('heading', { name: 'Crea una contraseña' })).toBeInTheDocument()
