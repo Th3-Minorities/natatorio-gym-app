@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Production install, update and restore for the CTI VM (Rocky Linux 10). Steps and examples: README.md, "Production (CTI VM)".
 #   sudo bash install.sh system [user]                     Docker, git, firewall and SELinux. Run as root, again after a reboot it asks for.
-#   bash install.sh app <package> <domain> [dir]           Code, secrets, build, start, HTTPS front. Run as the normal user.
-#   bash install.sh update <package> [dir]                 Backup, the package's code (or REF), build, migrate, start.
+#   bash install.sh app <package> <domain> [dir]           Code, secrets, images, start, HTTPS front. Run as the normal user.
+#   bash install.sh update <package> [dir]                 Backup, the package's code (or REF) and images, migrate, start.
 #   bash install.sh restore <package> <backup-....tar.enc> <domain> [dir]   New server only: app, then load a copy from Backups.
 # Safe to run again: each step skips what is already done.
 # <package> is a natatorio-<commit>.tar.gz made by deploy/package.sh and copied to the server: the server never
-# downloads the code or the PHP packages. PACKAGE=<file> works too.
+# downloads the code, the PHP packages or anything to build the app images. PACKAGE=<file> works too.
 #
 # Variables that change the defaults, set before the command (for example REF=<commit> bash install.sh update <package>):
 #   PROJECT         Docker Compose project name, default natatorio-gym-app. An existing install keeps the one in its .env.
@@ -21,8 +21,8 @@
 #   MAIL_HOST, MAIL_PORT  Mail server, default mail.uprm.edu and 25 (it accepts the server's address, no password).
 #   MAIL_FROM       Sender, default no-reply@<domain>.
 #   DOCKER_VERSION  Docker version for a new install, default 29.10.1. system locks the Docker packages at the installed versions.
-#   REF             What update moves to, default the package's commit. To go back, a commit from this or an earlier
-#                   package with the same backend/composer.lock (otherwise update with that commit's package).
+#   REF             What update moves to, default the package's commit. To go back, the commit of any package this
+#                   server installed before (otherwise update with that commit's package).
 #   REWRITE_CONFIG  Set to any value and update rewrites prod.yml and the Caddyfile with today's defaults (old copies kept).
 #   BACKUP_PASSWORD Password of the copy for restore. Without it, restore asks for it, which is the safer way. Never type it
 #                   in the command (BACKUP_PASSWORD=... bash install.sh): it stays in the shell history. To set it, read it
@@ -60,26 +60,43 @@ read_env() {
 # Never the development override file: it keeps vendor in a volume and restarts "unless-stopped".
 dc() { docker compose -f docker-compose.yml -f "$DEPLOY_DIR/prod.yml" "$@"; }
 
-# Opens the package once into a folder of its own: code.bundle (git), vendor.tar.gz (PHP packages), media/.
+# Opens the package once into a folder of its own: code.bundle (git), vendor.tar.gz (PHP packages), images.tar.gz
+# (the app images), media/.
 package_open() {
     [ -z "$PKG" ] || return 0
     { [ -n "${PACKAGE:-}" ] && [ -f "$PACKAGE" ]; } || die "name the package made by deploy/package.sh: bash install.sh $1 natatorio-<commit>.tar.gz ..."
     PKG=$(mktemp -d "$HOME/.package-XXXXXX")
     tar -xzf "$PACKAGE" -C "$PKG" || die "could not open $PACKAGE"
-    { [ -f "$PKG/code.bundle" ] && [ -f "$PKG/vendor.tar.gz" ]; } || die "$PACKAGE is not a package made by deploy/package.sh"
+    { [ -f "$PKG/code.bundle" ] && [ -f "$PKG/vendor.tar.gz" ] && [ -f "$PKG/images.tar.gz" ]; } || die "$PACKAGE is not a package made by deploy/package.sh"
     PKG_COMMIT=$(git bundle list-heads "$PKG/code.bundle" refs/heads/package | cut -d' ' -f1)
     [ -n "$PKG_COMMIT" ] || die "$PACKAGE has no code in it"
 }
 
-# The package's commit into the code folder's git, under a ref of its own, so a later REF=<commit> can go back to it.
-code_fetch() {
+# Everything of the package's commit is kept on the server, so a later REF=<commit> can go back to it: its code in the
+# code folder's git (a ref of its own), its images in Docker (tagged with the commit), its PHP packages in DEPLOY_DIR.
+package_keep() {
     git fetch -q "$PKG/code.bundle" "refs/heads/package:refs/packages/$PKG_COMMIT"
+    docker load -q -i "$PKG/images.tar.gz" >/dev/null
+    mkdir -p "$DEPLOY_DIR"
+    cp "$PKG/vendor.tar.gz" "$DEPLOY_DIR/vendor-$PKG_COMMIT.tar.gz"
+}
+
+# docker-compose.yml mounts media/ into the app. When the folder is missing at "up", Docker makes it as root, and then
+# the user cannot write the guide set into it: give it back, as root in a throwaway container (the db image, which runs
+# as root and keeps its capabilities).
+media_owner() {
+    if [ -d media ] && [ -n "$(find media ! -user "$(id -u)" -print -quit 2>/dev/null)" ]; then
+        dc run --rm --no-deps -T -u root -v "$PWD/media:/media:z" --entrypoint chown db -R "$(id -u):$(id -g)" /media </dev/null
+        echo "Gave $PWD/media back to $(id -un): Docker had made it as root."
+    fi
 }
 
 # media/ holds files that are not all in git (the machine guide set). The package's files replace the ones with the same
 # name, and files only on the server stay. Files the new code's git removed come back from the copy update made first.
+# Done before any "up", so Docker always finds the folder and never makes it as root.
 media_update() {
     local before=$DEPLOY_DIR/media-before-update
+    media_owner
     mkdir -p media
     [ ! -d "$before" ] || cp -a --update=none "$before/." media/
     [ ! -d "$PKG/media" ] || cp -a --remove-destination "$PKG/media/." media/
@@ -276,7 +293,7 @@ volumes:
 EOF
 }
 
-# PHP packages from the package's vendor.tar.gz (Composer never runs here, so nothing is downloaded), then the folders
+# PHP packages from the vendor.tar.gz of the code's commit (Composer never runs here, so nothing is downloaded), then the folders
 # PHP writes to (folders only: the tracked files inside keep their owner). The cached package and config lists go, as
 # Composer's own install does, so Laravel builds them again for these packages.
 # As root in a throwaway container, because the code belongs to the user. The app service drops every capability, so
@@ -286,14 +303,14 @@ code_setup() {
         && rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php \
         && chown -R www-data:www-data vendor /var/www/backups && chmod 700 /var/www/backups \
         && find storage bootstrap/cache -type d -exec chown www-data:www-data {} + \
-        && chown www-data:www-data .env && chmod 600 .env" < "$PKG/vendor.tar.gz"
+        && chown www-data:www-data .env && chmod 600 .env" < "$DEPLOY_DIR/vendor-$(git rev-parse HEAD).tar.gz"
 }
 
-# The build downloads packages from several sites; one of them failing for a moment (pecl.php.net answered 504 once in
-# testing) should not stop the install, so the build gets a second try.
-build() {
-    # --pull: the base images come from the registry, not from an old local copy.
-    dc build --pull || { echo "The build failed. Trying once more in 30 seconds, in case a download failed."; sleep 30; dc build --pull; }
+# The app images of the code's commit, built by deploy/package.sh: building them here would download packages, and the
+# PHP extension build fetches a tool from GitHub. Only the database and Caddy images come from Docker Hub.
+images() {
+    docker tag "natatorio-package-php:$(git rev-parse HEAD)" "$PROJECT-php:local"
+    docker tag "natatorio-package-proxy:$(git rev-parse HEAD)" "$PROJECT-proxy:local"
 }
 
 # Laravel's config, route, event and view caches, built from the code and .env of now. After a hand edit of backend/.env,
@@ -314,12 +331,14 @@ app() {
     docker info >/dev/null 2>&1 || die "Docker is not reachable: run the system part, then sign out and back in"
     package_open app
 
-    if [ ! -d "$dir/.git" ]; then
-        git -c init.defaultBranch=main init -q "$dir"
-        (cd "$dir" && code_fetch && git checkout -q --detach "$PKG_COMMIT")
-        echo "Code folder $dir on $(git -C "$dir" log --oneline -1)."
-    fi
+    local fresh=''
+    [ -d "$dir/.git" ] || { git -c init.defaultBranch=main init -q "$dir"; fresh=1; }
     cd "$dir"
+    package_keep
+    if [ -n "$fresh" ]; then
+        git checkout -q --detach "$PKG_COMMIT"
+        echo "Code folder $dir on $(git log --oneline -1)."
+    fi
     mkdir -p "$DEPLOY_DIR" "$BACKUP_DIR"
     media_update
 
@@ -352,7 +371,7 @@ EOF
         echo "Wrote $DEPLOY_DIR/prod.yml."
     fi
 
-    build
+    images
 
     if [ ! -f backend/.env ]; then
         # Docker's address on the stack network: the proxy sees Caddy's requests coming from it.
@@ -560,17 +579,14 @@ update() {
     [ -z "${UPDATE_NEW_SCRIPT:-}" ] || { update_rest; return; }
 
     # Checked before anything is stopped, so a package or name error never leaves the app in maintenance.
-    code_fetch || die "could not read the code in $PACKAGE. The app was not touched."
-    local ref=${REF:-$PKG_COMMIT}
-    git rev-parse --verify -q "$ref^{commit}" >/dev/null || die "$ref is not a known commit. The app was not touched."
+    package_keep || die "could not read $PACKAGE. The app was not touched."
+    local ref
+    ref=$(git rev-parse --verify -q "${REF:-$PKG_COMMIT}^{commit}") || die "${REF:-} is not a known commit. The app was not touched."
     git diff --quiet HEAD || die "the code folder has local changes: undo them first. The app was not touched."
-    # A commit from before packages (December 12, 2026) would download its code and PHP packages, and one from before
-    # December 10 has no SELinux labels, so with SELinux enforcing the site would stop.
-    git cat-file -e "$ref:deploy/package.sh" 2>/dev/null \
-        || die "$ref is from before update packages (December 12, 2026): restore a backup from the Backups screen instead. The app was not touched."
-    # The PHP packages come from this package, so they must be the ones the commit asks for.
-    git diff --quiet "$PKG_COMMIT" "$ref" -- backend/composer.lock \
-        || die "$ref uses other PHP packages than $PACKAGE has: update with the package of $ref instead. The app was not touched."
+    # Only a commit whose package this server installed has its images and PHP packages here. That also refuses a commit
+    # from before packages (December 12, 2026), which would download its code and packages.
+    { docker image inspect "natatorio-package-php:$ref" "natatorio-package-proxy:$ref" >/dev/null 2>&1 && [ -f "$DEPLOY_DIR/vendor-$ref.tar.gz" ]; } \
+        || die "no package of $ref was installed on this server: update with its package instead. The app was not touched."
     # A server first installed with "git clone": from now on its code comes only from packages.
     local remote
     for remote in $(git remote); do
@@ -596,6 +612,7 @@ update() {
     dc exec -T app php artisan down </dev/null
     # media/ as it was, kept until the app answers again (hard links: no extra space). A stopped update keeps its copy.
     local before=$DEPLOY_DIR/media-before-update
+    media_owner
     if [ -d media ] && [ ! -d "$before" ]; then
         cp -al media "$before" 2>/dev/null || { rm -rf "$before"; cp -a media "$before"; }
     fi
@@ -611,7 +628,7 @@ update() {
 update_rest() {
     config_update
     media_update
-    build
+    images
     code_setup
     optimize
     dc run --rm app php artisan migrate --force </dev/null

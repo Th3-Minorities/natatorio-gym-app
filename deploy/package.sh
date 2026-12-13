@@ -4,7 +4,8 @@
 # Run it on a computer with git and Docker (Linux, macOS or WSL). The package holds:
 #   install.sh       that commit's deploy/install.sh, to start with on the server
 #   code.bundle      that commit and its history (git bundle, ref refs/heads/package)
-#   vendor.tar.gz    backend/vendor, installed by Composer in the project's PHP image from that commit's composer.lock
+#   images.tar.gz    the app images (PHP and proxy) built from that commit, tagged natatorio-package-<php|proxy>:<commit>
+#   vendor.tar.gz    backend/vendor, installed by Composer in that PHP image from that commit's composer.lock
 #   media/           a copy of this repository's media/ folder (the machine guide set), when there is one
 set -Eeuo pipefail
 trap 'echo "package.sh: FAILED at line $LINENO" >&2' ERR
@@ -25,14 +26,19 @@ git -C "$tmp/repo" update-ref refs/heads/package "$sha"
 git -C "$tmp/repo" bundle create -q "$tmp/code.bundle" refs/heads/package
 rm -rf "$tmp/repo"
 
-# The PHP image of that commit, and Composer in it with that commit's backend. Files go in and out through tar, so
-# nothing of this computer is mounted into the container.
-git archive "$sha:docker/php" | docker build -q -t natatorio-package-php - >/dev/null
-git archive "$sha" backend | docker run --rm -i -e COMPOSER_ALLOW_SUPERUSER=1 --entrypoint sh natatorio-package-php -c \
+# The app images of that commit, for the server's processor (the CTI VM is x86_64), with fresh base images.
+php=natatorio-package-php:$sha proxy=natatorio-package-proxy:$sha
+git archive "$sha:docker/php" | docker build -q --pull --platform linux/amd64 -t "$php" - >/dev/null
+git archive "$sha:frontend" | docker build -q --pull --platform linux/amd64 -t "$proxy" - >/dev/null
+docker save "$php" "$proxy" | gzip > "$tmp/images.tar.gz"
+
+# Composer in that PHP image, with that commit's backend. Files go in and out through tar, so nothing of this computer
+# is mounted into the container.
+git archive "$sha" backend | docker run --rm -i --platform linux/amd64 -e COMPOSER_ALLOW_SUPERUSER=1 --entrypoint sh "$php" -c \
     'cd /tmp && tar -x && cd backend && composer install --no-dev --optimize-autoloader --no-interaction --no-progress --no-scripts >&2 && tar -czf - vendor' \
     > "$tmp/vendor.tar.gz"
 
-files=(install.sh code.bundle vendor.tar.gz)
+files=(install.sh code.bundle images.tar.gz vendor.tar.gz)
 if [ -d media ]; then
     cp -R media "$tmp/media"
     files+=(media)
