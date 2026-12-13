@@ -33,6 +33,7 @@ class UserStatisticsController extends Controller
         $now = Date::now('America/Puerto_Rico')->toImmutable();
         $today = $now->startOfDay();
         $opening = $days->hours();
+        $range = $this->ranges($opening);
         $closed = $days->closedDates($today->subWeeks(self::WEEKS), $today, $opening);
         $closedToday = isset($closed[$today->toDateString()]);
 
@@ -41,18 +42,34 @@ class UserStatisticsController extends Controller
             'updated_at' => $now->toIso8601String(),
             'today' => [
                 'date' => $today->toDateString(),
-                // The hour now, so the screen marks it as running only while today's hours reach it.
-                'hour' => $now->hour,
+                // The hour now while the gym is open, so the screen marks it as running; null while it is closed, so a
+                // closed day has no hour now to mark.
+                'hour' => $schedule->state(Carbon::instance($now)) === 'closed' ? null : $now->hour,
                 'closed' => $closedToday,
                 // The same for every User: kept 2 minutes, and the pattern of past weeks 1 hour (App\Support\Answers).
                 'hours' => $closedToday ? [] : Answers::remember('user_statistics_today:'.$today->toDateString(), 120,
-                    [Answers::SCHEDULE, Answers::MANUAL_ENTRIES], fn () => $this->todayHours($today, $now, $opening[$today->dayOfWeekIso] ?? null)),
+                    [Answers::SCHEDULE, Answers::MANUAL_ENTRIES], fn () => $this->todayHours($today, $now, $range[$today->dayOfWeekIso])),
                 // Members cannot Check In in these hours, so the screen never offers one as their quiet or peak hour.
                 'athletes_only' => $closedToday ? [] : $this->athletesOnlyHours($today, $schedule),
             ],
             'pattern' => Answers::remember('user_statistics_pattern:'.$today->toDateString(), 3600,
-                [Answers::SCHEDULE, Answers::MANUAL_ENTRIES], fn () => $this->pattern($today, $opening, $closed)),
+                [Answers::SCHEDULE, Answers::MANUAL_ENTRIES], fn () => $this->pattern($today, $opening, $range, $closed)),
         ]);
+    }
+
+    /**
+     * The hours the chart shows for each ISO weekday: that day's weekly opening hours. A day the gym never opens takes
+     * the Monday to Friday range, so a closed day still shows the usual hours, empty.
+     *
+     * @param  array<int, array{int, int}>  $opening
+     * @return array<int, array{int, int}|null>
+     */
+    private function ranges(array $opening): array
+    {
+        $weekdays = array_intersect_key($opening, array_flip(range(1, 5)));
+        $fallback = $weekdays === [] ? null : [min(array_column($weekdays, 0)), max(array_column($weekdays, 1))];
+
+        return array_map(static fn (int $weekday): ?array => $opening[$weekday] ?? $fallback, array_combine(range(1, 7), range(1, 7)));
     }
 
     /**
@@ -143,11 +160,15 @@ class UserStatisticsController extends Controller
      * A day is divided only by the dates that had data and were not closed, so a new gym or a holiday does not
      * look emptier than it is. A day of the week with fewer than 2 such dates is not enough to call anything usual.
      *
+     * Every day lists the hours of its range, so the chart keeps one column per usual hour even before it is enough.
+     * open: the gym opens that weekday in the weekly hours, so the screen offers it as a day to look at.
+     *
      * @param  array<int, array{int, int}>  $opening  first and last opening hour by ISO weekday
+     * @param  array<int, array{int, int}|null>  $range  from ranges()
      * @param  array<string, true>  $closed  closed dates, as Y-m-d
-     * @return array{weeks: int, days: list<array{weekday: int, enough: bool, athletes_only: list<int>, hours: list<array{hour: int, average: float}>}>}
+     * @return array{weeks: int, days: list<array{weekday: int, open: bool, enough: bool, athletes_only: list<int>, hours: list<array{hour: int, average: float}>}>}
      */
-    private function pattern(CarbonImmutable $today, array $opening, array $closed): array
+    private function pattern(CarbonImmutable $today, array $opening, array $range, array $closed): array
     {
         $first = FacilitySession::query()->where('status', '!=', 'void')->min('started_at');
         $firstDay = $first === null ? $today : CarbonImmutable::parse($first)->setTimezone('America/Puerto_Rico')->startOfDay();
@@ -186,8 +207,9 @@ class UserStatisticsController extends Controller
         $days = [];
         foreach (range(1, 7) as $weekday) {
             $enough = $dates[$weekday] >= self::MIN_DATES;
-            $marks = $opening[$weekday] ?? array_keys(array_filter($seconds[$weekday]));
-            $days[] = ['weekday' => $weekday, 'enough' => $enough, 'athletes_only' => $athletesOnly[$weekday] ?? [], 'hours' => ! $enough || $marks === [] ? [] : array_map(
+            $marks = $range[$weekday] ?? array_keys(array_filter($seconds[$weekday]));
+            $open = $opening === [] || isset($opening[$weekday]);
+            $days[] = ['weekday' => $weekday, 'open' => $open, 'enough' => $enough, 'athletes_only' => $athletesOnly[$weekday] ?? [], 'hours' => $marks === [] ? [] : array_map(
                 static fn (int $hour): array => [
                     'hour' => $hour,
                     'average' => $dates[$weekday] === 0 ? 0.0 : round($seconds[$weekday][$hour] / (3600 * $dates[$weekday]), 1),

@@ -174,6 +174,37 @@ describe('Occupancy by hour on Gimnasio', () => {
     expect(chart.querySelector('.is-now')).toBeNull()
   })
 
+  it('on a day the gym never opens, keeps the usual columns empty, with no hour now and no peak', async () => {
+    // Sunday 13 December: the gym opens Monday only, so Saturday gets no chip and Sunday shows Monday's hours, empty.
+    answer = async () => new Response(JSON.stringify({
+      ...stats,
+      today: { date: '2026-12-13', hour: null, closed: false, hours: [{ hour: 6, inside: 0 }, { hour: 7, inside: 0 }] },
+      pattern: { weeks: 4, days: [
+        { weekday: 1, open: true, enough: true, hours: [{ hour: 6, average: 1 }, { hour: 7, average: 1 }] },
+        { weekday: 6, open: false, enough: true, hours: [{ hour: 6, average: 0.5 }, { hour: 7, average: 1 }, { hour: 8, average: 0 }] },
+        { weekday: 7, open: false, enough: true, hours: [{ hour: 6, average: 0 }, { hour: 7, average: 0 }, { hour: 8, average: 0 }] },
+      ] },
+    }))
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    expect(within(within(section).getByRole('group', { name: t.dayGroup })).getAllByRole('button').map((button) => button.textContent)).toEqual(['Lun', 'Hoy Dom'])
+    const chart = await within(section).findByRole('list', { name: t.todayChart })
+    expect(chart.querySelectorAll('li')).toHaveLength(3)
+    expect(chart.querySelector('.is-now, .is-peak, .gym-hours__bar, .gym-hours__usual')).toBeNull()
+    expect(section.querySelector('.gym-hours__peak')).toBeNull()
+  })
+
+  it('marks no hour now and no peak while a closure covers now', async () => {
+    answer = async () => new Response(JSON.stringify({ ...stats, today: { ...stats.today, hour: null } }))
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    const chart = await within(section).findByRole('list', { name: t.todayChart })
+    expect(chart.querySelector('.is-now, .is-peak')).toBeNull()
+    expect(section.querySelector('.gym-hours__peak')).toBeNull()
+  })
+
   it('asks again every minute', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await open()

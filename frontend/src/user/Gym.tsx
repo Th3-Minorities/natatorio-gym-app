@@ -81,19 +81,24 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
 
   const todayWeekday = isoWeekday(data.today.date)
   const usualDays = data.pattern.weeks < MIN_WEEKS ? [] : data.pattern.days.filter((day) => day.enough && day.hours.length > 0)
-  // Today always has a chip, even with no usual day behind it yet.
-  const chips = [...new Set([...usualDays.map((day) => day.weekday), todayWeekday])].sort((x, y) => x - y)
+  // A chip for each day the gym opens, and always one for today, even closed or with no usual day behind it yet.
+  const chips = [...new Set([...usualDays.filter((day) => day.open !== false).map((day) => day.weekday), todayWeekday])].sort((x, y) => x - y)
   const weekday = chosen ?? todayWeekday
   const isToday = weekday === todayWeekday
   const usualDay = usualDays.find((day) => day.weekday === weekday)
   const usual = usualDay?.hours ?? []
+  // One column for each usual hour of the day, filled or not.
+  const columns = data.pattern.days.find((day) => day.weekday === weekday)?.hours ?? []
   // With no usual day behind, today is all there is, so it always shows.
   const front = isToday && (showToday || usual.length === 0)
   const behind = !isToday || showUsual || !front
-  const nowHour = data.today.hours.some(({ hour }) => hour === data.today.hour) ? data.today.hour : undefined
+  // While the gym is closed there is no hour now (hour is null), so no bar is marked as now and no hour as the peak.
+  const closedNow = isToday && data.today.hour === null
+  const nowHour = data.today.hours.some(({ hour }) => hour === data.today.hour) ? data.today.hour ?? undefined : undefined
 
   // Today runs to closing time: later hours show only what is usual, so the next hours can be read ahead.
-  const byHour = new Map<number, Hour>(usual.map(({ hour, average }) => [hour, { hour, usual: average }]))
+  const byHour = new Map<number, Hour>(columns.map(({ hour }) => [hour, { hour }]))
+  for (const { hour, average } of usual) byHour.set(hour, { hour, usual: average })
   if (front) for (const { hour, inside } of data.today.hours) byHour.set(hour, { ...byHour.get(hour), hour, today: inside })
   const hours = [...byHour.values()].sort((x, y) => x.hour - y.hour)
   // The scale stays the same with the usual day off, so turning it off does not make today look busier.
@@ -103,11 +108,11 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
   // A member cannot Check In in athletes-only hours (today's, or the weekly ones of another day), so none of them is their peak; the bars keep it.
   const athletesOnly = athlete ? [] : (isToday ? data.today.athletes_only : usualDay?.athletes_only) ?? []
   const peakValue = Math.max(0, ...hours.filter((row) => !athletesOnly.includes(row.hour)).map(value))
-  const peak = peakValue > 0 ? hours.find((row) => !athletesOnly.includes(row.hour) && value(row) === peakValue) : undefined
+  const peak = peakValue > 0 && !closedNow ? hours.find((row) => !athletesOnly.includes(row.hour) && value(row) === peakValue) : undefined
   const level = (count: number) => t[occupancyLevel({ count, max: data.max, updated_at: '' })]
   const height = (count?: number) => `${Math.max(3, top ? ((count ?? 0) / top) * 100 : 0)}%`
   const describe = (row: Hour) => row.today === undefined
-    ? behind ? t.hourUsual(dates.hour(row.hour), level(row.usual ?? 0)) : dates.hour(row.hour)
+    ? behind && row.usual !== undefined ? t.hourUsual(dates.hour(row.hour), level(row.usual ?? 0)) : dates.hour(row.hour)
     : t.hourToday(dates.hour(row.hour), level(row.today), row.usual === undefined || !behind ? undefined : level(row.usual))
   const dayName = (value: number) => weekdays[value % 7]
   // Turning a layer off when the other is already off turns the other back on, so the chart is never empty.
@@ -132,8 +137,9 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
             <ol aria-label={front ? t.todayChart : t.dayChart(dayName(weekday))}>
               {hours.map((row) => <li key={row.hour} className={[isToday && row.hour === nowHour && 'is-now', row === peak && 'is-peak'].filter(Boolean).join(' ') || undefined}
                 style={row === peak ? { '--peak': height(Math.max(behind ? row.usual ?? 0 : 0, row.today ?? 0)) } as CSSProperties : undefined}>
-                {behind && row.usual !== undefined && <span className="gym-hours__usual" aria-hidden="true" style={{ height: height(row.usual) }} />}
-                {row.today !== undefined && <span className="gym-hours__bar" aria-hidden="true" style={{ height: height(row.today) }} />}
+                {/* An hour with nobody stays an empty column. */}
+                {behind && !!row.usual && <span className="gym-hours__usual" aria-hidden="true" style={{ height: height(row.usual) }} />}
+                {!!row.today && <span className="gym-hours__bar" aria-hidden="true" style={{ height: height(row.today) }} />}
                 <span className="visually-hidden">{describe(row)}</span>
               </li>)}
             </ol>
