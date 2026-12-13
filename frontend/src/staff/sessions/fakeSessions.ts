@@ -43,6 +43,6 @@ export const camilaDetail = {
 }
 
 export function sessions(list: object[]) {
-  const occupancy = { count: list.length, max: 40, updated_at: new Date().toISOString(), gym: 'open' }
+  const occupancy = { count: list.length, max: 30, updated_at: new Date().toISOString(), gym: 'open' }
   return () => new Response(JSON.stringify({ sessions: list, occupancy }), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
