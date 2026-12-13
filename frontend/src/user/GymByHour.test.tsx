@@ -327,6 +327,20 @@ describe('Occupancy by hour room on a closed day', () => {
     expect(toggle).not.toContain('999rem')
   })
 
+  it('draws Hoy and Promedio switches as check boxes, with a check that stands out on each box and an outline when off', () => {
+    const box = rule('.gym-hours__toggle .gym-hours__swatch')
+    expect(box).toContain('width: 1rem')
+    expect(box).toContain('height: 1rem')
+    expect(box).toContain('border-radius: 3px')
+    const check = rule(".gym-hours__toggle[aria-pressed='true'] .gym-hours__swatch::after")
+    expect(check).toContain('border: solid var(--primary-foreground)')
+    expect(check).toContain('transform: rotate(45deg)')
+    expect(rule(".gym-hours__toggle[aria-pressed='true'] .gym-hours__swatch--usual::after")).toContain('border-color: var(--hero)')
+    const off = rule(".gym-hours__toggle[aria-pressed='false'] .gym-hours__swatch")
+    expect(off).toContain('background: transparent')
+    expect(off).toContain('box-shadow: inset 0 0 0 2px var(--muted-foreground)')
+  })
+
   it('keeps the note as tall as the chart, with the note in its middle', () => {
     expect(rule('.gym-hours__chart ol')).toContain('height: 7.375rem')
     expect(rule('.gym-hours__key')).toContain('min-height: var(--user-touch)')
