@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createOrder, tinkerAvailable } from '../../e2e-paths/setup-registration.ts'
+import { createOrder, signWaiver, tinkerAvailable } from '../../e2e-paths/setup-registration.ts'
 
 // #152 flow 1, paid member registration: Welcome to Check In, after the install help. CI claims one of the unclaimed seeded
 // orders per browser (FakeDataSeeder::FREE_AUTHORIZATION_NUMBERS), so a second run needs a fresh seed. On a local test stack
@@ -78,6 +78,7 @@ test('a paid member registers from Welcome and reaches Check In', async ({ page 
   await expect(page.getByText(/Yo declaro que he decidido utilizar voluntariamente/)).toBeVisible()
   await page.getByRole('button', { name: 'Volver al registro' }).click()
   await page.getByLabel('He leído y acepto el relevo de responsabilidad.').check()
+  await signWaiver(page)
   await page.getByLabel('Nombre completo').fill('Contacto de Prueba')
   await page.getByLabel('Teléfono').fill('787-555-0100')
 

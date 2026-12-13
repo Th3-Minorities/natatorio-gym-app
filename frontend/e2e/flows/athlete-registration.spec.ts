@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { createAthlete } from '../../e2e-paths/setup-athlete.ts'
-import { tinkerAvailable } from '../../e2e-paths/setup-registration.ts'
+import { signWaiver, tinkerAvailable } from '../../e2e-paths/setup-registration.ts'
 import { linkIn } from '../mail.ts'
 
 // #152 flow 2, athlete registration: the student number lookup, on the seeded roster (FakeDataSeeder::FREE_STUDENT_NUMBER,
@@ -105,6 +105,7 @@ test('the student number lookup answers not on the roster, claimed, wrong length
   await next.click()
   await expect(page).toHaveURL(/\/register\/contact$/)
   await page.getByLabel('He leído y acepto el relevo de responsabilidad.').check()
+  await signWaiver(page)
   await page.getByLabel('Nombre completo').fill('Contacto de Prueba')
   await page.getByLabel('Teléfono').fill('787-555-0100')
   await page.getByRole('button', { name: 'Crear cuenta' }).click()

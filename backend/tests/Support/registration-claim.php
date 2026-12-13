@@ -53,7 +53,7 @@ file_put_contents($temporary, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQ
 $athlete = ($input['mode'] ?? 'paid') === 'athlete';
 $fields = [
     'password' => 'a long password', 'password_confirmation' => 'a long password',
-    'waiver_accepted' => true, 'waiver_version' => 'test-v1',
+    'waiver_accepted' => true, 'waiver_version' => 'test-v1', 'signature_name' => 'Ana',
     'emergency_contact_name' => 'Ana', 'emergency_contact_phone' => '787 555 0100', 'locale' => 'es',
 ];
 $request = Request::create('/api/user/registration/'.($athlete ? 'athlete/' : '').'complete', 'POST',

@@ -55,6 +55,16 @@ describe('S-02 detail', () => {
     expect(within(screen.getByRole('region', { name })).getByRole('button', { name: t.markPending })).toBe(flag)
     expect(flag.closest('.person-card__photo-column')).toContainElement(screen.getByRole('img', { name: t.photo }))
     expect(within(session).queryByRole('button', { name: t.markPending })).not.toBeInTheDocument()
+    expect(screen.queryByText(t.observations)).not.toBeInTheDocument()
+  })
+
+  it('shows the waiver observations as plain text (E-195)', async () => {
+    const observations = '<img src=x onerror=alert(1)> Prefiere el carril 3'
+    openDetail({}, { ...camilaDetail, person: { ...camilaDetail.person, observations } })
+
+    expect(await screen.findByText(t.observations)).toBeInTheDocument()
+    expect(screen.getByText(observations)).toBeInTheDocument()
+    expect(document.querySelector('img[src="x"]')).toBeNull()
   })
 
   it.each([

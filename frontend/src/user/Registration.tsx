@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { ExternalLink, GraduationCap, ReceiptText, ShieldCheck, TriangleAlert, UserRound } from 'lucide-react'
 import { ApiError, apiRequest } from '../api/client'
-import { Button, TextField } from '../components'
+import { Button, TextArea, TextField } from '../components'
 import { useDateFormat } from '../format/dateTime'
 import { errorText, I18nProvider, useLocale, useMessages, type Locale } from '../i18n'
 import { PasswordField, UserLoading, UserNotice, UserPage } from './ui'
 import { PrivacyNoticeCard } from './PrivacyNoticeCard'
+import { NO_SIGNATURE, signed } from './signature'
+import { SignaturePad } from './SignaturePad'
 import type { Privacy } from './privacyNotice'
 import { useConnection } from './useConnection'
 import './registration.css'
@@ -70,6 +72,9 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
   const [waiverFailed, setWaiverFailed] = useState(false)
   const [waiverAccepted, setWaiverAccepted] = useState(false)
   const [acceptError, setAcceptError] = useState(false)
+  const [signature, setSignature] = useState(NO_SIGNATURE)
+  const [signatureError, setSignatureError] = useState<'' | 'required' | 'failed'>('')
+  const [observations, setObservations] = useState('')
   const [contactName, setContactName] = useState('')
   const [contactPhone, setContactPhone] = useState('')
   const [contactErrors, setContactErrors] = useState<{ name?: boolean; phone?: boolean }>({})
@@ -176,8 +181,9 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
   useEffect(() => {
     if (saving || !focusInvalid.current) return
     focusInvalid.current = false
-    contactForm.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus()
-  }, [saving, contactErrors])
+    // The signature box is an image, which cannot carry aria-invalid, so it marks itself with data-invalid.
+    contactForm.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]')?.focus()
+  }, [saving, contactErrors, signatureError])
 
   // Runs from event handlers only, never during render.
   function startWaiting(seconds: number) {
@@ -317,7 +323,7 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
 
   async function createAccount() {
     if (offline || waiting || pending.current || !photo || !waiver) return
-    if (!waiverAccepted || !contactName.trim() || !contactPhone.trim()) { navigate('/register/contact'); return }
+    if (!waiverAccepted || !signed(signature) || !contactName.trim() || !contactPhone.trim()) { navigate('/register/contact'); return }
     pending.current = true
     setSaving(true)
     setSaveFailed(false)
@@ -331,6 +337,9 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
     form.append('photo', photo)
     form.append('waiver_accepted', '1')
     form.append('waiver_version', waiver.version)
+    if (signature.typed) form.append('signature_name', signature.name)
+    else form.append('signature', signature.png)
+    if (observations.trim()) form.append('observations', observations)
     form.append('emergency_contact_name', contactName)
     form.append('emergency_contact_phone', contactPhone)
     form.append('locale', accountLocale)
@@ -370,9 +379,15 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
         focusInvalid.current = true
         setAcceptError(true)
         showContact()
+      } else if (fields.signature || fields.signature_name) {
+        focusInvalid.current = true
+        setSignatureError('failed')
+        showContact()
       } else if (fields.waiver_version) {
         setWaiver(null)
         setWaiverAccepted(false)
+        // The signature belongs to the text it was given for.
+        setSignature(NO_SIGNATURE)
         setLookupMessage(t.waiverChanged)
         showContact()
       } else if (failure.code === 'registration_number_unavailable') {
@@ -385,10 +400,11 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
   }
 
   function submitContact() {
-    const missing = { accept: !waiverAccepted, name: !contactName.trim(), phone: !contactPhone.trim() }
-    if (missing.accept || missing.name || missing.phone) {
+    const missing = { accept: !waiverAccepted, signature: !signed(signature), name: !contactName.trim(), phone: !contactPhone.trim() }
+    if (missing.accept || missing.signature || missing.name || missing.phone) {
       focusInvalid.current = true
       setAcceptError(missing.accept)
+      setSignatureError(missing.signature ? 'required' : '')
       setContactErrors({ name: missing.name, phone: missing.phone })
       return
     }
@@ -550,6 +566,10 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
         aria-invalid={acceptError || undefined} aria-describedby={acceptError ? 'registration-accept-error' : undefined}
         onChange={(event) => { setWaiverAccepted(event.target.checked); setAcceptError(false) }} />{t.acceptWaiver}</label>
       {acceptError && <p id="registration-accept-error" className="registration-field-error">{t.acceptRequired}</p>}
+      <SignaturePad value={signature} onChange={(value) => { setSignature(value); setSignatureError('') }}
+        error={signatureError === 'failed' ? t.signatureFailed : signatureError ? t.signatureRequired : undefined} />
+      <TextArea label={t.observations} hint={t.observationsHint} value={observations} maxLength={1000}
+        onChange={(event) => setObservations(event.target.value)} />
       <p className="registration-label">{u.emergency}</p>
       <TextField label={t.contactName} placeholder={t.contactNamePlaceholder} value={contactName} maxLength={255} autoComplete="off" required
         error={contactErrors.name ? t.contactNameError : undefined}

@@ -1,6 +1,7 @@
 import { expect, test, devices, type BrowserContext, type Page, type TestInfo } from '@playwright/test'
 
 import { flushCache } from './setup.ts'
+import { signWaiver } from './setup-registration.ts'
 
 import {
   athleteLink, createAthlete, createLink, linkRows, linkToken, mailsTo, usersWith, waitForMails, type Athlete, type AthleteOptions, type LinkOptions,
@@ -150,6 +151,7 @@ async function toContact(page: Page, path: string, options: { password?: string;
 async function fillContact(page: Page, name = 'Contacto de Prueba', phone = '787-555-0100') {
   await expect(page.getByText(/^Versión /)).toBeVisible()
   await page.getByLabel('He leído y acepto el relevo de responsabilidad.').check()
+  await signWaiver(page)
   await page.getByLabel('Nombre completo').fill(name)
   await page.getByLabel('Teléfono').fill(phone)
 }

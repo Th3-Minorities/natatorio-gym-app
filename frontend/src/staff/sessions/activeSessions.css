@@ -417,6 +417,12 @@
   line-height: var(--dash-line);
 }
 
+/* Free text from the waiver (E-195): keep its line breaks and wrap long words. */
+.person-card__line--text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .person-card__line--strong,
 .person-card__label {
   font-weight: var(--weight-medium);

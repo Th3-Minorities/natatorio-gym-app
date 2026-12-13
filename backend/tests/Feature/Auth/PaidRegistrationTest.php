@@ -33,6 +33,9 @@ class PaidRegistrationTest extends TestCase
 {
     use CallsTheApiFromThePwa, RefreshDatabase;
 
+    /** A 1x1 PNG in base64, used as the photo and as a drawn signature. */
+    private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -61,8 +64,8 @@ class PaidRegistrationTest extends TestCase
     {
         return [
             'authorization_number' => $number, 'password' => 'a long password', 'password_confirmation' => 'a long password',
-            'photo' => UploadedFile::fake()->createWithContent('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')),
-            'waiver_accepted' => true, 'waiver_version' => 'test-v1',
+            'photo' => UploadedFile::fake()->createWithContent('photo.png', base64_decode(self::PNG)),
+            'waiver_accepted' => true, 'waiver_version' => 'test-v1', 'signature_name' => 'Carla Ortiz',
             'emergency_contact_name' => 'Ana Rodríguez', 'emergency_contact_phone' => '787 555 0100', 'locale' => 'es',
         ];
     }
@@ -375,7 +378,54 @@ class PaidRegistrationTest extends TestCase
         $this->assertSame($member->email, $waiver->email);
         $this->assertSame('test-v1', $waiver->waiver_version);
         $this->assertEqualsWithDelta(now()->timestamp, $waiver->accepted_at->timestamp, 2);
+        $this->assertSame('Carla Ortiz', $waiver->signature_name);
+        $this->assertNull($waiver->signature_png);
+        $this->assertNull($waiver->observations);
         $this->keepingTheSessionOf($response)->getJson('/api/user/me')->assertOk();
+    }
+
+    // E-195: the drawn signature and the observations are kept in the waiver row, so backups and deletion carry them.
+    public function test_a_drawn_signature_and_the_observations_are_kept_with_the_acceptance(): void
+    {
+        $this->membership();
+        $this->acknowledge();
+        $this->savedPhoto();
+        $payload = [...$this->payload(), 'signature' => 'data:image/png;base64,'.self::PNG, 'observations' => 'Uso el carril lento.'];
+        unset($payload['signature_name']);
+        $this->post('/api/user/registration/complete', $payload, ['Accept' => 'application/json'])->assertCreated();
+        $waiver = WaiverAcceptance::query()->sole();
+        $this->assertSame(self::PNG, $waiver->signature_png);
+        $this->assertNull($waiver->signature_name);
+        $this->assertSame('Uso el carril lento.', $waiver->observations);
+    }
+
+    #[DataProvider('invalidSignatures')]
+    public function test_the_signature_and_observations_are_checked_on_the_server(array $changes, string $field, string $rule): void
+    {
+        $this->membership();
+        $this->acknowledge();
+        $this->mock(RegistrationPhoto::class)->shouldNotReceive('save');
+        $payload = [...array_diff_key($this->payload(), ['signature_name' => 1]), ...$changes];
+        $this->post('/api/user/registration/complete', $payload, ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonPath("error.details.$field", [$rule]);
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('waiver_acceptances', 0);
+    }
+
+    public static function invalidSignatures(): array
+    {
+        $prefix = 'data:image/png;base64,';
+
+        return [
+            'no signature at all' => [[], 'signature', 'required_without'],
+            'a drawing and a typed name' => [['signature' => $prefix.self::PNG, 'signature_name' => 'Ana'], 'signature', 'prohibits'],
+            'another image type' => [['signature' => 'data:image/jpeg;base64,'.self::PNG], 'signature', 'starts_with'],
+            'a GIF with a PNG prefix' => [['signature' => $prefix.base64_encode('GIF89a'.str_repeat("\0", 20))], 'signature', 'png'],
+            'not base64' => [['signature' => $prefix.'<script>alert(1)</script>'], 'signature', 'png'],
+            'a PNG over 100 KB' => [['signature' => $prefix.base64_encode(base64_decode(self::PNG).str_repeat('x', 100 * 1024))], 'signature', 'max'],
+            'a typed name over 255' => [['signature_name' => str_repeat('a', 256)], 'signature_name', 'max'],
+            'observations over 1000' => [['signature_name' => 'Ana', 'observations' => str_repeat('a', 1001)], 'observations', 'max'],
+        ];
     }
 
     public function test_photo_failure_leaves_number_free_and_retry_can_succeed(): void
@@ -555,7 +605,10 @@ class PaidRegistrationTest extends TestCase
         } else {
             $data[$field] = $payload;
         }
-        if (in_array($field, ['password', 'password_confirmation', 'emergency_contact_name'], true)) {
+        if ($field === 'signature') {
+            unset($data['signature_name']);
+        }
+        if (in_array($field, ['password', 'password_confirmation', 'emergency_contact_name', 'signature_name', 'observations'], true)) {
             $this->savedPhoto();
             $this->post('/api/user/registration/complete', $data, ['Accept' => 'application/json'])->assertCreated();
         } else {
@@ -567,7 +620,7 @@ class PaidRegistrationTest extends TestCase
     public static function injections(): array
     {
         $cases = [];
-        foreach (['authorization_number', 'password', 'password_confirmation', 'waiver_accepted', 'waiver_version', 'emergency_contact_name', 'emergency_contact_phone', 'locale', 'photo'] as $field) {
+        foreach (['authorization_number', 'password', 'password_confirmation', 'waiver_accepted', 'waiver_version', 'emergency_contact_name', 'emergency_contact_phone', 'locale', 'photo', 'signature', 'signature_name', 'observations'] as $field) {
             foreach (["' OR 1=1; DROP TABLE users; --", '<script>alert(1)</script>'] as $payload) {
                 $cases[] = [$field, $payload];
             }
