@@ -6,7 +6,7 @@ import { UserApp } from './UserApp'
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 // Focus moves after a fetch settles and, for a new step, on the next animation frame; a busy full run can pass the default 1 s wait.
 const FOCUS_WAIT = { timeout: 3000 }
-const WAIVER = { version: 'borrador-2026-11-08', text: 'Relevo de responsabilidad\n\nPrimer párrafo.\n\nSegundo párrafo.' }
+const WAIVER = { version: 'oficial-2026-12-12', text: 'Relevo de responsabilidad\n\nPrimer párrafo.\n\nSegundo párrafo.' }
 let sent: Record<string, FormDataEntryValue>[]
 let complete: () => Response | Promise<Response>
 let waiver: () => Response
@@ -56,7 +56,7 @@ async function reachContact() {
   await reachPhoto()
   choose()
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-  await screen.findByText('BORRADOR · Versión borrador-2026-11-08')
+  await screen.findByText('Versión oficial-2026-12-12')
 }
 
 function fillContact() {
@@ -74,11 +74,15 @@ it('collects photo, waiver and contact, creates the account once, then opens ins
   expect(screen.getByRole('img', { name: 'Vista previa de la foto elegida' })).toHaveAttribute('src', 'blob:photo')
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   expect(await screen.findByRole('heading', { name: 'Relevo y contacto de emergencia' })).toBeInTheDocument()
-  expect(await screen.findByText('BORRADOR · Versión borrador-2026-11-08')).toBeInTheDocument()
+  expect(await screen.findByText('Versión oficial-2026-12-12')).toBeInTheDocument()
+  expect(screen.queryByText(/Pendiente del texto oficial/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/BORRADOR/)).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeEnabled()
   fillContact()
   fireEvent.click(screen.getByRole('button', { name: 'Leer relevo completo' }))
   expect(await screen.findByRole('heading', { name: 'Relevo' })).toBeInTheDocument()
+  expect(screen.getByText('Versión oficial-2026-12-12')).toBeInTheDocument()
+  expect(screen.queryByText(/Texto provisional/)).not.toBeInTheDocument()
   expect(screen.getByText('Segundo párrafo.')).toBeInTheDocument()
   expect(screen.queryByText('Relevo de responsabilidad')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Volver al registro' }))
@@ -89,7 +93,7 @@ it('collects photo, waiver and contact, creates the account once, then opens ins
   expect(sent).toHaveLength(1)
   expect(sent[0]).toMatchObject({
     authorization_number: '4K7Q2B', password: 'a long password', password_confirmation: 'a long password', waiver_accepted: '1',
-    waiver_version: 'borrador-2026-11-08', emergency_contact_name: 'Ana Rodríguez', emergency_contact_phone: '787 555 0100', locale: 'es',
+    waiver_version: 'oficial-2026-12-12', emergency_contact_name: 'Ana Rodríguez', emergency_contact_phone: '787 555 0100', locale: 'es',
   })
   expect(sent[0].photo).toBeInstanceOf(File)
   expect(window.location.search).toBe('?registered')
@@ -194,7 +198,7 @@ it('blocks account creation when the waiver cannot load and retries it', async (
   expect(screen.queryByRole('button', { name: 'Crear cuenta' })).not.toBeInTheDocument()
   waiver = () => json(WAIVER)
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
-  expect(await screen.findByText('BORRADOR · Versión borrador-2026-11-08')).toBeInTheDocument()
+  expect(await screen.findByText('Versión oficial-2026-12-12')).toBeInTheDocument()
 })
 
 it('shows the waiver-failed screen for a 502 HTML response and loads the waiver on Reintentar', async () => {
@@ -205,7 +209,7 @@ it('shows the waiver-failed screen for a 502 HTML response and loads the waiver 
   expect(await screen.findByRole('heading', { name: 'No pudimos cargar el relevo' })).toBeInTheDocument()
   waiver = () => json(WAIVER)
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
-  expect(await screen.findByText('BORRADOR · Versión borrador-2026-11-08')).toBeInTheDocument()
+  expect(await screen.findByText('Versión oficial-2026-12-12')).toBeInTheDocument()
 })
 
 async function failOnPhoto(response: () => Response) {
@@ -333,9 +337,9 @@ it('reloads a rejected waiver version and requires a new acceptance before creat
   complete = () => json({ error: { code: 'validation_failed', details: { waiver_version: ['in'] } } }, 422)
   await reachContact()
   fillContact()
-  waiver = () => json({ ...WAIVER, version: 'borrador-2026-11-09' })
+  waiver = () => json({ ...WAIVER, version: 'oficial-2026-12-13' })
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
-  expect(await screen.findByText('BORRADOR · Versión borrador-2026-11-09')).toBeInTheDocument()
+  expect(await screen.findByText('Versión oficial-2026-12-13')).toBeInTheDocument()
   expect(window.location.pathname).toBe('/register/contact')
   expect(screen.getByRole('alert')).toHaveTextContent('El relevo cambió. Léelo y acéptalo de nuevo para crear tu cuenta.')
   expect(screen.getByRole('alert')).toHaveClass('registration-field-error')
@@ -343,14 +347,14 @@ it('reloads a rejected waiver version and requires a new acceptance before creat
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
   expect(sent).toHaveLength(1)
   fireEvent.click(screen.getByRole('button', { name: 'Leer relevo completo' }))
-  expect(await screen.findByText('BORRADOR · Versión borrador-2026-11-09')).toBeInTheDocument()
+  expect(await screen.findByText('Versión oficial-2026-12-13')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Volver al registro' }))
   fireEvent.click(screen.getByLabelText('He leído y acepto el relevo de responsabilidad.'))
   complete = () => json({ id: 1 }, 201)
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
   await waitFor(() => expect(window.location.pathname).toBe('/install'))
   expect(sent).toHaveLength(2)
-  expect(sent[1].waiver_version).toBe('borrador-2026-11-09')
+  expect(sent[1].waiver_version).toBe('oficial-2026-12-13')
 })
 
 it('focuses the first contact field the server rejects', async () => {
@@ -385,7 +389,8 @@ it('keeps the language chosen on Welcome: English privacy can continue and the w
   await screen.findByRole('heading', { name: 'Your ID photo' })
   choose()
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-  expect(await screen.findByText('DRAFT · Version borrador-2026-11-08')).toBeInTheDocument()
+  expect(await screen.findByText('Version oficial-2026-12-12')).toBeInTheDocument()
+  expect(screen.queryByText(/Pending the Department/)).not.toBeInTheDocument()
   const waiverCall = vi.mocked(fetch).mock.calls.find(([path]) => String(path).includes('/waiver'))!
   expect(String(waiverCall[0])).toContain('locale=en')
 })

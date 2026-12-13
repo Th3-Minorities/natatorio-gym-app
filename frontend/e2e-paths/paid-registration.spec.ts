@@ -77,11 +77,11 @@ async function toContact(page: Page, number: string, options: { password?: strin
   await choosePhoto(page, options.file)
   await next(page).click()
   await expect(page).toHaveURL(/\/register\/contact$/)
-  await expect(page.getByText(/^BORRADOR · Versión /)).toBeVisible()
+  await expect(page.getByText(/^Versión /)).toBeVisible()
 }
 
 async function fillContact(page: Page, name = 'Contacto de Prueba', phone = '787-555-0100') {
-  await expect(page.getByText(/^BORRADOR · Versión /)).toBeVisible()
+  await expect(page.getByText(/^Versión /)).toBeVisible()
   await page.getByLabel('He leído y acepto el relevo de responsabilidad.').check()
   await page.getByLabel('Nombre completo').fill(name)
   await page.getByLabel('Teléfono').fill(phone)
@@ -525,8 +525,8 @@ test.describe('paid member registration paths', () => {
     await page.getByRole('button', { name: 'Leer relevo completo' }).click()
     await expect(page).toHaveURL(/\/register\/waiver$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Relevo', exact: true })).toBeVisible()
-    await expect(page.getByText(/Uso el Gimnasio de Pesas del Complejo Natatorio/)).toBeVisible()
-    await expect(page.getByText(/^BORRADOR · Versión borrador-2026-11-08$/)).toBeVisible()
+    await expect(page.getByText(/Yo declaro que he decidido utilizar voluntariamente/)).toBeVisible()
+    await expect(page.getByText(/^Versión oficial-2026-12-12$/)).toBeVisible()
     await page.getByRole('button', { name: 'Volver al registro' }).click()
     await expect(page).toHaveURL(/\/register\/contact$/)
     await expect(page.getByLabel('He leído y acepto el relevo de responsabilidad.')).toBeChecked()
@@ -687,7 +687,7 @@ test.describe('paid member registration paths', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Release and emergency contact' })).toBeVisible()
     await page.getByRole('button', { name: 'Read the full release' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Release', exact: true })).toBeVisible()
-    await expect(page.locator('.registration-document')).not.toContainText('Uso el Gimnasio de Pesas')
+    await expect(page.locator('.registration-document')).not.toContainText('Yo declaro que he decidido')
     await page.getByRole('button', { name: 'Back to registration' }).click()
     await page.getByLabel('I have read and accept the release of liability.').check()
     await page.getByLabel('Full name').fill('Test Contact')
