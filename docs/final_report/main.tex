@@ -37,6 +37,8 @@
 % \revised and \roundthree marked the progress report's changes; they now render plain black.
 % Changes in blue: \showchangestrue. Clean black: \showchangesfalse.
 \newif\ifshowchanges \showchangestrue
+% Official copy (final-report.pdf): no blue and no pending notes. Built with -usepretex="\def\officialbuild{}".
+\ifdefined\officialbuild \showchangesfalse \renewcommand{\pending}[1]{\unskip}\fi
 \newif\ifreviewround \reviewroundfalse % kept so an older version.tex still loads
 \InputIfFileExists{version.tex}{}{} % CI writes the delivery flags here
 \DeclareRobustCommand{\revised}[1]{#1}
