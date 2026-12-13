@@ -404,11 +404,11 @@ export const es = {
     },
   },
 
-  health: {
-    waiting: 'Comprobando la API...',
-    connected: 'API: conectada',
-    error: (code: string) => `API: error (${code})`,
-    offline: 'API: sin conexión',
+  // N-00, an address the app does not have (Figma 4871:5045), on the phone and in the dashboard.
+  notFound: {
+    title: 'Página no encontrada',
+    text: 'Esta dirección no existe en la app.',
+    home: 'Ir al inicio',
   },
 
   // A time from today shows this word instead of the date (REQ-NF-38, E-152).

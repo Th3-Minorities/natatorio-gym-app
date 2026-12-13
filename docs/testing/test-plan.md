@@ -136,7 +136,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | AB-18 | the manifest, the icons and the worker are linked and served | browser main |
 | AB-19 | launched as the installed app and signed in, Mi cuenta shows the profile and the install row that leads to all set | browser full |
 | AB-20 | launched as the installed app with the session ended, Mi cuenta sends to sign in with no error | browser full |
-| AB-21 | a path outside the User routes opens the health page | browser full |
+| AB-21 | a path outside the User routes opens Página no encontrada | browser full |
 | AB-22 | the worker takes control, caches the app once and never the API | browser full |
 | AB-23 | Welcome opens offline in its collapsed state | browser main |
 | AB-24 | Welcome offline disables both actions and enables them back online | browser full |

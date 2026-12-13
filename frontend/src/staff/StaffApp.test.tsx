@@ -97,17 +97,44 @@ describe('signing in and out', () => {
     expect(screen.getByRole('button', { name: en.dashboard.signOut })).toBeInTheDocument()
   })
 
-  it('sends an address with no screen to Sesiones activas instead of an empty page', async () => {
-    window.history.pushState(null, '', '/staff/no-such-page')
+  it('shows N-00 inside the dashboard for an address with no screen, and its button goes to Sesiones activas', async () => {
+    window.history.pushState(null, '', '/staff/holaaa')
     fakeApi({ '/api/staff/me': () => json(lorena) })
 
     render(<StaffApp />)
 
-    expect(within((await screen.findByText('Lorena Ortiz')).closest('.person') as HTMLElement).getByText(es.dashboard.roles.admin)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: es.notFound.title })).toBeInTheDocument()
+    expect(screen.getByText(es.notFound.text)).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: es.dashboard.menu })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/staff/holaaa')
+    expect(document.title).toBe(`${es.notFound.title} · ${es.dashboard.brandName}`)
+
+    const home = screen.getByRole('link', { name: es.notFound.home })
+    expect(home).toHaveAttribute('href', STAFF_PATH)
+    fireEvent.click(home)
     expect(await screen.findByRole('heading', { level: 1, name: es.activeSessions.title })).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/staff')
-    expect(screen.queryByRole('heading', { name: es.signIn.title })).not.toBeInTheDocument()
+    expect(window.location.pathname).toBe(STAFF_PATH)
+  })
+
+  it('shows N-11 and nothing else for an address with no screen when nobody is signed in', async () => {
+    window.history.pushState(null, '', '/staff/holaaa')
+    fakeApi({ '/api/staff/me': () => errorResponse('unauthenticated', 401) })
+
+    render(<StaffApp />)
+
+    expect(await screen.findByRole('heading', { level: 1, name: es.signIn.title })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: es.notFound.title })).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: es.dashboard.menu })).not.toBeInTheDocument()
+  })
+
+  it('sends /staff/ to Sesiones activas', async () => {
+    window.history.pushState(null, '', '/staff/')
+    fakeApi({ '/api/staff/me': () => json(lorena) })
+
+    render(<StaffApp />)
+
+    expect(await screen.findByRole('heading', { level: 1, name: es.activeSessions.title })).toBeInTheDocument()
+    expect(window.location.pathname).toBe(STAFF_PATH)
   })
 
   it('sends a Staff account that opens an Administrator address to Sesiones activas', async () => {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { LoadingState, Notice } from '../components'
+import { DashboardShell } from '../dashboard/DashboardShell'
 import { useMessages } from '../i18n'
 import { SignInLayout } from './SignInLayout'
 import { StaffSessionProvider } from './StaffSession'
@@ -43,9 +44,10 @@ import { StaffRoster } from './roster/StaffRoster'
 import { ActiveSessions } from './sessions/ActiveSessions'
 import { SessionDetail } from './sessions/SessionDetail'
 import { StaffStatistics } from './statistics/StaffStatistics'
-import { StaffTeam } from './team/StaffTeam'
+import { StaffTeam, type ShellProps } from './team/StaffTeam'
 import { StaffSchedule } from './schedule/StaffSchedule'
 import { AcademicTerms } from './terms/AcademicTerms'
+import { useDocumentTitle } from './useDocumentTitle'
 import { useStaffSession, type StaffAccount } from './useStaffSession'
 
 // The staff part of the PWA, at /staff (#16): N-11 until someone signs in, then the dashboard shell.
@@ -131,8 +133,28 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
 
   if (path === STAFF_STATISTICS_PATH) return <StaffStatistics shell={shell} />
 
-  // An address with no screen, or an Administrator address opened by a Staff account: back to S-01.
-  return <ToSessions navigate={navigate} />
+  // An Administrator address opened by a Staff account, or /staff/: back to S-01. Any other address has no screen.
+  if (ADMIN_PATHS.includes(path) || path === `${STAFF_PATH}/`) return <ToSessions navigate={navigate} />
+  return <NotFound shell={shell} navigate={navigate} />
+}
+
+const ADMIN_PATHS = [STAFF_TEAM_PATH, STAFF_TERMS_PATH, STAFF_ROSTER_PATH, STAFF_BACKUPS_PATH, STAFF_ACCOUNTS_PATH, STAFF_AUDIT_PATH, STAFF_RELEASE_PATH]
+
+/** N-00 in the dashboard (Figma 4871:5045): an address with no screen. */
+function NotFound({ shell: { notice, ...shell }, navigate }: { shell: ShellProps; navigate: Navigate }) {
+  const t = useMessages().notFound
+  useDocumentTitle(t.title)
+  return (
+    <DashboardShell {...shell} title={t.title} description={t.text} action={
+      <a className="button button--primary" href={STAFF_PATH} onClick={(event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        event.preventDefault()
+        navigate(STAFF_PATH)
+      }}>{t.home}</a>
+    }>
+      {notice}
+    </DashboardShell>
+  )
 }
 
 function ToSessions({ navigate }: { navigate: Navigate }) {
