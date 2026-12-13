@@ -24,7 +24,7 @@ WooCommerce remains the authoritative source for paid memberships. \final{A test
 \subsection{User Interface Design}
 \label{sec:ui}
 
-The User app (Figure~\ref{fig:ui-pwa}) is a PWA built for phones, which supply the location for Check In and show the Gym ID to Staff. It has three tabs: Gimnasio, Check-in, and Mi cuenta. A paid member's Gym ID is terracotta and an athlete's is green. The Staff and Administrator dashboard (Figure~\ref{fig:ui-desk}), under \texttt{/staff}, is built for the front desk's desktop browser, where the tables have room. Every screen has loading, empty, error, and no-connection states. The wireframes are in Figma; the figures show the built app on seeded test data, in Spanish, the default language. \final{We took them for the progress report, before the clock format changed to \texttt{4:00 PM} in both languages and before the newer screens were built.}
+The User app (Figure~\ref{fig:ui-pwa}) is a PWA built for phones, which supply the location for Check In and show the Gym ID to Staff. It has three tabs: Gimnasio, Check-in, and Mi cuenta. A paid member's Gym ID is terracotta and an athlete's is green. The Staff and Administrator dashboard (Figure~\ref{fig:ui-desk}), under \texttt{/staff}, is built for the front desk's desktop browser, where the tables have room. Every screen has loading, empty, error, and no-connection states. The wireframes are in Figma; the figures show the built app on seeded test data, in Spanish, the default language. \final{Figure~\ref{fig:ui-new} shows the screens built after the progress report.}
 
 \newcommand{\uishot}[3]{%
   \begin{minipage}[t]{#1\textwidth}
@@ -64,6 +64,20 @@ The User app (Figure~\ref{fig:ui-pwa}) is a PWA built for phones, which supply t
   \uishot{0.49}{ui-desk-08-staff-accounts.png}{(f) Staff accounts}
   \caption{Staff and Administrator dashboard on a desktop browser. Staff start on the active sessions (a), open a person and their visit (b), and find a person for an assisted Check In (c). Administrators also manage academic terms (d), the athlete roster (e), and staff accounts (f).}
   \label{fig:ui-desk}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \uishot{0.46}{ui-desk-09-schedules.png}{(a) Hours and the schedule editor}\hfill
+  \uishot{0.46}{ui-desk-10-notices.png}{(b) Notices}\\[6pt]
+  \uishot{0.46}{ui-desk-11-statistics.png}{(c) Statistics}\hfill
+  \uishot{0.46}{ui-desk-12-accounts.png}{(d) User accounts}\\[6pt]
+  \uishot{0.46}{ui-desk-13-backups.png}{(e) Backups}\hfill
+  \uishot{0.46}{ui-desk-14-audit-log.png}{(f) Audit log}\\[6pt]
+  \uishot{0.13}{ui-pwa-15-my-visits.png}{(g) My visits}\hspace{1em}
+  \uishot{0.13}{ui-pwa-16-gimnasio.png}{(h) Best hours to go}
+  \caption{\final{Screens built after the progress report: on the dashboard, hours and closures (a), notices (b), statistics (c), User accounts (d), backups (e), and the audit log (f); on the phone, a User's past visits (g) and occupancy by hour (h).}}
+  \label{fig:ui-new}
 \end{figure}
 
 \subsection{System Diagrams}
