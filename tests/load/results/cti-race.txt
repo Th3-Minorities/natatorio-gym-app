@@ -1,0 +1,201 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /load/race.js
+ web dashboard: http://127.0.0.1:5665
+        output: -
+
+     scenarios: (100.00%) 2 scenarios, 21 max VUs, 3m30s max duration (incl. graceful stop):
+              * check_in_race: 1 iterations for each of 20 VUs (maxDuration: 3m0s, exec: checkInRace, gracefulStop: 30s)
+              * claim_race: 1 iterations for each of 1 VUs (maxDuration: 3m0s, exec: claimRace, gracefulStop: 30s)
+
+
+Run             [ 100% ] setup()
+check_in_race   [   0% ]
+claim_race      [   0% ]
+
+Run             [ 100% ] setup()
+check_in_race   [   0% ]
+claim_race      [   0% ]
+
+Run             [ 100% ] setup()
+check_in_race   [   0% ]
+claim_race      [   0% ]
+
+Run             [ 100% ] setup()
+check_in_race   [   0% ]
+claim_race      [   0% ]
+
+Run             [ 100% ] setup()
+check_in_race   [   0% ]
+claim_race      [   0% ]
+
+Run             [ 100% ] setup()
+check_in_race   [   0% ]
+claim_race      [   0% ]
+
+Run             [ 100% ] setup()
+check_in_race   [   0% ]
+claim_race      [   0% ]
+
+Run             [ 100% ] setup()
+check_in_race   [   0% ]
+claim_race      [   0% ]
+
+Run             [ 100% ] setup()
+check_in_race   [   0% ]
+claim_race      [   0% ]
+
+Run             [ 100% ] setup()
+check_in_race   [   0% ]
+claim_race      [   0% ]
+
+running (0m10.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m00.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m00.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m11.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m01.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m01.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m12.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m02.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m02.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m13.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m03.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m03.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m14.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m04.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m04.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m15.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m05.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m05.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m16.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m06.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m06.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m17.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m07.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m07.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m18.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m08.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m08.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m19.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m09.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m09.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m20.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m10.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m10.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m21.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m11.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m11.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m22.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m12.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m12.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m23.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m13.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m13.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m24.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m14.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m14.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m25.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m15.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m15.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m26.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m16.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m16.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m27.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m17.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m17.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m28.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m18.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m18.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m29.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m19.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m19.3s/3m0s  0/1 iters, 1 per VU
+
+running (0m30.4s), 21/21 VUs, 0 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m20.3s/3m0s  00/20 iters, 1 per VU
+claim_race      [   0% ] 1 VUs   0m20.3s/3m0s  0/1 iters, 1 per VU
+time="2026-12-13T16:27:54Z" level=info msg="claim race: 422 201 422 422 422 422 422 422 422 422" source=console
+time="2026-12-13T16:27:54Z" level=info msg="claim refused: {\"error\":{\"code\":\"registration_number_unavailable\",\"details\":{\"contact_number\":[\"265-3866\"]}}}" source=console
+
+running (0m31.4s), 20/21 VUs, 1 complete and 0 interrupted iterations
+check_in_race   [   0% ] 20 VUs  0m21.3s/3m0s  00/20 iters, 1 per VU
+claim_race    ✓ [ 100% ] 1 VUs   0m21.2s/3m0s  1/1 iters, 1 per VU
+
+running (0m32.4s), 09/21 VUs, 12 complete and 0 interrupted iterations
+check_in_race   [  55% ] 20 VUs  0m22.3s/3m0s  11/20 iters, 1 per VU
+claim_race    ✓ [ 100% ] 1 VUs   0m21.2s/3m0s  1/1 iters, 1 per VU
+
+running (0m33.4s), 00/21 VUs, 21 complete and 0 interrupted iterations
+check_in_race ✓ [ 100% ] 20 VUs  0m23.2s/3m0s  20/20 iters, 1 per VU
+claim_race    ✓ [ 100% ] 1 VUs   0m21.2s/3m0s  1/1 iters, 1 per VU
+
+running (0m34.4s), 00/21 VUs, 21 complete and 0 interrupted iterations
+check_in_race ✓ [ 100% ] 20 VUs  0m23.2s/3m0s  20/20 iters, 1 per VU
+claim_race    ✓ [ 100% ] 1 VUs   0m21.2s/3m0s  1/1 iters, 1 per VU
+time="2026-12-13T16:27:58Z" level=info msg="occupancy: 3 before, 23 after 20 users" source=console
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate==1' rate=100.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 43      1.248294/s
+    checks_succeeded...: 100.00% 43 out of 43
+    checks_failed......: 0.00%   0 out of 43
+
+    ✓ signed in
+    ✓ 10 claims at once: one 201, the rest 200 or 422
+    ✓ 10 Check Ins at once: one 201, the rest 200 with the same session
+    ✓ occupancy rose by the users
+
+    HTTP
+    http_req_duration..............: avg=1.02s  min=14.89ms med=1.01s  p(90)=1.89s  p(95)=1.98s  p(99)=2.07s  max=2.1s  
+      { expected_response:true }...: avg=1.02s  min=14.89ms med=1.02s  p(90)=1.9s   p(95)=1.98s  p(99)=2.07s  max=2.1s  
+    http_req_failed................: 3.06%  9 out of 294
+    http_reqs......................: 294    8.534847/s
+
+    EXECUTION
+    iteration_duration.............: avg=22.25s min=21.17s  med=22.19s p(90)=22.94s p(95)=23.07s p(99)=23.19s max=23.22s
+    iterations.....................: 21     0.609632/s
+    vus............................: 0      min=0        max=21
+    vus_max........................: 21     min=21       max=21
+
+    NETWORK
+    data_received..................: 865 kB 25 kB/s
+    data_sent......................: 452 kB 13 kB/s
+
+
+
+
+running (0m34.4s), 00/21 VUs, 21 complete and 0 interrupted iterations
+check_in_race ✓ [ 100% ] 20 VUs  0m23.2s/3m0s  20/20 iters, 1 per VU
+claim_race    ✓ [ 100% ] 1 VUs   0m21.2s/3m0s  1/1 iters, 1 per VU
