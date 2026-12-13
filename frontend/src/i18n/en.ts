@@ -175,7 +175,7 @@ export const en: Messages = {
     updated: (time: string) => `Updated at ${time}`, stale: (time?: string) => time ? `Data not updated · Last data at ${time}` : 'Data not updated',
     loading: 'Updating occupancy…', failed: 'We could not update', offline: 'No connection',
     schedules: 'Schedules', notices: 'Notices', guide: 'Machine guide', guideLead: 'Learn to use the equipment',
-    byHour: 'Occupancy by hour', peak: 'Peak hour', now: 'Now', usual: 'Usual', today: 'Today',
+    byHour: 'Occupancy by hour', peak: 'Peak hour', now: 'Now', usual: 'Average', today: 'Today',
     todayChart: 'People inside per hour, today and usual',
     hourToday: (hour: string, today: string, usual?: string) => usual ? `${hour}: today ${today}, usual ${usual}` : `${hour}: today ${today}`,
     hourUsual: (hour: string, usual: string) => `${hour}: usual ${usual}`,
