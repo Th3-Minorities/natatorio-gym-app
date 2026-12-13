@@ -13,24 +13,27 @@ return [
     'athlete_links_per_day' => 5,
     // The domain of an institutional email; the roster paste refuses other emails (E-196).
     'institutional_email_domain' => env('INSTITUTIONAL_EMAIL_DOMAIN', 'upr.edu'),
-    // DRAFT waiver approved by the team. The Department of Athletic Activities has not sent its official
-    // text yet; replace the version and both texts when it arrives. Each text is the title, a blank line,
-    // then one paragraph per blank-line-separated block.
+    // The official waiver text of the Department of Athletic Activities, received 2026-12-12.
+    // A new text needs a new version. Each text is the title, a blank line, then one paragraph per block.
     'waiver' => [
-        'version' => 'borrador-2026-11-08',
+        'version' => 'oficial-2026-12-12',
         'es' => implode("\n\n", [
-            'Relevo de responsabilidad',
-            'Uso el Gimnasio de Pesas del Complejo Natatorio por mi propia voluntad. Entiendo que hacer ejercicio con pesas y máquinas tiene riesgo de lesión. Declaro que mi salud me permite hacer ejercicio y que consultaré a un profesional de la salud si tengo dudas.',
-            'Me comprometo a seguir las reglas del gimnasio y las instrucciones del personal, a usar el equipo de forma correcta y a reportar cualquier equipo dañado.',
-            'Libero a la Universidad de Puerto Rico, Recinto Universitario de Mayagüez, al Departamento de Actividades Atléticas y a su personal de responsabilidad por lesiones o pérdidas que resulten del uso normal de las instalaciones, excepto cuando se deban a negligencia de su parte.',
-            'Autorizo al personal a llamar a mi contacto de emergencia y a pedir ayuda médica si la necesito.',
+            'Consentimiento informado y aceptación de responsabilidad',
+            'Yo declaro que he decidido utilizar voluntariamente las instalaciones del gimnasio C-Gym para realizar ejercicios y actividades físicas. Reconozco que la práctica de ejercicios físicos conlleva ciertos riesgos, incluyendo caídas, golpes, lesiones musculares, lesiones en las articulaciones y otras situaciones que pudieran afectar mi salud. Mediante la aceptación de este documento, acepto lo siguiente:',
+            '1. Condición física y de salud: Es mi responsabilidad conocer mis condiciones físicas y de salud, así como determinar si estoy en condiciones de realizar las actividades que ofrece el gimnasio.',
+            '2. Uso de las instalaciones: Me comprometo a utilizar correctamente los equipos, seguir las instrucciones del personal y cumplir con las normas de seguridad establecidas para el uso del gimnasio.',
+            '3. Aceptación de riesgos: Reconozco y acepto los riesgos relacionados con la práctica de ejercicios físicos y asumo la responsabilidad por mi participación y por el uso de las instalaciones y los equipos.',
+            '4. Relevo de responsabilidad: Relevo a la Universidad de Puerto Rico, al Recinto Universitario de Mayagüez y a sus funcionarios de responsabilidad por lesiones, daños o complicaciones de salud que puedan surgir como resultado de los riesgos propios de estas actividades.',
+            'Declaro que he leído y comprendido este documento, que he tenido la oportunidad de aclarar cualquier duda y que acepto voluntariamente sus términos.',
         ]),
         'en' => implode("\n\n", [
-            'Release of liability',
-            'I use the Weight Gym of the Natatorium Complex of my own free will. I understand that exercising with weights and machines carries a risk of injury. I declare that my health allows me to exercise and that I will consult a health professional if I have doubts.',
-            "I agree to follow the gym rules and the staff's instructions, to use the equipment correctly and to report any damaged equipment.",
-            'I release the University of Puerto Rico, Mayagüez Campus, the Department of Athletic Activities and its staff from liability for injuries or losses that result from the normal use of the facilities, except when they are due to their negligence.',
-            'I authorize the staff to call my emergency contact and to request medical help if I need it.',
+            'Informed consent and acceptance of liability',
+            'I declare that I have decided of my own free will to use the facilities of the C-Gym to do exercise and physical activities. I recognize that physical exercise carries certain risks, including falls, blows, muscle injuries, joint injuries and other situations that could affect my health. By accepting this document, I agree to the following:',
+            '1. Physical condition and health: It is my responsibility to know my physical and health conditions, and to decide whether I am fit to do the activities the gym offers.',
+            '2. Use of the facilities: I agree to use the equipment correctly, follow the instructions of the staff and comply with the safety rules set for the use of the gym.',
+            '3. Acceptance of risks: I recognize and accept the risks related to physical exercise and take responsibility for my participation and for my use of the facilities and the equipment.',
+            '4. Release of liability: I release the University of Puerto Rico, the Mayagüez Campus and its officials from liability for injuries, damages or health complications that may result from the risks that are part of these activities.',
+            'I declare that I have read and understood this document, that I have had the chance to clear up any doubts and that I accept its terms of my own free will.',
         ]),
     ],
 ];
