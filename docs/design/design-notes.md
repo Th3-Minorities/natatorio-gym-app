@@ -17,7 +17,7 @@ These are design or implementation choices that were in the SRS v0.4. They are n
 
 ## PWA and location
 
-- The service worker does not cache responses from `/api` (SRS v0.4, REQ-NF-27).
+- The service worker does not cache responses from `/api` (SRS v0.4, REQ-NF-27), except the machine guide GIFs (`/api/user/machines/{id}/gif`), which never change for an id; they use their own versioned cache.
 - Production refuses to start if the configured boundary is more than 50 meters from the gym coordinates. This is how REQ-NF-29 is enforced (SRS v0.4, REQ-NF-29).
 
 ## Logical data model (SRS v0.4, 4.1)

@@ -251,7 +251,7 @@ stateDiagram-v2
 
 **About this diagram:** What stays visible without a connection is SM-6, option B.
 
-- No connection: the app shell still opens from the service worker, but `/api` is never cached (`architecture.md`, REQ-NF-26). Actions that need the server are disabled with a reason.
+- No connection: the app shell still opens from the service worker, but `/api` is never cached, except the machine guide GIFs (`architecture.md`, REQ-NF-26). Actions that need the server are disabled with a reason.
 - Content already loaded stays on screen with "not current, updated at TIME". Occupancy shows no number. The Gym ID shows "not valid now" and its clock stops (SM-6).
 - Empty is never an error. A period with no data in C-05 shows zeros (REQ-F-61).
 
@@ -463,7 +463,7 @@ Decided (team, 2026-10-17): C (E-65). The 150 Users a day never see a gym sign i
 | A | Every data screen hides its data and shows only "No connection" | Simplest rule. A User loses the schedule they were reading |
 | B | Schedules, notices, information and analytics already loaded in this visit stay on screen with "not current, updated at TIME". Occupancy hides its number. The Gym ID shows "No connection, not valid now" with an icon and the moving clock stops, so Staff see at once it is not live | Keeps harmless content readable and never shows occupancy or a Gym ID as current. Two behaviors to test |
 
-Decided (team, 2026-10-17): B (E-77), with a persistent top banner for the whole app and "updated at TIME" on each section. Data stays only in page memory, since the service worker never caches `/api`.
+Decided (team, 2026-10-17): B (E-77), with a persistent top banner for the whole app and "updated at TIME" on each section. Data stays only in page memory, since the service worker never caches `/api` (except the machine guide GIFs).
 
 ## Gaps and questions
 
