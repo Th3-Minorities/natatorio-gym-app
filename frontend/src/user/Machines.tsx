@@ -10,7 +10,7 @@ import './gym.css'
 import './machines.css'
 
 // The machine guide on the phone (#201), from Gimnasio: the list with a search and the body zones, and one page per
-// machine with its GIF, how to use it and the muscles it works. Drawn after the team's mockup (2026-12-11).
+// machine with its animation, how to use it and the muscles it works. Drawn after the team's mockup (2026-12-11).
 // Every signed-in User reads it, also without a current authorization, like the other Gimnasio screens.
 
 type Ended = (error: unknown) => boolean
@@ -62,6 +62,10 @@ function gifUrl(id: string) {
   return `/api/user/machines/${id}/gif`
 }
 
+function stillUrl(id: string) {
+  return `/api/user/machines/${id}/still`
+}
+
 function zonesOf(machine: GuideMachine) {
   return new Set(machine.body_parts.map((part) => ZONES[part]).filter(Boolean))
 }
@@ -94,13 +98,21 @@ function GuidePage({ title, back, ended, children }: { title?: string; back: str
   </UserPage>
 }
 
-/** In the list the name next to it says which machine it is, so the GIF has no text; the large one has the name. */
-function MachineGif({ id, alt = '', large = false }: { id: string; alt?: string; large?: boolean }) {
+/**
+ * In the list the name next to it says which machine it is, so the animation has no text; the large one has the name.
+ * With reduced motion the phone gets the animation's first frame. Only the large one and the list's first row load
+ * right away; the rest wait until they are close to the screen.
+ */
+function MachineGif({ id, alt = '', large = false, eager = large }: { id: string; alt?: string; large?: boolean; eager?: boolean }) {
   const [failed, setFailed] = useState(false)
   const className = large ? 'machine-guide__gif machine-guide__gif--large' : 'machine-guide__gif'
   return failed
     ? <span className={`${className} machine-guide__gif--missing`}><Dumbbell aria-hidden="true" /></span>
-    : <img className={className} src={gifUrl(id)} alt={alt} loading="lazy" width={180} height={180} onError={() => setFailed(true)} />
+    : <picture className="machine-guide__picture">
+      <source media="(prefers-reduced-motion: reduce)" srcSet={stillUrl(id)} />
+      <img className={className} src={gifUrl(id)} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async"
+        width={180} height={180} onError={() => setFailed(true)} />
+    </picture>
 }
 
 export function GymMachines({ ended }: { ended: Ended }) {
@@ -131,9 +143,10 @@ export function GymMachines({ ended }: { ended: Ended }) {
         {shown.length === 0
           ? <p className="machine-guide__empty">{t.noMatch}</p>
           : <ul className="machine-guide__grid" aria-label={t.list}>
-            {shown.map((machine) => <li key={machine.id}>
+            {shown.map((machine, index) => <li key={machine.id}>
               <a className="machine-guide__card" href={machinePath(machine.id)}>
-                <MachineGif id={machine.id} />
+                {/* The grid has two columns, so the first two cards are the first row. */}
+                <MachineGif id={machine.id} eager={index < 2} />
                 <span className="machine-guide__name">{machine.name}</span>
               </a>
             </li>)}

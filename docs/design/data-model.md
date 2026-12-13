@@ -346,7 +346,7 @@ erDiagram
   }
   gym_machines {
     bigint id PK
-    uuid exercise_id UK "the exercise in the set, and the name of its GIF file"
+    uuid exercise_id UK "the exercise in the set, and the name of its animation file"
     varchar(150) name "kept so the guide lists the machine without the set"
     smallint position "order on the guide, from 1"
   }
@@ -366,7 +366,7 @@ Notes:
 - Decided (E-108): nobody can edit or delete an entry through the app, not even the Administrator; no screen and no route for it. Optional enforcement, a team idea: a trigger that rejects UPDATE, and DELETE only by the retention task (E-131, REQ-NF-05).
 - Decided (E-108): new `action` values for staff account sign in and sign out. A successful User sign-in is not logged (D4, REQ-NF-21). Failed sign-ins and lockouts, of staff and Users, are logged (E-222).
 - The location boundary is not a setting: it is configured per environment (REQ-NF-29).
-- `gym_machines` holds the machines the machine guide shows (REQ-F-104, E-225). The steps, muscles and GIFs come from the exercise set in `media/`, outside git and outside the database; the table keeps only which machines show, their names and their order. The first migration adds the 20 machines the gym has. Adding or removing machines writes an audit log entry.
+- `gym_machines` holds the machines the machine guide shows (REQ-F-104, E-225). The steps, muscles and animations come from the exercise set in `media/`, outside git and outside the database; the table keeps only which machines show, their names and their order. The first migration adds the 20 machines the gym has. Adding or removing machines writes an audit log entry.
 
 ## 5. Database rules
 

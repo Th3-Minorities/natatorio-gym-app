@@ -75,13 +75,23 @@ class MachineController extends Controller
         return response()->json(['machines' => $this->shown()]);
     }
 
-    /** One machine's GIF. The set never changes a GIF, so the browser keeps it for a week. */
+    /** One machine's animation, an animated WebP. The set never changes a file, so the browser keeps it for a week. */
     public function gif(string $id, MachineCatalog $catalog): BinaryFileResponse
     {
-        $path = $catalog->gif($id);
+        return $this->webp($catalog->gif($id));
+    }
+
+    /** The animation's first frame, for a phone that asks for reduced motion. */
+    public function still(string $id, MachineCatalog $catalog): BinaryFileResponse
+    {
+        return $this->webp($catalog->still($id));
+    }
+
+    private function webp(?string $path): BinaryFileResponse
+    {
         abort_if($path === null, 404);
 
-        return response()->file($path, ['Content-Type' => 'image/gif', 'Cache-Control' => 'private, max-age=604800']);
+        return response()->file($path, ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, max-age=604800']);
     }
 
     /** @return list<array{id: string, name: string}> */

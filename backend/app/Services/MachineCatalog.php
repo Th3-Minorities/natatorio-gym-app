@@ -5,7 +5,8 @@ namespace App\Services;
 use App\Models\GymMachine;
 
 /**
- * The exercise set behind the machine guide (#201): exercises.json and one GIF per exercise in gifs/, from the folder
+ * The exercise set behind the machine guide (#201): exercises.json and, in webp/, one animated WebP per exercise plus
+ * its first frame (<id>-still.webp, for reduced motion), from the folder
  * in config('machines.path'). The Administrator only picks machines from it: the selectorized and plate machines and
  * the cardio machines (team choice, 2026-12-11), plus any machine the guide already shows, so a removed one can come
  * back. Without the folder the set is empty and the guide still lists its machines by name.
@@ -51,7 +52,7 @@ class MachineCatalog
     }
 
     /**
-     * What the User's guide shows for one machine besides its GIF and name: the body zones, the muscles and the
+     * What the User's guide shows for one machine besides its animation and name: the body zones, the muscles and the
      * steps (codes and steps in English from the set; the steps also in Spanish where the team translated them).
      * Empty when the set is missing on this server.
      *
@@ -73,13 +74,24 @@ class MachineCatalog
         ];
     }
 
-    /** The GIF of an exercise in the set, or null. The id is checked as a UUID first, so it never leaves gifs/. */
+    /** The animated WebP of an exercise in the set, or null. The id is checked as a UUID first, so it never leaves webp/. */
     public function gif(string $id): ?string
+    {
+        return $this->webp($id, '');
+    }
+
+    /** The first frame of an exercise's animation, shown when the phone asks for reduced motion, or null. */
+    public function still(string $id): ?string
+    {
+        return $this->webp($id, '-still');
+    }
+
+    private function webp(string $id, string $suffix): ?string
     {
         if (! preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $id)) {
             return null;
         }
-        $path = $this->folder().'/gifs/'.$id.'.gif';
+        $path = $this->folder().'/webp/'.$id.$suffix.'.webp';
 
         return is_file($path) ? $path : null;
     }
@@ -96,7 +108,7 @@ class MachineCatalog
         foreach (is_array($exercises) ? $exercises : [] as $exercise) {
             $id = $exercise['exerciseId'] ?? null;
             $name = $exercise['name'] ?? null;
-            // Only exercises with a GIF: the guide shows nothing else. The set repeats some exercises, some without one.
+            // Only exercises with an animation: the guide shows nothing else. The set repeats some exercises, some without one.
             if (! is_string($id) || ! is_string($name) || $this->gif($id) === null) {
                 continue;
             }
@@ -115,7 +127,7 @@ class MachineCatalog
                 ))),
             ];
         }
-        // One of each name: the first copy with a GIF.
+        // One of each name: the first copy with an animation.
         $seen = [];
         foreach ($this->all as $id => $exercise) {
             $key = mb_strtolower($exercise['name']);

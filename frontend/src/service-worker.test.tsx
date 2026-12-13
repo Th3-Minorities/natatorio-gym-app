@@ -12,7 +12,7 @@ function worker() {
   const cache = { match, addAll, put }
   const caches = {
     open: vi.fn(async () => cache),
-    keys: async () => ['natatorio-shell-old', 'another-app', 'natatorio-machine-gifs-0', GIF_CACHE],
+    keys: async () => ['natatorio-shell-old', 'another-app', 'natatorio-machine-gifs-1', GIF_CACHE],
     delete: vi.fn(async () => true),
   }
   const fetch = vi.fn(async () => new Response('network'))
@@ -83,13 +83,13 @@ test('install precaches only build files and activation removes only older app c
   await work
   expect(caches.delete).toHaveBeenCalledTimes(2)
   expect(caches.delete).toHaveBeenCalledWith('natatorio-shell-old')
-  expect(caches.delete).toHaveBeenCalledWith('natatorio-machine-gifs-0')
+  expect(caches.delete).toHaveBeenCalledWith('natatorio-machine-gifs-1')
 })
 
 const GIF_URL = 'https://gym.test/api/user/machines/0b0d5b7e-1c1a-4c43-9d3b-2f6f4a1e9a11/gif'
 
-function askGif(listeners: Map<string, (event: unknown) => void>) {
-  const request = { url: GIF_URL, method: 'GET', mode: 'no-cors' }
+function askGif(listeners: Map<string, (event: unknown) => void>, url = GIF_URL) {
+  const request = { url, method: 'GET', mode: 'no-cors' }
   let response: Promise<Response> | undefined
   const waits: Promise<unknown>[] = []
   listeners.get('fetch')!({ request, respondWith: (value: Promise<Response>) => { response = value }, waitUntil: (value: Promise<unknown>) => { waits.push(value) } })
@@ -102,6 +102,14 @@ test('a machine GIF seen once comes from its own cache, without the network', as
   expect(await response).toBe(shell)
   expect(caches.open).toHaveBeenCalledWith(GIF_CACHE)
   expect(match).toHaveBeenCalledWith(request)
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+test('a machine still frame seen once also comes from the guide cache, without the network', async () => {
+  const { listeners, caches, fetch, shell } = worker()
+  const { response } = askGif(listeners, GIF_URL.replace(/gif$/, 'still'))
+  expect(await response).toBe(shell)
+  expect(caches.open).toHaveBeenCalledWith(GIF_CACHE)
   expect(fetch).not.toHaveBeenCalled()
 })
 

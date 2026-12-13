@@ -17,7 +17,7 @@ Rules every backend route follows, so errors and routes look the same across fea
 - Paths use lowercase nouns with hyphens: `/api/check-ins`, `/api/schedule-slots/{id}`.
 - Requests and responses are JSON. The PWA sends `Accept: application/json`.
 - Dates and times in JSON are ISO 8601 in UTC, ending in `Z`, which is Laravel's default (`2026-10-27T01:00:00.000000Z`). The PWA converts them to Puerto Rico time before showing them, in the format of REQ-NF-38 (`5 nov 2026, 8:30 AM` in Spanish, `Nov 5, 2026, 8:30 AM` in English).
-- `/api` responses are never cached by the service worker (REQ-NF-26), except the machine guide GIFs (`/api/user/machines/{id}/gif`), which never change for an id; they use their own versioned cache.
+- `/api` responses are never cached by the service worker (REQ-NF-26), except the machine guide animations and still frames (`/api/user/machines/{id}/gif` and `/still`), which never change for an id; they use their own versioned cache.
 - The Administrator's lookup of a claimed Authorization Number (A-09) is `POST /api/staff/claims/lookup` with `number` in the JSON body, like `POST /api/user/registration/lookup`, and not a `GET` with the number in the address: nginx logs full URLs and the browser keeps them in its history. Administrators only (`auth:staff`, `staff.active`, `role:admin`). A-08 hands the number to A-09 in the browser history entry, not in `/staff/cuentas/liberar`.
 - The same rule holds for the two searches that take a student number: S-03's search is `POST /api/staff/people/search` with `search` in the JSON body, and the roster list that S-05 and A-05 search is `POST /api/staff/roster/search` with `status` and `search` in the body. Neither has a `GET` form. Both are for Staff and Administrators. S-05 hands the student number to S-03 in the browser history entry, not in `/staff/buscar`.
 - Searches by name or email follow it too: S-01's search is `POST /api/staff/sessions/search` (`GET /api/staff/sessions` is the plain list and takes no search), and A-08's is `POST /api/staff/users/search`, both with `search` in the JSON body.
@@ -438,18 +438,19 @@ The audit log gets `manual_entry.add`, with the times (and the number of visits 
 
 Set up in GitHub issue #201. Requirements: REQ-F-104, REQ-NF-39. Decision E-225.
 
-The steps, muscles and GIFs come from the exercise set in the folder that `MACHINE_MEDIA_PATH` names (`/var/www/media` by default, the repository's `media/` folder mounted read only). The database keeps only which machines the guide shows, with their names and order (`gym_machines`). A machine is `{"id", "name"}`, where `id` is the exercise's UUID in the set.
+The steps, muscles and animations come from the exercise set in the folder that `MACHINE_MEDIA_PATH` names (`/var/www/media` by default, the repository's `media/` folder mounted read only; the set is `machine_guide_webp.7z` in the repository's `WEBP_ASSETS` release, which unpacks to `media/`). The database keeps only which machines the guide shows, with their names and order (`gym_machines`). A machine is `{"id", "name"}`, where `id` is the exercise's UUID in the set.
 
 | Route | Who | Body | Answer |
 |---|---|---|---|
 | `GET /api/user/machines` | A signed-in User | | `200` with `machines`, in the guide's order. Each one also has `body_parts`, `target_muscles`, `secondary_muscles`, `steps_en` and `steps_es`, so a machine page opens offline too. A step with no Spanish text yet stays in English |
-| `GET /api/user/machines/{id}/gif` | A signed-in User | | `200` with the GIF, kept by the browser for a week. `404` when the set has no GIF for that id |
+| `GET /api/user/machines/{id}/gif` | A signed-in User | | `200` with the animation (`image/webp`, from `webp/<id>.webp`), kept by the browser for a week. `404` when the set has none for that id |
+| `GET /api/user/machines/{id}/still` | A signed-in User | | `200` with the animation's first frame (`image/webp`, `webp/<id>-still.webp`), shown with reduced motion. Same caching and `404` |
 | `GET /api/staff/machines` | Staff, Administrator | | `200` with `machines`, in the guide's order |
-| `GET /api/staff/machines/{id}/gif` | Staff, Administrator | | Same as the User's GIF route |
+| `GET /api/staff/machines/{id}/gif` | Staff, Administrator | | Same as the User's animation route |
 | `GET /api/staff/machines/catalog` | Administrator | | `200` with `machines`: the machines in the set the Administrator can add, sorted by name, plus any machine the guide already shows |
 | `PUT /api/staff/machines` | Administrator | `ids`: the whole list in order, at most 200 UUIDs | `200` with `machines`. Machines left out of `ids` leave the guide |
 
-Without the set, the User's machines have empty zones, muscles and steps, the GIF routes answer `404`, and the catalog is empty, so the guide still lists its machines by name.
+Without the set, the User's machines have empty zones, muscles and steps, the animation routes answer `404`, and the catalog is empty, so the guide still lists its machines by name.
 
 | Status | Code | When |
 |---|---|---|

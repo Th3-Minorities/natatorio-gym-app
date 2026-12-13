@@ -243,6 +243,7 @@ Route::prefix('user')->group(function () {
         // The machine guide from Gimnasio, and each machine's GIF; no gym authorization needed (#201).
         Route::get('/machines', [MachineController::class, 'forUsers']);
         Route::get('/machines/{id}/gif', [MachineController::class, 'gif'])->whereUuid('id');
+        Route::get('/machines/{id}/still', [MachineController::class, 'still'])->whereUuid('id');
         Route::post('/sign-out', [UserSessionController::class, 'signOut']);
         Route::patch('/locale', [UserAccountController::class, 'locale']);
         Route::delete('/account', [UserAccountController::class, 'delete']);

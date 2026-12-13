@@ -251,7 +251,7 @@ stateDiagram-v2
 
 **About this diagram:** What stays visible without a connection is SM-6, option B.
 
-- No connection: the app shell still opens from the service worker, but `/api` is never cached, except the machine guide GIFs (`architecture.md`, REQ-NF-26). Actions that need the server are disabled with a reason.
+- No connection: the app shell still opens from the service worker, but `/api` is never cached, except the machine guide animations (`architecture.md`, REQ-NF-26). Actions that need the server are disabled with a reason.
 - Content already loaded stays on screen with "not current, updated at TIME". Occupancy shows no number. The Gym ID shows "not valid now" and its clock stops (SM-6).
 - Empty is never an error. A period with no data in C-05 shows zeros (REQ-F-61).
 
@@ -289,7 +289,7 @@ Device: "Phone" means designed for a phone first. "Desk" means the gym mostly us
 | U-07 | No-authorization home | User with no active authorization | Banner on top, Check In shown but grayed out, Authorization Number field, I am an athlete and contact number. Occupancy is on Gimnasio (E-164) | Loading. Error. No connection: field disabled. Special: two banners (E-67, REQ-F-23). Expired: "Your authorization has expired. Renew to use Check In." with the Authorization Number field (U-08) and I am an athlete. Any other cause (revoked, import undone, number released, athlete removed from the roster, no current term): "You have no active authorization. Contact the gym." with the contact number and the Authorization Number field, so a person whose authorization an import undo or a release removed can claim the number again (E-97, REQ-F-31). A number that cannot be claimed gets the same message with the contact number. The texts are drafts; the final wording is written in the wireframes. I am an athlete shows under both banners (E-100). Contact number pending G-25 | Phone | REQ-F-23, F-73 |
 | U-08 | Renew with Authorization Number | User with no active authorization | After a valid number: masked email, renewal or type change, photo, confirm | Loading: lookup, save. Error: same messages as N-03. A number whose payment email belongs to another account is accepted: having the number is the proof (E-70). No connection: data kept, submit disabled | Phone | REQ-F-20, F-26, F-70, F-71, F-72, F-78 |
 | U-09 | My visits | User | The User's own past Check Ins, newest first, each with date, entry time, exit time and duration (E-204). Opens from U-03 (E-105). Location is never shown (REQ-NF-03). It shows the full history, kept 5 years (E-126, E-125) | Loading. Empty: no Check Ins yet. Error: message with Retry. No connection: loaded list stays with "not current, updated at TIME"; with nothing loaded, the no-connection message (SM-6) | Phone | REQ-F-92 (new), NF-03 |
-| U-10 | Machine guide | User | Opens from a card on Gimnasio. The list of the gym's machines with a body-zone filter and a search by name; a page per machine with its GIF, numbered steps and the muscles it works on a front and back body drawing, and a way back to the list. Names in English; steps, muscles and zones in the User's language (E-225) | Loading. Empty: "no machines in the guide yet". Empty search: "no machine matches". Error. Without the exercise set: names only, no GIF or steps | Phone | REQ-F-104 |
+| U-10 | Machine guide | User | Opens from a card on Gimnasio. The list of the gym's machines with a body-zone filter and a search by name; a page per machine with its animation, numbered steps and the muscles it works on a front and back body drawing, and a way back to the list. Names in English; steps, muscles and zones in the User's language (E-225) | Loading. Empty: "no machines in the guide yet". Empty search: "no machine matches". Error. Without the exercise set: names only, no animation or steps | Phone | REQ-F-104 |
 
 ### Shared screens
 
@@ -463,7 +463,7 @@ Decided (team, 2026-10-17): C (E-65). The 150 Users a day never see a gym sign i
 | A | Every data screen hides its data and shows only "No connection" | Simplest rule. A User loses the schedule they were reading |
 | B | Schedules, notices, information and analytics already loaded in this visit stay on screen with "not current, updated at TIME". Occupancy hides its number. The Gym ID shows "No connection, not valid now" with an icon and the moving clock stops, so Staff see at once it is not live | Keeps harmless content readable and never shows occupancy or a Gym ID as current. Two behaviors to test |
 
-Decided (team, 2026-10-17): B (E-77), with a persistent top banner for the whole app and "updated at TIME" on each section. Data stays only in page memory, since the service worker never caches `/api` (except the machine guide GIFs).
+Decided (team, 2026-10-17): B (E-77), with a persistent top banner for the whole app and "updated at TIME" on each section. Data stays only in page memory, since the service worker never caches `/api` (except the machine guide animations).
 
 ## Gaps and questions
 

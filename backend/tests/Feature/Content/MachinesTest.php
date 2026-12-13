@@ -41,7 +41,7 @@ class MachinesTest extends TestCase
     {
         parent::setUp();
         $this->folder = storage_path('framework/testing/machines-'.getmypid());
-        File::ensureDirectoryExists($this->folder.'/gifs');
+        File::ensureDirectoryExists($this->folder.'/webp');
         config(['machines.path' => $this->folder, 'machines.steps_es' => $this->folder.'/steps.es.json']);
         File::put($this->folder.'/steps.es.json', json_encode(['Fit the seat to your body.' => 'Ajusta el asiento a tu cuerpo.']));
         $this->writeSet([
@@ -69,7 +69,8 @@ class MachinesTest extends TestCase
     {
         File::put($this->folder.'/exercises.json', json_encode($exercises));
         foreach ($gifs as $id) {
-            File::put($this->folder."/gifs/$id.gif", 'GIF89a');
+            File::put($this->folder."/webp/$id.webp", 'RIFF');
+            File::put($this->folder."/webp/$id-still.webp", 'RIFF');
         }
     }
 
@@ -110,7 +111,7 @@ class MachinesTest extends TestCase
     {
         $response = $this->asStaff('GET', '/api/staff/machines/'.self::ROW.'/gif')->assertOk();
 
-        $this->assertSame('image/gif', $response->headers->get('Content-Type'));
+        $this->assertSame('image/webp', $response->headers->get('Content-Type'));
         $this->assertStringContainsString('max-age=604800', (string) $response->headers->get('Cache-Control'));
     }
 
@@ -242,9 +243,19 @@ class MachinesTest extends TestCase
             ->assertJsonPath('machines.0.steps_es', []);
     }
 
-    public function test_users_get_a_gif(): void
+    public function test_users_get_the_animation_and_its_still_frame_and_the_browser_keeps_them(): void
     {
-        $this->asUser('/api/user/machines/'.self::ROW.'/gif')->assertOk();
+        foreach (['gif', 'still'] as $file) {
+            $response = $this->asUser('/api/user/machines/'.self::ROW.'/'.$file)->assertOk();
+            $this->assertSame('image/webp', $response->headers->get('Content-Type'));
+            $this->assertStringContainsString('max-age=604800', (string) $response->headers->get('Cache-Control'));
+        }
+    }
+
+    public function test_a_missing_still_frame_or_a_bad_id_is_not_found(): void
+    {
+        $this->asUser('/api/user/machines/'.self::NO_GIF.'/still')->assertNotFound();
+        $this->asUser('/api/user/machines/..%2F..%2Fexercises/still')->assertNotFound();
     }
 
     public function test_signed_out_visitors_get_nothing(): void
@@ -253,5 +264,6 @@ class MachinesTest extends TestCase
         $this->fromThePwa()->getJson('/api/staff/machines/'.self::ROW.'/gif')->assertUnauthorized();
         $this->fromThePwa()->getJson('/api/user/machines')->assertUnauthorized();
         $this->fromThePwa()->getJson('/api/user/machines/'.self::ROW.'/gif')->assertUnauthorized();
+        $this->fromThePwa()->getJson('/api/user/machines/'.self::ROW.'/still')->assertUnauthorized();
     }
 }

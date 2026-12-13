@@ -62,6 +62,16 @@ describe('the machine list', () => {
     expect(cards()[0].querySelector('img')).toHaveAttribute('alt', '')
   })
 
+  it('loads the first row right away, the rest when near the screen, and the still frame for reduced motion', async () => {
+    open('/gym/machines')
+
+    await screen.findByText('Machine Leg Extension')
+    expect(cards().map((card) => card.querySelector('img')!.getAttribute('loading'))).toEqual(['eager', 'eager', 'lazy'])
+    const still = cards()[0].querySelector('source')
+    expect(still).toHaveAttribute('media', '(prefers-reduced-motion: reduce)')
+    expect(still).toHaveAttribute('srcset', `/api/user/machines/${extension.id}/still`)
+  })
+
   it('offers only the body zones the machines have, and filters by one', async () => {
     open('/gym/machines')
     await screen.findByText('Machine Leg Extension')
@@ -130,7 +140,9 @@ describe('one machine', () => {
   it('names the machine in the large GIF, while the GIFs in the list stay decorative next to their names', async () => {
     open(`/gym/machine?id=${extension.id}`)
 
-    expect(await screen.findByRole('img', { name: 'Machine Leg Extension' })).toHaveAttribute('src', `/api/user/machines/${extension.id}/gif`)
+    const large = await screen.findByRole('img', { name: 'Machine Leg Extension' })
+    expect(large).toHaveAttribute('src', `/api/user/machines/${extension.id}/gif`)
+    expect(large).toHaveAttribute('loading', 'eager')
   })
 
   it('shows the English steps and muscles to a User who reads in English', async () => {
