@@ -66,7 +66,7 @@ test('a paid member registers from Welcome and reaches Check In', async ({ page 
   // 6. Waiver and emergency contact: required fields, then the full waiver
   await expect(page).toHaveURL(/\/register\/contact$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Relevo y contacto de emergencia' })).toBeVisible()
-  await expect(page.getByText('BORRADOR · Versión borrador-2026-11-08')).toBeVisible()
+  await expect(page.getByText('Versión oficial-2026-12-12')).toBeVisible()
   const create = page.getByRole('button', { name: 'Crear cuenta' })
   await create.click()
   await expect(page.getByText('Acepta el relevo para crear tu cuenta.')).toBeVisible()
@@ -75,7 +75,7 @@ test('a paid member registers from Welcome and reaches Check In', async ({ page 
   await page.getByRole('button', { name: 'Leer relevo completo' }).click()
   await expect(page).toHaveURL(/\/register\/waiver$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Relevo', exact: true })).toBeVisible()
-  await expect(page.getByText(/Uso el Gimnasio de Pesas del Complejo Natatorio/)).toBeVisible()
+  await expect(page.getByText(/Yo declaro que he decidido utilizar voluntariamente/)).toBeVisible()
   await page.getByRole('button', { name: 'Volver al registro' }).click()
   await page.getByLabel('He leído y acepto el relevo de responsabilidad.').check()
   await page.getByLabel('Nombre completo').fill('Contacto de Prueba')
