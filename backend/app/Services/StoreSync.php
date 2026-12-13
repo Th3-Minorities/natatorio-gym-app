@@ -37,6 +37,12 @@ class StoreSync
     /** Only these order fields are asked for; address, phone and IP still arrive inside billing but are never kept. */
     private const FIELDS = 'id,status,date_paid_gmt,billing,meta_data,line_items';
 
+    /** WooCommerce keys are ck_ or cs_ and 40 hexadecimal characters. */
+    public const KEY_RULES = [
+        'consumer_key' => ['required', 'string', 'regex:/^ck_[a-f0-9]{40}$/D'],
+        'consumer_secret' => ['required', 'string', 'regex:/^cs_[a-f0-9]{40}$/D'],
+    ];
+
     public function __construct(private AuditLog $audit) {}
 
     /**
@@ -91,6 +97,27 @@ class StoreSync
     public function test(#[\SensitiveParameter] string $key, #[\SensitiveParameter] string $secret): void
     {
         $this->get($key, $secret, ['per_page' => 1, '_fields' => 'id'], 15);
+    }
+
+    /**
+     * Tests the pair against the store, then saves it encrypted with an audit entry that has only the last 7 characters
+     * (E-221). $by is null when it comes from `store:key` on the server.
+     */
+    public function saveKey(#[\SensitiveParameter] string $key, #[\SensitiveParameter] string $secret, ?StaffAccount $by): StoreConnection
+    {
+        $this->test($key, $secret);
+
+        return DB::transaction(function () use ($key, $secret, $by) {
+            $connection = StoreConnection::query()->lockForUpdate()->first() ?? new StoreConnection;
+            $before = $connection->exists ? ['key_last7' => $connection->key_last7] : null;
+            $connection->forceFill([
+                'consumer_key' => $key, 'consumer_secret' => $secret, 'key_last7' => substr($key, -7),
+                'saved_by' => $by?->id, 'saved_at' => now(), 'last_error' => null, 'last_error_at' => null,
+            ])->save();
+            $this->record('store_key.replace', $by, $connection, $before, ['key_last7' => $connection->key_last7]);
+
+            return $connection;
+        });
     }
 
     /** @return array{string, string} */
