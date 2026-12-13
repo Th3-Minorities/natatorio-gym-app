@@ -187,6 +187,18 @@ class MachinesTest extends TestCase
         $this->assertSame(0, GymMachine::query()->count());
     }
 
+    public function test_sql_or_script_in_the_ids_is_rejected_and_the_guide_does_not_change(): void
+    {
+        GymMachine::query()->create(['exercise_id' => self::ROW, 'name' => 'Machine Seated Row', 'position' => 1]);
+
+        $this->asAdmin('PUT', '/api/staff/machines', ['ids' => ["' OR 1=1 --", '<script>alert(1)</script>']])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'validation_failed');
+
+        $this->assertSame([[self::ROW, 'Machine Seated Row', 1]], GymMachine::query()->get()
+            ->map(fn (GymMachine $machine) => [$machine->exercise_id, $machine->name, $machine->position])->all());
+        $this->assertSame(0, AuditLogEntry::query()->where('action', 'machines.update')->count());
+    }
+
     public function test_a_machine_on_the_guide_stays_when_the_set_is_missing(): void
     {
         GymMachine::query()->create(['exercise_id' => self::ROW, 'name' => 'Machine Seated Row', 'position' => 1]);
