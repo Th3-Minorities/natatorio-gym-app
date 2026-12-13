@@ -3,6 +3,7 @@ import { type CSSProperties, useState } from 'react'
 import { useDateFormat } from '../format/dateTime'
 import { useMessages } from '../i18n'
 import { occupancyLevel, occupancyPercent, useOccupancy } from '../occupancy/useOccupancy'
+import { useEdgeFade } from './edgeFade'
 import { UserPage } from './ui'
 import { isoWeekday, MIN_WEEKS, useUserStatistics } from './userStatisticsData'
 import cableMachine from './assets/cable-machine.svg'
@@ -66,6 +67,7 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
   // On today's chip either layer can be turned off, to read today alone or the usual day alone. One always stays on.
   const [showUsual, setShowUsual] = useState(true)
   const [showToday, setShowToday] = useState(true)
+  const fade = useEdgeFade<HTMLDivElement>()
 
   // Offline the card above already says so, so nothing here repeats it.
   if (!data && offline) return null
@@ -116,7 +118,7 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
     {heading}
     <div className="gym-hours__panel">
       {/* A single chip is today alone, with nothing to choose. */}
-      {chips.length > 1 && <div className="gym-hours__days" role="group" aria-label={t.dayGroup}>
+      {chips.length > 1 && <div className="gym-hours__days" role="group" aria-label={t.dayGroup} {...fade}>
         {chips.map((item) => <button key={item} type="button" aria-pressed={weekday === item} onClick={() => setChosen(item)}
           className={item === todayWeekday ? 'is-today' : undefined}>
           {item === todayWeekday && <><span className="gym-hours__today">{t.today}</span>{' '}</>}

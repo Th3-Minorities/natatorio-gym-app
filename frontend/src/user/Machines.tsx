@@ -5,6 +5,7 @@ import { Button } from '../components'
 import { useContent } from '../content/content'
 import { useDateFormat } from '../format/dateTime'
 import { useLocale, useMessages } from '../i18n'
+import { useEdgeFade } from './edgeFade'
 import { AccountHeading, UserLoading, UserPage } from './ui'
 import './gym.css'
 import './machines.css'
@@ -119,6 +120,7 @@ export function GymMachines({ ended }: { ended: Ended }) {
   const t = useMessages().machineGuide
   const [search, setSearch] = useState('')
   const [zone, setZone] = useState<string | null>(null)
+  const fade = useEdgeFade<HTMLDivElement>()
 
   return <GuidePage title={t.title} back="/gym" ended={ended}>
     {({ machines }) => {
@@ -134,7 +136,7 @@ export function GymMachines({ ended }: { ended: Ended }) {
           <input type="search" placeholder={t.searchPlaceholder} value={search} autoComplete="off"
             onChange={(event) => setSearch(event.target.value)} />
         </label>
-        <div className="machine-guide__zones" role="group" aria-label={t.zones}>
+        <div className="machine-guide__zones" role="group" aria-label={t.zones} {...fade}>
           <button type="button" aria-pressed={zone === null} onClick={() => setZone(null)}>{t.all}</button>
           {present.map((code) => <button key={code} type="button" aria-pressed={zone === code}
             onClick={() => setZone(zone === code ? null : code)}>{t.zoneNames[code]}</button>)}

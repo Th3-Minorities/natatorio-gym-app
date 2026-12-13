@@ -120,6 +120,8 @@
 /* Every title with a back arrow has Mi cuenta's size and starts at Mi cuenta's height; the taller arrow centers on its first line. */
 .user-content .user-account-heading h1 { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); font-weight: var(--user-weight-bold); }
 .user-account-heading .user-back { margin-block: calc((var(--user-account-title-line) - var(--user-touch)) / 2); }
+/* A row of chips that scrolls sideways fades at the edge while more chips are past it (useEdgeFade). */
+[data-fade] { mask-image: linear-gradient(to right, #000 calc(100% - var(--spacing-32)), transparent); }
 .user-account-heading .user-back { color: var(--hero); }
 .user-account-heading .user-back:focus-visible { outline-color: var(--hero); }
 .user-offline + .user-content > .user-account-heading { margin-top: calc(-1 * var(--spacing-8)); }

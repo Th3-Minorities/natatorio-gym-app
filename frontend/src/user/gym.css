@@ -38,12 +38,13 @@
 @media (max-width: 22.5rem) { .gym .gym-hours__title { margin-inline: 0; gap: var(--spacing-8); font-size: 1.125rem; } }
 .gym-hours__panel { display: flex; flex-direction: column; gap: var(--spacing-12); padding: var(--spacing-12); border-radius: var(--spacing-20); background: var(--user-sage-soft); }
 .gym-hours__days { display: flex; gap: var(--user-space-6); overflow-x: auto; scrollbar-width: none; }
-.gym-hours__days button { position: relative; flex: 1 0 2.5rem; min-width: 2.5rem; min-height: var(--user-touch); padding: 0 var(--spacing-4); border: var(--user-border-width) solid var(--border-input); border-radius: 999rem; background: transparent; color: var(--hero); font: inherit; font-size: var(--user-label-size); font-weight: var(--user-weight-semibold); cursor: pointer; }
+/* A chip never shrinks below its text; when the row does not fit, it scrolls sideways and fades at the edge. */
+.gym-hours__days button { position: relative; flex: 1 0 auto; min-width: 2.5rem; min-height: var(--user-touch); padding: 0 var(--spacing-12); white-space: nowrap; border: var(--user-border-width) solid var(--border-input); border-radius: 999rem; background: transparent; color: var(--hero); font: inherit; font-size: var(--user-label-size); font-weight: var(--user-weight-semibold); cursor: pointer; }
 .gym-hours__days button[aria-pressed='true'] { border-color: var(--hero); background: var(--hero); color: var(--surface); }
 .gym-hours__days button:focus-visible { outline: 2px solid var(--hero); outline-offset: 2px; }
 /* "Hoy" sits over today's chip, so the row keeps room above for it. */
 .gym-hours__days:has(.is-today) { padding-top: 1.125rem; }
-.gym-hours__today { position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); color: var(--hero); font-size: 0.6875rem; line-height: 1rem; font-weight: var(--user-weight-bold); text-transform: uppercase; letter-spacing: 0.02em; }
+.gym-hours__today { position: absolute; white-space: nowrap; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); color: var(--hero); font-size: 0.6875rem; line-height: 1rem; font-weight: var(--user-weight-bold); text-transform: uppercase; letter-spacing: 0.02em; }
 .gym .gym-hours__peak { display: flex; align-items: center; gap: var(--user-space-6); color: var(--muted-foreground); font-size: var(--user-label-size); white-space: nowrap; }
 .gym-hours__peak strong { color: var(--hero); font-size: var(--user-title-size); font-weight: var(--user-weight-bold); }
 .gym-hours__peak-mark { width: 0; height: 0; border-inline: 6px solid transparent; border-top: 8px solid var(--hero); }
