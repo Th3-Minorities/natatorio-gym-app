@@ -3,11 +3,11 @@
 
 \subsection{Activities and Process}
 
-The team works in one-week Scrum sprints. At planning, it selects objective-linked backlog tasks, splitting oversized work; several weekly standups report progress, plans, and blockers. Blockers affecting the sprint are handled the same day, while others return to the backlog. Each sprint ends with an acceptance-criteria review and retrospective that revises the backlog and test plan. The five objectives generally proceed in dependency order, with independent later tasks pulled forward when practical; all three members contribute by layer.
+The team works in one-week Scrum sprints. At planning, we pick backlog tasks tied to an objective and split any task that is too big. Members report progress, plans, and blockers at several standups each week. We handle a blocker that affects the sprint the same day; other blockers go back to the backlog. Each sprint ends with a review against the acceptance criteria and a retrospective, and both can change the backlog and the test plan. We take the five objectives mostly in dependency order and pull an independent later task forward when we can. All three members work by layer.
 
 \subsection{Timetable, Milestones, and Deliverables}
 
-\final{The Status column gives the state of each milestone on the date of this report. Sprints 1 to 3 lack only the live store connection; Sprints 4 to 5 lack only the on-site boundary check, which moved to next semester; in Sprint 11, analytics are not in the integration chain and the demo videos are not re-recorded. The gym was closed this semester for renovations, which moved the last row.}
+\final{The Status column gives the state of each milestone on the date of this report. Sprints 1 to 3 lack only the live store connection; Sprints 4 to 5 lack only the on-site boundary check, which moved to next semester; in Sprint 11, analytics are not in the integration chain and the demo videos are not re-recorded. The gym was closed this semester for renovations, so the work in the last row moved to next semester.}
 
 \begin{center}
 \small
@@ -62,11 +62,11 @@ Viviana V. Ramos Vivoni & Wireframes in Figma for registration, Check In and Gym
 
 \subsection{Testing Plan}
 
-Each test is linked to an objective, and every case uses a controlled dataset. One seed command loads the same fake data into a fresh local database, and the automated tests and the live demo both run on it, so the demo shows the cases the tests prove.
+Each test maps to an objective, and every case uses a controlled dataset. One seed command loads the same fake data into a fresh local database, and the automated tests and the live demo both run on it, so the demo shows the cases the tests prove.
 
 \final{\textbf{By objective.} Authorization: valid and expired paid memberships, valid and removed athletes, missing authorization, and unmatched users against expected decisions. Check In and sessions: location inside and outside the boundary, denied permission, poor accuracy, duplicate Check Ins, Staff check-out, the 2-hour close, closures, assisted Check In, and simultaneous requests that must create at most one session. Occupancy: expected counts after each kind of event, equal on every screen. Roles: the permission matrix. Analytics: each metric against a known result. Integration: one dataset from sign in through Check In to occupancy. Engineering Constraints and Verification gives the other pass conditions.}
 
-\textbf{Accessibility.} An axe-core scan [11] with the WCAG 2.0, 2.1, and 2.2 A and AA rules runs on each screen inside the browser tests [12] and fails the build on a violation, and the linter's accessibility rules are on. A manual checklist covers what a scan cannot: keyboard only, visible focus never covered by the bottom bar, NVDA on Windows, VoiceOver on iPhone, 200\% zoom, a 320 pixel wide screen, and status messages read aloud. Results claim no automatically detectable violations plus the manual checks, not full WCAG conformance.
+\textbf{Accessibility.} An axe-core scan [11] with the WCAG 2.0, 2.1, and 2.2 A and AA rules runs on each screen inside the browser tests [12] and fails the build on a violation, and the linter's accessibility rules are on. A manual checklist covers what a scan cannot: keyboard only, visible focus never covered by the bottom bar, NVDA on Windows, VoiceOver on iPhone, 200\% zoom, a 320 pixel wide screen, and status messages read aloud. The results claim no violations that a scan can detect, and that the manual checks pass. They do not claim full WCAG conformance.
 
 \textbf{Stress testing with k6.} k6 scripts [13] sign in the fake users before the timed part and then run the profiles. Sizes come from the estimate of about 150 visits a day: a peak of 50 Check Ins over 5 minutes, a stress run of 100 over 5 minutes, and a burst of 50 members at once. \final{A race script sends 10 identical Check Ins at once for each of 20 users and 10 registrations at once for the same Authorization Number.} A run passes with a Check In p95 under 3 seconds, errors under 1\%, and every check passing; after the run, the test counts sessions per user and reads the occupancy number. \final{A result counts only when the stack runs with the CTI VM's limits (4 virtual CPUs, 7.7 GB, 8 PHP-FPM workers) and k6 runs on CPUs the stack does not use.} Separately, the Check In button must be usable in under 3 seconds on mobile data on a mid-range phone, which needs a real phone.
 

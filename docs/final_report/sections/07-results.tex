@@ -26,7 +26,7 @@
 \addlinespace
 \final{O3 Same occupancy everywhere} & \final{Met} & \final{The count matches the open visits after Check Ins, check-outs, closes, corrections, closures, the end of a term, and simultaneous requests; the Staff and User routes give the same answer, and every screen polls every 25 seconds.} \\
 \addlinespace
-\final{O4 Role-controlled tools} & \final{Met} & \final{Every route is checked by role in the backend tests, and 270 scripted access checks matched. Schedules, closures, terms, the roster, staff accounts, User accounts, backups, and the audit log are built and tested.} \\
+\final{O4 Role-controlled tools} & \final{Met} & \final{The backend tests check every route by role, and 270 scripted access checks matched. Schedules, closures, terms, the roster, staff accounts, User accounts, backups, and the audit log are built and tested.} \\
 \addlinespace
 \final{O5 Utilization metrics} & \final{Met in tests} & \final{Visits by period, unique people, peak and quietest hours, average and maximum occupancy, visits by member group and sport, the 4-week pattern, and the paper log on and off match exact values on controlled data (24 tests plus the PDF tests). Limit: no real gym data yet.} \\
 \end{longtable}
@@ -56,7 +56,7 @@
 \end{tabularx}
 \end{table}
 
-\final{The peak profile (50 Check Ins in 5 minutes) and the burst profile have no run with the VM's limits. On the whole desktop with 8 workers, the burst p95 was 1.39, 1.89, and 1.58 seconds; the 8.61 seconds of the progress report came from a laptop with the default 5 workers and was not reproduced. More than 8 workers did not help, because the work is limited by the CPU. Repeating Check In for the same user returns the same session. On the last fully green CI run on \texttt{main}, the backend workflow took 3 min 14 s, the frontend 3 min 35 s, and the browser paths 9 min 47 s, in parallel.}
+\final{The peak profile (50 Check Ins in 5 minutes) and the burst profile have no run with the VM's limits. On the whole desktop with 8 workers, the burst p95 was 1.39, 1.89, and 1.58 seconds; the 8.61 seconds of the progress report came from a laptop with the default 5 workers and was not reproduced. More than 8 workers did not help, because the CPU limits the work. Repeating Check In for the same user returns the same session. On the last fully green CI run on \texttt{main}, the backend workflow took 3 min 14 s, the frontend 3 min 35 s, and the browser paths 9 min 47 s, in parallel.}
 
 \subsection{Operational Demonstration}
 The seeded test data covers every authorization case of Objective 1: valid paid, expired paid, valid athlete, removed athlete, no authorization, unmatched record, and cancelled order. \final{The demo runs on a separate copy with fake data; production holds real data only.}
