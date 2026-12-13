@@ -26,6 +26,11 @@
   gap: var(--spacing-12);
 }
 
+.content-card__actions {
+  display: flex;
+  gap: var(--spacing-12);
+}
+
 .content-card__title {
   margin: 0;
   font-size: 16px;

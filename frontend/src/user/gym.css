@@ -128,4 +128,5 @@
 .gym .gym-content__card p { font-size: var(--user-label-size); line-height: normal; }
 .gym .gym-content__card .gym-content__text { color: var(--foreground); }
 .gym .gym-content__list .gym-content__text { font-size: var(--user-body-size); }
-.gym-content .user-content .gym-content__call { width: 100%; height: var(--spacing-32); border-color: var(--border); }
+/* min-height: a long contact email wraps inside the button instead of spilling out (#349). */
+.gym-content .user-content .gym-content__call { width: 100%; height: auto; min-height: var(--spacing-32); border-color: var(--border); white-space: normal; overflow-wrap: anywhere; }

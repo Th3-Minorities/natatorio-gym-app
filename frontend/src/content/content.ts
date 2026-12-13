@@ -17,11 +17,15 @@ export type Notice = {
 
 export type ManagedNotice = Notice & { status: 'current' | 'upcoming' | 'past' }
 
-export const TOPICS = ['rules', 'towel', 'footwear'] as const
-export type TopicName = (typeof TOPICS)[number]
-export type Topic = { topic: TopicName; text_es: string | null; text_en: string | null }
-export type FacilityInformation = { topics: Topic[]; contact_number: string }
-export type GymSettings = { contact_number: string; store_url: string | null }
+/** An information topic the Administrator wrote (#349); a topic from before #349 may have no text yet. */
+export type Topic = { id: number; title_es: string; title_en: string | null; text_es: string | null; text_en: string | null }
+export type FacilityInformation = { topics: Topic[]; contact_number: string; contact_email: string | null }
+export type GymSettings = { contact_number: string; store_url: string | null; contact_email: string | null }
+
+/** The topic's title in the person's language, falling back to Spanish like the texts (REQ-F-58). */
+export function titleFor(locale: Locale, topic: { title_es: string; title_en: string | null }): string {
+  return locale === 'en' && topic.title_en ? topic.title_en : topic.title_es
+}
 
 /** The English text when the person reads in English and there is one; otherwise the Spanish one (REQ-F-58). */
 export function textFor(locale: Locale, item: { text_es: string | null; text_en: string | null }): string | null {
