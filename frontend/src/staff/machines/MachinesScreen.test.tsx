@@ -58,6 +58,10 @@ describe('the machine guide on the dashboard', () => {
     const gif = cards()[0].querySelector('img')
     expect(gif).toHaveAttribute('src', `/api/staff/machines/${press.id}/gif`)
     expect(gif).toHaveAttribute('alt', '')
+    // With reduced motion the browser takes the first frame instead, so the animation can be stopped (WCAG 2.2.2).
+    const still = cards()[0].querySelector('source')
+    expect(still).toHaveAttribute('media', '(prefers-reduced-motion: reduce)')
+    expect(still).toHaveAttribute('srcset', `/api/staff/machines/${press.id}/still`)
     expect(screen.queryByRole('button', { name: t.edit })).not.toBeInTheDocument()
   })
 

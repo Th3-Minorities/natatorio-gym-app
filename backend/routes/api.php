@@ -111,6 +111,7 @@ Route::prefix('staff')->group(function () {
         // The machine guide in the dashboard menu, and each machine's animation (#201).
         Route::get('/machines', [MachineController::class, 'index']);
         Route::get('/machines/{id}/gif', [MachineController::class, 'gif'])->whereUuid('id');
+        Route::get('/machines/{id}/still', [MachineController::class, 'still'])->whereUuid('id');
     });
 
     // C-05: only Administrators download the statistics, as PDF or Excel (REQ-F-101, E-141).

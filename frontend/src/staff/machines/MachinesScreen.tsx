@@ -25,6 +25,11 @@ function gifUrl(id: string) {
   return `/api/staff/machines/${id}/gif`
 }
 
+/** The first frame of the animation, for a phone or computer that asks for reduced motion (WCAG 2.2.2). */
+function stillUrl(id: string) {
+  return `/api/staff/machines/${id}/still`
+}
+
 /** Focus after the list changes: the buttons come and go with the edit mode, so they are found on the page. */
 function focusLater(selector: string) {
   requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus())
@@ -203,7 +208,7 @@ function MachineGrid({ machines, onRemove }: { machines: Machine[]; onRemove?: (
   )
 }
 
-/** The GIF shows how to use the machine; the name says which one, so the image has no text of its own. */
+/** The GIF shows how to use the machine; the name says which one, so the image has no text of its own. With reduced motion it is the still frame. */
 function MachineGif({ id }: { id: string }) {
   const [failed, setFailed] = useState(false)
   if (failed) {
@@ -213,7 +218,12 @@ function MachineGif({ id }: { id: string }) {
       </span>
     )
   }
-  return <img className="machine-card__gif" src={gifUrl(id)} alt="" loading="lazy" width={180} height={180} onError={() => setFailed(true)} />
+  return (
+    <picture className="machine-card__picture">
+      <source media="(prefers-reduced-motion: reduce)" srcSet={stillUrl(id)} />
+      <img className="machine-card__gif" src={gifUrl(id)} alt="" loading="lazy" width={180} height={180} onError={() => setFailed(true)} />
+    </picture>
+  )
 }
 
 /** "Añadir máquinas": the set's machines not on the list yet, with a search; the chosen ones join the list. */

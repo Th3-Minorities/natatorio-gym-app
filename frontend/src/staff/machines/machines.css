@@ -23,6 +23,15 @@
   text-align: center;
 }
 
+/* The picture adds no box, and its <source> no gap, so the image lays out as it did alone. */
+.machine-card__picture {
+  display: contents;
+}
+
+.machine-card__picture > source {
+  display: none;
+}
+
 /* The set's animations are 180 x 180 on white. */
 .machine-card__gif {
   display: block;

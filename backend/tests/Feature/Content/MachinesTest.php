@@ -115,6 +115,20 @@ class MachinesTest extends TestCase
         $this->assertStringContainsString('max-age=604800', (string) $response->headers->get('Cache-Control'));
     }
 
+    public function test_staff_get_the_still_frame_and_the_browser_keeps_it(): void
+    {
+        $response = $this->asStaff('GET', '/api/staff/machines/'.self::ROW.'/still')->assertOk();
+
+        $this->assertSame('image/webp', $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('max-age=604800', (string) $response->headers->get('Cache-Control'));
+    }
+
+    public function test_a_missing_still_frame_or_a_bad_id_is_not_found_for_staff(): void
+    {
+        $this->asStaff('GET', '/api/staff/machines/'.self::NO_GIF.'/still')->assertNotFound();
+        $this->asStaff('GET', '/api/staff/machines/..%2F..%2Fexercises/still')->assertNotFound();
+    }
+
     public function test_a_missing_gif_or_a_bad_id_is_not_found(): void
     {
         $this->asStaff('GET', '/api/staff/machines/'.self::NO_GIF.'/gif')->assertNotFound();
@@ -262,6 +276,7 @@ class MachinesTest extends TestCase
     {
         $this->fromThePwa()->getJson('/api/staff/machines')->assertUnauthorized();
         $this->fromThePwa()->getJson('/api/staff/machines/'.self::ROW.'/gif')->assertUnauthorized();
+        $this->fromThePwa()->getJson('/api/staff/machines/'.self::ROW.'/still')->assertUnauthorized();
         $this->fromThePwa()->getJson('/api/user/machines')->assertUnauthorized();
         $this->fromThePwa()->getJson('/api/user/machines/'.self::ROW.'/gif')->assertUnauthorized();
         $this->fromThePwa()->getJson('/api/user/machines/'.self::ROW.'/still')->assertUnauthorized();
