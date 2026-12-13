@@ -352,7 +352,6 @@ export function Backups({ shell }: { shell: ShellProps }) {
           <h2 className="team-note__title">{t.replacesTitle}</h2>
           <p className="team-note__text">{t.replacesText}</p>
         </section>
-        <p className="backups-footnote">{t.footnote}</p>
       </>
     )
   }
