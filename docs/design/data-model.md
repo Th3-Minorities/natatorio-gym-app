@@ -168,7 +168,7 @@ erDiagram
     text consumer_key "encrypted, never sent back"
     text consumer_secret "encrypted, never sent back"
     varchar(7) key_last7 "last 7 characters of the consumer key, as WooCommerce lists it"
-    bigint saved_by FK "staff account that saved the key, NULL if that account is deleted"
+    bigint saved_by FK "staff account that saved the key, NULL if that account is deleted or the key was saved from the server"
     timestamptz saved_at
     varchar(40) last_error "error code of the last failed sync, NULL after a good one"
     timestamptz last_error_at
