@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { en } from '../i18n/en'
@@ -308,5 +309,21 @@ describe('Occupancy by hour on Gimnasio', () => {
     const section = await screen.findByRole('region', { name: en.gym.byHour })
     expect(await within(section).findByRole('button', { name: 'Today Thu' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(section).getByText(en.gym.hourToday(hour(7, 'en'), en.gym.low, en.gym.moderate))).toBeInTheDocument()
+  })
+})
+
+// Vitest empties CSS files, so the rules are read from disk.
+describe('Occupancy by hour room on a closed day', () => {
+  const rules = [...readFileSync('src/user/gym.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map(([, selector, body]) => ({ selector: selector.trim(), body }))
+  const rule = (selector: string) => rules.find((item) => item.selector === selector)?.body ?? ''
+
+  it('keeps the note as tall as the chart, with the note in its middle', () => {
+    expect(rule('.gym-hours__chart ol')).toContain('height: 9rem')
+    expect(rule('.gym-hours__key')).toContain('min-height: var(--spacing-32)')
+    const note = rule('.gym-hours__days + .gym-hours__note')
+    expect(note).toContain('min-height: calc(var(--user-body-line) + 9rem + var(--user-space-6) + var(--user-caption-line) + var(--spacing-32) + 2 * var(--spacing-12))')
+    expect(note).toContain('align-items: center')
+    expect(note).toContain('justify-content: center')
   })
 })

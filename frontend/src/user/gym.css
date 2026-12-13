@@ -61,7 +61,10 @@
 /* The busiest hour gets the same triangle as the line above the chart, just over its tallest bar. */
 .gym-hours__chart li.is-peak::before { content: ''; position: absolute; bottom: calc(var(--peak) + 4px); left: 50%; transform: translateX(-50%); border-inline: 6px solid transparent; border-top: 8px solid var(--hero); }
 .gym-hours__axis { display: flex; justify-content: space-between; margin-top: var(--user-space-6); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: var(--user-caption-line); white-space: nowrap; }
-.gym-hours__key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-4) var(--spacing-16); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: var(--user-caption-line); }
+.gym-hours__key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-4) var(--spacing-16); min-height: var(--spacing-32); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: var(--user-caption-line); }
+/* A day with no chart keeps the chart's room (peak line, 9rem of bars, axis, key at a switch's height), so the card
+   is as tall on a closed day as on an open one; the note sits in the middle of that room. */
+.gym-hours__days + .gym-hours__note { display: flex; align-items: center; justify-content: center; min-height: calc(var(--user-body-line) + 9rem + var(--user-space-6) + var(--user-caption-line) + var(--spacing-32) + 2 * var(--spacing-12)); text-align: center; }
 .gym-hours__key > span { display: flex; align-items: center; gap: var(--user-space-6); }
 /* "Lo normal" on today's chip is a switch: a pill, filled while the usual day shows, empty when it is off. */
 .gym-hours__toggle { display: flex; align-items: center; gap: var(--user-space-6); min-height: var(--spacing-32); padding: 0 var(--spacing-12) 0 var(--spacing-8); border: var(--user-border-width) solid var(--border-input); border-radius: 999rem; background: transparent; color: var(--muted-foreground); font: inherit; cursor: pointer; transition: background-color 120ms ease; }
