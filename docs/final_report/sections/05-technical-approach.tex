@@ -203,7 +203,7 @@ NIST SP 800-63B-4, Digital Identity Guidelines: Authentication [9]
 &
 Passwords, password reset, and sign-in sessions
 &
-\final{Up to 255 characters accepted, no composition rules, breached passwords rejected, at most 100 failed attempts in a row per account, and the same answer to every reset request. The code sets a 10-character minimum for every new password: Users, Staff, and Administrators.} \pending{password minimum: team decides between raising it (15, as NIST asks for passwords used alone, at least for Staff and Administrators) or a different reason; the code today uses 10 for everyone} \\
+\final{Up to 255 characters accepted, no composition rules, breached passwords rejected, at most 100 failed attempts in a row per account, and the same answer to every reset request. Every password, for Users, Staff, and Administrators, needs at least 15 characters, as NIST asks when the password is the only factor; one rule for every account is simpler to explain and to test.} \pending{(close before submitting: the 15-character pull request merged)} \\
 \addlinespace
 OWASP ASVS 5.0.0 [10]
 &
