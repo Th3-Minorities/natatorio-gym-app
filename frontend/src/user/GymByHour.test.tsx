@@ -257,7 +257,7 @@ describe('Occupancy by hour on Gimnasio', () => {
     const section = await screen.findByRole('region', { name: t.byHour })
     await within(section).findByRole('list', { name: t.todayChart })
     // Thursday's tallest bar is 45 and the top is 60: Moderada starts at 20 (20/45 of the height), Alta at 40 (40/45).
-    const lines = () => [...section.querySelectorAll<HTMLElement>('.gym-hours__levels span')].map((line) => [line.textContent, parseFloat(line.style.bottom)])
+    const lines = () => [...section.querySelectorAll<HTMLElement>('.gym-hours__levels > span')].map((line) => [line.textContent, parseFloat(line.style.bottom)])
     expect(lines()).toEqual([[t.moderate, expect.closeTo(44.44, 1)], [t.high, expect.closeTo(88.89, 1)]])
     expect(section.querySelector('.gym-hours__levels')).toHaveAttribute('aria-hidden', 'true')
     expect(within(section.querySelector<HTMLElement>('.gym-hours__key')!).queryByText(t.moderate)).not.toBeInTheDocument()
@@ -347,6 +347,18 @@ describe('Occupancy by hour room on a closed day', () => {
     expect(day).toContain('flex: 1 1 0')
     expect(day).toContain('min-width: 0')
     expect(day).toContain('min-height: var(--user-touch)')
+  })
+
+  it('draws each level word over the bars on the panel colour, while its line stays behind them', () => {
+    expect(rule('.gym-hours__levels')).toContain('pointer-events: none')
+    expect(rule('.gym-hours__levels > span')).toContain('dashed')
+    expect(rule('.gym-hours__levels > span')).not.toContain('z-index')
+    const word = rule('.gym-hours__levels > span > span')
+    expect(word).toContain('position: relative')
+    expect(word).toContain('z-index: 1')
+    expect(word).toContain('background: var(--user-sage-soft)')
+    expect(rule('.gym-hours__panel')).toContain('background: var(--user-sage-soft)')
+    expect(word).toContain('padding-inline: var(--spacing-4)')
   })
 
   it('keeps the note as tall as the chart, with the note in its middle', () => {

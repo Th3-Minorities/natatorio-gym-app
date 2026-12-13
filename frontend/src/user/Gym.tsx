@@ -138,7 +138,8 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
           {peak && <p className="gym-hours__peak"><span className="gym-hours__peak-mark" aria-hidden="true" />{t.peak} <strong>{dates.hour(peak.hour)}</strong></p>}
           <figure className={front ? 'gym-hours__chart' : 'gym-hours__chart is-usual-only'}>
             {levels.length > 0 && <div className="gym-hours__levels" aria-hidden="true">
-              {levels.map(([name, at]) => <span key={name} style={{ bottom: `${(at / top) * 100}%` }}>{t[name]}</span>)}
+              {/* The line stays behind the bars; its word sits over them, so a tall bar never hides it. */}
+              {levels.map(([name, at]) => <span key={name} style={{ bottom: `${(at / top) * 100}%` }}><span>{t[name]}</span></span>)}
             </div>}
             <ol aria-label={front ? t.todayChart : t.dayChart(dayName(weekday))}>
               {hours.map((row) => <li key={row.hour} className={[isToday && row.hour === nowHour && 'is-now', row === peak && 'is-peak'].filter(Boolean).join(' ') || undefined}

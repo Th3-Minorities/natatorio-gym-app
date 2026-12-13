@@ -54,9 +54,11 @@
 .gym-hours__peak strong { color: var(--hero); font-size: var(--user-title-size); font-weight: var(--user-weight-bold); }
 .gym-hours__peak-mark { width: 0; height: 0; border-inline: 6px solid transparent; border-top: 8px solid var(--hero); }
 .gym-hours__chart { position: relative; margin: 0; }
-/* Dashed lines where Moderada and Alta start, over the same room as the bars and behind them, each word at its right end. */
+/* Dashed lines where Moderada and Alta start, over the same room as the bars and behind them, each word at its right end and in front. */
 .gym-hours__levels { position: absolute; inset-inline: 0; top: var(--spacing-12); height: calc(7.375rem - var(--spacing-12)); pointer-events: none; }
-.gym-hours__levels span { position: absolute; left: 0; right: 0; padding-bottom: 1px; border-bottom: var(--user-border-width) dashed var(--border-input); color: var(--muted-foreground); font-size: 0.625rem; line-height: 1; text-align: right; }
+.gym-hours__levels > span { position: absolute; left: 0; right: 0; padding-bottom: 1px; border-bottom: var(--user-border-width) dashed var(--border-input); color: var(--muted-foreground); font-size: 0.625rem; line-height: 1; text-align: right; }
+/* The word is drawn over the bars on the panel's own colour, so a tall bar behind it never cuts it. */
+.gym-hours__levels > span > span { position: relative; z-index: 1; padding-inline: var(--spacing-4); background: var(--user-sage-soft); }
 .gym-hours__chart ol { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 7.375rem; margin: 0; padding: var(--spacing-12) 0 0; list-style: none; }
 .gym-hours__chart li { position: relative; flex: 1; height: 100%; min-width: 0; }
 /* Usual behind, full width and light; today in front, narrower and dark; the hour now in orange. */
