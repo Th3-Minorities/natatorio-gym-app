@@ -72,6 +72,28 @@ The seeded test data covers every authorization case of Objective 1: valid paid,
 \subsection{Testing Plan Execution}
 \final{Table~\ref{tab:test-exec} splits the tests into three groups, as the review asked: (a) predictable automated tests that run in CI on every change, (b) tests that passed only on a retry, and (c) tests that need a real phone, the real server, or real users. The CI numbers come from the last run on \texttt{main} where every workflow passed.}
 
+\final{Table~\ref{tab:test-groups} sums up the automated tests by group. The test plan at \url{https://github.com/Th3-Minorities/natatorio-gym-app/blob/main/docs/testing/test-plan.md} gives each case, the requirements it covers, and the test that passes it.}
+
+\begin{table}[!htbp]
+\centering
+\caption{\final{Automated tests by group}}
+\label{tab:test-groups}
+\small
+\begin{tabularx}{\textwidth}{L{2.4cm} L{4.2cm} X}
+\toprule
+\textbf{Group} & \textbf{Tests} & \textbf{What it covers} \\
+\midrule
+\final{Backend} & \final{1175 PHPUnit tests in 85 files} & \final{The API and the database: Check In, occupancy, roles, accounts, statistics, retention, and the concurrency rules} \\
+\addlinespace
+\final{Frontend} & \final{976 Vitest tests in 54 files} & \final{Each screen and its states, texts in both languages, focus, and form errors} \\
+\addlinespace
+\final{Browser} & \final{347 path tests, 135 mocked API tests, and 13 to 22 full-stack flows per browser profile} & \final{Each path of each flow from start to end, on desktop and phone profiles, with the axe accessibility scan} \\
+\addlinespace
+\final{Load} & \final{5 k6 runs (Table~\ref{tab:load})} & \final{Check In time under peak, stress, and burst; one session per user; occupancy against open visits} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 {
 \footnotesize
 \begin{longtable}{L{2.4cm} L{5.2cm} L{5.4cm} L{1.7cm}}
