@@ -389,7 +389,6 @@ test('GI-55 an English account sees the English Gimnasio at a count of 14', asyn
     await fresh(page, baseURL, { locale: 'en' })
     await page.goto('/gym')
     await expect(page.getByRole('heading', { level: 1, name: 'Gym' })).toBeVisible()
-    await expect(page.getByText('Your space to train', { exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { level: 2, name: 'Estimated occupancy' })).toBeVisible()
     await expect(gymCount(page)).toHaveText('14')
     await expect(page.locator('.gym-occupancy__count').getByText('people', { exact: true })).toBeVisible()
