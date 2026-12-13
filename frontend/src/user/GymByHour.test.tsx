@@ -105,6 +105,17 @@ describe('Occupancy by hour on Gimnasio', () => {
     expect(await within(section).findByText(hour(6), { selector: 'strong' })).toBeInTheDocument()
   })
 
+  it('never offers a member another day\'s athletes-only hour as the peak either', async () => {
+    const days = stats.pattern.days.map((day) => day.weekday === 1 ? { ...day, athletes_only: [7] } : day)
+    answer = async () => new Response(JSON.stringify({ ...stats, pattern: { ...stats.pattern, days: [{ ...days[0], hours: [{ hour: 6, average: 1 }, { hour: 7, average: 5 }] }, ...days.slice(1)] } }))
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    fireEvent.click(await within(section).findByRole('button', { name: 'Lun' }))
+    // 7 a. m. is the usual Monday peak, but members cannot Check In then, so 6 a. m. is theirs.
+    expect(within(section).getByText(hour(6), { selector: 'strong' })).toBeInTheDocument()
+  })
+
   it('shows an athlete the athletes-only hour as the peak', async () => {
     answer = async () => new Response(JSON.stringify({ ...stats, today: { ...stats.today, athletes_only: [7] } }))
     profile = { ...member, authorization: { type: 'athlete' } }

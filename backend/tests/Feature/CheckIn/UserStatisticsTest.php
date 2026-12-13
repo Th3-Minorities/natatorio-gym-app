@@ -76,6 +76,22 @@ class UserStatisticsTest extends TestCase
         $this->signIn()->getJson('/api/user/statistics')->assertOk()->assertJsonPath('today.athletes_only', [10, 11, 19, 20]);
     }
 
+    public function test_each_weekday_of_the_pattern_lists_its_athletes_only_hours(): void
+    {
+        // Monday 2026-12-07: the semester hours have athletes only from 6 to 8 a.m. and from 7 to 9 p.m. on Mondays,
+        // and from 10 to 12 and from 7 to 9 p.m. on Tuesdays, so another day's chip can leave them out too.
+        $this->travelTo(CarbonImmutable::parse('2026-12-07T14:00:00-04:00'));
+        $this->artisan('schedule:load-base')->assertSuccessful();
+        // A dated athletes-only period does not repeat, so it is not part of any weekday.
+        ScheduleSlot::factory()->dated()->create(['type' => 'athletes_only', 'starts_at' => '2026-12-12T12:00:00-04:00', 'ends_at' => '2026-12-12T15:00:00-04:00']);
+
+        $this->signIn()->getJson('/api/user/statistics')->assertOk()
+            ->assertJsonPath('pattern.days.0.athletes_only', [6, 7, 19, 20])
+            ->assertJsonPath('pattern.days.1.athletes_only', [10, 11, 19, 20])
+            ->assertJsonPath('pattern.days.5.athletes_only', [])
+            ->assertJsonPath('today.athletes_only', [6, 7, 19, 20]);
+    }
+
     public function test_before_opening_today_has_no_hours_yet(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-10T05:00:00-04:00'));
@@ -147,7 +163,7 @@ class UserStatisticsTest extends TestCase
             ->assertJsonPath('pattern.days.1.enough', true)
             ->assertJsonPath('pattern.days.1.hours', [['hour' => 10, 'average' => 0.5]])
             // Monday 7 December is the only Monday so far: one date is not "usual".
-            ->assertJsonPath('pattern.days.0', ['weekday' => 1, 'enough' => false, 'hours' => []]);
+            ->assertJsonPath('pattern.days.0', ['weekday' => 1, 'enough' => false, 'athletes_only' => [], 'hours' => []]);
     }
 
     public function test_no_visits_at_all_gives_an_empty_pattern(): void
@@ -158,7 +174,7 @@ class UserStatisticsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('today.hours', [])
             ->assertJsonPath('pattern.weeks', 0)
-            ->assertJsonPath('pattern.days.0', ['weekday' => 1, 'enough' => false, 'hours' => []]);
+            ->assertJsonPath('pattern.days.0', ['weekday' => 1, 'enough' => false, 'athletes_only' => [], 'hours' => []]);
     }
 
     public function test_dates_closed_in_horarios_are_left_out_of_the_pattern(): void
@@ -184,7 +200,7 @@ class UserStatisticsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('pattern.days.0.enough', true)
             ->assertJsonPath('pattern.days.0.hours.12', ['hour' => 18, 'average' => 1])
-            ->assertJsonPath('pattern.days.1', ['weekday' => 2, 'enough' => false, 'hours' => []]);
+            ->assertJsonPath('pattern.days.1', ['weekday' => 2, 'enough' => false, 'athletes_only' => [], 'hours' => []]);
     }
 
     public function test_a_day_closed_in_horarios_says_so_today(): void

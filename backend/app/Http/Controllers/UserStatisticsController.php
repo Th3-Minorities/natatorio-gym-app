@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\FacilitySession;
+use App\Models\ScheduleSlot;
 use App\Services\GymSchedule;
 use App\Services\OpeningDays;
 use App\Support\Answers;
@@ -115,13 +116,36 @@ class UserStatisticsController extends Controller
     }
 
     /**
+     * Hours that the weekly athletes-only periods cover from start to end, by ISO weekday: the same hours repeat every
+     * week, so a member never gets one as the usual peak of another day either.
+     *
+     * @return array<int, list<int>>
+     */
+    private function weeklyAthletesOnlyHours(): array
+    {
+        $minutes = static fn (string $time): int => (int) substr($time, 0, 2) * 60 + (int) substr($time, 3, 2);
+        $hours = [];
+        foreach (ScheduleSlot::query()->where('type', 'athletes_only')->whereNotNull('weekday')->get(['weekday', 'start_time', 'end_time']) as $slot) {
+            // Schedule weekdays count from Sunday as 0; ISO weekdays run from Monday as 1 to Sunday as 7.
+            $weekday = (int) $slot->weekday === 0 ? 7 : (int) $slot->weekday;
+            foreach (range(0, 23) as $hour) {
+                if ($minutes($slot->start_time) <= $hour * 60 && $minutes($slot->end_time) >= ($hour + 1) * 60) {
+                    $hours[$weekday][$hour] = $hour;
+                }
+            }
+        }
+
+        return array_map(static fn (array $day): array => array_values($day), $hours);
+    }
+
+    /**
      * Average people inside in each opening hour, per day of the week, over the last 4 whole weeks before today.
      * A day is divided only by the dates that had data and were not closed, so a new gym or a holiday does not
      * look emptier than it is. A day of the week with fewer than 2 such dates is not enough to call anything usual.
      *
      * @param  array<int, array{int, int}>  $opening  first and last opening hour by ISO weekday
      * @param  array<string, true>  $closed  closed dates, as Y-m-d
-     * @return array{weeks: int, days: list<array{weekday: int, enough: bool, hours: list<array{hour: int, average: float}>}>}
+     * @return array{weeks: int, days: list<array{weekday: int, enough: bool, athletes_only: list<int>, hours: list<array{hour: int, average: float}>}>}
      */
     private function pattern(CarbonImmutable $today, array $opening, array $closed): array
     {
@@ -158,11 +182,12 @@ class UserStatisticsController extends Controller
             }
         }
 
+        $athletesOnly = $this->weeklyAthletesOnlyHours();
         $days = [];
         foreach (range(1, 7) as $weekday) {
             $enough = $dates[$weekday] >= self::MIN_DATES;
             $marks = $opening[$weekday] ?? array_keys(array_filter($seconds[$weekday]));
-            $days[] = ['weekday' => $weekday, 'enough' => $enough, 'hours' => ! $enough || $marks === [] ? [] : array_map(
+            $days[] = ['weekday' => $weekday, 'enough' => $enough, 'athletes_only' => $athletesOnly[$weekday] ?? [], 'hours' => ! $enough || $marks === [] ? [] : array_map(
                 static fn (int $hour): array => [
                     'hour' => $hour,
                     'average' => $dates[$weekday] === 0 ? 0.0 : round($seconds[$weekday][$hour] / (3600 * $dates[$weekday]), 1),

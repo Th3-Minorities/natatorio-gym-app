@@ -83,7 +83,8 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
   const chips = [...new Set([...usualDays.map((day) => day.weekday), todayWeekday])].sort((x, y) => x - y)
   const weekday = chosen ?? todayWeekday
   const isToday = weekday === todayWeekday
-  const usual = usualDays.find((day) => day.weekday === weekday)?.hours ?? []
+  const usualDay = usualDays.find((day) => day.weekday === weekday)
+  const usual = usualDay?.hours ?? []
   // With no usual day behind, today is all there is, so it always shows.
   const front = isToday && (showToday || usual.length === 0)
   const behind = !isToday || showUsual || !front
@@ -97,8 +98,8 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
   const top = Math.max(0, ...hours.flatMap((row) => [row.usual ?? 0, row.today ?? 0]))
   // The peak is today's busiest hour so far on today's chip, and the usual busiest hour on another day.
   const value = (row: Hour) => (front ? row.today : row.usual) ?? 0
-  // A member cannot Check In in today's athletes-only hours, so on today's chip none of them is their peak; the bars keep it.
-  const athletesOnly = isToday && !athlete ? data.today.athletes_only ?? [] : []
+  // A member cannot Check In in athletes-only hours (today's, or the weekly ones of another day), so none of them is their peak; the bars keep it.
+  const athletesOnly = athlete ? [] : (isToday ? data.today.athletes_only : usualDay?.athletes_only) ?? []
   const peakValue = Math.max(0, ...hours.filter((row) => !athletesOnly.includes(row.hour)).map(value))
   const peak = peakValue > 0 ? hours.find((row) => !athletesOnly.includes(row.hour) && value(row) === peakValue) : undefined
   const level = (count: number) => t[occupancyLevel({ count, max: data.max, updated_at: '' })]
