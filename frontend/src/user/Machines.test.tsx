@@ -4,6 +4,9 @@ import { en } from '../i18n/en'
 import { es } from '../i18n/es'
 import { forgetGuide } from './Machines'
 import { UserApp } from './UserApp'
+import { readFileSync } from 'node:fs'
+
+const styles = readFileSync('src/user/machines.css', 'utf8')
 
 // The machine guide on the phone (#201): the list with a search and body zones, and one page per machine.
 
@@ -209,4 +212,9 @@ describe('forgetting the guide', () => {
     await screen.findByRole('heading', { level: 1, name: t.title })
     expect(screen.queryByText('Machine Leg Extension')).not.toBeInTheDocument()
   })
+})
+
+it('keeps the large animation at most 240 px wide, centered, and the list thumbnails at 180 px', () => {
+  expect(styles).toMatch(/\.machine-guide__gif--large \{[^}]*max-width: 240px;[^}]*margin-inline: auto;/)
+  expect(styles).toMatch(/\.machine-guide__gif \{[^}]*max-width: 180px;[^}]*aspect-ratio: 1;/)
 })

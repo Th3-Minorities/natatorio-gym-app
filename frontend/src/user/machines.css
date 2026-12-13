@@ -22,7 +22,8 @@
 /* Without this the <source> becomes a flex item too and adds one gap above the image. */
 .machine-guide__picture > source { display: none; }
 .machine-guide__gif { display: block; width: 100%; max-width: 180px; height: auto; aspect-ratio: 1; border-radius: var(--spacing-12); background: #ffffff; object-fit: contain; }
-.machine-guide__gif--large { max-width: none; border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-20); }
+/* At most 240 px, centered: wider, the 180 px animation looks blurry. */
+.machine-guide__gif--large { max-width: 240px; margin-inline: auto; border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-20); }
 .machine-guide__gif--missing { display: flex; align-items: center; justify-content: center; background: var(--user-sage-soft); color: var(--muted-foreground); }
 .machine-guide__gif--missing svg { width: 2.5rem; height: 2.5rem; }
 

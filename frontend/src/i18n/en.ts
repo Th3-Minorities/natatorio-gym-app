@@ -393,11 +393,10 @@ export const en: Messages = {
     },
   },
 
-  health: {
-    waiting: 'Checking the API...',
-    connected: 'API: connected',
-    error: (code: string) => `API: error (${code})`,
-    offline: 'API: no connection',
+  notFound: {
+    title: 'Page not found',
+    text: 'This address does not exist in the app.',
+    home: 'Go to start',
   },
 
   dates: { today: 'Today' },
