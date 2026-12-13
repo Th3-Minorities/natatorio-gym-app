@@ -51,8 +51,9 @@ return new class extends Migration
         Schema::table('facility_information', function (Blueprint $table) {
             $table->string('topic', 30)->nullable();
         });
-        foreach (self::LEGACY as $topic => [$es]) {
-            DB::table('facility_information')->where('title_es', $es)->orderBy('id')->limit(1)->update(['topic' => $topic]);
+        // By position, not title: the Administrator may have renamed the first three topics.
+        foreach (array_keys(self::LEGACY) as $index => $topic) {
+            DB::table('facility_information')->where('position', $index + 1)->orderBy('id')->limit(1)->update(['topic' => $topic]);
         }
         DB::table('facility_information')->whereNull('topic')->orWhereNull('text_es')->delete();
         Schema::table('facility_information', function (Blueprint $table) {
