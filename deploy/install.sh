@@ -483,6 +483,13 @@ config_update() {
 edge_update() {
     [ -z "${NO_EDGE:-}" ] && [ -f "$EDGE_DIR/Caddyfile" ] || return 0
     local file=$EDGE_DIR/Caddyfile changed='' caddyfile_changed='' body
+    # First, so with SELinux enforcing the Caddy that checks a changed Caddyfile below can read it.
+    if grep -qE '^[[:space:]]*- \./Caddyfile:/etc/caddy/Caddyfile:ro[[:space:]]*$' "$EDGE_DIR/compose.yml"; then
+        cp -p "$EDGE_DIR/compose.yml" "$EDGE_DIR/compose.yml.bak-$STAMP"
+        sed -i -E 's#(\./Caddyfile:/etc/caddy/Caddyfile:ro)[[:space:]]*$#\1,z#' "$EDGE_DIR/compose.yml"
+        echo "Changed $EDGE_DIR/compose.yml: Caddyfile shared with the SELinux label (:z)."
+        changed=1
+    fi
     # The Caddyfile the old install.sh wrote: one site, maybe "tls internal", and the proxy line, nothing else.
     body=$(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$file" | tr '\n' '|')
     local old='^([^ |]+) \{\|(tls internal\|)?reverse_proxy 127\.0\.0\.1:([0-9]+)\|\}\|$'
@@ -550,12 +557,6 @@ edge_update() {
         caddyfile_changed=''
     fi
     [ -z "$caddyfile_changed" ] || changed=1
-    if grep -qE '^[[:space:]]*- \./Caddyfile:/etc/caddy/Caddyfile:ro[[:space:]]*$' "$EDGE_DIR/compose.yml"; then
-        cp -p "$EDGE_DIR/compose.yml" "$EDGE_DIR/compose.yml.bak-$STAMP"
-        sed -i -E 's#(\./Caddyfile:/etc/caddy/Caddyfile:ro)[[:space:]]*$#\1,z#' "$EDGE_DIR/compose.yml"
-        echo "Changed $EDGE_DIR/compose.yml: Caddyfile shared with the SELinux label (:z)."
-        changed=1
-    fi
     if [ -n "$changed" ]; then
         (cd "$EDGE_DIR" && docker compose up -d --force-recreate)
         # A Caddy that cannot read its files exits and "restart: always" starts it again, so one "running" is not enough:
