@@ -92,6 +92,27 @@ class UserStatisticsTest extends TestCase
             ->assertJsonPath('today.athletes_only', [6, 7, 19, 20]);
     }
 
+    public function test_a_sunday_athletes_only_slot_counts_for_weekday_seven_of_the_pattern(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10T12:00:00-04:00'));
+        // The schedule counts Sunday as 0; the pattern counts it as ISO weekday 7, the last entry.
+        ScheduleSlot::factory()->create(['type' => 'athletes_only', 'weekday' => 0, 'start_time' => '10:00', 'end_time' => '12:00']);
+
+        $this->signIn()->getJson('/api/user/statistics')->assertOk()
+            ->assertJsonPath('pattern.days.6.weekday', 7)
+            ->assertJsonPath('pattern.days.6.athletes_only', [10, 11])
+            ->assertJsonPath('pattern.days.0.athletes_only', []);
+    }
+
+    public function test_an_hour_an_athletes_only_slot_covers_only_in_part_is_not_listed(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10T12:00:00-04:00'));
+        ScheduleSlot::factory()->create(['type' => 'athletes_only', 'weekday' => 1, 'start_time' => '06:30', 'end_time' => '08:00']);
+
+        // 6 to 7 a.m. is covered from half past only, so only 7 to 8 a.m. is an athletes-only hour.
+        $this->signIn()->getJson('/api/user/statistics')->assertOk()->assertJsonPath('pattern.days.0.athletes_only', [7]);
+    }
+
     public function test_before_opening_today_has_no_hours_yet(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-10T05:00:00-04:00'));

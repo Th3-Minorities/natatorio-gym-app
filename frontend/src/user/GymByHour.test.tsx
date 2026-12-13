@@ -125,6 +125,17 @@ describe('Occupancy by hour on Gimnasio', () => {
     expect(await within(section).findByText(hour(7), { selector: 'strong' })).toBeInTheDocument()
   })
 
+  it('shows an athlete another day\'s athletes-only hour as the peak', async () => {
+    const monday = { weekday: 1, enough: true, athletes_only: [7], hours: [{ hour: 6, average: 1 }, { hour: 7, average: 5 }] }
+    answer = async () => new Response(JSON.stringify({ ...stats, pattern: { ...stats.pattern, days: [monday, ...stats.pattern.days.slice(1)] } }))
+    profile = { ...member, authorization: { type: 'athlete' } }
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    fireEvent.click(await within(section).findByRole('button', { name: 'Lun' }))
+    expect(within(section).getByText(hour(7), { selector: 'strong' })).toBeInTheDocument()
+  })
+
   it('shows only today until there are 2 weeks of data', async () => {
     answer = async () => new Response(JSON.stringify({ ...stats, pattern: { ...stats.pattern, weeks: 1 } }))
     await open()
