@@ -61,7 +61,7 @@ function closedAt(schedule: Schedule, now: Date): boolean {
 export function ScheduleTimeline({ schedule }: { schedule: Schedule }) {
   const t = useMessages().schedule
   const today = useMessages().dates.today
-  const { weekdays: shortDays, dayGroup } = useMessages().userStatistics
+  const { days: shortDays, dayGroup } = useMessages().gym
   const weeklyId = useId()
   const [now, setNow] = useState(() => new Date())
 

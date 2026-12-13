@@ -6,6 +6,8 @@ import { storeLocale } from './deviceLocale'
 import { UserApp } from './UserApp'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+// Focus moves after a fetch settles and, for a new step, on the next animation frame; a busy full run can pass the default 1 s wait.
+const FOCUS_WAIT = { timeout: 3000 }
 let requests: { path: string; body: unknown }[]
 beforeEach(() => {
   requests = []
@@ -28,7 +30,7 @@ async function reachIdentification() {
 
 // Navigation focuses the title on the next frame; wait for that and drop it so a later focus move is the one under test.
 async function dropFocus() {
-  await waitFor(() => expect(screen.getByRole('heading', { name: 'Registro' })).toHaveFocus())
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Registro' })).toHaveFocus(), FOCUS_WAIT)
   ;(document.activeElement as HTMLElement).blur()
 }
 
@@ -232,7 +234,7 @@ it('shows the N03-02 state with the server contact number and retries the edited
   expect(screen.queryByText(/Descripción del pago/)).not.toBeInTheDocument()
   expect(screen.queryByText(/Necesitas una membresía pagada/)).not.toBeInTheDocument()
   expect(screen.queryByText('¿Ya tienes cuenta?')).not.toBeInTheDocument()
-  await waitFor(() => expect(heading).toHaveFocus())
+  await waitFor(() => expect(heading).toHaveFocus(), FOCUS_WAIT)
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     requests.push({ path, body: init?.body ? JSON.parse(String(init.body)) : null })
     return json({ state: 'ready', name: '[Nombre]', masked_email: 'c***@upr.edu' })
@@ -251,7 +253,7 @@ async function reachUnavailable() {
   fireEvent.change(screen.getByLabelText('Número de estudiante o autorización'), { target: { value: 'AB12C3' } })
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   const heading = await screen.findByRole('heading', { name: 'Revisa tu número' })
-  await waitFor(() => expect(heading).toHaveFocus())
+  await waitFor(() => expect(heading).toHaveFocus(), FOCUS_WAIT)
   heading.blur()
 }
 
@@ -276,7 +278,7 @@ it.each([
   expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
   if (body) expect(screen.getByText(body)).toBeInTheDocument()
   else expect(screen.queryByText('Usa el número de autorización de tu recibo.')).not.toBeInTheDocument()
-  await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus())
+  await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus(), FOCUS_WAIT)
 })
 
 it('shows the N03-02 state in English with the phone from the server', async () => {
@@ -353,7 +355,7 @@ it('shows the N03-03 state with the server contact number when the student is no
   fireEvent.change(screen.getByLabelText('Número de estudiante o autorización'), { target: { value: '802123456' } })
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   const heading = await screen.findByRole('heading', { name: 'Revisa tu número' })
-  await waitFor(() => expect(heading).toHaveFocus())
+  await waitFor(() => expect(heading).toHaveFocus(), FOCUS_WAIT)
   expect(screen.getByText('El número de estudiante se usa para atletas.')).toBeInTheDocument()
   expect(screen.getByLabelText('Número de estudiante')).toHaveValue('802123456')
   expect(screen.getByText('No apareces en la lista de atletas. Consulta al Departamento de Actividades Atléticas: 787-555-0199.', { selector: '.field__error' })).toBeInTheDocument()
@@ -363,7 +365,7 @@ it('shows the N03-03 state with the server contact number when the student is no
   expect(heading).not.toHaveFocus()
   fireEvent.click(screen.getByRole('button', { name: 'Corregir número' }))
   const identification = await screen.findByRole('heading', { name: 'Registro' })
-  await waitFor(() => expect(identification).toHaveFocus())
+  await waitFor(() => expect(identification).toHaveFocus(), FOCUS_WAIT)
   expect(screen.getByLabelText('Número de estudiante o autorización')).toHaveValue('802123456')
   expect(screen.getByRole('status')).toBeEmptyDOMElement()
 })

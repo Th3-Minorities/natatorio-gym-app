@@ -20,7 +20,7 @@ export function Schedule({ ended }: { ended: (error: unknown) => boolean }) {
 
   return <UserPage header={false} current="gym" offline={offline} className="gym">
     {/* Back to Gimnasio, as C-05 does, so the screen has a way out besides the tab bar. */}
-    <AccountHeading title={t.title} back="/gym" backLabel={messages.userStatistics.back} />
+    <AccountHeading title={t.title} back="/gym" backLabel={messages.gym.back} />
     {data ? <>
       {(offline || problem) && <p role="status">{t.stale(dates.time(data.updated_at))}</p>}
       {empty ? <section className="state"><h2 className="state__title">{t.emptyTitle}</h2><p className="state__detail">{t.emptyText}</p></section>

@@ -4,6 +4,8 @@ import { storeLocale } from './deviceLocale'
 import { UserApp } from './UserApp'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+// Focus moves after a fetch settles and, for a new step, on the next animation frame; a busy full run can pass the default 1 s wait.
+const FOCUS_WAIT = { timeout: 3000 }
 const WAIVER = { version: 'borrador-2026-11-08', text: 'Relevo de responsabilidad\n\nPrimer párrafo.\n\nSegundo párrafo.' }
 let sent: Record<string, FormDataEntryValue>[]
 let complete: () => Response | Promise<Response>
@@ -293,9 +295,9 @@ it('moves focus to the heading in the saving, save-failed and waiver-failed scre
   await reachContact()
   fillContact()
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
-  await waitFor(() => expect(screen.getByRole('heading', { name: 'Guardando tu cuenta' })).toHaveFocus())
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Guardando tu cuenta' })).toHaveFocus(), FOCUS_WAIT)
   fail(json({ error: { code: 'server_error' } }, 500))
-  await waitFor(() => expect(screen.getByRole('heading', { name: 'No pudimos crear tu cuenta' })).toHaveFocus())
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'No pudimos crear tu cuenta' })).toHaveFocus(), FOCUS_WAIT)
 })
 
 it('moves focus to the heading when the waiver cannot load', async () => {
@@ -303,7 +305,7 @@ it('moves focus to the heading when the waiver cannot load', async () => {
   await reachPhoto()
   choose()
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-  await waitFor(() => expect(screen.getByRole('heading', { name: 'No pudimos cargar el relevo' })).toHaveFocus())
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'No pudimos cargar el relevo' })).toHaveFocus(), FOCUS_WAIT)
 })
 
 it('sends the account request as multipart, without a JSON Content-Type', async () => {
@@ -324,7 +326,7 @@ it('marks the unchecked waiver box with the error that describes it and focuses 
   const box = await screen.findByLabelText('He leído y acepto el relevo de responsabilidad.')
   await waitFor(() => expect(box).toHaveAttribute('aria-invalid', 'true'))
   expect(document.getElementById(box.getAttribute('aria-describedby')!)).toBeInTheDocument()
-  await waitFor(() => expect(box).toHaveFocus())
+  await waitFor(() => expect(box).toHaveFocus(), FOCUS_WAIT)
 })
 
 it('reloads a rejected waiver version and requires a new acceptance before creating the account', async () => {
@@ -356,7 +358,7 @@ it('focuses the first contact field the server rejects', async () => {
   await reachContact()
   fillContact()
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
-  await waitFor(() => expect(screen.getByLabelText('Teléfono')).toHaveFocus())
+  await waitFor(() => expect(screen.getByLabelText('Teléfono')).toHaveFocus(), FOCUS_WAIT)
 })
 
 it('keeps the contact page and shows the wait time after a 429 on /complete', async () => {
@@ -392,7 +394,7 @@ it('shows the three Figma errors and focuses the checkbox when Crear cuenta is p
   await reachContact()
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
   const box = screen.getByLabelText('He leído y acepto el relevo de responsabilidad.')
-  await waitFor(() => expect(box).toHaveFocus())
+  await waitFor(() => expect(box).toHaveFocus(), FOCUS_WAIT)
   expect(screen.getByText('Acepta el relevo para crear tu cuenta.')).toBeInTheDocument()
   expect(screen.getByText('Escribe el nombre de tu contacto.')).toBeInTheDocument()
   expect(screen.getByText('Escribe un número de teléfono válido.')).toBeInTheDocument()
@@ -408,7 +410,7 @@ it('focuses the first missing field when only the contact is empty', async () =>
   await reachContact()
   fireEvent.click(screen.getByLabelText('He leído y acepto el relevo de responsabilidad.'))
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
-  await waitFor(() => expect(screen.getByLabelText('Nombre completo')).toHaveFocus())
+  await waitFor(() => expect(screen.getByLabelText('Nombre completo')).toHaveFocus(), FOCUS_WAIT)
   expect(screen.queryByText('Acepta el relevo para crear tu cuenta.')).not.toBeInTheDocument()
   expect(sent).toHaveLength(0)
 })

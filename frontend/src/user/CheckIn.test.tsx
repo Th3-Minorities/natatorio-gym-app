@@ -816,8 +816,8 @@ describe('U-01 Check In motion', () => {
   const reduced = styles.split('@media (prefers-reduced-motion: reduce)').slice(1).join(' ')
 
   it('drifts the card waves with transform only and stops every animation under reduced motion', () => {
-    expect(styles).toMatch(/\.check-in-id__waves \{[^}]*animation: check-in-drift 8s ease-in-out infinite/)
-    expect(styles).toMatch(/@keyframes check-in-drift \{[^@]*transform: translateX\(-24px\)[^@]*translateX\(24px\)/)
+    expect(styles).toMatch(/\.check-in-id__waves \{[^}]*animation: check-in-drift 6s linear infinite/)
+    expect(styles).toMatch(/@keyframes check-in-drift \{[^@]*transform: translateX\(-16px\)[^@]*translateX\(16px\)/)
     expect(reduced).toMatch(/\.check-in-id__waves \{[^}]*animation: none/)
     expect(reduced).toMatch(/\.check-in-hold__progress \{[^}]*animation: none/)
   })

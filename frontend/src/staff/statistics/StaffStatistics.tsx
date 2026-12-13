@@ -330,7 +330,7 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
   const freshness = offline || state.status === 'error' ? messages.statistics.stale(updatedAt) : undefined
 
   return (
-    <DashboardShell {...shellProps} title={title} description={messages.statistics.description}>
+    <DashboardShell {...shellProps} title={title}>
       {notice}
       <div className="statistics-card statistics-filters">
         <label className="statistics-filters__date">

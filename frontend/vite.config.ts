@@ -13,7 +13,7 @@ export default defineConfig({
     apply: 'build',
     enforce: 'post',
     generateBundle(_, bundle) {
-      const publicFiles = ['/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/icon-512.png']
+      const publicFiles = ['/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/icon-512.png', '/icon-maskable-192.png', '/icon-maskable-512.png']
       // .woff is the fallback for browsers without .woff2, which the app does not support: never downloaded, so not precached.
       const built = Object.keys(bundle).filter((file) => !file.endsWith('.woff')).map((file) => `/${file}`)
       const files = [...new Set(['/index.html', ...publicFiles, ...built])]
