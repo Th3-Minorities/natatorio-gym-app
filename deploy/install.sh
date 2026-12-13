@@ -30,8 +30,10 @@
 #   ADMIN_NAME, ADMIN_EMAIL  Set both and app creates the first Administrator at the end. The password is shown once, on the terminal.
 set -Eeuo pipefail
 trap 'echo "install.sh: FAILED at line $LINENO" >&2' ERR
-# The opened package and restore's opened copy are deleted at the end, also after a failure.
-trap '[ -z "${PKG:-}" ] || rm -rf "$PKG"; [ -z "${tmp:-}" ] || rm -rf "$tmp"' EXIT
+# The opened package and restore's opened copy are deleted at the end, also after a failure. Emptied first, so a
+# variable of the same name in the environment is never deleted or taken for them.
+PKG='' PKG_COMMIT='' tmp=''
+trap '[ -z "$PKG" ] || rm -rf "$PKG"; [ -z "$tmp" ] || rm -rf "$tmp"' EXIT
 
 PROJECT=${PROJECT:-natatorio-gym-app}
 APP_PORT=${APP_PORT:-8080}
@@ -60,7 +62,7 @@ dc() { docker compose -f docker-compose.yml -f "$DEPLOY_DIR/prod.yml" "$@"; }
 
 # Opens the package once into a folder of its own: code.bundle (git), vendor.tar.gz (PHP packages), media/.
 package_open() {
-    [ -z "${PKG:-}" ] || return 0
+    [ -z "$PKG" ] || return 0
     { [ -n "${PACKAGE:-}" ] && [ -f "$PACKAGE" ]; } || die "name the package made by deploy/package.sh: bash install.sh $1 natatorio-<commit>.tar.gz ..."
     PKG=$(mktemp -d "$HOME/.package-XXXXXX")
     tar -xzf "$PACKAGE" -C "$PKG" || die "could not open $PACKAGE"
