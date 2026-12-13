@@ -13,6 +13,7 @@ use App\Http\Controllers\EmergencyContactController;
 use App\Http\Controllers\FacilityInformationController;
 use App\Http\Controllers\GymSettingsController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\MachineController;
 use App\Http\Controllers\ManualEntryController;
 use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\OccupancyController;
@@ -107,6 +108,10 @@ Route::prefix('staff')->group(function () {
         // C-03 and C-04 from the dashboard menu (REQ-F-55, #200).
         Route::get('/notices', [NoticeController::class, 'current']);
         Route::get('/facility-information', [FacilityInformationController::class, 'show']);
+        // The machine guide in the dashboard menu, and each machine's animation (#201).
+        Route::get('/machines', [MachineController::class, 'index']);
+        Route::get('/machines/{id}/gif', [MachineController::class, 'gif'])->whereUuid('id');
+        Route::get('/machines/{id}/still', [MachineController::class, 'still'])->whereUuid('id');
     });
 
     // C-05: only Administrators download the statistics, as PDF or Excel (REQ-F-101, E-141).
@@ -127,6 +132,9 @@ Route::prefix('staff')->group(function () {
         Route::put('/facility-information/{topic}', [FacilityInformationController::class, 'update'])->where('topic', '[a-z]{1,30}');
         Route::get('/gym-settings', [GymSettingsController::class, 'show']);
         Route::put('/gym-settings', [GymSettingsController::class, 'update']);
+        // The Administrator adds machines to the guide from the exercise set and removes them (#201).
+        Route::get('/machines/catalog', [MachineController::class, 'catalog']);
+        Route::put('/machines', [MachineController::class, 'update']);
     });
 
     // Staff accounts screen (A-15, REQ-F-88).
@@ -233,6 +241,10 @@ Route::prefix('user')->group(function () {
         // C-03 and C-04 from Gimnasio; no gym authorization needed (REQ-F-55, #200).
         Route::get('/notices', [NoticeController::class, 'current']);
         Route::get('/facility-information', [FacilityInformationController::class, 'show']);
+        // The machine guide from Gimnasio, and each machine's animation; no gym authorization needed (#201).
+        Route::get('/machines', [MachineController::class, 'forUsers']);
+        Route::get('/machines/{id}/gif', [MachineController::class, 'gif'])->whereUuid('id');
+        Route::get('/machines/{id}/still', [MachineController::class, 'still'])->whereUuid('id');
         Route::post('/sign-out', [UserSessionController::class, 'signOut']);
         Route::patch('/locale', [UserAccountController::class, 'locale']);
         Route::delete('/account', [UserAccountController::class, 'delete']);

@@ -7,7 +7,7 @@ import { en } from './en'
 import { es } from './es'
 import { I18nProvider, errorMessage, useMessages } from './index'
 
-/** Every path to a text, like "health.connected", with the kind of value it holds. */
+/** Every path to a text, like "notFound.title", with the kind of value it holds. */
 function shape(value: unknown, path = ''): string[] {
   if (typeof value === 'object' && value !== null) {
     return Object.entries(value).flatMap(([key, inner]) => shape(inner, path ? `${path}.${key}` : key))
@@ -94,7 +94,7 @@ describe('errorMessage', () => {
 })
 
 function Probe() {
-  return <p>{useMessages().health.connected}</p>
+  return <p>{useMessages().notFound.title}</p>
 }
 
 describe('I18nProvider', () => {
@@ -105,7 +105,7 @@ describe('I18nProvider', () => {
       </I18nProvider>,
     )
 
-    expect(screen.getByText(es.health.connected)).toBeInTheDocument()
+    expect(screen.getByText(es.notFound.title)).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('es')
     expect(document.title).toBe(es.dashboard.brandName)
   })
@@ -117,7 +117,7 @@ describe('I18nProvider', () => {
       </I18nProvider>,
     )
 
-    expect(screen.getByText(en.health.connected)).toBeInTheDocument()
+    expect(screen.getByText(en.notFound.title)).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
     expect(document.title).toBe(en.dashboard.brandName)
   })
@@ -129,7 +129,7 @@ describe('I18nProvider', () => {
       </I18nProvider>,
     )
 
-    expect(screen.getByText(es.health.connected)).toBeInTheDocument()
+    expect(screen.getByText(es.notFound.title)).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('es')
     expect(document.title).toBe(es.dashboard.brandName)
   })

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
-import { releaseState, STAFF_ACCOUNTS_PATH, STAFF_RELEASE_PATH } from '../staffPath'
+import { releaseState, STAFF_ACCOUNTS_PATH, STAFF_PATH, STAFF_RELEASE_PATH } from '../staffPath'
 import { apiError, callsTo, fakeApi, goOffline, goOnline, json, lorena } from '../team/fakeTeamApi'
 
 // A-08 "Cuentas" (Figma 107:1560, 107:1761, 107:1791, 107:1813, 107:1833, 107:1845, 107:1863, 107:1851, 107:1897,
@@ -43,8 +43,8 @@ async function find(text: string, routes: Parameters<typeof fakeApi>[0]) {
 
 describe('A-08 accounts', () => {
   it('opens from the Administrator menu', async () => {
-    // An address with no screen yet, so nothing but the session loads.
-    window.history.pushState(null, '', '/staff/nada')
+    // S-01 opens with the menu; its own list has no fake answer and is not needed here.
+    window.history.pushState(null, '', STAFF_PATH)
     fakeApi({ '/api/staff/me': () => json(lorena) })
     render(<StaffApp />)
     fireEvent.click(await screen.findByRole('link', { name: es.dashboard.adminItems.accounts }))

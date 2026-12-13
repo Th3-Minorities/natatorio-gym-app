@@ -55,6 +55,9 @@ export const STAFF_NOTICES_PATH = '/staff/avisos'
 /** C-04 facility information for Staff, and A-12, its editor with the contact and store link, for Administrators (#200). */
 export const STAFF_INFORMATION_PATH = '/staff/informacion'
 
+/** The machine guide for both roles, with the Administrator's edit mode (#201). */
+export const STAFF_MACHINES_PATH = '/staff/maquinas'
+
 /** A-09, release a claimed Authorization Number (#27). Not a menu item: it opens from A-08. */
 export const STAFF_RELEASE_PATH = '/staff/cuentas/liberar'
 
