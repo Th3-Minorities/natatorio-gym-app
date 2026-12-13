@@ -109,6 +109,8 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
   const peakValue = Math.max(0, ...hours.filter((row) => !athletesOnly.includes(row.hour)).map(value))
   const peak = peakValue > 0 ? hours.find((row) => !athletesOnly.includes(row.hour) && value(row) === peakValue) : undefined
   const level = (count: number) => t[occupancyLevel({ count, max: data.max, updated_at: '' })]
+  // Where Moderada and Alta start (thirds of the top, as on the card above), on the chart's scale; a line above the chart is left out.
+  const levels = top ? ([['moderate', data.max / 3], ['high', (2 * data.max) / 3]] as const).filter(([, at]) => at <= top) : []
   const height = (count?: number) => `${Math.max(3, top ? ((count ?? 0) / top) * 100 : 0)}%`
   const describe = (row: Hour) => row.today === undefined
     ? behind && row.usual !== undefined ? t.hourUsual(dates.hour(row.hour), level(row.usual ?? 0)) : dates.hour(row.hour)
@@ -135,6 +137,9 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
         : hours.length === 0 ? <p className="gym-hours__note">{isToday ? t.noHoursToday : t.closedDay}</p> : <>
           {peak && <p className="gym-hours__peak"><span className="gym-hours__peak-mark" aria-hidden="true" />{t.peak} <strong>{dates.hour(peak.hour)}</strong></p>}
           <figure className={front ? 'gym-hours__chart' : 'gym-hours__chart is-usual-only'}>
+            {levels.length > 0 && <div className="gym-hours__levels" aria-hidden="true">
+              {levels.map(([name, at]) => <span key={name} style={{ bottom: `${(at / top) * 100}%` }}>{t[name]}</span>)}
+            </div>}
             <ol aria-label={front ? t.todayChart : t.dayChart(dayName(weekday))}>
               {hours.map((row) => <li key={row.hour} className={[isToday && row.hour === nowHour && 'is-now', row === peak && 'is-peak'].filter(Boolean).join(' ') || undefined}
                 style={row === peak ? { '--peak': height(Math.max(behind ? row.usual ?? 0 : 0, row.today ?? 0)) } as CSSProperties : undefined}>

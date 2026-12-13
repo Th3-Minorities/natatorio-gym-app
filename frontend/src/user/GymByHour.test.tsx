@@ -251,6 +251,23 @@ describe('Occupancy by hour on Gimnasio', () => {
     expect(within(section).queryByText(t.now)).not.toBeInTheDocument()
   })
 
+  it('draws the Moderada and Alta lines on the chart scale, and leaves out a line above the chart', async () => {
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    await within(section).findByRole('list', { name: t.todayChart })
+    // Thursday's tallest bar is 45 and the top is 60: Moderada starts at 20 (20/45 of the height), Alta at 40 (40/45).
+    const lines = () => [...section.querySelectorAll<HTMLElement>('.gym-hours__levels span')].map((line) => [line.textContent, parseFloat(line.style.bottom)])
+    expect(lines()).toEqual([[t.moderate, expect.closeTo(44.44, 1)], [t.high, expect.closeTo(88.89, 1)]])
+    expect(section.querySelector('.gym-hours__levels')).toHaveAttribute('aria-hidden', 'true')
+    expect(within(section.querySelector<HTMLElement>('.gym-hours__key')!).queryByText(t.moderate)).not.toBeInTheDocument()
+
+    // Monday's tallest bar is 1, under both lines, so neither is drawn.
+    fireEvent.click(within(section).getByRole('button', { name: 'Lun' }))
+    await within(section).findByRole('list', { name: t.dayChart(es.schedule.weekdays[1]) })
+    expect(lines()).toEqual([])
+  })
+
   it('asks again every minute', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await open()
