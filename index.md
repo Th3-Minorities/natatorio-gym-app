@@ -56,7 +56,6 @@ The gym was closed this semester for renovations, so these wait until it reopens
 
 - An acceptance test with the gym staff and real users
 - Measuring the location boundary inside the gym
-- The load test on the CTI server
 - A drawn signature on the waiver
 
 ## How it is built
