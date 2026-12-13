@@ -36,7 +36,7 @@ class StoreKey extends Command
         try {
             $connection = $sync->saveKey($input['consumer_key'], $input['consumer_secret'], null);
         } catch (StoreSyncFailed $failure) {
-            $this->error("The store did not accept the key ({$failure->errorCode}). Nothing was saved.");
+            $this->error("Could not save the key ({$failure->errorCode}). Nothing was saved.");
 
             return self::FAILURE;
         }
