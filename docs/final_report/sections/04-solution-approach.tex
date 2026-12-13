@@ -122,11 +122,13 @@ Stretch / Future & Equipment QR shortcuts; capacity-based admission after UPRM s
 
 \subsection{Resources Required for Operation}
 
-The three-member team designs, builds, tests, and documents the platform. UPRM Athletic Activities must validate access and renewal rules, Staff permissions, Check In exceptions, schedules, privacy and retention, account recovery, and any future capacity policy. The team needs a read-only key to the WooCommerce API, current athlete records, schedules and closures, gym rules, equipment information, and the approved waiver text.
+\final{\textbf{People.} The three-member team builds, tests, documents, and maintains the platform, and keeps its server access after delivery. UPRM Athletic Activities validates the access and renewal rules, Staff permissions, Check In exceptions, schedules, privacy and retention, account recovery, and any future capacity policy.}
 
-\final{\textbf{Production.} The system runs on a CTI virtual machine with Rocky Linux 10.3: 4 virtual CPUs, 7.7 GB of memory, and one 50 GB disk. The estimate for 5 years of photos and visits, about 28 GB, fits; three backup copies at once would not, so the team watches free space and keeps fewer copies if needed. The VM has the subdomain \texttt{gimnasiopesas.uprm.edu} with a trusted HTTPS certificate, VPN access for off-campus work, and permission to send mail through \texttt{mail.uprm.edu}. The team keeps its server access after delivery to maintain it.}
+\final{\textbf{Data from UPRM.} A read-only key to the WooCommerce API, current athlete records, schedules and closures, gym rules, equipment information, and the approved waiver text.}
 
-\revised{\textbf{Development.} Each member runs the same \texttt{docker-compose} stack \final{on Docker Engine} with fake data on their own computer (Section \roundthree{V}). Representative iPhone and Android phones are needed for location and accessibility tests, and Staff devices for the acceptance test.}
+\final{\textbf{Production server.} A CTI virtual machine with Rocky Linux 10.3: 4 virtual CPUs, 7.7 GB of memory, and one 50 GB disk. It has the subdomain \texttt{gimnasiopesas.uprm.edu} with a trusted HTTPS certificate, VPN access for off-campus work, and permission to send mail through \texttt{mail.uprm.edu}. Five years of photos and visits take about 28 GB, which fits; three backup copies at once would not, so the team watches free space and keeps fewer copies if needed.}
+
+\final{\textbf{Development.} Each member runs the same \texttt{docker-compose} stack on Docker Engine with fake data on their own computer (Section \roundthree{V}). Location and accessibility tests need representative iPhone and Android phones, and the acceptance test needs the Staff's devices.}
 
 \subsection{Intellectual Property Used and Generated}
 
