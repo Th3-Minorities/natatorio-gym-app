@@ -108,7 +108,7 @@ The seeded test data covers every authorization case of Objective 1: valid paid,
 \addlinespace
 \final{Accessibility, manual} & \final{Checklist: keyboard, 200\% zoom, 320 px, NVDA, VoiceOver} & \final{56 screens and states: 40 fully pass, 16 have checks still to do, no failures} & \final{O1 to O5} \\
 \addlinespace
-\final{Real phones} & \final{Check In time on mobile data, GPS, camera, permissions, install, and offline on an iPhone and an Android phone} & \final{No recorded run} \pending{real-phone results (GPS, camera, permissions, offline) from the hand check; say which phones} & \final{O2, O3} \\
+\final{Real phones} & \final{Check In time on mobile data, GPS, camera, permissions, install, and offline on an iPhone and an Android phone} & \final{Emergency contact and My visits passed on an iPhone with Safari and on Android 14 with Chrome, in every drawn state, including no connection. The full flow with GPS at the gym moves to next semester.} & \final{O2, O3} \\
 \addlinespace
 \final{Location at the gym} & \final{Check In inside and outside the weight room} & \final{Moved to next semester: gym closed for renovations} & \final{O2} \\
 \addlinespace
@@ -121,7 +121,5 @@ The seeded test data covers every authorization case of Objective 1: valid paid,
 \final{CI lists every test that passes only on its retry as flaky in the job summary, and each night Chromium runs every browser test twice and fails on any flaky test. Of the 655 browser path rows, 289 stay in the browser, 80 moved to backend or unit tests, and 286 were removed because a lower test checks the same rule.}
 
 Table~\ref{tab:test-trace} groups the test files on \texttt{main} by area and objective.
-
-\pending{Team: discuss this table. Keep it, and list the test file names or only what they check?}
 
 \input{sections/07c-test-traceability}
