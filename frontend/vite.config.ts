@@ -35,7 +35,7 @@ export default defineConfig({
     setupFiles: './src/test-setup.ts',
     // Browser tests in e2e/ run with Playwright, not Vitest.
     include: ['src/**/*.test.{ts,tsx}'],
-    // Vitest empties CSS files by default; tokens.test.ts reads the design values and CheckIn.test.tsx the motion rules.
-    css: { include: [/tokens\.css/, /checkIn\.css/, /styles\/base\.css/] },
+    // Vitest empties CSS files by default; these are the files whose rules a test reads (tokens, motion, focus, machine guide).
+    css: { include: [/tokens\.css/, /checkIn\.css/, /styles\/base\.css/, /user\/machines\.css/] },
   },
 })
