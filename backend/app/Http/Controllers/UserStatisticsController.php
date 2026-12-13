@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\FacilitySession;
-use App\Models\ManualVisitCount;
+use App\Models\ScheduleSlot;
 use App\Services\GymSchedule;
 use App\Services\OpeningDays;
 use App\Support\Answers;
@@ -14,12 +14,12 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Date;
 
 /**
- * C-05 for Users (E-208, #29): today's visits per hour and, for each day of the week, the average occupancy in
- * each opening hour over the last 4 weeks. Counts only, with no groups, sports or other periods. Voided sessions
- * are left out. Paper-log entries count as in the staff statistics (E-216): a person with an account like any
- * visit, and a count of people without one only as visits in the hour its time block starts, never as people
- * inside. A day the Administrator closed in Horarios is not a quiet day: today says it is closed, and the pattern
- * leaves that date out.
+ * C-05 for Users (E-208, #29): the people inside in each hour today and, for each day of the week, the average
+ * people inside in each opening hour over the last 4 weeks. Both measure the same thing, so the phone draws today
+ * over the usual day (team choice, 2026-12-12). Counts only, with no groups, sports or other periods. Voided
+ * sessions are left out. A paper-log entry for a person with an account is a visit like any other; a count of
+ * people without one has no time inside, so it is not part of either (E-216). A day the Administrator closed in
+ * Horarios is not a quiet day: today says it is closed, and the pattern leaves that date out.
  */
 class UserStatisticsController extends Controller
 {
@@ -56,41 +56,44 @@ class UserStatisticsController extends Controller
     }
 
     /**
-     * Check Ins per hour today, from opening until the current hour. Hours later today have not happened yet.
+     * People inside in each hour today, from opening until the current hour, measured as the pattern measures a
+     * usual day so the two can be drawn one over the other (team choice, 2026-12-12). The hour still running is
+     * averaged over the minutes gone so far. Hours later today have not happened yet. A count from the paper log
+     * without names is not people inside, as in the pattern (E-216).
      *
      * @param  array{int, int}|null  $open  first and last opening hour today
-     * @return list<array{hour: int, visits: int}>
+     * @return list<array{hour: int, inside: float}>
      */
     private function todayHours(CarbonImmutable $today, CarbonImmutable $now, ?array $open): array
     {
         $startTime = $today->getTimestamp();
-        $hours = array_fill(0, 24, 0);
+        $nowTime = $now->getTimestamp();
+        $seconds = array_fill(0, 24, 0);
         foreach ($this->sessions($today, $now)->cursor() as $session) {
-            $entered = $session->started_at->getTimestamp();
-            if ($entered >= $startTime) {
-                // Puerto Rico uses UTC-04:00 all year, so an hour is 3600 seconds after local midnight.
-                $hours[intdiv($entered - $startTime, 3600)]++;
+            $from = max($startTime, $session->started_at->getTimestamp());
+            $until = min($nowTime, $session->ended_at?->getTimestamp() ?? PHP_INT_MAX, $session->ends_at->getTimestamp());
+            // Split the visit at each hour; a visit lasts at most 2 hours, so this runs a few times.
+            while ($from < $until) {
+                $hour = intdiv($from - $startTime, 3600);
+                $hourEnd = min($until, $startTime + ($hour + 1) * 3600);
+                $seconds[$hour] += $hourEnd - $from;
+                $from = $hourEnd;
             }
         }
-        $counts = ManualVisitCount::query()->whereNull('voided_at')
-            ->where('starts_at', '>=', $today->toIso8601String())
-            ->where('starts_at', '<', $now->toIso8601String())
-            ->get(['starts_at', 'visits']);
-        foreach ($counts as $count) {
-            $hours[intdiv($count->starts_at->getTimestamp() - $startTime, 3600)] += $count->visits;
-        }
 
-        $marks = array_keys(array_filter($hours));
-        if ($open !== null) {
-            array_push($marks, ...$open);
-        }
+        // The opening hours set the range, as in the pattern; with none set, the hours anyone was inside.
+        $marks = $open ?? array_keys(array_filter($seconds));
         // Before opening, today has no hour to show yet.
         if ($marks === [] || $now->hour < min($marks)) {
             return [];
         }
 
         return array_map(
-            static fn (int $hour): array => ['hour' => $hour, 'visits' => $hours[$hour]],
+            static fn (int $hour): array => [
+                'hour' => $hour,
+                // Puerto Rico uses UTC-04:00 all year, so an hour is 3600 seconds after local midnight.
+                'inside' => round($seconds[$hour] / max(1, min(3600, $nowTime - ($startTime + $hour * 3600))), 1),
+            ],
             range(min($marks), min(max($marks), $now->hour)),
         );
     }
@@ -113,13 +116,36 @@ class UserStatisticsController extends Controller
     }
 
     /**
+     * Hours that the weekly athletes-only periods cover from start to end, by ISO weekday: the same hours repeat every
+     * week, so a member never gets one as the usual peak of another day either.
+     *
+     * @return array<int, list<int>>
+     */
+    private function weeklyAthletesOnlyHours(): array
+    {
+        $minutes = static fn (string $time): int => (int) substr($time, 0, 2) * 60 + (int) substr($time, 3, 2);
+        $hours = [];
+        foreach (ScheduleSlot::query()->where('type', 'athletes_only')->whereNotNull('weekday')->get(['weekday', 'start_time', 'end_time']) as $slot) {
+            // Schedule weekdays count from Sunday as 0; ISO weekdays run from Monday as 1 to Sunday as 7.
+            $weekday = (int) $slot->weekday === 0 ? 7 : (int) $slot->weekday;
+            foreach (range(0, 23) as $hour) {
+                if ($minutes($slot->start_time) <= $hour * 60 && $minutes($slot->end_time) >= ($hour + 1) * 60) {
+                    $hours[$weekday][$hour] = $hour;
+                }
+            }
+        }
+
+        return array_map(static fn (array $day): array => array_values($day), $hours);
+    }
+
+    /**
      * Average people inside in each opening hour, per day of the week, over the last 4 whole weeks before today.
      * A day is divided only by the dates that had data and were not closed, so a new gym or a holiday does not
      * look emptier than it is. A day of the week with fewer than 2 such dates is not enough to call anything usual.
      *
      * @param  array<int, array{int, int}>  $opening  first and last opening hour by ISO weekday
      * @param  array<string, true>  $closed  closed dates, as Y-m-d
-     * @return array{weeks: int, days: list<array{weekday: int, enough: bool, hours: list<array{hour: int, average: float}>}>}
+     * @return array{weeks: int, days: list<array{weekday: int, enough: bool, athletes_only: list<int>, hours: list<array{hour: int, average: float}>}>}
      */
     private function pattern(CarbonImmutable $today, array $opening, array $closed): array
     {
@@ -156,11 +182,12 @@ class UserStatisticsController extends Controller
             }
         }
 
+        $athletesOnly = $this->weeklyAthletesOnlyHours();
         $days = [];
         foreach (range(1, 7) as $weekday) {
             $enough = $dates[$weekday] >= self::MIN_DATES;
             $marks = $opening[$weekday] ?? array_keys(array_filter($seconds[$weekday]));
-            $days[] = ['weekday' => $weekday, 'enough' => $enough, 'hours' => ! $enough || $marks === [] ? [] : array_map(
+            $days[] = ['weekday' => $weekday, 'enough' => $enough, 'athletes_only' => $athletesOnly[$weekday] ?? [], 'hours' => ! $enough || $marks === [] ? [] : array_map(
                 static fn (int $hour): array => [
                     'hour' => $hour,
                     'average' => $dates[$weekday] === 0 ? 0.0 : round($seconds[$weekday][$hour] / (3600 * $dates[$weekday]), 1),

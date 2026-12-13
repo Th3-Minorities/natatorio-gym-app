@@ -1,6 +1,5 @@
 import { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App.tsx'
 import { UserEntry } from './user/UserApp'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { LoadingState } from './components/States'
@@ -21,9 +20,7 @@ createRoot(document.getElementById('root')!).render(
             <StaffApp />
           </Suspense>
         ) : (
-          <UserEntry>
-            <App />
-          </UserEntry>
+          <UserEntry />
         )}
       </ErrorBoundary>
     </I18nProvider>

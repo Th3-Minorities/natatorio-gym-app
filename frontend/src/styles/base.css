@@ -39,3 +39,8 @@ body {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
+/* A screen moves focus to its heading so a screen reader starts there; the heading is not a control, so no box. */
+:where(h1, h2, h3)[tabindex="-1"]:focus-visible {
+  outline: none;
+}
