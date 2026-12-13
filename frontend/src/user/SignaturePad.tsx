@@ -12,6 +12,10 @@ export function SignaturePad({ value, onChange, error }: { value: Signature; onC
   const drawing = useRef(false)
   const hintId = useId()
   const errorId = useId()
+  const typeButtonId = useId()
+  const typed = useRef<HTMLInputElement>(null)
+  // Set by the two toggle buttons only, so the first render never takes the focus.
+  const toggled = useRef(false)
 
   // shortcut: the box is sized once when it appears, so a rotation keeps the old size; size it again on resize if that bothers anyone.
   useEffect(() => {
@@ -34,6 +38,18 @@ export function SignaturePad({ value, onChange, error }: { value: Signature; onC
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [value.typed])
+
+  useEffect(() => {
+    if (!toggled.current) return
+    toggled.current = false
+    if (value.typed) typed.current?.focus()
+    else document.getElementById(typeButtonId)?.focus()
+  }, [value.typed, typeButtonId])
+
+  function toggle(typedMode: boolean) {
+    toggled.current = true
+    onChange({ ...value, typed: typedMode })
+  }
 
   function point(event: PointerEvent<HTMLCanvasElement>) {
     const box = event.currentTarget.getBoundingClientRect()
@@ -77,9 +93,9 @@ export function SignaturePad({ value, onChange, error }: { value: Signature; onC
   return <>
     <p className="registration-label">{t.signature}</p>
     {value.typed ? <>
-      <TextField label={t.signatureName} value={value.name} maxLength={255} autoComplete="name" required
+      <TextField ref={typed} label={t.signatureName} value={value.name} maxLength={255} autoComplete="name" required
         error={error} onChange={(event) => onChange({ ...value, name: event.target.value })} />
-      <Button className="user-action" variant="link" onClick={() => onChange({ ...value, typed: false })}>{t.drawSignature}</Button>
+      <Button className="user-action" variant="link" onClick={() => toggle(false)}>{t.drawSignature}</Button>
     </> : <>
       <p id={hintId} className="registration-caption">{t.signatureHint}</p>
       {/* Not in the tab order: the keyboard signs by typing the name. tabIndex -1 lets an error move the focus here. */}
@@ -88,7 +104,7 @@ export function SignaturePad({ value, onChange, error }: { value: Signature; onC
         onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} data-testid="signature-pad" />
       {errorLine}
       <Button className="user-action" variant="secondary" disabled={!value.png} onClick={clear}>{t.clearSignature}</Button>
-      <Button className="user-action" variant="link" onClick={() => onChange({ ...value, typed: true })}>{t.typeSignature}</Button>
+      <Button id={typeButtonId} className="user-action" variant="link" onClick={() => toggle(true)}>{t.typeSignature}</Button>
     </>}
   </>
 }

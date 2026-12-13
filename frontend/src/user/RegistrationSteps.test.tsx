@@ -357,8 +357,11 @@ it('reloads a rejected waiver version and requires a new acceptance before creat
   await reachContact()
   fillContact()
   waiver = () => json({ ...WAIVER, version: 'oficial-2026-12-13' })
+  const oldPad = screen.getByRole('img', { name: 'Recuadro para dibujar tu firma' })
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
   expect(await screen.findByText('Versión oficial-2026-12-13')).toBeInTheDocument()
+  // A new canvas node: the old drawing is gone from the screen, not only from the state.
+  expect(screen.getByRole('img', { name: 'Recuadro para dibujar tu firma' })).not.toBe(oldPad)
   expect(window.location.pathname).toBe('/register/contact')
   expect(screen.getByRole('alert')).toHaveTextContent('El relevo cambió. Léelo y acéptalo de nuevo para crear tu cuenta.')
   expect(screen.getByRole('alert')).toHaveClass('registration-field-error')
@@ -462,6 +465,15 @@ it('asks for the signature, and Borrar firma takes the drawing back', async () =
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
   await waitFor(() => expect(sent).toHaveLength(1))
   expect(sent[0].signature).toBe(SIGNATURE)
+})
+
+it('moves focus to the typed name when the person switches to typing, and back to the button when they switch to drawing', async () => {
+  await reachContact()
+  expect(screen.getByRole('button', { name: 'Escribir mi nombre en lugar de dibujar' })).not.toHaveFocus()
+  fireEvent.click(screen.getByRole('button', { name: 'Escribir mi nombre en lugar de dibujar' }))
+  await waitFor(() => expect(screen.getByLabelText('Tu nombre completo como firma')).toHaveFocus())
+  fireEvent.click(screen.getByRole('button', { name: 'Dibujar mi firma' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Escribir mi nombre en lugar de dibujar' })).toHaveFocus())
 })
 
 it('lets a person who cannot draw sign by typing the full name, with the optional observations', async () => {

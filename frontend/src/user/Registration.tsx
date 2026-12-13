@@ -566,7 +566,7 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
         aria-invalid={acceptError || undefined} aria-describedby={acceptError ? 'registration-accept-error' : undefined}
         onChange={(event) => { setWaiverAccepted(event.target.checked); setAcceptError(false) }} />{t.acceptWaiver}</label>
       {acceptError && <p id="registration-accept-error" className="registration-field-error">{t.acceptRequired}</p>}
-      <SignaturePad value={signature} onChange={(value) => { setSignature(value); setSignatureError('') }}
+      <SignaturePad key={waiver?.version ?? ''} value={signature} onChange={(value) => { setSignature(value); setSignatureError('') }}
         error={signatureError === 'failed' ? t.signatureFailed : signatureError ? t.signatureRequired : undefined} />
       <TextArea label={t.observations} hint={t.observationsHint} value={observations} maxLength={1000}
         onChange={(event) => setObservations(event.target.value)} />
