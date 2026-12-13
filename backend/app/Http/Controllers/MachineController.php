@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * The machine guide (#201): each machine is a GIF and its name. Staff see the list; the Administrator adds machines
+ * The machine guide (#201): each machine is an animation and its name. Staff see the list; the Administrator adds machines
  * from the exercise set and removes them, and saves the list at once ("Guardar cambios").
  */
 class MachineController extends Controller

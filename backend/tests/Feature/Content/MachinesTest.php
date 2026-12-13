@@ -14,7 +14,7 @@ use Tests\Concerns\CallsTheApiFromThePwa;
 use Tests\TestCase;
 
 /**
- * The machine guide (#201): Staff see the machines, each a GIF and a name; the Administrator adds machines from the
+ * The machine guide (#201): Staff see the machines, each an animation and a name; the Administrator adds machines from the
  * exercise set and removes them. The set is a folder outside git, so each test writes a small one.
  */
 class MachinesTest extends TestCase

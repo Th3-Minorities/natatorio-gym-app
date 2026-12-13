@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The machines the machine guide shows (#201): each one a GIF and a name from the exercise set. The Administrator adds
+ * The machines the machine guide shows (#201): each one an animation and a name from the exercise set. The Administrator adds
  * and removes them; the guide starts with the 20 the gym has (team list, 2026-12-11).
  */
 return new class extends Migration
@@ -39,7 +39,7 @@ return new class extends Migration
     {
         Schema::create('gym_machines', function (Blueprint $table) {
             $table->id();
-            $table->uuid('exercise_id')->unique()->comment('the exercise in the set, and the name of its GIF file');
+            $table->uuid('exercise_id')->unique()->comment('the exercise in the set, and the name of its animation file');
             $table->string('name', 150)->comment('kept here so the guide still lists the machine when the set is missing');
             $table->unsignedSmallInteger('position')->comment('the order on the guide, from 1');
             $table->timestampsTz();
