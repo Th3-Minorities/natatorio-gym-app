@@ -217,15 +217,18 @@ class UserStatisticsTest extends TestCase
         $this->closure('2026-11-17 00:00', '2026-11-18 00:00');
         $this->closure('2026-11-24 00:00', '2026-11-25 00:00');
         $this->closure('2026-12-01 00:00', '2026-12-02 00:00');
+        $this->visit('2026-12-08 18:00', 60);
 
         // Divided by the 2 open Mondays, not by 4: one person, not half a person.
-        $this->signIn()->getJson('/api/user/statistics')
+        $response = $this->signIn()->getJson('/api/user/statistics')
             ->assertOk()
             ->assertJsonPath('pattern.days.0.enough', true)
             ->assertJsonPath('pattern.days.0.hours.12', ['hour' => 18, 'average' => 1])
             // One open date is not enough to call it usual, but the day keeps its columns, 6 a.m. to 9 p.m.
             ->assertJsonPath('pattern.days.1.enough', false)
             ->assertJsonCount(16, 'pattern.days.1.hours');
+        // The one open Tuesday had a visit at 6 p.m., yet a day that is not usual reports no average at any hour.
+        $this->assertSame([0.0], array_unique(array_map('floatval', array_column($response->json('pattern.days.1.hours'), 'average'))));
     }
 
     public function test_a_day_the_gym_never_opens_keeps_the_weekday_columns_with_no_hour_now(): void

@@ -212,7 +212,7 @@ class UserStatisticsController extends Controller
             $days[] = ['weekday' => $weekday, 'open' => $open, 'enough' => $enough, 'athletes_only' => $athletesOnly[$weekday] ?? [], 'hours' => $marks === [] ? [] : array_map(
                 static fn (int $hour): array => [
                     'hour' => $hour,
-                    'average' => $dates[$weekday] === 0 ? 0.0 : round($seconds[$weekday][$hour] / (3600 * $dates[$weekday]), 1),
+                    'average' => ! $enough || $dates[$weekday] === 0 ? 0.0 : round($seconds[$weekday][$hour] / (3600 * $dates[$weekday]), 1),
                 ],
                 range(min($marks), max($marks)),
             )];
