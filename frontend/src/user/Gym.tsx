@@ -101,8 +101,9 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
   for (const { hour, average } of usual) byHour.set(hour, { hour, usual: average })
   if (front) for (const { hour, inside } of data.today.hours) byHour.set(hour, { ...byHour.get(hour), hour, today: inside })
   const hours = [...byHour.values()].sort((x, y) => x.hour - y.hour)
+  // Every day uses one scale up to the gym's limit, so days compare bar for bar; only a day that passes the limit goes up to its tallest bar.
   // The scale stays the same with the usual day off, so turning it off does not make today look busier.
-  const top = Math.max(0, ...hours.flatMap((row) => [row.usual ?? 0, row.today ?? 0]))
+  const top = Math.max(data.max, ...hours.flatMap((row) => [row.usual ?? 0, row.today ?? 0]))
   // The peak is today's busiest hour so far on today's chip, and the usual busiest hour on another day.
   const value = (row: Hour) => (front ? row.today : row.usual) ?? 0
   // A member cannot Check In in athletes-only hours (today's, or the weekly ones of another day), so none of them is their peak; the bars keep it.
@@ -110,7 +111,7 @@ function ByHour({ ended, athlete }: { ended: (error: unknown) => boolean; athlet
   const peakValue = Math.max(0, ...hours.filter((row) => !athletesOnly.includes(row.hour)).map(value))
   const peak = peakValue > 0 ? hours.find((row) => !athletesOnly.includes(row.hour) && value(row) === peakValue) : undefined
   const level = (count: number) => t[occupancyLevel({ count, max: data.max, updated_at: '' })]
-  // Dashed lines at round counts up to the chart's top: every 10 people, or every 5 when the top is under 20.
+  // Dashed lines at round counts up to the chart's top: every 10 people, or every 5 when the top is under 20 (a small limit).
   const step = top < 20 ? 5 : 10
   const marks = Array.from({ length: Math.floor(top / step) }, (_, index) => (index + 1) * step)
   const height = (count?: number) => `${Math.max(3, top ? ((count ?? 0) / top) * 100 : 0)}%`

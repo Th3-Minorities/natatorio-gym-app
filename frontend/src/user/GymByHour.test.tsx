@@ -260,27 +260,41 @@ describe('Occupancy by hour on Gimnasio', () => {
     expect(within(section).queryByText(t.now)).not.toBeInTheDocument()
   })
 
-  it('draws a line every 10 people up to the chart top, every 5 under a top of 20, and none under 5', async () => {
-    const monday = (average: number) => ({ weekday: 1, enough: true, hours: [{ hour: 6, average }, { hour: 7, average: 1 }] })
-    const withMonday = (average: number) => async () => new Response(JSON.stringify({ ...stats, pattern: { ...stats.pattern, days: [monday(average), ...stats.pattern.days.slice(1)] } }))
-    answer = withMonday(12)
+  const lines = (section: HTMLElement) => [...section.querySelectorAll<HTMLElement>('.gym-hours__grid > span')].map((line) => [line.textContent, parseFloat(line.style.bottom)])
+
+  it('draws every day on one scale up to the limit, higher only on a day that passes it, with a line every 10 people', async () => {
+    const day = (weekday: number, average: number) => ({ weekday, enough: true, hours: [{ hour: 6, average }, { hour: 7, average: 1 }] })
+    answer = async () => new Response(JSON.stringify({ ...stats, max: 30, pattern: { ...stats.pattern, days: [day(1, 12), day(2, 28), ...stats.pattern.days.slice(2)] } }))
     await open()
 
     const section = await screen.findByRole('region', { name: t.byHour })
     await within(section).findByRole('list', { name: t.todayChart })
-    // Thursday's tallest bar is 45: lines at 10, 20, 30 and 40, each at its share of 45; none at 50, above the chart.
-    const lines = () => [...section.querySelectorAll<HTMLElement>('.gym-hours__grid > span')].map((line) => [line.textContent, parseFloat(line.style.bottom)])
-    expect(lines()).toEqual([['10', expect.closeTo(22.22, 1)], ['20', expect.closeTo(44.44, 1)], ['30', expect.closeTo(66.67, 1)], ['40', expect.closeTo(88.89, 1)]])
+    // Thursday's 8 a.m. is 45, over the limit of 30: the top is 45, with lines at 10 to 40, each at its share of 45.
+    expect(lines(section)).toEqual([['10', expect.closeTo(22.22, 1)], ['20', expect.closeTo(44.44, 1)], ['30', expect.closeTo(66.67, 1)], ['40', expect.closeTo(88.89, 1)]])
     expect(section.querySelector('.gym-hours__grid')).toHaveAttribute('aria-hidden', 'true')
-    expect(within(section).queryByText(t.moderate)).not.toBeInTheDocument()
 
-    // Monday's tallest bar is 12, under 20: lines at 5 and 10.
-    fireEvent.click(within(section).getByRole('button', { name: 'Lun' }))
-    await within(section).findByRole('list', { name: t.dayChart(es.schedule.weekdays[1]) })
-    expect(lines()).toEqual([['5', expect.closeTo(41.67, 1)], ['10', expect.closeTo(83.33, 1)]])
+    // Monday (tallest 12) and Tuesday (tallest 28) stay under 30: the same lines in the same place, and each 6 a.m. bar at its share of 30.
+    for (const [name, weekday, average] of [['Lun', 1, 12], ['Mar', 2, 28]] as const) {
+      fireEvent.click(within(section).getByRole('button', { name }))
+      await within(section).findByRole('list', { name: t.dayChart(es.schedule.weekdays[weekday]) })
+      expect(lines(section)).toEqual([['10', expect.closeTo(33.33, 1)], ['20', expect.closeTo(66.67, 1)], ['30', expect.closeTo(100, 1)]])
+      expect(parseFloat(section.querySelector<HTMLElement>('.gym-hours__usual')!.style.height)).toBeCloseTo((average / 30) * 100, 1)
+    }
   })
 
-  it('draws no line when the tallest bar is under 5 people', async () => {
+  it('draws a line every 5 people when the limit is under 20', async () => {
+    answer = async () => new Response(JSON.stringify({ ...stats, max: 12 }))
+    await open()
+
+    const section = await screen.findByRole('region', { name: t.byHour })
+    fireEvent.click(await within(section).findByRole('button', { name: 'Lun' }))
+    await within(section).findByRole('list', { name: t.dayChart(es.schedule.weekdays[1]) })
+    // Monday's tallest bar is 1, so the top is the limit of 12: lines at 5 and 10.
+    expect(lines(section)).toEqual([['5', expect.closeTo(41.67, 1)], ['10', expect.closeTo(83.33, 1)]])
+  })
+
+  it('draws no line when the limit and the tallest bar are under 5 people', async () => {
+    answer = async () => new Response(JSON.stringify({ ...stats, max: 4 }))
     await open()
 
     const section = await screen.findByRole('region', { name: t.byHour })
