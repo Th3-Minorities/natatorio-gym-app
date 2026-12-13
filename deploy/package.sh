@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Makes the package that deploy/install.sh installs on the server, which never downloads the code or the PHP packages:
+#   bash deploy/package.sh [commit]      Default HEAD. Writes natatorio-<commit>.tar.gz in the current folder.
+# Run it on a computer with git and Docker (Linux, macOS or WSL). The package holds:
+#   install.sh       that commit's deploy/install.sh, to start with on the server
+#   code.bundle      that commit and its history (git bundle, ref refs/heads/package)
+#   vendor.tar.gz    backend/vendor, installed by Composer in the project's PHP image from that commit's composer.lock
+#   media/           a copy of this repository's media/ folder (the machine guide set), when there is one
+set -Eeuo pipefail
+trap 'echo "package.sh: FAILED at line $LINENO" >&2' ERR
+
+out=$PWD
+cd "$(dirname "$0")/.."
+sha=$(git rev-parse --verify "${1:-HEAD}^{commit}")
+name=natatorio-$(git rev-parse --short=7 "$sha").tar.gz
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+git show "$sha:deploy/install.sh" > "$tmp/install.sh"
+
+# A throwaway repository that borrows this one's objects, so the bundle gets its fixed ref without adding one here.
+git init -q --bare "$tmp/repo"
+git rev-parse --path-format=absolute --git-common-dir | sed 's|$|/objects|' > "$tmp/repo/objects/info/alternates"
+git -C "$tmp/repo" update-ref refs/heads/package "$sha"
+git -C "$tmp/repo" bundle create -q "$tmp/code.bundle" refs/heads/package
+rm -rf "$tmp/repo"
+
+# The PHP image of that commit, and Composer in it with that commit's backend. Files go in and out through tar, so
+# nothing of this computer is mounted into the container.
+git archive "$sha:docker/php" | docker build -q -t natatorio-package-php - >/dev/null
+git archive "$sha" backend | docker run --rm -i -e COMPOSER_ALLOW_SUPERUSER=1 --entrypoint sh natatorio-package-php -c \
+    'cd /tmp && tar -x && cd backend && composer install --no-dev --optimize-autoloader --no-interaction --no-progress --no-scripts >&2 && tar -czf - vendor' \
+    > "$tmp/vendor.tar.gz"
+
+files=(install.sh code.bundle vendor.tar.gz)
+if [ -d media ]; then
+    cp -R media "$tmp/media"
+    files+=(media)
+else
+    echo "package.sh: warning: no media/ folder here, so the package has no machine guide set. The server keeps the one it has." >&2
+fi
+tar -czf "$out/$name" -C "$tmp" "${files[@]}"
+echo "Package: $out/$name (commit $sha, $(du -h "$out/$name" | cut -f1))"

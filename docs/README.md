@@ -93,7 +93,7 @@ The backend (Laravel, in PHP) keeps the data and the rules. The frontend (React)
 | The screens | `frontend/src/` |
 | Frontend tests | Next to each screen in `frontend/src/` (`*.test.tsx`). Browser tests in `frontend/e2e/`, the path tests in `frontend/e2e-paths/`, and the evidence screenshots in `frontend/e2e-evidence/` |
 | The containers: proxy, PHP, database | `docker-compose.yml` and the `docker/` folder |
-| The script that installs and updates the production server | `deploy/install.sh` |
+| The script that installs and updates the production server, and the one that makes its packages | `deploy/install.sh`, `deploy/package.sh` |
 | The checks GitHub runs on every pull request | `.github/workflows/` |
 | The templates for new issues | `.github/ISSUE_TEMPLATE/` |
 
