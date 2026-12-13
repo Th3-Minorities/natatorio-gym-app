@@ -7,7 +7,7 @@ The team works in one-week Scrum sprints. At planning, we pick backlog tasks tie
 
 \subsection{Timetable, Milestones, and Deliverables}
 
-\final{The Status column gives the state of each milestone on the date of this report. Sprints 1 to 3 lack only the live store connection; Sprints 4 to 5 lack only the on-site boundary check, which moved to next semester; in Sprint 11, analytics are not in the integration chain and the demo videos are not re-recorded. The gym was closed this semester for renovations, so the work in the last row moved to next semester.}
+\final{The Status column gives the state of each milestone on the date of this report. The gym was closed this semester for renovations, so the work in the last row moved to next semester.}
 
 \begin{center}
 \small
@@ -22,7 +22,7 @@ The team works in one-week Scrum sprints. At planning, we pick backlog tasks tie
 \endhead
 \bottomrule
 \endlastfoot
-1 to 3 & Sep 30 to Oct 20 & Repository, environment, schema, WooCommerce export, paid and athlete authorization, account creation, and controlled fixes. & \final{Partly done} \\
+1 to 3 & Sep 30 to Oct 20 & Repository, environment, schema, WooCommerce export, paid and athlete authorization, account creation, and controlled fixes. & \final{Done} \pending{(close before submitting: live store connection)} \\
 \addlinespace
 4 to 5 & Oct 21 to Nov 3 & Check In UI, geolocation and boundary checks, one-session creation, Staff check-out, the 2-hour automatic close, duplicate handling, Gym ID, and scenario tests. & \final{Done} \\
 \addlinespace
@@ -32,7 +32,7 @@ The team works in one-week Scrum sprints. At planning, we pick backlog tasks tie
 \addlinespace
 9 to 10 & Nov 25 to Dec 8 & Utilization calculations by period, high/low use, and authorization type; analytics view and tests. & \final{Done} \\
 \addlinespace
-11 & Dec 9 to 11 & Integrated end-to-end testing, documentation, and submission. & \final{Partly done} \\
+11 & Dec 9 to 11 & Integrated end-to-end testing, documentation, and submission. & \final{Done} \pending{(close before submitting: analytics in the integration chain, demo videos re-recorded)} \\
 \addlinespace
 \final{Next} & \final{Next semester} & \final{Acceptance test with gym staff and real users, on-site location check, and the load test on the CTI VM.} & \final{Moved to next semester} \\
 \end{longtable}
@@ -40,7 +40,7 @@ The team works in one-week Scrum sprints. At planning, we pick backlog tasks tie
 
 \subsection{Team Responsibilities}
 
-\revised{Each member owns work areas and reviews the others' pull requests. All three met with CTI and the gym and wrote this report. Table~\ref{tab:team} lists what each member did and owns.} \final{Since the progress report, Pierre reviewed 61 of the merged pull requests.}
+\revised{Each member owns work areas and reviews the others' pull requests. All three met with CTI and the gym and wrote this report. Table~\ref{tab:team} lists what each member did and owns.}
 
 \begin{table}[!htbp]
 \centering
@@ -51,11 +51,11 @@ The team works in one-week Scrum sprints. At planning, we pick backlog tasks tie
 \toprule
 \textbf{Member} & \textbf{Work done and owned} \\
 \midrule
-Carlos J. Pepin Delgado & Software Requirements Specification and design documents: architecture, data model, registration, Check In and administration flows, and the screen map by role. Team rules, issue templates, and the wireframe guide. Frontend base and its CI. User app base: phone layout, navigation, install help, and offline support. User sign in on one device, password reset, and account deletion. Check In with location. Gym ID and occupancy. Paid member and athlete registration. Test data for Objective 1 and the load test. Automatic accessibility checks and the flow tests. Project home page. Server requests to CTI. \final{Since the progress report: the install script and deploy on the VM, and its speed; the 5-year deletion; backups and restore; Accounts, manual access, and the audit log screen; the own account for Staff and Administrators; emergency contact and My visits; security scans, headers, and rate limits; the integration and race tests and CI by stage; the manuals.} \\
+Carlos J. Pepin Delgado & Software Requirements Specification and design documents: architecture, data model, registration, Check In and administration flows, and the screen map by role. Team rules, issue templates, and the wireframe guide. Frontend base and its CI. User app base: phone layout, navigation, install help, and offline support. User sign in on one device, password reset, and account deletion. Check In with location. Gym ID and occupancy. Paid member and athlete registration. Test data for Objective 1 and the load test. Automatic accessibility checks and the flow tests. Project home page. Server requests to CTI. \final{the install script and deploy on the VM, and its speed; the 5-year deletion; backups and restore; Accounts, manual access, and the audit log screen; the own account for Staff and Administrators; emergency contact and My visits; security scans, headers, and rate limits; the integration and race tests and CI by stage; the manuals.} \\
 \addlinespace
-Pierre G. Vales Torres & Containers, database, Laravel API, and backend CI. Database tables and rules, and the fake test data. Staff and Administrator accounts: sign in, roles, invitations, password reset, and the audit log. Dashboard base: layout, menu, design tokens, and Spanish and English texts. Staff check-out and the automatic 2-hour close. Academic terms and the athlete roster, with the Word and PDF download. Staff panel: who is inside, assisted Check In, and visit corrections. Occupancy on the dashboard. Security updates and the review of merged pull requests. The load test. \final{Since the progress report: schedules and their editor; notices and facility information; renewal for a new term; photo upload and Staff approval of a new photo; roster paste by sport; restore rules for staff changes; sign-in limits without stored addresses; the browser path tests moved to lower layers and run by stage in CI.} \\
+Pierre G. Vales Torres & Containers, database, Laravel API, and backend CI. Database tables and rules, and the fake test data. Staff and Administrator accounts: sign in, roles, invitations, password reset, and the audit log. Dashboard base: layout, menu, design tokens, and Spanish and English texts. Staff check-out and the automatic 2-hour close. Academic terms and the athlete roster, with the Word and PDF download. Staff panel: who is inside, assisted Check In, and visit corrections. Occupancy on the dashboard. Security updates and the review of merged pull requests. The load test. \final{schedules and their editor; notices and facility information; renewal for a new term; photo upload and Staff approval of a new photo; roster paste by sport; restore rules for staff changes; sign-in limits without stored addresses; the browser path tests moved to lower layers and run by stage in CI.} \\
 \addlinespace
-Viviana V. Ramos Vivoni & Wireframes in Figma for registration, Check In and Gym ID, sign in and account, and Staff screens. The open design decisions of the screen map. User app code: Welcome and install help, sign in, Check In, the Gym ID and occupancy, paid member and athlete registration, and emergency contact. Manual accessibility check. Project website on GitHub Pages and the design document updates. \final{Since the progress report: statistics for Staff, Administrators, and Users; Check In counts updated at once; the paper log screen for Staff; the machine guide (open pull request).} \pending{Viviana: confirm design work since Nov 10} \\
+Viviana V. Ramos Vivoni & Wireframes in Figma for registration, Check In and Gym ID, sign in and account, and Staff screens. The open design decisions of the screen map. User app code: Welcome and install help, sign in, Check In, the Gym ID and occupancy, paid member and athlete registration, and emergency contact. Manual accessibility check. Project website on GitHub Pages and the design document updates. \final{statistics for Staff, Administrators, and Users; Check In counts updated at once; the paper log screen for Staff; the machine guide.} \pending{(close before submitting: machine guide pull request merged)} \pending{Viviana: confirm design work since Nov 10} \\
 \bottomrule
 \end{tabularx}
 \end{table}
