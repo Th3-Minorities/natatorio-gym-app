@@ -141,6 +141,9 @@ erDiagram
     varchar(255) emergency_contact_name "the User can edit it"
     varchar(30) emergency_contact_phone "the User can edit it"
     varchar(20) waiver_version "which text the person accepted (E-134)"
+    text signature_png "the drawn signature as a base64 PNG, at most 100 KB decoded, NULL when the name was typed"
+    varchar(255) signature_name "the full name typed as the signature, NULL when the signature was drawn"
+    varchar(1000) observations "optional note from the person, shown to Staff on S-02 only"
     timestamptz accepted_at
   }
   academic_terms {
@@ -405,7 +408,7 @@ There is no import undo any more (E-127, REQ-F-31 Removed), so its old column is
 | `users` | Row kept with no personal data: `email`, `password`, `locale`, `current_session_id`, `remember_token` set to NULL, `deleted_at` set (decision D2). The email is free again | Kept in every release case: also when the claim created the account (E-87) and when the released authorization was the account's only one (E-106) |
 | `authorizations` | Deleted. Only expired or revoked ones can exist, because deletion needs no active authorization | Only the released one is deleted. Other authorizations of the same account stay (E-87) |
 | Photo files | Deleted with their authorizations | Deleted with the released authorization, rows and files, including a new photo waiting for approval (E-57, E-87), also when the number was added to an existing account |
-| `waiver_acceptances` | Deleted | Kept |
+| `waiver_acceptances` | Deleted, with the signature and the observations | Kept |
 | `sign_in_sessions` | All of the User's rows deleted | Kept |
 | `facility_sessions` | Kept and still linked to the anonymous `users` row, so Check In counts, paid versus athlete and distinct people do not change (REQ-F-61) | Kept; `authorization_id` set to NULL |
 | `imported_memberships` | Kept: it is a copy of the WooCommerce order, not account data. It becomes unclaimed (gap 5) | Kept and unclaimed again |
@@ -445,7 +448,7 @@ Foreign key on-delete behavior that follows from this table:
 | `imported_memberships`: `name`, `email`, `member_group`, `membership_details`, `authorization_number`, `order_reference`, `order_status`, `paid_at`, term, `synced_at` | REQ-F-29. No billing, address, phone, IP or marketing fields, and no student number (E-127). `member_group` comes from the product variation (D15) |
 | `roster_records`: `student_number`, `name`, `institutional_email`, `sport` | REQ-F-51 (sport: #62 question 15) |
 | `authorizations.photo_path` and the file | Term photo |
-| `waiver_acceptances`: all fields | REQ-F-60 |
+| `waiver_acceptances`: all fields, including the signature and the observations | REQ-F-60 |
 | `audit_log_entries`: `ip_address`, `user_agent`, `before_values`, `after_values` | REQ-NF-39 |
 | `imports.result` | Rows of the result hold a name and an email (REQ-F-28, REQ-F-29). Each sync record is deleted 5 years after it was created (E-131) |
 | `sign_in_sessions.ip_address`, `sign_in_sessions.user_agent` | Always NULL, so nothing is stored (decision D4, E-91) |
