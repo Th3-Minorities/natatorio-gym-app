@@ -562,13 +562,13 @@ update() {
     local ref=${REF:-$PKG_COMMIT}
     git rev-parse --verify -q "$ref^{commit}" >/dev/null || die "$ref is not a known commit. The app was not touched."
     git diff --quiet HEAD || die "the code folder has local changes: undo them first. The app was not touched."
+    # A commit from before packages (December 12, 2026) would download its code and PHP packages, and one from before
+    # December 10 has no SELinux labels, so with SELinux enforcing the site would stop.
+    git cat-file -e "$ref:deploy/package.sh" 2>/dev/null \
+        || die "$ref is from before update packages (December 12, 2026): restore a backup from the Backups screen instead. The app was not touched."
     # The PHP packages come from this package, so they must be the ones the commit asks for.
     git diff --quiet "$PKG_COMMIT" "$ref" -- backend/composer.lock \
         || die "$ref uses other PHP packages than $PACKAGE has: update with the package of $ref instead. The app was not touched."
-    # A commit from before packages (December 12, 2026) would download its code and packages, and one from before December 10 has no
-    # SELinux labels, so with SELinux enforcing the site would stop.
-    git cat-file -e "$ref:deploy/package.sh" 2>/dev/null \
-        || die "$ref is from before update packages (December 12, 2026): restore a backup from the Backups screen instead. The app was not touched."
     # A server first installed with "git clone": from now on its code comes only from packages.
     local remote
     for remote in $(git remote); do
