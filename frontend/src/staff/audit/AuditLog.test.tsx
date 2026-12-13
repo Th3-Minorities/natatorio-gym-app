@@ -149,12 +149,14 @@ describe('the audit log screen', () => {
   it('names every action in the list, the detail and the action filter, and shows an unknown code as it is', async () => {
     const unknown = { ...signIn, id: 1, action: 'future.thing' }
     await openScreen({
-      [LOG]: () => json(page({ total: 2, entries: [signIn, unknown], actions: ['future.thing', 'staff.sign_in', 'backup.restore_failed'] })),
+      [LOG]: () => json(page({ total: 2, entries: [signIn, unknown], actions: ['future.thing', 'staff.sign_in', 'backup.restore_failed', 'store_sync.run', 'store_sync.failed', 'store_sync.revoke', 'store_key.replace'] })),
     })
     await screen.findByText(t.count(2))
 
     const options = within(screen.getByLabelText(t.action)).getAllByRole('option').map((option) => option.textContent)
-    expect(options).toEqual([t.allActions, t.rosterChanges, 'future.thing', 'Inicio de sesión', 'Restauración fallida'])
+    expect(options).toEqual([t.allActions, t.rosterChanges, 'future.thing', 'Inicio de sesión', 'Restauración fallida',
+      'Sincronización con la tienda', 'Falló la sincronización con la tienda', 'Acceso revocado por la tienda', 'Llave de la tienda reemplazada',
+    ])
     const detail = screen.getByRole('region', { name: t.detailTitle })
     expect(within(detail).getByText('Inicio de sesión')).toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('table', { name: t.title })).getAllByRole('button', { current: false })[0])

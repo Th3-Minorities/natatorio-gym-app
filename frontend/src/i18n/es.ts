@@ -1329,6 +1329,10 @@ export const es = {
       'backup.restore_failed': 'Restauración fallida',
       'authorization.revoke': 'Acceso revocado',
       'user.delete': 'Cuenta eliminada',
+      'store_sync.run': 'Sincronización con la tienda',
+      'store_sync.failed': 'Falló la sincronización con la tienda',
+      'store_sync.revoke': 'Acceso revocado por la tienda',
+      'store_key.replace': 'Llave de la tienda reemplazada',
       registration_lookup_slow_mode: 'Alerta de búsqueda',
     } as Record<string, string>,
     // The option in the Acción menu (Figma 132:3812).
