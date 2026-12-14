@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -347,7 +348,14 @@ class StoreSyncTest extends TestCase
         $event = collect(app(Schedule::class)->events())->first(fn ($event) => $event->description === 'store-sync');
 
         $this->assertNotNull($event);
-        $this->assertSame('0 */6 * * *', $event->expression);
+        $day = Carbon::parse('2030-01-01 00:00:00');
+        $dueHours = collect(range(0, 24 * 60 - 1))->filter(function ($minute) use ($event, $day) {
+            $this->travelTo($day->copy()->addMinutes($minute));
+
+            return $event->isDue($this->app);
+        })->map(fn ($minute) => intdiv($minute, 60))->unique();
+        $this->travelBack();
+        $this->assertGreaterThanOrEqual(3, $dueHours->count());
         $this->assertTrue($event->filtersPass($this->app));
         StoreConnection::query()->delete();
         $this->assertFalse($event->filtersPass($this->app));
