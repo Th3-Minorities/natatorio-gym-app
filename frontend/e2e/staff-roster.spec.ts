@@ -40,7 +40,7 @@ test('an Administrator creates and edits a term', async ({ page }) => {
   await signInAsAdmin(page)
   await page.getByRole('link', { name: 'Términos' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Términos' })).toBeVisible()
-  await expect(page.getByRole('table', { name: 'Primer semestre 2026-2027' })).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Término actual' })).toBeVisible()
   await expectNoViolations(page)
 
   await page.getByRole('button', { name: 'Crear término' }).first().click()
