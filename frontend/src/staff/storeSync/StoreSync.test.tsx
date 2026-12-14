@@ -29,6 +29,15 @@ function status(changes: object = {}) {
     },
     key: { last7: 'a1b2c3d', saved_by: 'Lorena Ortiz', saved_at: '2026-11-01T12:00:00.000000Z' },
     last_error: null,
+    memberships: {
+      active: 2,
+      revoked: 1,
+      rows: [
+        { authorization_id: 11, name: 'Mariela Torres Rivera', authorization_number: 'AX7K2P', order_reference: '10791', status: 'active', refunded: false, revoked_at: null },
+        { authorization_id: 12, name: 'Luis Méndez', authorization_number: 'N4K8WQ', order_reference: '10798', status: 'active', refunded: false, revoked_at: null },
+        { authorization_id: 13, name: 'Valeria Ortiz Díaz', authorization_number: 'B3N8R1', order_reference: '10804', status: 'revoked', refunded: false, revoked_at: '2026-11-04T15:00:00.000000Z' },
+      ],
+    },
     ...changes,
   }
 }
@@ -63,6 +72,8 @@ describe('the store sync screen', () => {
     expect(await screen.findByRole('heading', { level: 1, name: t.title })).toBeInTheDocument()
     expect(window.location.pathname).toBe(STAFF_STORE_SYNC_PATH)
     const values = within(await strip())
+    expect(values.getByText(t.active).closest('div')).toHaveTextContent('2')
+    expect(values.getByText(t.revoked).closest('div')).toHaveTextContent('1')
     expect(values.getByText('3')).toBeInTheDocument()
     expect(values.getByText('5 nov 2026, 8:30 AM')).toBeInTheDocument()
     expect(values.getByText('Ago a dic 2026')).toBeInTheDocument()
@@ -96,7 +107,7 @@ describe('the store sync screen', () => {
     await openScreen()
 
     fireEvent.click(await screen.findByRole('button', { name: t.omitted }))
-    const table = within(await screen.findByRole('table'))
+    const table = within(await screen.findByRole('region', { name: t.skippedTitle }))
     expect(table.getByText('#10842')).toBeInTheDocument()
     expect(table.getByText(t.reasons.outside_terms)).toBeInTheDocument()
 
@@ -151,6 +162,66 @@ describe('the store sync screen', () => {
 
     await waitFor(() => expect(dialog.getByLabelText(t.password)).toBeInvalid())
     expect(dialog.getByLabelText(t.consumerKey)).not.toBeInvalid()
+  })
+
+  it('lists the term\'s memberships with a chip each and "Marcar reembolso" only on the active ones', async () => {
+    await openScreen()
+
+    const table = within(await screen.findByRole('region', { name: t.membershipsTitle }))
+    expect(table.getAllByRole('row')).toHaveLength(4)
+    expect(table.getByText('AX7K2P')).toBeInTheDocument()
+    expect(table.getByText('#10798')).toBeInTheDocument()
+    expect(table.getByText(t.chips.revoked)).toBeInTheDocument()
+    expect(table.getAllByRole('button', { name: new RegExp(t.markRefund) })).toHaveLength(2)
+    expect(screen.getByText(t.noRefunds)).toBeInTheDocument()
+  })
+
+  it('"Marcar reembolso" asks to confirm, sends the reason with the refund flag and shows the row under "Reembolsos registrados"', async () => {
+    const after = status()
+    after.memberships = {
+      active: 1,
+      revoked: 2,
+      rows: after.memberships.rows.map((row) => (row.authorization_id === 11 ? { ...row, status: 'revoked' as const, refunded: true, revoked_at: '2026-11-06T14:05:00.000000Z' } : row)),
+    }
+    let revoked = false
+    const fetchMock = await openScreen({
+      [SYNC]: () => json(revoked ? after : status()),
+      'POST /api/staff/authorizations/11/revoke': () => {
+        revoked = true
+        return json({ account: {} })
+      },
+    })
+
+    fireEvent.click(await screen.findByRole('button', { name: `${t.markRefund}, #10791 Mariela Torres Rivera` }))
+    const dialog = within(await screen.findByRole('dialog', { name: t.refundTitle }))
+    expect(dialog.getByText(t.refundText('10791', 'Mariela Torres Rivera'))).toBeInTheDocument()
+    expect(dialog.getByLabelText(t.refundReason)).toHaveValue(t.refundReasonValue)
+
+    fireEvent.change(dialog.getByLabelText(t.refundReason), { target: { value: 'corto' } })
+    fireEvent.click(dialog.getByRole('button', { name: t.refundConfirm }))
+    expect(await dialog.findByText(es.validation.min)).toBeInTheDocument()
+    expect(callsTo(fetchMock, '/api/staff/authorizations/11/revoke')).toHaveLength(0)
+
+    fireEvent.change(dialog.getByLabelText(t.refundReason), { target: { value: t.refundReasonValue } })
+    fireEvent.click(dialog.getByRole('button', { name: t.refundConfirm }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(callsTo(fetchMock, '/api/staff/authorizations/11/revoke')).toEqual([['POST', { reason: t.refundReasonValue, refund: true }]])
+    const refunds = within(await screen.findByRole('region', { name: t.refundsTitle }))
+    expect(refunds.getByText('#10791')).toBeInTheDocument()
+    expect(screen.queryByText(t.noRefunds)).not.toBeInTheDocument()
+    expect(within(await strip()).getByText(t.revoked).closest('div')).toHaveTextContent('2')
+  })
+
+  it('a refusal from the server shows the usual error in the modal and reloads the rows behind it', async () => {
+    const fetchMock = await openScreen({ 'POST /api/staff/authorizations/11/revoke': () => apiError('conflict', 409) })
+
+    fireEvent.click(await screen.findByRole('button', { name: `${t.markRefund}, #10791 Mariela Torres Rivera` }))
+    const dialog = within(await screen.findByRole('dialog', { name: t.refundTitle }))
+    fireEvent.click(dialog.getByRole('button', { name: t.refundConfirm }))
+
+    expect(await dialog.findByText(es.errors.conflict)).toBeInTheDocument()
+    await waitFor(() => expect(callsTo(fetchMock, SYNC).filter(([method]) => method === 'GET').length).toBeGreaterThan(1))
   })
 
   it('a Staff account at the address does not get the screen and has no menu entry: it goes to Sesiones activas', async () => {

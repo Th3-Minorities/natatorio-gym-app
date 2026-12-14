@@ -1276,6 +1276,23 @@ export const es = {
     passwordHint: 'Pedimos tu contraseña porque la llave da acceso a los pedidos de la tienda.',
     cancel: 'Cancelar',
     save: 'Probar y guardar',
+    // Membresías y Reembolsos registrados, Figma 4869:3446; Confirmar reembolso, 4007:6369.
+    active: 'Vigentes',
+    revoked: 'Revocadas',
+    membershipsTitle: 'Membresías',
+    membershipColumns: { account: 'Cuenta', number: 'Núm. autorización', order: 'Pedido', status: 'Estado', action: 'Acción' },
+    chips: { active: 'Vigente', revoked: 'Revocada' },
+    markRefund: 'Marcar reembolso',
+    refundsTitle: 'Reembolsos registrados',
+    noRefunds: 'Aún no hay reembolsos registrados en este término.',
+    refundColumns: { account: 'Cuenta', order: 'Pedido', status: 'Estado', recorded: 'Registro' },
+    refundTitle: 'Confirmar reembolso',
+    refundText: (order: string, name: string) => `Confirma que UPR Payment Gateway ya reembolsó el pedido #${order} de ${name}.`,
+    refundReason: 'Motivo obligatorio',
+    refundReasonValue: 'Reembolso confirmado en UPR Payment Gateway',
+    refundHint: 'Mínimo 10 caracteres.',
+    refundEffect: 'Se revocará el acceso. La autorización conserva su historial y el número no se libera.',
+    refundConfirm: 'Registrar reembolso',
   },
 
   // A-13 "Registro de auditoría", Figma 115:2088 and its states in section 170:2222 (#69).

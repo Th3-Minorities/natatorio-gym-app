@@ -87,3 +87,10 @@
   font-size: 20px;
   line-height: 28px;
 }
+
+/* "Registrar reembolso" is red in 4007:6395. */
+.sync-danger,
+.sync-danger:hover {
+  background: #a22530;
+  color: var(--primary-foreground);
+}
