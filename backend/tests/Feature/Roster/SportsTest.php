@@ -178,6 +178,11 @@ class SportsTest extends TestCase
         $this->asAdmin('POST', '/api/staff/roster/search')->assertJsonPath('no_sport_count', 1);
     }
 
+    public function test_removing_a_sport_that_is_gone_is_not_found(): void
+    {
+        $this->asAdmin('DELETE', '/api/staff/sports/999999')->assertNotFound();
+    }
+
     // The roster uses the list
 
     public function test_the_roster_form_and_the_paste_refuse_a_sport_not_on_the_list(): void

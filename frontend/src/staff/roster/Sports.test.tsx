@@ -221,14 +221,18 @@ describe('Deportes on the Administrator roster', () => {
     await waitFor(() => expect(callsTo(fetchMock, ROSTER_PATH).length).toBeGreaterThan(1))
   })
 
-  it('asks with no consequence line when every athlete who has it has another sport, and Cancelar goes back to its Quitar', async () => {
+  it.each([
+    ['no athlete has the sport', 0],
+    ['every athlete who has it has another sport', 2],
+  ])('asks with no consequence line when %s, and Cancelar goes back to its Quitar', async (_case, activeCount) => {
     const list = sportList()
-    const sports = list.sports.map((sport) => (sport.id === 5 ? { ...sport, active_count: 2 } : sport))
+    const sports = list.sports.map((sport) => (sport.id === 5 ? { ...sport, active_count: activeCount } : sport))
     const fetchMock = await openScreen({ [SPORTS]: () => json({ ...list, sports }) })
     const dialog = await openSports()
 
     fireEvent.click(within(dialog).getByRole('button', { name: `${t.removeSport}, Esgrima` }))
     expect(within(dialog).getByRole('heading', { name: t.removeSportTitle('Esgrima') })).toBeInTheDocument()
+    expect(dialog.querySelectorAll('.modal__text')).toHaveLength(0)
     expect(within(dialog).queryByText(/sin deporte/)).not.toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: t.cancel }))
 
