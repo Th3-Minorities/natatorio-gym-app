@@ -19,9 +19,9 @@ class WaiverAcceptanceFactory extends Factory
             'user_id' => User::factory(),
             'full_name' => $person['name'],
             'email' => $person['email'],
-            'emergency_contact_name' => fake()->name(),
+            'emergency_contact_name' => FakePerson::nameAt(fake()->numberBetween(900, 1400)),
             'emergency_contact_phone' => fake()->numerify('787-555-####'),
-            'waiver_version' => '2026-11',
+            'waiver_version' => config('registration.waiver.version'),
             'accepted_at' => now(),
         ];
     }
