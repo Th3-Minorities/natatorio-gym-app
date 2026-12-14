@@ -34,7 +34,7 @@ class StatisticsTest extends TestCase
         $this->visit($time('2026-12-07 10:00'), 60, ['user_id' => $person->id]);
         $this->visit($time('2026-12-07 11:30'), 30, ['user_id' => $person->id]);
         $this->visit($time('2026-12-07 10:30'), 60, [
-            'authorization_type' => 'athlete', 'member_group' => null, 'sport' => 'Voleibol',
+            'authorization_type' => 'athlete', 'member_group' => null, 'sports' => ['Judo', 'Voleibol'],
         ]);
         $this->visit($time('2026-12-07 10:30'), 60, ['status' => 'void']);
         $this->visit($time('2026-12-07 13:00'), 60);
@@ -50,7 +50,8 @@ class StatisticsTest extends TestCase
             ->assertJsonPath('days.0', ['date' => '2026-12-07', 'visits' => 3, 'peak_occupancy' => 2])
             ->assertJsonPath('days.1', ['date' => '2026-12-08', 'visits' => 0, 'peak_occupancy' => 0])
             ->assertJsonPath('member_visits', ['student' => 2, 'employee' => 0, 'athlete' => 1, 'unclassified' => 0])
-            ->assertJsonPath('sports', [['sport' => 'Voleibol', 'visits' => 1]])
+            // The visit counts in both of the athlete's sports, and once everywhere else (#346).
+            ->assertJsonPath('sports', [['sport' => 'Judo', 'visits' => 1], ['sport' => 'Voleibol', 'visits' => 1]])
             // With no weekly hours set, the hours with visits are the whole window.
             ->assertJsonPath('hours', [['hour' => 10, 'visits' => 2], ['hour' => 11, 'visits' => 1]])
             ->assertJsonMissingPath('user_id')
@@ -284,7 +285,7 @@ class StatisticsTest extends TestCase
         // Saved in alphabetical order with the fewest visits first, so only sorting by visits gives the order below.
         foreach (['Atletismo' => 1, 'Natación' => 3, 'Voleibol' => 2] as $sport => $visits) {
             foreach (range(1, $visits) as $ignored) {
-                $this->visit($time('2026-12-07 09:00'), 30, ['authorization_type' => 'athlete', 'member_group' => null, 'sport' => $sport]);
+                $this->visit($time('2026-12-07 09:00'), 30, ['authorization_type' => 'athlete', 'member_group' => null, 'sports' => [$sport]]);
             }
         }
 

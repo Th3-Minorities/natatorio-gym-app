@@ -74,8 +74,8 @@ class StaffSessionsListTest extends TestCase
             ->assertJsonPath('sessions.*.id', [$camila->id, $luis->id, $elena->id, $javier->id])
             ->assertJsonPath('sessions.*.name', ['Camila Rivera Santiago', 'Luis Méndez', 'Elena Santiago', 'Javier Ortiz'])
             ->assertJsonPath('sessions.*.type', ['athlete', 'student', 'employee', 'manual'])
-            ->assertJsonPath('sessions.0.sport', 'Voleibol')
-            ->assertJsonPath('sessions.1.sport', null)
+            ->assertJsonPath('sessions.0.sports', ['Voleibol'])
+            ->assertJsonPath('sessions.1.sports', [])
             ->assertJsonPath('sessions.0.started_at', now()->subMinutes(74)->toISOString())
             ->assertJsonPath('sessions.0.has_photo', true)
             ->assertJsonCount(6, 'sessions.0');

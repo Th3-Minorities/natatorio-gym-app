@@ -78,6 +78,7 @@ return [
     ],
     'visits_by_sport' => 'Visitas por deporte',
     'sport' => 'Deporte',
+    'sport_basis' => 'Cada visita cuenta en todos los deportes del atleta y una sola vez en el total.',
     'no_sports' => 'No hay visitas por deporte en este período.',
     'period' => 'Período',
     'from' => 'Desde',

@@ -6,10 +6,10 @@ use App\Exceptions\ApiException;
 use App\Models\RosterRecord;
 use App\Models\Sport;
 use App\Services\AuditLog;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -22,12 +22,13 @@ class SportController extends Controller
 {
     public function index(): JsonResponse
     {
-        $counts = $this->activeCounts();
-
         return response()->json([
             // By the key, so accents and case do not change the order.
-            'sports' => Sport::query()->orderBy('key')->get()->map(fn (Sport $sport) => $this->show($sport, $counts))->all(),
-            'no_sport_count' => RosterRecord::query()->whereNull('removed_at')->whereNull('sport')->count(),
+            'sports' => Sport::query()->withCount([
+                'athletes as active_count' => fn (Builder $query) => $query->whereNull('removed_at'),
+                'athletes as only_count' => fn (Builder $query) => $query->whereNull('removed_at')->has('sports', '=', 1),
+            ])->orderBy('key')->get()->map($this->show(...))->all(),
+            'no_sport_count' => RosterRecord::query()->whereNull('removed_at')->whereDoesntHave('sports')->count(),
         ]);
     }
 
@@ -60,12 +61,12 @@ class SportController extends Controller
             throw $this->taken($this->withKey($key));
         }
 
-        return response()->json(['sport' => $this->show($sport, collect())], 201);
+        return response()->json(['sport' => $this->show($sport)], 201);
     }
 
     /**
-     * Removes a sport an Administrator added. Its athletes, withdrawn ones too, are left with no sport until someone
-     * gives them one; their visits keep the sport they had.
+     * Removes a sport an Administrator added. Its athletes, withdrawn ones too, keep their other sports; the ones who
+     * had no other are left with none until someone gives them one. Their visits keep the sports they had.
      */
     public function destroy(Sport $sport, AuditLog $log): JsonResponse
     {
@@ -76,9 +77,10 @@ class SportController extends Controller
         $cleared = DB::transaction(function () use ($sport, $log) {
             // A roster save holds the sport the same way, so it either finishes first and is cleared here, or waits and is refused.
             $sport = Sport::query()->whereKey($sport->id)->lockForUpdate()->first() ?? throw new ApiException('not_found', 404);
-            $cleared = RosterRecord::query()->where('sport', $sport->name)->update(['sport' => null]);
+            $athletes = $sport->athletes()->count();
+            $cleared = $sport->athletes()->has('sports', '=', 1)->count();
             $sport->delete();
-            $log->record('sport.remove', $sport, ['name' => $sport->name, 'athletes' => $cleared], ['athletes_without_sport' => $cleared]);
+            $log->record('sport.remove', $sport, ['name' => $sport->name, 'athletes' => $athletes], ['athletes_without_sport' => $cleared]);
 
             return $cleared;
         });
@@ -103,19 +105,16 @@ class SportController extends Controller
         return new ApiException('sport_taken', 422, $sport ? ['sport' => ['name' => $sport->name]] : []);
     }
 
-    /** @return Collection<string, int> active athletes by sport name */
-    private function activeCounts(): Collection
-    {
-        return RosterRecord::query()->whereNull('removed_at')->whereNotNull('sport')
-            ->groupBy('sport')->selectRaw('sport, count(*) as total')->pluck('total', 'sport')->map(fn ($total) => (int) $total);
-    }
-
     /**
-     * @param  Collection<string, int>  $counts
-     * @return array{id: int, name: string, preset: bool, active_count: int}
+     * With how many active athletes have the sport, and how many of them have no other.
+     *
+     * @return array{id: int, name: string, preset: bool, active_count: int, only_count: int}
      */
-    private function show(Sport $sport, Collection $counts): array
+    private function show(Sport $sport): array
     {
-        return ['id' => $sport->id, 'name' => $sport->name, 'preset' => $sport->preset, 'active_count' => $counts[$sport->name] ?? 0];
+        return [
+            'id' => $sport->id, 'name' => $sport->name, 'preset' => $sport->preset,
+            'active_count' => (int) $sport->active_count, 'only_count' => (int) $sport->only_count,
+        ];
     }
 }

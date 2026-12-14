@@ -28,10 +28,14 @@ class RosterLinksAndAuthorizationsTablesTest extends TestCase
         $this->assertRejected('23505', fn () => RosterRecord::factory()->create(['student_number' => '802-11-1111']));
     }
 
-    /** NULL is "Sin deporte": the athlete's sport was removed from the list (#346). */
-    public function test_a_roster_record_may_have_no_sport(): void
+    /** No rows is "Sin deporte"; a sport given twice, or one not on the list, is refused (#346). */
+    public function test_a_roster_record_may_have_no_sport_and_never_the_same_one_twice(): void
     {
-        $this->assertNull(RosterRecord::factory()->create(['sport' => null])->fresh()->sport);
+        $this->assertSame([], RosterRecord::factory()->create(['sports' => []])->sportNames());
+
+        $athlete = RosterRecord::factory()->create(['sports' => ['Judo']]);
+        $this->assertRejected('23505', fn () => $athlete->sports()->attach($athlete->sports->modelKeys()));
+        $this->assertRejected('23503', fn () => $athlete->sports()->attach(999999));
     }
 
     public function test_a_removed_roster_record_keeps_its_row(): void

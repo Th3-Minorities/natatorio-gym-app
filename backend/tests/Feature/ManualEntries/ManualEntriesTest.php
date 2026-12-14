@@ -98,28 +98,28 @@ class ManualEntriesTest extends TestCase
             ->assertJsonPath('entries.0.entered_by', 'Lorena Ortiz');
     }
 
-    public function test_an_athlete_visit_copies_the_sport(): void
+    public function test_an_athlete_visit_copies_every_sport(): void
     {
-        Authorization::factory()->athlete(RosterRecord::factory()->create(['sport' => 'Voleibol']))
+        Authorization::factory()->athlete(RosterRecord::factory()->create(['sports' => ['Voleibol', 'Judo']]))
             ->create(['user_id' => $this->user->id, 'academic_term_id' => $this->term->id])
             ->forceFill(['created_at' => '2026-08-10 09:00:00'])->save();
 
         $id = $this->visit()->assertCreated()->json('entry.id');
 
-        $this->assertSame(['athlete', null, 'Voleibol'], [FacilitySession::query()->findOrFail($id)->authorization_type,
-            FacilitySession::query()->findOrFail($id)->member_group, FacilitySession::query()->findOrFail($id)->sport]);
+        $this->assertSame(['athlete', null, ['Judo', 'Voleibol']], [FacilitySession::query()->findOrFail($id)->authorization_type,
+            FacilitySession::query()->findOrFail($id)->member_group, FacilitySession::query()->findOrFail($id)->sports]);
     }
 
     /** An athlete whose sport was removed from the list: the visit counts under "Sin deporte" (#346). */
     public function test_an_athlete_visit_with_no_sport_is_sin_deporte(): void
     {
-        Authorization::factory()->athlete(RosterRecord::factory()->create(['sport' => null]))
+        Authorization::factory()->athlete(RosterRecord::factory()->create(['sports' => []]))
             ->create(['user_id' => $this->user->id, 'academic_term_id' => $this->term->id])
             ->forceFill(['created_at' => '2026-08-10 09:00:00'])->save();
 
         $id = $this->visit()->assertCreated()->json('entry.id');
 
-        $this->assertSame(RosterRecord::NO_SPORT, FacilitySession::query()->findOrFail($id)->sport);
+        $this->assertSame([RosterRecord::NO_SPORT], FacilitySession::query()->findOrFail($id)->sports);
     }
 
     public function test_a_count_has_no_names_and_counts_in_the_visits(): void

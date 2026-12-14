@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\SavesDatesInAppTimezone;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Str;
 
 /**
@@ -19,6 +20,12 @@ class Sport extends Model
     protected function casts(): array
     {
         return ['preset' => 'boolean'];
+    }
+
+    /** @return BelongsToMany<RosterRecord, $this> */
+    public function athletes(): BelongsToMany
+    {
+        return $this->belongsToMany(RosterRecord::class, 'athlete_sports');
     }
 
     /** The name as it is saved: no spaces at the ends, one space between words. */

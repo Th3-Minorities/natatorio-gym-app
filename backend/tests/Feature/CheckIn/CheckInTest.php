@@ -7,6 +7,7 @@ use App\Models\Authorization;
 use App\Models\FacilitySession;
 use App\Models\RosterRecord;
 use App\Models\ScheduleSlot;
+use App\Models\Sport;
 use App\Models\StaffAccount;
 use App\Models\User;
 use App\Support\GymBoundary;
@@ -69,7 +70,7 @@ class CheckInTest extends TestCase
         $this->authorize('athlete');
 
         $this->getJson('/api/user/check-in')->assertOk()
-            ->assertExactJson(['session' => null, 'athletes_period' => null, 'last_session' => null, 'account_type' => 'athlete', 'member_group' => null, 'sport' => Authorization::query()->sole()->rosterRecord->sport]);
+            ->assertExactJson(['session' => null, 'athletes_period' => null, 'last_session' => null, 'account_type' => 'athlete', 'member_group' => null, 'sports' => Authorization::query()->sole()->rosterRecord->sportNames()]);
     }
 
     public function test_get_without_an_authorization_has_no_account_type(): void
@@ -91,7 +92,7 @@ class CheckInTest extends TestCase
     {
         $this->authorize('paid')->importedMembership->update(['member_group' => 'employee']);
         $this->getJson('/api/user/check-in')->assertJsonPath('account_type', 'member')->assertJsonPath('member_group', 'employee')
-            ->assertJsonPath('sport', null);
+            ->assertJsonPath('sports', []);
 
         Authorization::query()->delete();
         $this->authorize('manual', ['member_group' => 'student']);
@@ -123,26 +124,27 @@ class CheckInTest extends TestCase
         $this->assertFalse($session->assisted);
     }
 
-    public function test_an_athlete_session_copies_the_sport(): void
+    public function test_an_athlete_session_copies_every_sport(): void
     {
         $authorization = $this->authorize('athlete');
+        $authorization->rosterRecord->sports()->sync(Sport::query()->whereIn('name', ['Natación', 'Judo'])->pluck('id'));
         $this->open();
 
-        $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated()->assertJsonPath('sport', $authorization->rosterRecord->sport);
+        $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated()->assertJsonPath('sports', ['Judo', 'Natación']);
 
-        $this->assertSame($authorization->rosterRecord->sport, FacilitySession::query()->sole()->sport);
+        $this->assertSame(['Judo', 'Natación'], FacilitySession::query()->sole()->sports);
     }
 
     /** An athlete whose sport was removed from the list still checks in; the visit counts under "Sin deporte" (#346). */
     public function test_an_athlete_with_no_sport_checks_in_under_sin_deporte(): void
     {
         $authorization = $this->authorize('athlete');
-        $authorization->rosterRecord->forceFill(['sport' => null])->save();
+        $authorization->rosterRecord->sports()->detach();
         $this->open();
 
-        $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated()->assertJsonPath('sport', null);
+        $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated()->assertJsonPath('sports', []);
 
-        $this->assertSame(RosterRecord::NO_SPORT, FacilitySession::query()->sole()->sport);
+        $this->assertSame([RosterRecord::NO_SPORT], FacilitySession::query()->sole()->sports);
     }
 
     public function test_an_active_session_is_returned_without_location_or_any_other_check(): void

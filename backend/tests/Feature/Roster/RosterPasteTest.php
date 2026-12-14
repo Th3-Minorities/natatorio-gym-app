@@ -172,7 +172,7 @@ class RosterPasteTest extends TestCase
 
     public function test_an_email_of_a_roster_athlete_under_another_number_is_that_athlete_with_a_different_number(): void
     {
-        $athlete = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Existente', 'sport' => 'Natación', 'institutional_email' => 'atleta.existente@upr.edu']);
+        $athlete = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Existente', 'sports' => ['Natación'], 'institutional_email' => 'atleta.existente@upr.edu']);
 
         $this->review("Atleta Existente\t802000301\tAtleta.Existente@UPR.edu")->assertOk()
             ->assertJsonPath('rows.0.result', 'different')
@@ -214,8 +214,8 @@ class RosterPasteTest extends TestCase
     /** #207: an athlete with the same data is not reported; one with other data shows both values, field by field. */
     public function test_the_review_reports_only_athletes_whose_data_differ_and_rows_repeated_in_the_paste(): void
     {
-        $same = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Uno', 'sport' => 'Natación', 'institutional_email' => 'atleta.uno@upr.edu']);
-        $other = RosterRecord::factory()->removed()->create(['student_number' => '802000102', 'name' => 'Atleta Ejemplo Dos', 'sport' => 'Voleibol de cancha', 'institutional_email' => 'a.dos@upr.edu']);
+        $same = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Uno', 'sports' => ['Natación'], 'institutional_email' => 'atleta.uno@upr.edu']);
+        $other = RosterRecord::factory()->removed()->create(['student_number' => '802000102', 'name' => 'Atleta Ejemplo Dos', 'sports' => ['Voleibol de cancha'], 'institutional_email' => 'a.dos@upr.edu']);
 
         $this->review(implode("\n", [
             "Atleta Ejemplo Uno\t802-00-0101\tAtleta.Uno@upr.edu",
@@ -240,7 +240,7 @@ class RosterPasteTest extends TestCase
 
     public function test_a_paste_with_only_athletes_already_on_the_roster_reports_nothing_and_saves_nothing(): void
     {
-        RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Uno', 'sport' => 'Natación', 'institutional_email' => 'atleta.uno@upr.edu']);
+        RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Uno', 'sports' => ['Natación'], 'institutional_email' => 'atleta.uno@upr.edu']);
         $rows = "Atleta Ejemplo Uno\t802000101\tatleta.uno@upr.edu";
 
         $this->review($rows)->assertOk()
@@ -252,8 +252,8 @@ class RosterPasteTest extends TestCase
 
     public function test_the_save_updates_only_the_marked_athletes_and_logs_each_update_like_an_edit(): void
     {
-        $marked = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Cinco', 'sport' => 'Natación', 'institutional_email' => 'a.cinco@upr.edu']);
-        $unmarked = RosterRecord::factory()->create(['student_number' => '802000102', 'name' => 'Atleta Ejemplo Seis', 'sport' => 'Natación', 'institutional_email' => 'a.seis@upr.edu']);
+        $marked = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Cinco', 'sports' => ['Natación'], 'institutional_email' => 'a.cinco@upr.edu']);
+        $unmarked = RosterRecord::factory()->create(['student_number' => '802000102', 'name' => 'Atleta Ejemplo Seis', 'sports' => ['Natación'], 'institutional_email' => 'a.seis@upr.edu']);
         $link = EmailLink::factory()->athleteRegistration()->create(['roster_record_id' => $marked->id]);
         $rows = implode("\n", [
             "Atleta Ejemplo Uno\t802000201\tatleta.uno@upr.edu",
@@ -279,13 +279,34 @@ class RosterPasteTest extends TestCase
 
     public function test_the_save_with_only_updates_marked_saves_them(): void
     {
-        $athlete = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Vieja', 'sport' => 'Voleibol de cancha', 'institutional_email' => 'atleta.uno@upr.edu']);
+        $athlete = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Vieja', 'sports' => ['Voleibol de cancha'], 'institutional_email' => 'atleta.uno@upr.edu']);
 
         $this->save("Atleta Ejemplo Uno\t802000101\tatleta.uno@upr.edu", update: [1])->assertCreated()
             ->assertJsonPath('saved', [])
             ->assertJsonPath('updated.0.name', 'Atleta Ejemplo Uno');
 
-        $this->assertSame(['Atleta Ejemplo Uno', 'Natación'], [$athlete->fresh()->name, $athlete->fresh()->sport]);
+        // The list's sport joins the one they had.
+        $this->assertSame(['Atleta Ejemplo Uno', ['Natación', 'Voleibol de cancha']], [$athlete->fresh()->name, $athlete->fresh()->sportNames()]);
+    }
+
+    public function test_an_athlete_on_another_sports_list_keeps_theirs_and_gets_the_new_one_when_marked(): void
+    {
+        $athlete = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Uno', 'sports' => ['Judo', 'Taekwondo'], 'institutional_email' => 'atleta.uno@upr.edu']);
+        $none = RosterRecord::factory()->create(['student_number' => '802000102', 'name' => 'Atleta Ejemplo Dos', 'sports' => [], 'institutional_email' => 'atleta.dos@upr.edu']);
+        $rows = "Atleta Ejemplo Uno\t802000101\tatleta.uno@upr.edu\nAtleta Ejemplo Dos\t802000102\tatleta.dos@upr.edu";
+
+        $this->review($rows)->assertOk()
+            ->assertJsonPath('rows.0.differences', ['sport' => ['list' => 'Natación', 'app' => 'Judo, Taekwondo']])
+            ->assertJsonPath('rows.1.differences', ['sport' => ['list' => 'Natación', 'app' => null]]);
+        $this->save($rows, update: [1])->assertCreated()->assertJsonPath('updated.0.sports', ['Judo', 'Natación', 'Taekwondo']);
+
+        $this->assertSame(['Judo', 'Natación', 'Taekwondo'], $athlete->fresh()->sportNames());
+        $this->assertSame([], $none->fresh()->sportNames());
+        $update = AuditLogEntry::query()->where('action', 'roster.update')->sole();
+        $this->assertSame(['sports' => ['Judo', 'Taekwondo']], $update->before_values);
+        $this->assertSame(['sports' => ['Judo', 'Natación', 'Taekwondo']], $update->after_values);
+        // The athlete now has the sport, so the same list reports only the one left unmarked.
+        $this->review($rows)->assertOk()->assertJsonPath('rows.*.line', [2]);
     }
 
     public function test_the_save_refuses_a_marked_line_that_is_not_a_row_with_different_data(): void
@@ -302,7 +323,7 @@ class RosterPasteTest extends TestCase
     /** The update follows the edit form's rules: an email another athlete has stops the whole save, the new rows too. */
     public function test_an_update_to_an_email_another_athlete_has_saves_nothing(): void
     {
-        $athlete = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Uno', 'sport' => 'Natación', 'institutional_email' => 'atleta.uno@upr.edu']);
+        $athlete = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Uno', 'sports' => ['Natación'], 'institutional_email' => 'atleta.uno@upr.edu']);
         RosterRecord::factory()->create(['student_number' => '802000102', 'institutional_email' => 'atleta.dos@upr.edu']);
         $rows = "Atleta Ejemplo Tres\t802000203\tatleta.tres@upr.edu\nAtleta Ejemplo Uno\t802000101\tAtleta.Dos@upr.edu";
 
@@ -338,16 +359,16 @@ class RosterPasteTest extends TestCase
             "Atleta Ejemplo Dos\t802000202\tatleta.dos@upr.edu",
         ]))->assertCreated()
             ->assertJsonPath('saved.*.student_number', ['802000201', '802000202'])
-            ->assertJsonPath('saved.0.sport', 'Natación')
+            ->assertJsonPath('saved.0.sports', ['Natación'])
             ->assertJsonPath('saved.0.status', 'active')
             ->assertJsonPath('counts', ['new' => 2, 'different' => 1, 'repeated' => 1, 'error' => 1]);
 
         $this->assertDatabaseCount('roster_records', 3);
-        $this->assertDatabaseHas('roster_records', ['student_number' => '802000201', 'name' => 'Atleta Ejemplo Uno', 'sport' => 'Natación', 'institutional_email' => 'atleta.uno@upr.edu']);
+        $this->assertDatabaseHas('roster_records', ['student_number' => '802000201', 'name' => 'Atleta Ejemplo Uno', 'institutional_email' => 'atleta.uno@upr.edu']);
         $entries = AuditLogEntry::query()->where('action', 'roster.add')->get();
         $this->assertCount(2, $entries);
         $this->assertSame($this->admin->id, $entries[0]->staff_account_id);
-        $this->assertSame('Natación', $entries[0]->after_values['sport']);
+        $this->assertSame(['Natación'], $entries[0]->after_values['sports']);
         $this->assertSame(['802000201', '802000202'], $response->json('saved.*.student_number'));
     }
 

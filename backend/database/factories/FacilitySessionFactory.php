@@ -25,9 +25,9 @@ class FacilitySessionFactory extends Factory
         ];
     }
 
-    public function athlete(string $sport = 'Voleibol'): static
+    public function athlete(string ...$sports): static
     {
-        return $this->state(['authorization_type' => 'athlete', 'member_group' => null, 'sport' => $sport]);
+        return $this->state(['authorization_type' => 'athlete', 'member_group' => null, 'sports' => $sports ?: ['Voleibol']]);
     }
 
     public function paid(string $memberGroup = 'student'): static

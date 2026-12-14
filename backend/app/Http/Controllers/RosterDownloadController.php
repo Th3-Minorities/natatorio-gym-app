@@ -78,7 +78,7 @@ class RosterDownloadController extends Controller
             'count' => trans_choice('roster_download.count', $athletes->count(), ['count' => $athletes->count()], $locale),
             'rows' => $athletes->map(fn (RosterRecord $athlete) => [
                 $athlete->name,
-                $athlete->sport ?? $texts['no_sport'],
+                implode(', ', $athlete->sportNames()) ?: $texts['no_sport'],
                 $athlete->student_number,
                 $athlete->institutional_email,
                 $texts['status'][$athlete->removed_at === null ? 'active' : 'withdrawn'],

@@ -333,12 +333,12 @@ The audit log gets `term.create` and `term.update`. An update keeps only the fie
 
 ### Athlete roster
 
-One list, entered by hand (E-116). An athlete is `{"id", "name", "sport", "student_number", "institutional_email", "status"}`, with `status` `active` or `withdrawn`. Staff read the list; only Administrators change it.
+One list, entered by hand (E-116). An athlete is `{"id", "name", "sports", "student_number", "institutional_email", "status"}`, with `status` `active` or `withdrawn` and `sports` a list of names, empty for an athlete with none (#346). Staff read the list; only Administrators change it.
 
 | Route | Who | Body | Answer |
 |---|---|---|---|
 | `POST /api/staff/roster/search` | Staff and Administrators | `status` (`active`, `withdrawn` or `all`, `active` by default), `search`, both optional and in the JSON body | `200` with `athletes` by name, `active_count` and `total_count` (every athlete, whatever the filter; for Staff only the active ones). Administrators also get `withdrawn_count` and `sport_count` (sports of the active athletes, in any case), for the numbers under the A-05 title. Staff always get the active athletes, whatever `status` says. `search` matches part of the name, in any case, or part of the student number |
-| `POST /api/staff/roster` | Administrators | `name`, `sport`, `student_number`, `institutional_email` | `201` with the new `athlete` |
+| `POST /api/staff/roster` | Administrators | `name`, `sports` (at least one), `student_number`, `institutional_email` | `201` with the new `athlete` |
 | `POST /api/staff/roster/paste/review` | Administrators | `sport`, `rows` (the pasted text) | `200` with `rows` and `counts`. It saves nothing. See Roster paste |
 | `POST /api/staff/roster/paste` | Administrators | `sport`, `rows`, the `counts` the review returned and `update` (optional: the `line` of each `different` row to update) | `201` with `saved` (the new athletes), `updated` (the updated athletes), `rows` and `counts`. See Roster paste |
 | `PATCH /api/staff/roster/{id}` | Administrators | the same four fields | `200` with the `athlete`. A new `institutional_email` cancels the athlete's unused registration and "Soy atleta" links, which went to the old address |
@@ -346,7 +346,7 @@ One list, entered by hand (E-116). An athlete is `{"id", "name", "sport", "stude
 | `POST /api/staff/roster/{id}/reinstate` | Administrators | `reason`, 10 to 1000 characters | `200` with the `athlete`. Only the authorizations the withdrawal revoked become active again |
 | `GET /api/staff/roster/download` | Administrators | `format`: `docx` or `pdf` | `200` with the file. See below |
 
-The four fields: `name` up to 255 characters, `sport` up to 50, `student_number` exactly 9 digits (E-160) and `institutional_email` a valid email up to 255 characters, saved in lower case. The email must end in `@` plus the `INSTITUTIONAL_EMAIL_DOMAIN` setting (`upr.edu` by default), and no two athletes share an email, withdrawn ones included (E-212). A break gives `institutional_email: ["ends_with"]` or `institutional_email: ["unique"]`.
+The four fields: `name` up to 255 characters, `sports` one or more names from `GET /api/staff/sports` with no repeats, `student_number` exactly 9 digits (E-160) and `institutional_email` a valid email up to 255 characters, saved in lower case. The email must end in `@` plus the `INSTITUTIONAL_EMAIL_DOMAIN` setting (`upr.edu` by default), and no two athletes share an email, withdrawn ones included (E-212). A break gives `institutional_email: ["ends_with"]` or `institutional_email: ["unique"]`.
 
 | Status | Code | When |
 |---|---|---|
@@ -369,7 +369,7 @@ An Administrator pastes one sport's list (E-196). Each line with text is a row. 
 Each row is `{"line", "name", "student_number", "institutional_email", "result", "errors"}`. `result` is one of:
 
 - `new`: the row passes the field rules and is not on the roster. Only these rows are saved.
-- `different`: an athlete has the number, or has the email under another number, and at least one field differs (the request's `sport` counts as the row's sport). The row adds `athlete_id` and `differences`: `{field: {"list", "app"}}` for each field that differs.
+- `different`: an athlete has the number, or has the email under another number, and at least one field differs (the request's `sport` differs when the athlete does not have it, and updating adds it to the ones they have). The row adds `athlete_id` and `differences`: `{field: {"list", "app"}}` for each field that differs.
 
 A row whose athlete has the same four fields is left out of `rows` and of `counts`: the summary reports only what saving would change.
 - `repeated`: an earlier row has the same number or email. The row adds `same_as`, that row's line.
@@ -399,7 +399,7 @@ The save reads `rows` again inside a lock on the roster table and counts them ag
 
 ### Roster download
 
-`GET /api/staff/roster/download?format=docx` or `?format=pdf` builds the whole roster on the server (E-140): every athlete, active and withdrawn, by name, with name, sport, student number, institutional email and status, in the Administrator's language. Staff get `403 forbidden`, so the file never reaches them.
+`GET /api/staff/roster/download?format=docx` or `?format=pdf` builds the whole roster on the server (E-140). A `POST` to the same route with `format` and the filters of `POST /api/staff/roster/search` in the body builds only those athletes (#346). The whole file has every athlete, active and withdrawn, by name, with name, sport, student number, institutional email and status, in the Administrator's language. Staff get `403 forbidden`, so the file never reaches them.
 
 - The answer is the file itself, with `Content-Disposition: attachment` and a name like `roster-atletas-2026-11-08.docx` (`athlete-roster-...` in English), and `Cache-Control: no-store, private`, because it holds personal data.
 - PhpWord writes the Word file and Dompdf the PDF. Every value is escaped, and Dompdf loads nothing from outside the page and runs no code.

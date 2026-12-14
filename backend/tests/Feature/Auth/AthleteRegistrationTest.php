@@ -530,7 +530,7 @@ class AthleteRegistrationTest extends TestCase
         $this->postJson('/api/user/registration/athlete/validate', ['token' => 'token'])->assertOk();
 
         $this->asAdmin('PATCH', "/api/staff/roster/{$record->id}", [
-            'name' => $record->name, 'sport' => $record->sport, 'student_number' => $record->student_number, 'institutional_email' => 'marta.nueva@upr.edu',
+            'name' => $record->name, 'sports' => $record->sportNames(), 'student_number' => $record->student_number, 'institutional_email' => 'marta.nueva@upr.edu',
         ]);
 
         $this->postJson('/api/user/registration/athlete/validate', ['token' => 'token'])

@@ -99,7 +99,7 @@ class ConcurrentInsertsTest extends TestCase
     // Was path TR-N13.
     public function test_the_same_student_number_at_the_same_time(): void
     {
-        $record = ['name' => 'Ana Rivera', 'sport' => 'Voleibol', 'student_number' => '802111111', 'institutional_email' => 'ana.rivera@upr.edu'];
+        $record = ['name' => 'Ana Rivera', 'student_number' => '802111111', 'institutional_email' => 'ana.rivera@upr.edu'];
 
         $this->assertSecondInsertLoses(
             'roster_records',
