@@ -303,7 +303,7 @@ describe('releasing a number (A-09)', () => {
     expect(screen.queryByRole('heading', { name: r.claimedTitle })).toBeNull()
     expect(screen.getByText(r.releasedLead('AX7K2P'))).toBeInTheDocument()
     expect(screen.getByText(r.releasedText(claim.name))).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: r.releasedTitle })).toHaveFocus()
+    await waitFor(() => expect(screen.getByRole('heading', { name: r.releasedTitle })).toHaveFocus())
     // Focus moves to the title, so the card is not also a live region that would read it twice.
     expect(screen.getByRole('heading', { name: r.releasedTitle }).closest('[role="status"]')).toBeNull()
 
