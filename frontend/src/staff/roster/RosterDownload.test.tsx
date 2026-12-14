@@ -112,6 +112,31 @@ describe('downloading the roster', () => {
     expect(callsTo(fetchMock, '/api/staff/roster/download')).toEqual([['POST', { format: 'docx', status: 'active', search: '802612346' }]])
   })
 
+  it.each([
+    ['sport:Voleibol', 'Activos · Voleibol · 1 atleta', { sport: 'Voleibol' }],
+    ['none', `Activos · ${t.noSport} · 1 atleta`, { no_sport: true }],
+  ])('downloads the table with its sport filter %s in the body', async (choice, shown, sportPart) => {
+    const fetchMock = fakeApi({
+      '/api/staff/me': () => json(lorena),
+      '/api/staff/sports': () => json({ sports: [{ id: 1, name: 'Voleibol', preset: true, active_count: 1 }], no_sport_count: 0 }),
+      'POST /api/staff/roster/search': () => json({ athletes: [alina], active_count: 1, total_count: 1 }),
+      'POST /api/staff/roster/download': file('roster-atletas-filtrado-2026-11-08.docx', 'application/octet-stream'),
+    })
+    render(<StaffApp />)
+    const filter = await screen.findByRole('combobox', { name: t.sportFilter })
+    await within(filter).findByRole('option', { name: 'Voleibol' })
+    fireEvent.change(filter, { target: { value: choice } })
+    await waitFor(() => expect(callsTo(fetchMock, '/api/staff/roster/search').at(-1)).toEqual(['POST', { status: 'active', ...sportPart }]))
+    fireEvent.click(screen.getByRole('button', { name: t.download }))
+    const dialog = screen.getByRole('dialog', { name: t.downloadTitle })
+    expect(within(dialog).getByText(shown)).toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: t.downloadConfirm }))
+
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(callsTo(fetchMock, '/api/staff/roster/download')).toEqual([['POST', { format: 'docx', status: 'active', ...sportPart }]])
+  })
+
   it('cannot download the table when it shows nobody', async () => {
     const { dialog } = await openDialog({
       'POST /api/staff/roster/search': () => json({ athletes: [], active_count: 1, total_count: 1 }),
