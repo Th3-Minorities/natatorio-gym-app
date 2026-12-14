@@ -37,6 +37,14 @@ export function PhotoUpdate({ profile, reloadProfile, ended, navigate }: {
   const [choosing, setChoosing] = useState(false)
   const [phone, setPhone] = useState('')
   const pending = useRef(false)
+  // Staff may mark the photo pending while the app is open (Check In then links here): read the profile again before
+  // saying no photo is needed.
+  const [fresh, setFresh] = useState(false)
+  useEffect(() => {
+    let current = true
+    reloadProfile().catch(() => undefined).finally(() => { if (current) setFresh(true) })
+    return () => { current = false }
+  }, [reloadProfile])
 
   // The preview is a local file address; free it when it changes or the screen closes.
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
@@ -102,7 +110,7 @@ export function PhotoUpdate({ profile, reloadProfile, ended, navigate }: {
       <span className="user-avatar"><UserRound size={24} absoluteStrokeWidth aria-hidden="true" /></span>
       <div><p className="photo-update-account__name">{profile?.name ?? profile?.email}</p><p>{t.account}</p></div>
     </div>}
-    {!mode ? <>
+    {!mode ? fresh && <>
       <UserNotice title={t.nothingTitle} />
       <a className="button button--primary user-action" href="/check-in">{t.toCheckIn}</a>
     </> : waiting ? (
