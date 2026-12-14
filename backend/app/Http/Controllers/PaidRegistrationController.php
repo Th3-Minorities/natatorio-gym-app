@@ -25,6 +25,11 @@ use Throwable;
 
 class PaidRegistrationController extends Controller
 {
+    private const PNG_PREFIX = 'data:image/png;base64,';
+
+    /** A drawn signature is a few KB; the cap keeps the waiver row and the backups small (E-230). */
+    private const MAX_SIGNATURE_BYTES = 100 * 1024;
+
     public function privacy(Request $request, PrivacyNotice $notice): JsonResponse
     {
         $payload = $notice->payload();
@@ -106,9 +111,7 @@ class PaidRegistrationController extends Controller
                 }
                 $user = User::query()->create(['email' => $membership->email, 'password' => $input['password'], 'locale' => $input['locale']]);
                 WaiverAcceptance::query()->create([
-                    'user_id' => $user->id, 'full_name' => $membership->name, 'email' => $membership->email,
-                    'emergency_contact_name' => $input['emergency_contact_name'], 'emergency_contact_phone' => $input['emergency_contact_phone'],
-                    'waiver_version' => $input['waiver_version'], 'accepted_at' => now(),
+                    'user_id' => $user->id, 'full_name' => $membership->name, 'email' => $membership->email, ...$this->waiverFields($input),
                 ]);
                 Authorization::query()->create([
                     'user_id' => $user->id, 'academic_term_id' => $membership->academic_term_id, 'type' => 'paid', 'status' => 'active',
@@ -151,13 +154,39 @@ class PaidRegistrationController extends Controller
             'waiver_accepted' => ['required', 'accepted'],
             'waiver_version' => ['required', 'string', Rule::in([config('registration.waiver.version')])],
             ...WaiverAcceptance::CONTACT_RULES,
+            // The drawn signature as the canvas gives it, or the full name typed by a person who cannot draw (E-230).
+            'signature' => ['nullable', 'required_without:signature_name', 'prohibits:signature_name', 'string', 'max:140000', 'starts_with:'.self::PNG_PREFIX],
+            'signature_name' => ['nullable', 'required_without:signature', 'string', 'max:255'],
+            'observations' => ['nullable', 'string', 'max:1000'],
             'locale' => ['required', Rule::in(['es', 'en'])],
         ]);
+        if (isset($input['signature'])) {
+            $png = base64_decode(substr($input['signature'], strlen(self::PNG_PREFIX)), true);
+            if ($png !== false && strlen($png) > self::MAX_SIGNATURE_BYTES) {
+                throw new ApiException('validation_failed', 422, ['signature' => ['max']]);
+            }
+            // The bytes must be a real PNG, whatever the prefix says.
+            if ($png === false || $png === '' || (@getimagesizefromstring($png)[2] ?? null) !== IMAGETYPE_PNG) {
+                throw new ApiException('validation_failed', 422, ['signature' => ['png']]);
+            }
+            $input['signature_png'] = base64_encode($png);
+        }
         if (! config('registration.waiver.'.$input['locale'])) {
             throw new ApiException('registration_waiver_unavailable', 503);
         }
 
         return $input;
+    }
+
+    /** The waiver row both registration paths save: contact, text version, signature and observations (REQ-F-60). */
+    protected function waiverFields(array $input): array
+    {
+        return [
+            'emergency_contact_name' => $input['emergency_contact_name'], 'emergency_contact_phone' => $input['emergency_contact_phone'],
+            'waiver_version' => $input['waiver_version'], 'accepted_at' => now(),
+            'signature_png' => $input['signature_png'] ?? null, 'signature_name' => $input['signature_name'] ?? null,
+            'observations' => $input['observations'] ?? null,
+        ];
     }
 
     /** Start the same single-device User session as sign-in, after the account transaction committed. */

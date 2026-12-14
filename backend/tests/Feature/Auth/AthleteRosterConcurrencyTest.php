@@ -117,7 +117,7 @@ class AthleteRosterConcurrencyTest extends TestCase
             $response = $this->post('/api/user/registration/athlete/complete', [
                 'token' => 'tok', 'password' => 'a long password', 'password_confirmation' => 'a long password',
                 'photo' => UploadedFile::fake()->createWithContent('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')),
-                'waiver_accepted' => true, 'waiver_version' => 'test-v1',
+                'waiver_accepted' => true, 'waiver_version' => 'test-v1', 'signature_name' => 'Ana Rodríguez',
                 'emergency_contact_name' => 'Ana Rodríguez', 'emergency_contact_phone' => '787 555 0100', 'locale' => 'es',
             ], ['Accept' => 'application/json']);
             $output = trim(stream_get_contents($pipes[1]));

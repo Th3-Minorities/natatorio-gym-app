@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Page } from '@playwright/test'
 import { flushCache, tinker as sharedTinker } from './setup.ts'
 
 // Test data for the paid registration path tests, created through tinker on the test stack (never in the seeder).
@@ -40,6 +41,15 @@ export function createOrder(prefix: string, options: OrderOptions = {}) {
     `$t=${Term}::where('name','Término actual')->first(); ${Membership}::factory()->create(['import_id'=>${Import}::value('id'),'academic_term_id'=>$t->id,'authorization_number'=>'${number}','email'=>'${email}','name'=>'${name}',${extra.join(',')}]);`,
   )
   return { number, email, name }
+}
+
+/** Draws a line in the waiver's signature box with real pointer events (E-195). */
+export async function signWaiver(page: Page) {
+  const box = (await page.getByRole('img', { name: /^(Recuadro para dibujar tu firma|Box to draw your signature)$/ }).boundingBox())!
+  await page.mouse.move(box.x + 20, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2, box.y + 20, { steps: 5 })
+  await page.mouse.up()
 }
 
 export function createUser(email: string) {

@@ -6,5 +6,6 @@ use App\Models\ImportedMembership;
 
 interface MembershipStore
 {
-    public function find(string $authorizationNumber): ?ImportedMembership;
+    /** @param  float  $seconds  the most this ask may take, network included */
+    public function find(string $authorizationNumber, float $seconds): ?ImportedMembership;
 }

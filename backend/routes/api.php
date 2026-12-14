@@ -32,6 +32,7 @@ use App\Http\Controllers\StaffPeopleController;
 use App\Http\Controllers\StaffSessionController;
 use App\Http\Controllers\StatisticsController;
 use App\Http\Controllers\StatisticsDownloadController;
+use App\Http\Controllers\StoreSyncController;
 use App\Http\Controllers\UserAccessController;
 use App\Http\Controllers\UserAccountController;
 use App\Http\Controllers\UserPasswordController;
@@ -186,6 +187,13 @@ Route::prefix('staff')->group(function () {
         Route::post('/manual-entries', [ManualEntryController::class, 'store']);
         Route::post('/manual-entries/visits/{session}/void', [ManualEntryController::class, 'voidVisit'])->where('session', '[0-9]{1,18}');
         Route::post('/manual-entries/counts/{count}/void', [ManualEntryController::class, 'voidCount'])->where('count', '[0-9]{1,18}');
+    });
+
+    // A-07 Store sync (#25, REQ-F-99): last sync, Sync now and the store's read-only key.
+    Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
+        Route::get('/store-sync', [StoreSyncController::class, 'show']);
+        Route::post('/store-sync', [StoreSyncController::class, 'sync'])->middleware('throttle:staff.store-sync');
+        Route::put('/store-sync/key', [StoreSyncController::class, 'replaceKey'])->middleware('throttle:staff.store-sync');
     });
 
     // A-13 audit log (#69, REQ-NF-39): read and export only; no route edits or deletes an entry (E-108).

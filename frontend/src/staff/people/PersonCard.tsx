@@ -71,7 +71,7 @@ export function PersonCard({ person, photo, newPhoto, extra, photoAction, onPhot
             : authorization}
         </p>
         {person.authorization.term && <p className="person-card__muted">{t.term(person.authorization.term)}</p>}
-        {person.waiver && <p className="person-card__line">{t.waiver(dates.date(person.waiver.accepted_at), person.waiver.version)}</p>}
+        {person.waiver && <p className="person-card__line">{t.waiver(dates.date(person.waiver.accepted_at))}</p>}
         {extra}
       </div>
     </section>

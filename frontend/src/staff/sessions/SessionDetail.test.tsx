@@ -41,7 +41,7 @@ describe('S-02 detail', () => {
     expect(screen.getByText(es.activeSessions.types.athlete)).toBeInTheDocument()
     expect(screen.getByText(`Baloncesto femenino · ${t.authorizationActive}`)).toBeInTheDocument()
     expect(screen.getByText(t.term('Agosto - diciembre 2026'))).toBeInTheDocument()
-    expect(screen.getByText(t.waiver('12 ago 2026', '3'))).toBeInTheDocument()
+    expect(screen.getByText(t.waiver('12 ago 2026'))).toBeInTheDocument()
     expect(screen.getByText('Marisol Santiago · 787-555-0146')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: t.photo })).toHaveAttribute('src', '/api/staff/sessions/11/photo')
     const session = screen.getByRole('region', { name: t.currentSession })
@@ -55,6 +55,16 @@ describe('S-02 detail', () => {
     expect(within(screen.getByRole('region', { name })).getByRole('button', { name: t.markPending })).toBe(flag)
     expect(flag.closest('.person-card__photo-column')).toContainElement(screen.getByRole('img', { name: t.photo }))
     expect(within(session).queryByRole('button', { name: t.markPending })).not.toBeInTheDocument()
+    expect(screen.queryByText(t.observations)).not.toBeInTheDocument()
+  })
+
+  it('shows the waiver observations as plain text (E-195)', async () => {
+    const observations = '<img src=x onerror=alert(1)> Prefiere el carril 3'
+    openDetail({}, { ...camilaDetail, person: { ...camilaDetail.person, observations } })
+
+    expect(await screen.findByText(t.observations)).toBeInTheDocument()
+    expect(screen.getByText(observations)).toBeInTheDocument()
+    expect(document.querySelector('img[src="x"]')).toBeNull()
   })
 
   it.each([

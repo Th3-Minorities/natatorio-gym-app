@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** The waiver a User accepted, with the version of its text (E-134). One per account. */
 #[Fillable([
     'user_id', 'full_name', 'email', 'emergency_contact_name', 'emergency_contact_phone', 'waiver_version', 'accepted_at',
+    'signature_png', 'signature_name', 'observations',
 ])]
 class WaiverAcceptance extends Model
 {

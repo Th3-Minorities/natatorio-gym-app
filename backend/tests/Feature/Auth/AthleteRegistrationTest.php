@@ -86,7 +86,7 @@ class AthleteRegistrationTest extends TestCase
         return [
             'token' => $token, 'password' => 'a long password', 'password_confirmation' => 'a long password',
             'photo' => UploadedFile::fake()->createWithContent('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')),
-            'waiver_accepted' => true, 'waiver_version' => 'test-v1',
+            'waiver_accepted' => true, 'waiver_version' => 'test-v1', 'signature_name' => 'Carla Ortiz',
             'emergency_contact_name' => 'Ana Rodríguez', 'emergency_contact_phone' => '787 555 0100', 'locale' => 'en',
         ];
     }
@@ -311,7 +311,7 @@ class AthleteRegistrationTest extends TestCase
         $this->acknowledge();
         $token = $this->requestLink();
         $this->savedPhoto();
-        $payload = [...$this->payload($token), 'email' => 'attacker@example.com', 'full_name' => 'attacker'];
+        $payload = [...$this->payload($token), 'email' => 'attacker@example.com', 'full_name' => 'attacker', 'observations' => 'Nado de noche.'];
         $response = $this->post('/api/user/registration/athlete/complete', $payload, ['Accept' => 'application/json'])->assertCreated();
         $user = User::query()->sole();
         $this->assertSame('marta.ruiz@upr.edu', $user->email);
@@ -325,6 +325,8 @@ class AthleteRegistrationTest extends TestCase
         $this->assertSame('Marta Ruiz', $waiver->full_name);
         $this->assertSame('marta.ruiz@upr.edu', $waiver->email);
         $this->assertSame('test-v1', $waiver->waiver_version);
+        $this->assertSame('Carla Ortiz', $waiver->signature_name);
+        $this->assertSame('Nado de noche.', $waiver->observations);
         $this->assertNotNull(EmailLink::query()->sole()->used_at);
         $this->keepingTheSessionOf($response)->getJson('/api/user/me')->assertOk();
         // The same link from a signed-out browser.
