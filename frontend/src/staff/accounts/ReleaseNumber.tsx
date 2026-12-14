@@ -58,6 +58,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
   const [releasing, setReleasing] = useState(false)
   // "Autorización liberada" (108:2027) replaces the search after a release, until Buscar otro número.
   const [released, setReleased] = useState<Released | null>(null)
+  const [toast, setToast] = useState(false)
   // "Confirmar liberación" (108:1987) is open: Liberar autorización only opens it.
   const [confirming, setConfirming] = useState(false)
   const [problem, setProblem] = useState<ApiError | null>(null)
@@ -65,6 +66,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
   const hintId = `${numberId}-hint`
   const input = useRef<HTMLInputElement>(null)
   const resultTitle = useRef<HTMLHeadingElement>(null)
+  const releasedCard = useRef<HTMLElement>(null)
   const lastNumber = useRef('')
   const focusInput = useRef(false)
 
@@ -72,13 +74,17 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
   useEffect(() => {
     if (view.kind !== 'start' && view.kind !== 'searching') resultTitle.current?.focus()
   }, [view])
-  // After a start over the cursor goes back to the search box, once the confirm dialog has closed and returned focus.
+  // The toast says the title; focus goes to the card with what the release did (WCAG 2.4.3).
   useEffect(() => {
-    if (focusInput.current) {
+    if (released) releasedCard.current?.focus()
+  }, [released])
+  // The search box is hidden while the result stands, so the cursor goes back to it once it shows again.
+  useEffect(() => {
+    if (!released && focusInput.current) {
       focusInput.current = false
       input.current?.focus()
     }
-  })
+  }, [released])
 
   async function run(number: string) {
     if (!number || view.kind === 'searching') return
@@ -121,6 +127,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
   function startOver() {
     setText('')
     setReleased(null)
+    setToast(false)
     setConfirming(false)
     setProblem(null)
     setView({ kind: 'start' })
@@ -141,6 +148,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
       await apiRequest(`/staff/authorizations/${claim.id}`, { method: 'DELETE' })
       startOver()
       setReleased({ number: claim.number, name: claim.name ?? claim.email ?? '' })
+      setToast(true)
     } catch (error) {
       session.reportError(error)
       // Someone released it meanwhile: the number is free now.
@@ -176,11 +184,21 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
       </a>
       <p className="release-intro">{t.intro}</p>
       <TermStatus text={texts.userAccounts.termText} noTermText={texts.userAccounts.noTermText} />
+      {released && toast && <SavedCard text={t.releasedTitle} onClose={() => setToast(false)} />}
+      {/* The card is not a live region: the toast announces the title and focus moves here, so it is read once. */}
       {released && (
-        <SavedCard text={t.releasedTitle} detail={`${t.releasedLead(released.number)} ${t.releasedText(released.name)}`}
-          term onClose={() => setReleased(null)} />
+        <section className="accounts-card" ref={releasedCard} tabIndex={-1}>
+          <TermChip />
+          <p className="accounts-modal-who">{t.releasedLead(released.number)}</p>
+          <p className="release-muted">{t.releasedText(released.name)}</p>
+          <div>
+            <Button variant="secondary" onClick={startOver}>
+              {t.findAnother}
+            </Button>
+          </div>
+        </section>
       )}
-      <form className="release-search" noValidate onSubmit={search}>
+      <form className="release-search" noValidate hidden={released !== null} onSubmit={search}>
         <div className="field">
           <label className="field__label" htmlFor={numberId}>
             {t.number}

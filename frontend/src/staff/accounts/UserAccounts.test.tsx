@@ -302,14 +302,23 @@ describe('releasing a number (A-09)', () => {
     expect(within(dialog).getByText(r.confirmText)).toBeInTheDocument()
 
     fireEvent.click(within(dialog).getByRole('button', { name: r.confirmButton }))
-    // The confirmation is the toast in the shell's live region; the search starts over with the cursor in an empty box (D1).
+    // The toast says the title only; the term and what the release did stay in a card on the page (team, 2026-12-13).
     const toast = document.querySelector('.toast-region') as HTMLElement
     await waitFor(() => expect(toast).toHaveTextContent(r.releasedTitle))
-    expect(toast).toHaveTextContent(r.releasedLead('AX7K2P'))
-    expect(toast).toHaveTextContent(r.releasedText(claim.name))
+    expect(toast).not.toHaveTextContent(r.releasedLead('AX7K2P'))
     expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([['DELETE', undefined]])
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('heading', { name: r.claimedTitle })).toBeNull()
+    const card = screen.getByText(r.releasedLead('AX7K2P')).closest('section') as HTMLElement
+    expect(card).not.toBeNull()
+    expect(within(card).getByText(r.releasedText(claim.name))).toBeInTheDocument()
+    await waitFor(() => expect(card).toHaveFocus())
+    // Focus moves to the card, so it is not also a live region that would read it twice.
+    expect(card.closest('[role="status"]')).toBeNull()
+
+    // Buscar otro número starts over with the cursor in an empty box.
+    fireEvent.click(within(card).getByRole('button', { name: r.findAnother }))
+    expect(screen.queryByText(r.releasedLead('AX7K2P'))).toBeNull()
     expect(screen.getByLabelText(r.number)).toHaveValue('')
     await waitFor(() => expect(screen.getByLabelText(r.number)).toHaveFocus())
   })
