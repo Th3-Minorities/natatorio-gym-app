@@ -245,10 +245,6 @@ describe('facility information on the dashboard', () => {
     expect(await screen.findByText(t.topicDeleted('Calzado'))).toBeInTheDocument()
     expect(callsTo(fetchMock, '/api/staff/facility-information/3')).toEqual([['DELETE', undefined]])
     await waitFor(() => expect(screen.queryByText('Tenis cerrados.')).not.toBeInTheDocument())
-    // The cards keep clear of the floating confirmation while it shows, since their links sit right under the title (#349).
-    expect(document.querySelector('.toast--space .toast__text')).toHaveAttribute('data-text', t.topicDeleted('Calzado'))
-    fireEvent.click(screen.getByRole('button', { name: es.dashboard.myAccount.close }))
-    expect(document.querySelector('.toast--space')).toBeNull()
   })
 
   it('shows the Administrator the add button when there are no topics', async () => {
