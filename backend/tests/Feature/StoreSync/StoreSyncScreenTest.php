@@ -4,6 +4,8 @@ namespace Tests\Feature\StoreSync;
 
 use App\Models\AcademicTerm;
 use App\Models\AuditLogEntry;
+use App\Models\Authorization;
+use App\Models\ImportedMembership;
 use App\Models\StaffAccount;
 use App\Models\StoreConnection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -60,10 +62,63 @@ class StoreSyncScreenTest extends TestCase
         $this->assertSame(substr(self::KEY, -7), StoreConnection::query()->value('key_last7'));
     }
 
+    private function paid(string $name, string $number, string $order, string $status = 'active', ?string $reason = null, ?AcademicTerm $term = null): Authorization
+    {
+        $term ??= AcademicTerm::current();
+
+        return Authorization::factory()->paid(ImportedMembership::factory()->create([
+            'name' => $name, 'authorization_number' => $number, 'order_reference' => $order, 'academic_term_id' => $term->id,
+        ]))->create(['academic_term_id' => $term->id, 'status' => $status, 'reason' => $reason]);
+    }
+
+    public function test_status_lists_the_current_terms_paid_memberships_with_the_totals_and_the_refunds(): void
+    {
+        $vigente = $this->paid('Mariela Torres Rivera', 'AX7K2P', '10791');
+        $this->paid('Luis Méndez', 'N4K8WQ', '10798');
+        $refunded = $this->paid('Valeria Ortiz Díaz', 'B3N8R1', '10804', 'revoked', 'order refunded');
+        $cancelled = $this->paid('Ana Soto', 'C5D6E7', '10805', 'revoked', 'order cancelled');
+        $past = AcademicTerm::factory()->create(['starts_on' => today()->subYear(), 'ends_on' => today()->subYear()->addMonths(4)]);
+        $this->paid('Otro Término', 'Z9Z9Z9', '9000', 'active', null, $past);
+        Authorization::factory()->manual()->create(['academic_term_id' => AcademicTerm::current()->id]);
+        Authorization::factory()->athlete()->create(['academic_term_id' => AcademicTerm::current()->id]);
+
+        $body = $this->asAdmin()->getJson('/api/staff/store-sync')->assertOk()
+            ->assertJsonPath('memberships.active', 2)->assertJsonPath('memberships.revoked', 2)->assertJsonCount(4, 'memberships.rows')
+            ->json('memberships.rows');
+
+        $this->assertSame(['Ana Soto', 'Luis Méndez', 'Mariela Torres Rivera', 'Valeria Ortiz Díaz'], array_column($body, 'name'));
+        $mariela = collect($body)->firstWhere('name', 'Mariela Torres Rivera');
+        $this->assertEquals([
+            'authorization_id' => $vigente->id, 'name' => 'Mariela Torres Rivera', 'authorization_number' => 'AX7K2P',
+            'order_reference' => '10791', 'status' => 'active', 'refunded' => false, 'revoked_at' => null,
+        ], $mariela);
+        $this->assertSame([false, true], [collect($body)->firstWhere('authorization_id', $cancelled->id)['refunded'], collect($body)->firstWhere('authorization_id', $refunded->id)['refunded']]);
+        $this->assertNotNull(collect($body)->firstWhere('authorization_id', $refunded->id)['revoked_at']);
+    }
+
+    public function test_the_memberships_cost_the_same_queries_for_one_row_or_ten(): void
+    {
+        $count = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->asAdmin()->getJson('/api/staff/store-sync')->assertOk();
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+        $this->paid('Primera', 'A00001', '1');
+        $one = $count();
+        $this->app['auth']->forgetGuards();
+        foreach (range(2, 10) as $n) {
+            $this->paid("Socio {$n}", "A0000{$n}", (string) $n);
+        }
+        $this->assertSame($one, $count());
+    }
+
     public function test_status_before_anything_is_set_up(): void
     {
         $this->asAdmin()->getJson('/api/staff/store-sync')->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-            ->assertExactJson(['last_sync' => null, 'key' => null, 'last_error' => null]);
+            ->assertExactJson(['last_sync' => null, 'key' => null, 'last_error' => null, 'memberships' => ['active' => 0, 'revoked' => 0, 'rows' => []]]);
     }
 
     public function test_sync_now_runs_the_sync_names_the_administrator_and_shows_the_counts_without_the_key(): void

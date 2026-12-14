@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\ApiException;
 use App\Exceptions\StoreSyncFailed;
+use App\Models\AcademicTerm;
+use App\Models\Authorization;
 use App\Models\Import;
 use App\Models\StoreConnection;
 use App\Services\StoreSync;
@@ -87,6 +89,39 @@ class StoreSyncController extends Controller
                 'code' => $connection->last_error,
                 'at' => $connection->last_error_at->toIso8601String(),
             ],
+            'memberships' => $this->memberships(),
         ])->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * The paid memberships of the current term that have an account (an order nobody has registered with has no
+     * authorization yet). One query; the name is the buyer's, as the store gave it. A refund is a revoke whose reason
+     * is `order refunded`, whether the sync wrote it or "Marcar reembolso" did (UserAccessController::revoke).
+     *
+     * @return array{active: int, revoked: int, rows: list<array<string, mixed>>}
+     */
+    private function memberships(): array
+    {
+        $term = AcademicTerm::current();
+        $rows = $term === null ? collect() : Authorization::query()
+            ->join('imported_memberships', 'imported_memberships.id', '=', 'authorizations.imported_membership_id')
+            ->where('authorizations.type', 'paid')->where('authorizations.academic_term_id', $term->id)
+            ->orderBy('imported_memberships.name')->orderBy('authorizations.id')
+            ->get(['authorizations.id', 'authorizations.status', 'authorizations.reason', 'authorizations.updated_at',
+                'imported_memberships.name', 'imported_memberships.authorization_number', 'imported_memberships.order_reference']);
+
+        return [
+            'active' => $rows->where('status', 'active')->count(),
+            'revoked' => $rows->where('status', 'revoked')->count(),
+            'rows' => $rows->map(fn ($row) => [
+                'authorization_id' => $row->id,
+                'name' => $row->name,
+                'authorization_number' => $row->authorization_number,
+                'order_reference' => $row->order_reference,
+                'status' => $row->status,
+                'refunded' => $row->status === 'revoked' && $row->reason === 'order refunded',
+                'revoked_at' => $row->status === 'revoked' ? $row->updated_at->toIso8601String() : null,
+            ])->values()->all(),
+        ];
     }
 }

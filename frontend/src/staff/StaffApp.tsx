@@ -11,6 +11,7 @@ import {
   sessionIdIn,
   STAFF_ACCOUNTS_PATH,
   STAFF_AUDIT_PATH,
+  STAFF_STORE_SYNC_PATH,
   STAFF_BACKUPS_PATH,
   STAFF_MANUAL_PATH,
   STAFF_FIND_PATH,
@@ -35,6 +36,7 @@ import { ReleaseNumber } from './accounts/ReleaseNumber'
 import { UserAccounts } from './accounts/UserAccounts'
 import { AuditLog } from './audit/AuditLog'
 import { Backups } from './backups/Backups'
+import { StoreSync } from './storeSync/StoreSync'
 import { ManualEntries } from './manual/ManualEntries'
 import { InformationScreen } from './content/InformationScreen'
 import { NoticesScreen } from './content/NoticesScreen'
@@ -77,6 +79,7 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
     terms: STAFF_TERMS_PATH,
     roster: STAFF_ROSTER_PATH,
     backups: STAFF_BACKUPS_PATH,
+    storeSync: STAFF_STORE_SYNC_PATH,
     manualEntries: STAFF_MANUAL_PATH,
     statistics: STAFF_STATISTICS_PATH,
     accounts: STAFF_ACCOUNTS_PATH,
@@ -110,6 +113,7 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   if (admin && path === STAFF_TERMS_PATH) return <AcademicTerms shell={shell} />
   if (admin && path === STAFF_ROSTER_PATH) return <AthleteRoster shell={shell} />
   if (admin && path === STAFF_BACKUPS_PATH) return <Backups shell={shell} />
+  if (admin && path === STAFF_STORE_SYNC_PATH) return <StoreSync shell={shell} />
   if (admin && path === STAFF_ACCOUNTS_PATH) return <UserAccounts shell={shell} />
   if (admin && path === STAFF_AUDIT_PATH) return <AuditLog shell={shell} />
   // A-09 is not a menu item: "Cuentas" stays marked, as 108:1782 draws it.
@@ -139,7 +143,7 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   return <NotFound navigate={navigate} />
 }
 
-const ADMIN_PATHS = [STAFF_TEAM_PATH, STAFF_TERMS_PATH, STAFF_ROSTER_PATH, STAFF_BACKUPS_PATH, STAFF_ACCOUNTS_PATH, STAFF_AUDIT_PATH, STAFF_RELEASE_PATH]
+const ADMIN_PATHS = [STAFF_TEAM_PATH, STAFF_TERMS_PATH, STAFF_ROSTER_PATH, STAFF_BACKUPS_PATH, STAFF_STORE_SYNC_PATH, STAFF_ACCOUNTS_PATH, STAFF_AUDIT_PATH, STAFF_RELEASE_PATH]
 
 /** N-00 in the dashboard (Figma 4874:5290): a full page with no menu. The id lets SignedIn focus its h1 after Back. */
 function NotFound({ navigate }: { navigate: Navigate }) {

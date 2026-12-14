@@ -149,6 +149,18 @@ class UserAccessTest extends TestCase
         $this->assertEquals(['status' => 'revoked', 'reason' => self::REASON], $entry->after_values);
     }
 
+    public function test_a_refund_stores_the_refund_reason_the_sync_writes_and_logs_the_typed_one(): void
+    {
+        $authorization = $this->authorization();
+
+        $this->asAdmin('POST', "/api/staff/authorizations/{$authorization->id}/revoke", ['reason' => self::REASON, 'refund' => true])->assertOk();
+
+        $this->assertSame('order refunded', $authorization->fresh()->reason);
+        $entry = AuditLogEntry::query()->where('action', 'authorization.revoke')->sole();
+        $this->assertSame(self::REASON, $entry->reason);
+        $this->assertEquals(['status' => 'revoked', 'reason' => 'order refunded'], $entry->after_values);
+    }
+
     public function test_a_reason_shorter_than_10_characters_is_refused(): void
     {
         $authorization = $this->authorization();
