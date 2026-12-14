@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
-import { Button, Modal } from '../../components'
+import { Button, Modal, Notice } from '../../components'
 import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
@@ -113,23 +113,20 @@ export function GrantDialog({ account, onClose, onDone, onError }: DialogProps &
       <Modal labelledBy={titleId} onClose={onClose}>
         <div className="modal__body">
           <TermChip className="roster-modal-chip" />
+          {/* The title stays; the refusal is the error under it (D3). */}
           <h2 className="modal__title" id={titleId} ref={refusedRef} tabIndex={-1}>
-            {ended ? t.endedTitle : t.activeTitle}
+            {t.grant}
           </h2>
-          <p className="accounts-modal-who">{ended ? t.endedLead : t.activeLead(refused.term.name)}</p>
-          <p className="modal__text">
+          <Notice tone="error" title={ended ? t.endedTitle : t.activeTitle}>
+            {ended ? t.endedLead : t.activeLead(refused.term.name)}
+            <br />
             {ended ? t.endedText(refused.term.name, dates.date(`${refused.term.ends_on}T12:00:00-04:00`)) : t.activeText}
-          </p>
+          </Notice>
           <div className="modal__actions">
-            {ended ? (
-              <Button variant="secondary" onClick={changeTerm}>
-                {t.changeTerm}
-              </Button>
-            ) : (
-              <Button variant="secondary" onClick={onClose}>
-                {t.cancel}
-              </Button>
-            )}
+            {ended && <Button onClick={changeTerm}>{t.changeTerm}</Button>}
+            <Button variant="secondary" onClick={onClose}>
+              {t.cancel}
+            </Button>
           </div>
         </div>
       </Modal>
@@ -140,11 +137,13 @@ export function GrantDialog({ account, onClose, onDone, onError }: DialogProps &
     <Modal labelledBy={titleId} onClose={() => !busy.current && onClose()}>
       <form className="modal__body" noValidate onSubmit={grant}>
         <TermChip className="roster-modal-chip" />
-        <h2 className="modal__title" id={titleId} aria-live="polite">
-          {short ? t.shortTitle : t.grant}
+        {/* The title never changes; a short reason is the error under it, read out by its alert role (D3). */}
+        <h2 className="modal__title" id={titleId}>
+          {t.grant}
         </h2>
-        <p className="accounts-modal-who">{account.name ?? account.email}</p>
+        {short && <Notice tone="error" title={t.shortTitle} />}
         <ProblemNotice problem={problem} tone="error" />
+        <p className="accounts-modal-who">{account.name ?? account.email}</p>
         <div className="field">
           <label className="field__label" htmlFor={termId}>
             {t.grantTerm}
@@ -256,16 +255,17 @@ export function RevokeDialog({
     <Modal labelledBy={titleId} onClose={() => !busy.current && onClose()}>
       <form className="modal__body" noValidate onSubmit={revoke}>
         <TermChip className="roster-modal-chip" />
-        {/* Live, because after a short reason sent with Enter focus stays in the field. */}
-        <h2 className="modal__title" id={titleId} aria-live="polite">
-          {short ? t.shortTitle : t.revokeTitle}
+        {/* The title never changes; a short reason is the error under it, read out by its alert role (D3). */}
+        <h2 className="modal__title" id={titleId}>
+          {t.revokeTitle}
         </h2>
+        {short && <Notice tone="error" title={t.shortTitle} />}
+        <ProblemNotice problem={problem} tone="error" />
         <p className="accounts-modal-who">
           {account.name ?? account.email}
           <br />
           {authorization.term}
         </p>
-        <ProblemNotice problem={problem} tone="error" />
         <div className="field">
           <label className="field__label" htmlFor={reasonId}>
             {t.reason}
@@ -288,7 +288,7 @@ export function RevokeDialog({
         </div>
         <p className="modal__text">{t.revokeEffect}</p>
         <div className="modal__actions">
-          <Button type="submit" aria-disabled={sending || short || !online || undefined}>
+          <Button type="submit" className="button--danger" aria-disabled={sending || short || !online || undefined}>
             {t.revokeConfirm}
           </Button>
           <Button variant="secondary" onClick={() => !busy.current && onClose()}>
@@ -339,10 +339,13 @@ export function DeleteDialog({ account, onClose, onDone, onError }: DialogProps 
         <div className="modal__body">
           <TermChip className="roster-modal-chip" />
           <h2 className="modal__title" id={titleId} ref={blockedRef} tabIndex={-1}>
-            {t.blockedTitle}
+            {t.deleteTitle}
           </h2>
-          <p className="accounts-modal-who">{t.blockedLead}</p>
-          <p className="modal__text">{t.blockedText}</p>
+          <Notice tone="error" title={t.blockedTitle}>
+            {t.blockedLead}
+            <br />
+            {t.blockedText}
+          </Notice>
           <div className="modal__actions">
             <Button variant="secondary" onClick={onClose}>
               {t.cancel}
@@ -360,6 +363,7 @@ export function DeleteDialog({ account, onClose, onDone, onError }: DialogProps 
         <h2 className="modal__title" id={titleId}>
           {t.deleteTitle}
         </h2>
+        <ProblemNotice problem={problem} tone="error" />
         <p className="accounts-modal-lines">
           {account.name && (
             <>
@@ -382,13 +386,12 @@ export function DeleteDialog({ account, onClose, onDone, onError }: DialogProps 
           <input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />
           {t.confirmCheck}
         </label>
-        <ProblemNotice problem={problem} tone="error" />
         <div className="modal__actions">
+          <Button className="button--danger" aria-disabled={sending || !checked || !online || undefined} onClick={() => void remove()}>
+            {t.deleteAccount}
+          </Button>
           <Button variant="secondary" onClick={() => !busy.current && onClose()}>
             {t.cancel}
-          </Button>
-          <Button aria-disabled={sending || !checked || !online || undefined} onClick={() => void remove()}>
-            {t.deleteAccount}
           </Button>
         </div>
       </div>

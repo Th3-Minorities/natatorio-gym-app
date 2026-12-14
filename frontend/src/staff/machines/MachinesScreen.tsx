@@ -291,6 +291,7 @@ function AddMachinesDialog({
             <X size={20} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
+        <ProblemNotice problem={problem} tone="error" />
         <label className="machines-search">
           <span className="visually-hidden">{t.search}</span>
           <Search size={18} strokeWidth={1.5} aria-hidden="true" />
@@ -298,12 +299,9 @@ function AddMachinesDialog({
             autoComplete="off" onChange={(event) => setSearch(event.target.value)} />
         </label>
         {problem ? (
-          <>
-            <ProblemNotice problem={problem} tone="error" />
-            <Button variant="secondary" onClick={() => { setProblem(null); setAttempt((n) => n + 1) }}>
-              {texts.states.retry}
-            </Button>
-          </>
+          <Button variant="secondary" onClick={() => { setProblem(null); setAttempt((n) => n + 1) }}>
+            {texts.states.retry}
+          </Button>
         ) : catalog === null ? (
           <p className="machines-dialog__text" role="status">{t.catalogLoading}</p>
         ) : found.length === 0 ? (
@@ -326,11 +324,11 @@ function AddMachinesDialog({
         )}
         <p className="machines-dialog__count" aria-live="polite">{chosen.length > 0 ? t.selected(chosen.length) : ''}</p>
         <div className="modal__actions">
-          <Button variant="secondary" onClick={onClose}>
-            {t.cancel}
-          </Button>
           <Button aria-disabled={chosen.length === 0 || undefined} onClick={add}>
             {t.addSelected}
+          </Button>
+          <Button variant="secondary" onClick={onClose}>
+            {t.cancel}
           </Button>
         </div>
       </div>

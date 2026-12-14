@@ -87,12 +87,6 @@
 }
 
 /* "Con cuenta" and "Sin cuenta" share the width, like a two-part switch. */
-.manual-kind .choice__options {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--spacing-8);
-}
-
 .manual-search {
   display: flex;
   flex-direction: column;

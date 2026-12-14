@@ -121,11 +121,11 @@ export function ConfirmDialog({
         <h2 className="modal__title" id={titleId}>
           {title}
         </h2>
+        {problem}
         {question && <p className="modal__text">{question}</p>}
         {meta && <p className="confirm-meta">{meta}</p>}
         {text && <p className="modal__text">{text}</p>}
         {note && <p className="modal__text">{note}</p>}
-        {problem}
         <div className="modal__actions">
           <Button className={danger ? 'button--danger' : undefined} aria-disabled={busy || undefined} onClick={() => !busy && onConfirm()}>
             {confirm}

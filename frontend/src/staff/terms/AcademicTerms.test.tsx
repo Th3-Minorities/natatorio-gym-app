@@ -199,8 +199,9 @@ describe('creating and editing a term', () => {
     fill(dialog, { name: 'Al revés', starts_on: '2026-12-18', ends_on: '2026-08-10' })
     fireEvent.click(within(dialog).getByRole('button', { name: t.saveNew }))
 
-    expect(await within(dialog).findByRole('heading', { name: t.orderTitle })).toBeInTheDocument()
-    expect(within(dialog).getByText(t.orderText)).toBeInTheDocument()
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(t.orderTitle)
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t.orderText)
+    expect(within(dialog).getByRole('heading', { name: t.createTitle })).toBeInTheDocument()
     expect(within(dialog).getByLabelText(t.endsOn)).toHaveAttribute('aria-invalid', 'true')
     fireEvent.click(within(dialog).getByRole('button', { name: t.fixDates }))
 
@@ -220,8 +221,8 @@ describe('creating and editing a term', () => {
     fill(dialog, { name: 'Verano', starts_on: '2026-12-01', ends_on: '2027-05-21' })
     fireEvent.click(within(dialog).getByRole('button', { name: t.saveNew }))
 
-    expect(await within(dialog).findByRole('heading', { name: t.overlapTitle })).toBeInTheDocument()
-    expect(within(dialog).getByText(t.overlapText('Agosto - diciembre 2026', '10 ago 2026', '18 dic 2026'))).toBeInTheDocument()
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(t.overlapTitle)
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t.overlapText('Agosto - diciembre 2026', '10 ago 2026', '18 dic 2026'))
   })
 
   it('shows a server error in the pink banner', async () => {

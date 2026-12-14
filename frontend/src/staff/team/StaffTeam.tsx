@@ -6,6 +6,7 @@ import { MyAccountDialog } from '../../dashboard/MyAccountDialog'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
+import { SavedCard } from '../SavedCard'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
 import { DeactivateDialog, OwnRoleDialog, RoleDialog } from './AccountDialogs'
@@ -24,12 +25,9 @@ export type TeamAccount = {
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'offline' } | { status: 'ready'; accounts: TeamAccount[] }
 
-/** What the screen says above the list after an action (Figma 100:1197, 4039:3311). */
-type Banner =
-  | { kind: 'invited'; account: TeamAccount }
-  | { kind: 'resent'; account: TeamAccount }
-  | { kind: 'roleChanged'; account: TeamAccount }
-  | { kind: 'failed'; error: ApiError }
+/** A refusal shown above the list after an action. Successes are the confirmation toast (SavedCard). */
+type Banner = { kind: 'failed'; error: ApiError }
+type Saved = { text: string; detail?: string }
 
 type Dialog = { kind: 'role' | 'ownRole' | 'deactivate' | 'view'; account: TeamAccount }
 
@@ -56,8 +54,7 @@ export function StaffTeam({ shell }: { shell: ShellProps }) {
   const [banner, setBanner] = useState<Banner | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [dialog, setDialog] = useState<Dialog | null>(null)
-  // Said to screen readers only, after a change the row shows by itself (deactivate, reactivate).
-  const [announcement, setAnnouncement] = useState('')
+  const [saved, setSaved] = useState<Saved | null>(null)
   // The row whose first action gets focus once the list reloads, since the button pressed is gone.
   const focusRow = useRef<number | null>(null)
   // The button that opened a dialog, taken from the click: Safari does not focus a clicked button, so the
@@ -65,7 +62,6 @@ export function StaffTeam({ shell }: { shell: ShellProps }) {
   const opener = useRef<HTMLElement | null>(null)
   const table = useRef<HTMLDivElement>(null)
   const tableTitleId = useId()
-  const bannerTitleId = useId()
   const myEmail = session.state.status === 'signedIn' ? session.state.account.email : null
 
   const dialogOpen = inviting || dialog !== null
@@ -116,7 +112,7 @@ export function StaffTeam({ shell }: { shell: ShellProps }) {
 
   function invited(account: TeamAccount) {
     setInviting(false)
-    setBanner({ kind: 'invited', account })
+    setSaved({ text: t.invitedTitle, detail: t.invitedText(firstName(account.name)) })
     refresh()
   }
 
@@ -124,9 +120,10 @@ export function StaffTeam({ shell }: { shell: ShellProps }) {
     if (busyId !== null || !online) return
     setBusyId(account.id)
     setBanner(null)
+    setSaved(null)
     try {
       await apiRequest(`/staff/accounts/${account.id}/invitation`, { method: 'POST' })
-      setBanner({ kind: 'resent', account })
+      setSaved({ text: t.resentTitle, detail: t.resentText(account.email, firstName(account.name)) })
     } catch (error) {
       session.reportError(error)
       const apiError = error instanceof ApiError ? error : new ApiError('server_error', 500)
@@ -140,8 +137,10 @@ export function StaffTeam({ shell }: { shell: ShellProps }) {
 
   function changed(kind: Dialog['kind'], account: TeamAccount) {
     setDialog(null)
-    setBanner(kind === 'role' ? { kind: 'roleChanged', account } : null)
-    setAnnouncement(kind === 'deactivate' ? t.deactivated(account.name) : '')
+    setBanner(null)
+    setSaved(kind === 'role'
+      ? { text: t.roleChangedTitle, detail: t.roleChangedText(account.name, texts.dashboard.roles[account.role]) }
+      : { text: t.deactivated(account.name) })
     focusRow.current = account.id
     refresh()
   }
@@ -150,10 +149,10 @@ export function StaffTeam({ shell }: { shell: ShellProps }) {
     if (busyId !== null || !online) return
     setBusyId(account.id)
     setBanner(null)
-    setAnnouncement('')
+    setSaved(null)
     try {
       await apiRequest(`/staff/accounts/${account.id}/reactivate`, { method: 'POST' })
-      setAnnouncement(t.reactivated(account.name))
+      setSaved({ text: t.reactivated(account.name) })
       focusRow.current = account.id
     } catch (error) {
       session.reportError(error)
@@ -167,6 +166,7 @@ export function StaffTeam({ shell }: { shell: ShellProps }) {
   function open(kind: Dialog['kind'], account: TeamAccount) {
     if (blocked) return
     setBanner(null)
+    setSaved(null)
     setDialog({ kind, account })
   }
 
@@ -208,9 +208,6 @@ export function StaffTeam({ shell }: { shell: ShellProps }) {
             />
           )
         })()}
-      <p className="visually-hidden" role="status">
-        {announcement}
-      </p>
       {banners()}
       {content()}
     </DashboardShell>
@@ -230,33 +227,7 @@ export function StaffTeam({ shell }: { shell: ShellProps }) {
               <p className="state__detail">{t.offlineText}</p>
             </section>
           )}
-          {banner?.kind === 'invited' && (
-            <section className="state" aria-labelledby={bannerTitleId}>
-              <h2 className="state__title" id={bannerTitleId}>
-                {t.invitedTitle}
-              </h2>
-              <p className="state__detail">{t.invitedText(firstName(banner.account.name))}</p>
-              <span className="team-chip team-chip--invited-outline">{t.status.invited}</span>
-            </section>
-          )}
-          {banner?.kind === 'roleChanged' && (
-            <section className="state" aria-labelledby={bannerTitleId}>
-              <h2 className="state__title" id={bannerTitleId}>
-                {t.roleChangedTitle}
-              </h2>
-              <p className="state__detail">
-                {t.roleChangedText(banner.account.name, texts.dashboard.roles[banner.account.role])}
-              </p>
-            </section>
-          )}
-          {banner?.kind === 'resent' && (
-            <section className="state" aria-labelledby={bannerTitleId}>
-              <h2 className="state__title" id={bannerTitleId}>
-                {t.resentTitle}
-              </h2>
-              <p className="state__detail">{t.resentText(banner.account.email, firstName(banner.account.name))}</p>
-            </section>
-          )}
+          {saved && <SavedCard text={saved.text} detail={saved.detail} onClose={() => setSaved(null)} />}
         </div>
         {banner?.kind === 'failed' && <ProblemNotice problem={banner.error} tone="error" />}
       </>

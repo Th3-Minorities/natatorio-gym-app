@@ -89,10 +89,10 @@ describe('changing a role', () => {
     expect(within(dialog).getByText(t.roleAudit)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
 
-    const banner = await screen.findByRole('region', { name: t.roleChangedTitle })
-    expect(banner).toHaveTextContent(t.roleChangedText('Mariel Vélez Soto', roles.admin))
-    expect(document.querySelector('.team-live')).toHaveAttribute('role', 'status')
-    expect(document.querySelector('.team-live')).toContainElement(banner)
+    // The confirmation is the toast in the shell's live region (D1).
+    const toast = document.querySelector('.toast-region[role="status"]') as HTMLElement
+    await waitFor(() => expect(toast).toHaveTextContent(t.roleChangedTitle))
+    expect(toast).toHaveTextContent(t.roleChangedText('Mariel Vélez Soto', roles.admin))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(callsTo(fetchMock, '/api/staff/accounts/2/role')).toEqual([['PATCH', { role: 'admin' }]])
     await waitFor(() => expect(within(screen.getAllByRole('row')[2]).getByText(roles.admin)).toBeInTheDocument())

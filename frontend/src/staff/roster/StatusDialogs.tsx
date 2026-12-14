@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
-import { Button, Modal } from '../../components'
+import { Button, Modal, Notice } from '../../components'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
@@ -60,11 +60,11 @@ export function WithdrawDialog({ athlete, onClose, onDone, onError }: StatusDial
         <h2 className="modal__title" id={titleId}>
           {t.withdrawTitle(athlete.name)}
         </h2>
+        <ProblemNotice problem={problem} tone="error" />
         <p className="modal__text">{t.withdrawText}</p>
         <p className="roster-meta">{t.withdrawMeta(athlete.student_number, athlete.sport ?? t.noSport)}</p>
-        <ProblemNotice problem={problem} tone="error" />
         <div className="modal__actions">
-          <Button aria-disabled={sending || !online || undefined} onClick={() => void withdraw()}>
+          <Button className="button--danger" aria-disabled={sending || !online || undefined} onClick={() => void withdraw()}>
             {t.withdrawConfirm}
           </Button>
           <Button variant="secondary" onClick={() => !busy.current && onClose()}>
@@ -85,7 +85,7 @@ export function ReinstateDialog({ athlete, onClose, onDone, onError }: StatusDia
   const reasonId = useId()
   const hintId = `${reasonId}-hint`
   const [reason, setReason] = useState('')
-  // Set after a try with a short reason: the title, text and counter change (101:1285).
+  // Set after a try with a short reason: the error under the title and the counter show (101:1285).
   const [tooShort, setTooShort] = useState(false)
   const [refusedTerm, setRefusedTerm] = useState<string | null>(null)
   const reasonRef = useRef<HTMLInputElement>(null)
@@ -127,9 +127,9 @@ export function ReinstateDialog({ athlete, onClose, onDone, onError }: StatusDia
       <Modal labelledBy={titleId} onClose={onClose}>
         <div className="modal__body">
           <h2 className="modal__title" id={titleId} ref={refusedRef} tabIndex={-1}>
-            {t.refusedTitle}
+            {t.reinstateTitle(athlete.name)}
           </h2>
-          <p className="modal__text">{t.refusedText(athlete.name, refusedTerm)}</p>
+          <Notice tone="error" title={t.refusedTitle}>{t.refusedText(athlete.name, refusedTerm)}</Notice>
           <div className="modal__actions">
             <Button variant="secondary" onClick={onClose}>
               {t.close}
@@ -145,14 +145,13 @@ export function ReinstateDialog({ athlete, onClose, onDone, onError }: StatusDia
   return (
     <Modal labelledBy={titleId} onClose={() => !busy.current && onClose()}>
       <form className="modal__body" noValidate onSubmit={reinstate}>
-        {/* Live, because after a short reason sent with Enter focus stays in the field and nothing else announces the change. */}
-        <h2 className="modal__title" id={titleId} aria-live="polite">
-          {short ? t.shortTitle : t.reinstateTitle(athlete.name)}
+        {/* The title never changes; a short reason is the error under it, read out by its alert role (D3). */}
+        <h2 className="modal__title" id={titleId}>
+          {t.reinstateTitle(athlete.name)}
         </h2>
-        <p className="modal__text" aria-live="polite">
-          {short ? t.shortText : t.reinstateText}
-        </p>
+        {short && <Notice tone="error" title={t.shortTitle}>{t.shortText}</Notice>}
         <ProblemNotice problem={problem} tone="error" />
+        <p className="modal__text">{t.reinstateText}</p>
         <div className="field">
           <label className="field__label" htmlFor={reasonId}>
             {t.reason}

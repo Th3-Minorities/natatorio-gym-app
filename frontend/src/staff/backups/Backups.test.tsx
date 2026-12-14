@@ -145,6 +145,8 @@ describe('the backups screen', () => {
     expect(screen.getByRole('button', { name: t.running })).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('button', { name: t.backUpNow })).toHaveAttribute('aria-disabled', 'true')
     expect(callsTo(fetchMock, BACKUPS).filter(([method]) => method === 'POST')).toHaveLength(1)
+    const toast = document.querySelector('.toast-region[role="status"]') as HTMLElement
+    expect(toast).toBeEmptyDOMElement()
     // The next check is timed from the end of the one that just ran.
     await waitFor(() => expect(callsTo(fetchMock, BACKUPS)).toHaveLength(3))
     await act(async () => {})
@@ -155,6 +157,26 @@ describe('the backups screen', () => {
     expect(await screen.findByText('18 nov 2026 · 10:15 AM')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: t.runningTitle })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.backUpNow })).not.toHaveAttribute('aria-disabled')
+    // The new copy is there, so the backup worked: the confirmation shows (D1).
+    expect(toast).toHaveTextContent(es.auditLog.actions['backup.create'])
+  })
+
+  it('confirms nothing when the backup started here ends without a new copy', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const fetchMock = await openScreen([status(), status({ running: true }), status({ failed_at: '2026-11-18T14:15:00.000000Z' })], {
+      [`POST ${BACKUPS}`]: () => json({ running: true }, 202),
+    })
+    await screen.findByText(t.onServer)
+
+    fireEvent.click(screen.getAllByRole('button', { name: t.backUpNow })[0])
+    await waitFor(() => expect(callsTo(fetchMock, BACKUPS)).toHaveLength(3))
+    await act(async () => {})
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000)
+    })
+
+    expect(await screen.findByRole('heading', { name: t.failedTitle })).toBeInTheDocument()
+    expect(document.querySelector('.toast-region[role="status"]')).toBeEmptyDOMElement()
   })
 
   it('shows Restaurando when a restore started elsewhere is running, and Respaldando for a backup', async () => {
@@ -278,6 +300,7 @@ describe('the encrypted download', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(saved).toEqual([`${nov4.name}.enc`])
+    expect(document.querySelector('.toast-region[role="status"]')).toHaveTextContent(es.statistics.downloaded)
     expect(callsTo(fetchMock, DOWNLOAD)).toEqual([
       ['POST', { password: 'correct horse battery', password_confirmation: 'correct horse battery' }],
     ])

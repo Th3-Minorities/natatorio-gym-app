@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
-import { Button, Modal, TextField } from '../../components'
+import { Button, Modal, Segments, Notice, TextField } from '../../components'
 import { fieldErrorText, useMessages } from '../../i18n'
 import { ProblemNotice } from '../ProblemNotice'
 import type { TeamAccount } from './StaffTeam'
@@ -22,6 +22,7 @@ export function InviteDialog({ onClose, onInvited, onError }: InviteDialogProps)
   const texts = useMessages()
   const t = texts.staffTeam
   const titleId = useId()
+  const roleId = useId()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<Role>('staff')
@@ -101,20 +102,23 @@ export function InviteDialog({ onClose, onInvited, onError }: InviteDialogProps)
       {view === 'emailInUse' ? (
         <div className="modal__body">
           <h2 className="modal__title" id={titleId} ref={inUseRef} tabIndex={-1}>
-            {t.emailInUseTitle}
+            {t.inviteTitle}
           </h2>
-          <p className="modal__text">{t.emailInUseText(email)}</p>
+          {/* The title stays; the refusal is the error under it and the field keeps a red border (D3). */}
+          <Notice tone="error" title={t.emailInUseTitle}>{t.emailInUseText(email)}</Notice>
           <TextField
             ref={emailRef}
             label={t.email}
             type="email"
             autoComplete="off"
+            aria-invalid
             value={email}
             onChange={(event) => setEmail(event.target.value)}
           />
           <div className="modal__actions">
-            <Button variant="secondary" onClick={fixEmail}>
-              {t.fixEmail}
+            <Button onClick={fixEmail}>{t.fixEmail}</Button>
+            <Button variant="secondary" onClick={close}>
+              {t.cancel}
             </Button>
           </div>
         </div>
@@ -123,8 +127,8 @@ export function InviteDialog({ onClose, onInvited, onError }: InviteDialogProps)
           <h2 className="modal__title" id={titleId}>
             {t.inviteTitle}
           </h2>
-          <p className="modal__text">{t.inviteText}</p>
           <ProblemNotice problem={problem} tone="error" />
+          <p className="modal__text">{t.inviteText}</p>
           <TextField
             ref={nameRef}
             label={t.fullName}
@@ -144,24 +148,12 @@ export function InviteDialog({ onClose, onInvited, onError }: InviteDialogProps)
             error={errors.email}
             onChange={(event) => setEmail(event.target.value)}
           />
-          <fieldset className="choice">
-            <legend className="field__label">{t.role}</legend>
-            <div className="choice__options">
-              {(['staff', 'admin'] as const).map((option) => (
-                <label key={option} className="choice__option">
-                  <input
-                    type="radio"
-                    name="role"
-                    value={option}
-                    checked={role === option}
-                    onChange={() => setRole(option)}
-                  />
-                  <span>{texts.dashboard.roles[option]}</span>
-                </label>
-              ))}
-            </div>
+          <div className="choice">
+            <p className="field__label" id={roleId}>{t.role}</p>
+            <Segments labelledBy={roleId} value={role} onChange={setRole}
+              options={(['staff', 'admin'] as const).map((option) => ({ value: option, label: texts.dashboard.roles[option] }))} />
             {errors.role && <p className="field__error">{errors.role}</p>}
-          </fieldset>
+          </div>
           <div className="modal__actions">
             <Button type="submit" aria-disabled={sending || undefined}>
               {t.sendInvite}

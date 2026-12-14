@@ -1,6 +1,7 @@
+import { Download } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ApiError, apiDownload } from '../../api/client'
-import { Button, Modal } from '../../components'
+import { Button, Modal, Segments } from '../../components'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
@@ -102,40 +103,28 @@ export function DownloadDialog({ filters, onClose, onDownloaded, onError }: Down
           {t.downloadTitle}
         </h2>
         <ProblemNotice problem={problem} tone="error" />
-        <div role="group" aria-labelledby={formatId} className="roster-format">
+        <div className="roster-format">
           <p className="field__label" id={formatId}>
             {t.format}
           </p>
-          <div className="roster-format__options">
-            {(['docx', 'pdf'] as const).map((option) => (
-              <Button
-                key={option}
-                variant={format === option ? 'primary' : 'secondary'}
-                aria-pressed={format === option}
-                onClick={() => setFormat(option)}
-              >
-                {option === 'docx' ? t.word : t.pdf}
-              </Button>
-            ))}
-          </div>
+          <Segments labelledBy={formatId} value={format} onChange={setFormat}
+            options={[{ value: 'docx', label: t.word }, { value: 'pdf', label: t.pdf }]} />
         </div>
-        <div role="group" aria-labelledby={whichId} className="roster-format">
+        <div className="roster-format">
           <p className="field__label" id={whichId}>
             {t.downloadWhich}
           </p>
-          <div className="roster-format__options">
-            <Button variant={whole ? 'primary' : 'secondary'} aria-pressed={whole} onClick={() => setWhole(true)}>
-              {t.wholeTitle}
-            </Button>
-            {/* With nobody on the table there is nothing to download. */}
-            <Button variant={whole ? 'secondary' : 'primary'} aria-pressed={!whole} disabled={filters.count === 0} onClick={() => setWhole(false)}>
-              {t.filteredTitle}
-            </Button>
-          </div>
+          {/* With nobody on the table there is nothing to download with its filters. */}
+          <Segments labelledBy={whichId} value={whole ? 'whole' : 'filtered'} onChange={(value) => setWhole(value === 'whole')}
+            options={[
+              { value: 'whole', label: t.wholeTitle },
+              { value: 'filtered', label: t.filteredTitle, disabled: filters.count === 0 },
+            ]} />
           <p className="roster-whole__text">{whole ? t.wholeText : shown}</p>
         </div>
         <div className="modal__actions">
           <Button aria-disabled={!online || undefined} onClick={() => void download()}>
+            <Download size={16} strokeWidth={2} aria-hidden="true" />
             {t.downloadConfirm}
           </Button>
           <Button variant="secondary" onClick={close}>

@@ -9,6 +9,7 @@ import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
 import type { ShellProps } from '../team/StaffTeam'
 import { TermChip, TermStatus } from '../team/TermStatus'
+import { SavedCard } from '../SavedCard'
 import { releaseState, STAFF_RELEASE_PATH } from '../staffPath'
 import { DeleteDialog, GrantDialog, RevokeDialog } from './AccessDialogs'
 import '../team/staffTeam.css'
@@ -68,6 +69,7 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   // The account that just got manual access shows "Foto del término requerida" (107:1903) until the next search.
   const [granted, setGranted] = useState<{ id: number; key: string } | null>(null)
+  const [saved, setSaved] = useState('')
   const searchId = useId()
 
   const report = useEffectEvent((error: unknown) => session.reportError(error))
@@ -108,6 +110,7 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
   function afterGrant(account: Account) {
     changed(account)
     setGranted({ id: account.id, key })
+    setSaved(t.grantedLead(account.name ?? account.email ?? ''))
   }
 
   function changed(account: Account) {
@@ -135,6 +138,7 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
   return (
     <DashboardShell {...shellProps} title={t.title}>
       {notice}
+      {saved && <SavedCard text={saved} term onClose={() => setSaved('')} />}
       {dialog?.kind === 'grant' && (
         <GrantDialog account={dialog.account} onClose={() => setDialog(null)} onDone={afterGrant} onError={dialogError} />
       )}
@@ -216,15 +220,15 @@ export function UserAccounts({ shell }: { shell: ShellProps }) {
           </Button>
         </div>
         {granted?.id === account.id && granted.key === key && (
-          <div className="accounts-card accounts-granted" role="status" aria-labelledby={`${titleId}-granted`}>
+          // The confirmation is the toast; this card stays because the person must still upload a photo (D1).
+          <section className="accounts-card accounts-granted" aria-labelledby={`${titleId}-granted`}>
             <TermChip />
             <h3 className="modal__title" id={`${titleId}-granted`}>
               {t.grantedTitle}
             </h3>
-            <p className="accounts-modal-who">{t.grantedLead(label)}</p>
             <span className="team-chip team-chip--invited-outline">{t.photoRequired}</span>
             <p className="accounts-photo__text">{t.grantedText}</p>
-          </div>
+          </section>
         )}
         <h3 className="accounts-subtitle" id={`${titleId}-authorizations`}>{t.authorizationsTitle}</h3>
         {account.authorizations.length > 0 && (

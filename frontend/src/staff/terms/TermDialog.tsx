@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
-import { Button, Modal, TextField } from '../../components'
+import { Button, Modal, Notice, TextField } from '../../components'
 import { useDateFormat } from '../../format/dateTime'
 import { fieldErrorText, useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
@@ -149,18 +149,20 @@ export function TermDialog({ term, activeName, onClose, onSaved, onError }: Term
         <div className="modal__body">
           {chip}
           <h2 className="modal__title" id={titleId} ref={titleRef} tabIndex={-1}>
-            {overlap ? t.overlapTitle : t.orderTitle}
+            {term ? t.editTitle : t.createTitle}
           </h2>
-          <p className="modal__text">
+          {/* The title stays; the refusal is the error under it and the date fields keep a red border (D3). */}
+          <Notice tone="error" title={overlap ? t.overlapTitle : t.orderTitle}>
             {overlap
               ? t.overlapText(overlap.name, format.date(overlap.starts_on), format.date(overlap.ends_on))
               : t.orderText}
-          </p>
+          </Notice>
           {dateField('starts_on', Boolean(overlap))}
           {dateField('ends_on', true)}
           <div className="modal__actions">
-            <Button variant="secondary" onClick={fixDates}>
-              {t.fixDates}
+            <Button onClick={fixDates}>{t.fixDates}</Button>
+            <Button variant="secondary" onClick={close}>
+              {t.cancel}
             </Button>
           </div>
         </div>
@@ -175,14 +177,9 @@ export function TermDialog({ term, activeName, onClose, onSaved, onError }: Term
         <h2 className="modal__title" id={titleId}>
           {term ? t.editTitle : t.createTitle}
         </h2>
-        {term && <p className="modal__text">{term.name}</p>}
-        {!online && (
-          <section className="state">
-            <h3 className="state__title">{texts.states.offlineTitle}</h3>
-            <p className="state__detail">{t.offlineText}</p>
-          </section>
-        )}
+        {!online && <Notice tone="error" title={texts.states.offlineTitle}>{t.offlineText}</Notice>}
         <ProblemNotice problem={problem} tone="error" />
+        {term && <p className="modal__text">{term.name}</p>}
         <TextField
           ref={nameRef}
           label={t.name}

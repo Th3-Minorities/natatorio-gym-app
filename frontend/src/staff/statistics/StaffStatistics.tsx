@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react'
 import { useEffect, useEffectEvent, useId, useState } from 'react'
 import { ApiError, apiDownload, apiRequest } from '../../api/client'
 import { Button, ErrorState, LoadingState, OfflineState } from '../../components'
@@ -6,6 +7,7 @@ import { useDateFormat } from '../../format/dateTime'
 import { useLocale, useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
+import { SavedCard } from '../SavedCard'
 import { save } from '../saveFile'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
@@ -376,6 +378,7 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
               {(['pdf', 'xlsx'] as const).map((format) => (
                 <Button key={format} variant="secondary" aria-disabled={!shown || !online || download.status === 'preparing' || undefined}
                   onClick={() => void downloadFile(format)}>
+                  <Download size={16} strokeWidth={2} aria-hidden="true" />
                   {format === 'pdf' ? messages.statistics.downloadPdf : messages.statistics.downloadExcel}
                 </Button>
               ))}
@@ -386,7 +389,7 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
       {/* Always on the page, so the result is announced (WCAG 4.1.3). */}
       <div role="status" className="statistics-download__status">
         {download.status === 'preparing' && <p className="statistics-card statistics-muted">{messages.statistics.preparing}</p>}
-        {download.status === 'done' && <p className="statistics-card statistics-muted">{messages.statistics.downloaded}</p>}
+        {download.status === 'done' && <SavedCard text={messages.statistics.downloaded} onClose={() => setDownload({ status: 'idle' })} />}
       </div>
       {download.status === 'error' && <ProblemNotice problem={download.problem} tone="error" />}
       {waitingForRange && <p className="statistics-card statistics-muted" role="status">{messages.statistics.pickRange}</p>}

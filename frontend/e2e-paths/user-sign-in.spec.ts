@@ -297,8 +297,8 @@ test('SI-29 an English account opens in English and the language switch is saved
   await expect(page).toHaveURL(/\/account$/)
   await expect(heading(page, 'My account')).toBeVisible()
   await page.getByRole('link', { name: /^Settings/ }).click()
-  await page.getByRole('button', { name: 'Español', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Español', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('radio', { name: 'Español', exact: true }).click()
+  await expect(page.getByRole('radio', { name: 'Español', exact: true })).toBeChecked()
   await expect(heading(page, 'Ajustes')).toBeVisible()
   const second = await secondPhone(browser, baseURL)
   try {

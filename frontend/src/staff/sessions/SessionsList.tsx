@@ -6,6 +6,7 @@ import { useMessages } from '../../i18n'
 import { OCCUPANCY_POLL, type Occupancy } from '../../occupancy/useOccupancy'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
+import { SavedCard } from '../SavedCard'
 import { minutesBetween } from '../people/personText'
 import { ConfirmDialog, PersonPhoto, StaffLink } from '../people/StaffParts'
 import { STAFF_PATH, staffSessionPath } from '../staffPath'
@@ -179,7 +180,7 @@ export function SessionsList({
             <p className="sessions-welcome__text">{t.checkedInText(welcomed.name ?? '')}</p>
           </section>
         )}
-        {message && <p className="sessions-message">{message}</p>}
+        {message && <SavedCard text={message} onClose={() => setMessage('')} />}
       </div>
 
       <section className="sessions-panel" aria-labelledby={titleId}>

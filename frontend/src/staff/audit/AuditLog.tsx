@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react'
 import { useEffect, useEffectEvent, useId, useState, type ReactNode } from 'react'
 import { ApiError, apiDownload, apiRequest } from '../../api/client'
 import { Button, Modal, OfflineState } from '../../components'
@@ -6,6 +7,7 @@ import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
+import { SavedCard } from '../SavedCard'
 import { save } from '../saveFile'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
@@ -31,7 +33,8 @@ type Entry = {
   reason: string | null
 }
 
-type Data = { total: number; entries: Entry[]; accounts: { id: number; name: string }[]; actions: string[] }
+// people: the name of each person a user_id in the entries points to, by id.
+type Data = { total: number; entries: Entry[]; accounts: { id: number; name: string }[]; actions: string[]; people?: Record<string, string> }
 
 type Filters = { from: string; to: string; action: string; account: string }
 
@@ -76,10 +79,86 @@ function device(userAgent: string): { browser: string | null; version: string; o
   return { browser: browser?.[0] ?? null, version: browser?.[1] ?? '', os: os ?? null }
 }
 
-/** A value from before or after a change, as plain text. */
-function shown(value: unknown): string {
+type Messages = ReturnType<typeof useMessages>
+type DateFormat = ReturnType<typeof useDateFormat>
+
+/** A form label without its "(opcional)" hint: the log shows what was saved, not what may be left empty. */
+const plain = (label: string) => label.replace(/ \([^)]*\)$/, '')
+
+/**
+ * The name of a before or after field, in the words the screen that changes it uses. The same code can mean different
+ * things in different actions ("name" of an athlete, a sport or a term), so the action's family picks first. Fields with
+ * no such words yet show their code.
+ */
+function fieldName(texts: Messages, action: string, field: string): string {
+  const family = action.split('.')[0]
+  const named: Record<string, string> = {
+    name: family === 'sport' ? texts.roster.sportName : family === 'term' ? texts.terms.columns.name : family === 'backup' ? texts.auditLog.backupName
+      : family === 'roster' || family === 'staff' ? texts.roster.fullName : '',
+    student_number: texts.roster.studentNumber,
+    status: texts.terms.columns.status,
+    voided: texts.terms.columns.status,
+    reason: texts.auditLog.reason,
+    number: texts.releaseNumber.number,
+    term: texts.userAccounts.columns.term,
+    member_group: texts.statistics.memberGroup,
+    role: texts.staffTeam.role,
+    starts_on: texts.terms.columns.startsOn,
+    ends_on: texts.terms.columns.endsOn,
+    type: texts.schedule.type,
+    weekday: texts.schedule.weekday,
+    start_time: texts.schedule.startTime,
+    end_time: texts.schedule.endTime,
+    starts_at: family === 'schedule' ? texts.schedule.startsAt : texts.manualEntries.start,
+    ends_at: family === 'schedule' ? texts.schedule.endsAt : texts.manualEntries.end,
+    started_at: texts.manualEntries.entry,
+    ended_at: texts.manualEntries.exit,
+    visits: texts.manualEntries.visitCount,
+    text_es: family === 'schedule' ? texts.schedule.textEs : texts.content.textEs,
+    text_en: plain(family === 'schedule' ? texts.schedule.textEn : texts.content.textEn),
+    title_es: texts.content.titleEs,
+    title_en: plain(texts.content.titleEn),
+    shown_from: texts.content.shownFrom,
+    shown_until: plain(texts.content.shownUntil),
+    contact_number: texts.content.contactNumber,
+    contact_email: texts.content.contactEmail,
+    store_url: plain(texts.content.storeUrl),
+    athletes: texts.statistics.athletes,
+  }
+  return named[field] || texts.auditLog.fields[field] || field
+}
+
+/** A value from before or after a change, as plain text: codes in the words their screens use, dates as dates. */
+function shown(texts: Messages, format: DateFormat, action: string, field: string, value: unknown, people: Record<string, string>): string {
   if (value === null || value === undefined) return ''
-  return typeof value === 'string' ? value : JSON.stringify(value)
+  const family = action.split('.')[0]
+  // { "12": "revoked" }: each authorization's status after the change, said once per status.
+  if (field === 'authorizations' && typeof value === 'object') {
+    return [...new Set(Object.values(value as Record<string, string>))].map((status) => (texts.userAccounts.status as Record<string, string>)[status] ?? status).join(', ')
+  }
+  const words: Record<string, Record<string, string> | undefined> = {
+    status: family === 'roster' ? texts.roster.status
+      : family === 'staff' ? texts.staffTeam.status
+      : family === 'session' ? { active: texts.sessionDetail.activeChip, ...texts.sessionDetail.ended }
+      : family === 'manual_entry' ? { checked_out: texts.manualEntries.statuses.recorded, void: texts.manualEntries.statuses.void }
+      : texts.userAccounts.status,
+    voided: { false: texts.manualEntries.statuses.recorded, true: texts.manualEntries.statuses.void },
+    role: texts.dashboard.roles,
+    member_group: texts.userAccounts.memberGroup,
+    type: texts.schedule.types,
+    weekday: Object.fromEntries(texts.schedule.weekdays.map((day, index) => [String(index), day])),
+    user_id: people,
+    ended_by: texts.auditLog.endedBy,
+    prune_ok: texts.auditLog.yesNo,
+    kind: family === 'store_sync' ? texts.auditLog.syncKind : undefined,
+    error: family === 'store_sync' ? (texts.errors as Record<string, string>) : undefined,
+  }
+  const text = typeof value === 'string' ? value : JSON.stringify(value)
+  const word = words[field]?.[text]
+  if (word) return word
+  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) return `${format.date(text)}, ${format.time(text)}`
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return format.date(text)
+  return text
 }
 
 function SelectField({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode }) {
@@ -98,8 +177,9 @@ function SelectField({ label, value, onChange, children }: { label: string; valu
 
 export function AuditLog({ shell }: { shell: ShellProps }) {
   const { notice, ...shellProps } = shell
-  const t = useMessages().auditLog
-  const states = useMessages().states
+  const texts = useMessages()
+  const t = texts.auditLog
+  const states = texts.states
   const session = useStaffSession()
   const format = useDateFormat()
   useDocumentTitle(t.title)
@@ -110,6 +190,7 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
   const [answer, setAnswer] = useState<{ key: string; load: Load } | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [exported, setExported] = useState(false)
   const listId = useId()
   const detailId = useId()
 
@@ -150,7 +231,14 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
   return (
     <DashboardShell {...shellProps} title={t.title} action={action}>
       {notice}
-      {exporting && data && <ExportDialog filters={filters} total={data.total} onClose={() => setExporting(false)} />}
+      {exporting && data && (
+        <ExportDialog filters={filters} total={data.total} onClose={() => setExporting(false)}
+          onDone={() => {
+            setExporting(false)
+            setExported(true)
+          }} />
+      )}
+      {exported && <SavedCard text={texts.statistics.downloaded} onClose={() => setExported(false)} />}
       {/* The entries on screen stay, marked as maybe out of date (Figma 132:3796). */}
       {!online && load.status === 'ready' && <OfflineState online={online} />}
 
@@ -212,7 +300,7 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
           </div>
           {content()}
         </div>
-        {selected && <Detail id={detailId} entry={selected} actionName={actionName} />}
+        {selected && <Detail id={detailId} entry={selected} actionName={actionName} people={data?.people ?? {}} />}
       </div>
     </DashboardShell>
   )
@@ -303,13 +391,15 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
 }
 
 /** "Detalle": what, to whom, by whom, when, each field before and after, and where from. */
-function Detail({ id, entry, actionName }: { id: string; entry: Entry; actionName: (action: string) => string }) {
-  const t = useMessages().auditLog
+function Detail({ id, entry, actionName, people }: { id: string; entry: Entry; actionName: (action: string) => string; people: Record<string, string> }) {
+  const texts = useMessages()
+  const t = texts.auditLog
   const format = useDateFormat()
   const titleId = useId()
   const before = entry.before_values ?? {}
   const after = entry.after_values ?? {}
-  const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+  // staff_account_id repeats "Hecho por" for a backup made from the screen.
+  const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((field) => field !== 'staff_account_id')
   const parsed = entry.user_agent ? device(entry.user_agent) : null
   const system = !entry.account
 
@@ -347,11 +437,13 @@ function Detail({ id, entry, actionName }: { id: string; entry: Entry; actionNam
         )}
       </dl>
       {fields.map((field) => {
-        const old = shown(before[field])
-        const now = shown(after[field])
+        const old = shown(texts, format, entry.action, field, before[field], people)
+        const now = shown(texts, format, entry.action, field, after[field], people)
+        // A field left empty before and after (an optional text never written) says nothing.
+        if (!old && !now) return null
         return (
           <div className="audit-change" key={field}>
-            <p className="audit-change__field">{t.fields[field] ?? field}</p>
+            <p className="audit-change__field">{fieldName(texts, entry.action, field)}</p>
             <p className="audit-change__values">
               {old && (
                 <del>
@@ -388,8 +480,9 @@ function Detail({ id, entry, actionName }: { id: string; entry: Entry; actionNam
 }
 
 /** "Exportar entradas" (Figma 115:2330): every entry the current filters match, as a CSV file. */
-function ExportDialog({ filters, total, onClose }: { filters: Filters; total: number; onClose: () => void }) {
-  const t = useMessages().auditLog
+function ExportDialog({ filters, total, onClose, onDone }: { filters: Filters; total: number; onClose: () => void; onDone: () => void }) {
+  const texts = useMessages()
+  const t = texts.auditLog
   const session = useStaffSession()
   const online = useConnection()
   const titleId = useId()
@@ -403,7 +496,7 @@ function ExportDialog({ filters, total, onClose }: { filters: Filters; total: nu
     try {
       const { blob, filename } = await apiDownload(`/staff/audit-log/export${query(filters)}`)
       save(blob, filename)
-      onClose()
+      onDone()
     } catch (error) {
       session.reportError(error)
       setProblem(error instanceof ApiError ? error : new ApiError('server_error', 500))
@@ -417,11 +510,17 @@ function ExportDialog({ filters, total, onClose }: { filters: Filters; total: nu
         <h2 className="modal__title" id={titleId}>
           {t.exportTitle}
         </h2>
-        <p className="modal__text">{t.exportText(total)}</p>
         <ProblemNotice problem={problem} tone="error" />
-        <Button variant="secondary" className="audit-export__button" aria-disabled={busy || !online || undefined} onClick={() => void download()}>
-          {t.downloadCsv}
-        </Button>
+        <p className="modal__text">{t.exportText(total)}</p>
+        <div className="modal__actions">
+          <Button aria-disabled={busy || !online || undefined} onClick={() => void download()}>
+            <Download size={16} strokeWidth={2} aria-hidden="true" />
+            {t.downloadCsv}
+          </Button>
+          <Button variant="secondary" onClick={() => !busy && onClose()}>
+            {texts.sessionDetail.cancel}
+          </Button>
+        </div>
       </div>
     </Modal>
   )

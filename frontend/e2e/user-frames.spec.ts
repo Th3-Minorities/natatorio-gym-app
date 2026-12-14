@@ -80,8 +80,8 @@ test.describe('User screen states at 390x844', () => {
       }
       if (path === 'account/settings') {
         await expect(page.getByRole('link', { name: state === 'english' ? 'Back to My account' : 'Volver a Mi cuenta' })).toHaveAttribute('href', '/account')
-        await expect(page.getByRole('button', { name: 'Español', exact: true })).toHaveAttribute('lang', 'es')
-        await expect(page.getByRole('button', { name: 'English', exact: true })).toHaveAttribute('lang', 'en')
+        await expect(page.getByRole('radio', { name: 'Español', exact: true }).locator('xpath=ancestor::label')).toHaveAttribute('lang', 'es')
+        await expect(page.getByRole('radio', { name: 'English', exact: true }).locator('xpath=ancestor::label')).toHaveAttribute('lang', 'en')
       }
       if (path === 'account/delete') {
         await expect(page.getByRole('link', { name: 'Volver a Ajustes' }).first()).toHaveAttribute('href', '/account/settings')
@@ -105,7 +105,8 @@ test.describe('User screen states at 390x844', () => {
         await expect(page.locator('.user-app')).toHaveCSS('background-color', 'rgb(32, 78, 42)')
       }
       if (state === 'saved') {
-        await page.getByRole('button', { name: 'Español', exact: true }).click()
+        // Español is already the chosen radio here, and choosing it again sends nothing; the mock answers every PATCH with the Spanish profile.
+        await page.getByRole('radio', { name: 'English', exact: true }).click()
         await expect(page.getByRole('status')).toContainText('Idioma guardado')
       }
       if (['busy', 'wrong', 'wait', 'received', 'invalid'].includes(state) || (['offline', 'server'].includes(state) && !path.startsWith('account'))) {
