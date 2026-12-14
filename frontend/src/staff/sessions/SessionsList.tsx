@@ -23,6 +23,7 @@ export type Visit = {
   type: 'athlete' | 'student' | 'employee' | 'manual'
   sports: string[]
   has_photo: boolean
+  photo_id?: string | null
 }
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'offline' } | { status: 'ready'; visits: Visit[]; search: string }
@@ -282,7 +283,7 @@ export function SessionsList({
                   <td>
                     <div className="sessions-person">
                       <PersonPhoto
-                        src={visit.has_photo ? `/api/staff/sessions/${visit.id}/photo` : null}
+                        src={visit.has_photo ? `/api/staff/sessions/${visit.id}/photo?v=${visit.photo_id ?? ''}` : null}
                         name={visit.name}
                         size="small"
                       />

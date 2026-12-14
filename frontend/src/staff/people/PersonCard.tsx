@@ -20,6 +20,8 @@ export type Person = {
   /** Names the new photo that waits for Staff approval after the pending mark (#178), or null. */
   new_photo_id?: string | null
   has_photo: boolean
+  /** Changes with the saved photo; the photo address carries it so an approved photo shows at once. */
+  photo_id?: string | null
   active_session: { id: number; started_at: string } | null
   /** Only in a search's matches, in full (E-219). */
   email?: string | null

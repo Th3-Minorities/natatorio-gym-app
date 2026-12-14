@@ -113,6 +113,8 @@ class StaffPeople
             // so an approval never applies to a newer upload Staff did not see.
             'new_photo_id' => self::newPhotoId($current),
             'has_photo' => $current?->photo_path !== null,
+            // Changes with the saved photo, so the dashboard asks for the new image after an approval.
+            'photo_id' => $current?->photo_path !== null ? hash('sha256', $current->photo_path) : null,
             'active_session' => $active ? ['id' => $active->id, 'started_at' => $active->started_at->toISOString()] : null,
         ];
     }

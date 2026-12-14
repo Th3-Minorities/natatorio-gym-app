@@ -37,6 +37,7 @@ class ActiveSessionsController extends Controller
                 'type' => $this->type($session),
                 'sports' => $session->sports ?? [],
                 'has_photo' => (bool) $session->getAttribute('has_photo'),
+                'photo_id' => ($path = $session->getAttribute('photo_path')) !== null ? hash('sha256', $path) : null,
             ])->values()->all(),
             // The count of the card above the list, so S-01 asks once for both. Never filtered by the search.
             'occupancy' => $occupancy->now(),

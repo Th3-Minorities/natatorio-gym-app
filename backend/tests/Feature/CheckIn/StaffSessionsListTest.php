@@ -78,7 +78,8 @@ class StaffSessionsListTest extends TestCase
             ->assertJsonPath('sessions.1.sports', [])
             ->assertJsonPath('sessions.0.started_at', now()->subMinutes(74)->toISOString())
             ->assertJsonPath('sessions.0.has_photo', true)
-            ->assertJsonCount(6, 'sessions.0');
+            ->assertJsonPath('sessions.0.photo_id', hash('sha256', $authorization->photo_path))
+            ->assertJsonCount(7, 'sessions.0');
     }
 
     public function test_the_list_carries_the_occupancy_answer_also_when_searching(): void

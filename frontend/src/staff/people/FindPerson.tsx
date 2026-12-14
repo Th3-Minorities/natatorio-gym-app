@@ -386,7 +386,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
     const newPhotoId = person.photo_pending ? person.new_photo_id : null
     const approving = refusal === 'photoPending' && !!newPhotoId
     const blocked = refusal && !approving
-    const photo = person.has_photo && person.authorization.current ? `/api/staff/people/${person.user_id}/photo${photoAttempt ? `?retry=${photoAttempt}` : ''}` : null
+    const photo = person.has_photo && person.authorization.current ? `/api/staff/people/${person.user_id}/photo?v=${person.photo_id ?? ''}${photoAttempt ? `&retry=${photoAttempt}` : ''}` : null
     const idPhoto = (
       <figure className="find-photo">
         <figcaption className="find-photo__label" aria-hidden="true">{d.photo}</figcaption>
