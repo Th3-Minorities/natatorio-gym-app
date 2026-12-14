@@ -146,6 +146,7 @@ export function claimRace(data) {
       photo: http.file(PNG, 'photo.png', 'image/png'),
       waiver_accepted: '1',
       waiver_version: waiver,
+      signature_name: 'Carrera de Registro',
       emergency_contact_name: 'Ana',
       emergency_contact_phone: '787 555 0100',
       locale: 'es',

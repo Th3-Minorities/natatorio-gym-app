@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { UserApp } from './UserApp'
 
+const waiverLoaded = () => waitFor(() => expect(screen.getByRole('button', { name: 'Leer relevo completo' })).toBeEnabled())
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const WAIVER = { version: 'oficial-2026-12-12', text: 'Relevo de responsabilidad\n\nPrimer párrafo.' }
 let lookup: () => Response
@@ -19,6 +20,8 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { enumerateDevices: async () => [] } })
   URL.createObjectURL = vi.fn(() => 'blob:photo')
   URL.revokeObjectURL = vi.fn()
+  // jsdom has no canvas drawing; these tests sign by typing the name.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     const body = init?.body instanceof FormData ? Object.fromEntries(init.body) : init?.body ? JSON.parse(String(init.body)) : null
     calls.push({ path, body })
@@ -164,9 +167,11 @@ it('sends the link token, not a number, when the athlete creates the account', a
   await screen.findByRole('heading', { name: 'Tu foto de identificación' })
   fireEvent.change(screen.getByTestId('upload-input'), { target: { files: [new File(['x'], 'me.jpg', { type: 'image/jpeg' })] } })
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-  await screen.findByText('Versión oficial-2026-12-12')
+  await waiverLoaded()
   expect(screen.queryByText(/Pendiente del texto oficial/)).not.toBeInTheDocument()
   fireEvent.click(screen.getByLabelText('He leído y acepto el relevo de responsabilidad.'))
+  fireEvent.click(screen.getByRole('button', { name: 'Escribir mi nombre en lugar de dibujar' }))
+  fireEvent.change(screen.getByLabelText('Tu nombre completo como firma'), { target: { value: 'Marta Ruiz' } })
   fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Ana Rodríguez' } })
   fireEvent.change(screen.getByLabelText('Teléfono'), { target: { value: '787 555 0100' } })
   complete = () => json({ error: { code: 'athlete_link_expired' } }, 422)
@@ -177,6 +182,7 @@ it('sends the link token, not a number, when the athlete creates the account', a
   expect(sent.token).toBe('tok123')
   expect(sent).not.toHaveProperty('authorization_number')
   expect(sent.locale).toBe('es')
+  expect(sent.signature_name).toBe('Marta Ruiz')
 })
 
 it.each([

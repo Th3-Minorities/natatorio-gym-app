@@ -38,6 +38,7 @@ export const camilaDetail = {
   person: {
     ...camila,
     emergency_contact: { name: 'Marisol Santiago', phone: '787-555-0146' },
+    observations: null as null | string,
     active_session: { id: 11, started_at: camilaVisit.started_at },
   },
 }
