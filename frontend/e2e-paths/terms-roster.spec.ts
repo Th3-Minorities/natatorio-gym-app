@@ -7,7 +7,7 @@ import { createAthlete } from './setup-athlete.ts'
 import { unique } from './setup-sign-in.ts'
 import {
   addBulkRoster, allRoster, auditOf, call, docxTexts, dropBulkRoster, freeNumber, pdfPages, rosterById, rosterByNumber, rosterCounts, rosterOf, termIdOf,
-  addDays, chipLabel, CURRENT, dropRoster, dropTermsNamed, NEXT, restoreTerms, setTerms, snapshotTerms, todayPR, withdraw, type TermRow,
+  addDays, chipLabel, CURRENT, dropRoster, dropSport, dropTermsNamed, NEXT, restoreTerms, setTerms, snapshotTerms, todayPR, withdraw, type TermRow,
 } from './setup-terms.ts'
 import { only, onlyDesktop } from './devices.ts'
 
@@ -367,7 +367,7 @@ async function startAthlete(page: Page) {
 
 async function typeAthlete(page: Page, values: { sport?: string; name?: string; number?: string; email?: string }) {
   const dialog = page.getByRole('dialog')
-  if (values.sport !== undefined) await dialog.getByLabel('Deporte').fill(values.sport)
+  if (values.sport !== undefined) await dialog.getByLabel('Deporte').selectOption(values.sport)
   if (values.name !== undefined) await dialog.getByLabel('Nombre completo').fill(values.name)
   if (values.number !== undefined) await dialog.getByLabel('Número de estudiante').fill(values.number)
   if (values.email !== undefined) await dialog.getByLabel('Correo institucional').fill(values.email)
@@ -387,7 +387,7 @@ function dropByNumber(...numbers: string[]) {
 
 test('TR-N10 the quick form keeps the sport and empties the rest after each save, shows the sport large, and writes one audit entry per athlete', { tag: '@main' }, async ({ page, baseURL }) => {
   onlyDesktop()
-  const sport = `Voleibol ${unique()}`.slice(0, 50)
+  const sport = 'Voleibol de cancha'
   const [first, second] = [freeNumber(), freeNumber()]
   try {
     await openRoster(page, baseURL)
@@ -413,6 +413,55 @@ test('TR-N10 the quick form keeps the sport and empties the rest after each save
       expect(rosterAudit(record.id)).toEqual([{ action: 'roster.add', before: null, after: { name: `Atleta N10 ${index}`, sport, student_number: number, institutional_email: `p152-n10-${number}@upr.edu` }, reason: null }])
     }
   } finally { dropByNumber(first, second) }
+})
+
+test('TR-N37 an Administrator adds a sport, gives it to an athlete and removes it: the athlete shows under Sin deporte until someone picks another', { tag: '@main' }, async ({ page, baseURL }) => {
+  onlyDesktop()
+  const sport = `p152 ${unique()}`.slice(0, 50)
+  const athlete = createAthlete()
+  try {
+    await openRoster(page, baseURL)
+    const dialog = page.getByRole('dialog')
+    const pickSport = async (name: string) => {
+      await athleteRow(page, athlete.name).getByRole('button', { name: `Editar, ${athlete.name}` }).click()
+      await dialog.getByLabel('Deporte').selectOption(name)
+      await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
+      await expect(dialog).toHaveCount(0)
+    }
+
+    await page.getByRole('button', { name: 'Deportes', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Añadir deporte' }).click()
+    await dialog.getByLabel('Nombre del deporte').fill(sport)
+    await dialog.getByRole('button', { name: 'Guardar', exact: true }).click()
+    await expect(dialog.getByText(`${sport} se añadió.`, { exact: true })).toBeVisible()
+    // Only the added sport can be removed; the RUM's are fixed.
+    await expect(dialog.getByRole('button', { name: `Quitar, ${sport}` })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Quitar, Natación' })).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Cerrar' }).click()
+
+    await findAthlete(page, athlete.number, athlete.name)
+    await pickSport(sport)
+    await expect(athleteRow(page, athlete.name)).toContainText(sport)
+
+    await page.getByRole('button', { name: 'Deportes', exact: true }).click()
+    await dialog.getByRole('button', { name: `Quitar, ${sport}` }).click()
+    await expect(dialog.getByText('1 atleta quedará sin deporte.', { exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Quitar deporte' }).click()
+    await expect(dialog.getByText(`${sport} se quitó.`, { exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cerrar' }).click()
+
+    expect(rosterById(athlete.id).sport).toBeNull()
+    await page.getByRole('button', { name: 'Ver atletas' }).click()
+    await expect(page.getByRole('combobox', { name: 'Deporte' })).toHaveValue('none')
+    await expect(athleteRow(page, athlete.name)).toContainText('Sin deporte')
+
+    await pickSport('Natación')
+    expect(rosterById(athlete.id).sport).toBe('Natación')
+    await expect(athleteRow(page, athlete.name)).toHaveCount(0)
+  } finally {
+    dropRoster(athlete.id)
+    dropSport(sport)
+  }
 })
 
 test('TR-N14 Staff see the roster read only on S-05: search by name and number, no email, no add, edit, remove or download, and 403 on every write', async ({ page, baseURL }) => {
@@ -443,8 +492,8 @@ test('TR-N14 Staff see the roster read only on S-05: search by name and number, 
   await expect(menu.getByText('Gestionar atletas', { exact: true })).toHaveCount(0)
 
   const writes = [
-    ['post', '/api/staff/roster', { name: 'p152n14', sport: 'Voleibol', student_number: freeNumber(), institutional_email: 'p152-n14@upr.edu' }],
-    ['patch', `/api/staff/roster/${record.id}`, { name: 'p152n14', sport: 'Voleibol', student_number: record.student_number, institutional_email: record.institutional_email }],
+    ['post', '/api/staff/roster', { name: 'p152n14', sport: 'Voleibol de cancha', student_number: freeNumber(), institutional_email: 'p152-n14@upr.edu' }],
+    ['patch', `/api/staff/roster/${record.id}`, { name: 'p152n14', sport: 'Voleibol de cancha', student_number: record.student_number, institutional_email: record.institutional_email }],
     ['post', `/api/staff/roster/${record.id}/withdraw`, undefined],
     ['post', `/api/staff/roster/${withdrawnSeed.id}/reinstate`, { reason: 'Prueba de permisos 1' }],
     ['get', '/api/staff/roster/download?format=docx', undefined],

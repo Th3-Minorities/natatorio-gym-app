@@ -85,14 +85,14 @@ test('an Administrator adds, edits, withdraws and reinstates an athlete', async 
 
   await page.getByRole('button', { name: 'Añadir atleta' }).first().click()
   const add = page.getByRole('dialog')
-  await add.getByLabel('Deporte').fill('Voleibol')
-  await expect(add.getByRole('heading', { name: 'Añadiendo atletas de: Voleibol' })).toBeVisible()
+  await add.getByLabel('Deporte').selectOption('Voleibol de cancha')
+  await expect(add.getByRole('heading', { name: 'Añadiendo atletas de: Voleibol de cancha' })).toBeVisible()
   await add.getByLabel('Nombre completo').fill(name)
   await add.getByLabel('Número de estudiante').fill(number)
   await add.getByLabel('Correo institucional').fill(`e2e-${number}@upr.edu`)
   await sendAndExpectOk(page, add.getByRole('button', { name: 'Guardar y añadir otro' }), 'POST', /^\/api\/staff\/roster$/)
   await expect(add.getByText(`${name} se guardó. Añade el próximo atleta.`)).toBeVisible()
-  await expect(add.getByLabel('Deporte')).toHaveValue('Voleibol')
+  await expect(add.getByLabel('Deporte')).toHaveValue('Voleibol de cancha')
   await expect(add.getByLabel('Nombre completo')).toBeFocused()
   await expectNoViolations(page)
 
@@ -113,7 +113,7 @@ test('an Administrator adds, edits, withdraws and reinstates an athlete', async 
 
   await row.getByRole('button', { name: `Editar, ${name}` }).click()
   const edit = page.getByRole('dialog', { name: 'Editar atleta' })
-  await edit.getByLabel('Deporte').fill('Natación')
+  await edit.getByLabel('Deporte').selectOption('Natación')
   await sendAndExpectOk(page, edit.getByRole('button', { name: 'Guardar cambios' }), 'PATCH', /^\/api\/staff\/roster\/\d+$/)
   await expect(row).toContainText('Natación')
 

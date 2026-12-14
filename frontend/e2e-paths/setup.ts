@@ -65,7 +65,7 @@ export const PHOTO_JPEG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP///////////////////
 
 /** A fresh User with a waiver and, by default, a paid student authorization in the current term with a photo. */
 export function createMember(options: MemberOptions = {}): Member {
-  const { kind = 'paid', group = 'student', sport = 'Voleibol', locale = 'es', authorization = 'current', photo = true, photoPending = false } = options
+  const { kind = 'paid', group = 'student', sport = 'Voleibol de cancha', locale = 'es', authorization = 'current', photo = true, photoPending = false } = options
   const token = unique()
   const email = `p152-${token}@example.com`
   const name = `Prueba ${token}`

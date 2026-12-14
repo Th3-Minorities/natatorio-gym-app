@@ -288,7 +288,7 @@ test('TR-X05 (android) an athlete added on A-05 is found by the phone lookup, wh
     await openRoster(desk.page)
     await desk.page.getByRole('button', { name: 'Añadir atleta' }).first().click()
     const dialog = desk.page.getByRole('dialog')
-    await dialog.getByLabel('Deporte').fill('Voleibol')
+    await dialog.getByLabel('Deporte').selectOption('Voleibol de cancha')
     await dialog.getByLabel('Nombre completo').fill(name)
     await dialog.getByLabel('Número de estudiante').fill(number)
     await dialog.getByLabel('Correo institucional').fill(`p152-x05-${number}@upr.edu`)

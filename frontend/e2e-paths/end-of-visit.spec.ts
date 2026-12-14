@@ -329,11 +329,11 @@ test('EV-28 a card open at 1:59:40 becomes the ended view within one poll after 
 
 test('EV-36 an athlete whose visit ended with the term sees the athlete view and can still Check In', async ({ page, baseURL }) => {
   only('AI')
-  const { id } = await startVisit(page, baseURL, { kind: 'athlete', sport: 'Voleibol' })
+  const { id } = await startVisit(page, baseURL, { kind: 'athlete', sport: 'Voleibol de cancha' })
   moveVisitToPastTermEnd(id)
   await page.goto('/check-in')
   await expectEnded(page, { reason: CLOSED_REASON, athlete: true })
-  await expect(page.getByText('Voleibol', { exact: true })).toBeVisible()
+  await expect(page.getByText('Voleibol de cancha', { exact: true })).toBeVisible()
   await continuar(page).click()
   await expectReady(page)
   await hold(page)

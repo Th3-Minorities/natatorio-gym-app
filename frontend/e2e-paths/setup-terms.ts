@@ -115,7 +115,7 @@ export function termIdOf(name: string): number | null {
   return tinkerJson<number | null>(`echo json_encode(${Term}::where('name', '${name}')->value('id'));`)
 }
 
-export type RosterRow = { id: number; name: string; sport: string; student_number: string; institutional_email: string; removed: boolean }
+export type RosterRow = { id: number; name: string; sport: string | null; student_number: string; institutional_email: string; removed: boolean }
 
 const rosterSelect = `fn ($r) => ['id' => $r->id, 'name' => $r->name, 'sport' => $r->sport, 'student_number' => $r->student_number, 'institutional_email' => $r->institutional_email, 'removed' => $r->removed_at !== null]`
 
@@ -159,10 +159,15 @@ export function addBulkRoster(count: number): number {
   return tinkerJson<number>(`
 $names = ['Peña Núñez', "O'Brien & Hijos", 'Ñandú Rivera', 'Müller Saéz', 'García Ángel'];
 for ($i = 0; $i < ${count}; $i++) {
-  ${Roster}::factory()->create(['name' => $names[$i % 5].' '.$i, 'sport' => 'Natación p152', 'student_number' => '71'.str_pad((string) $i, 7, '0', STR_PAD_LEFT),
+  ${Roster}::factory()->create(['name' => $names[$i % 5].' '.$i, 'sport' => 'Natación', 'student_number' => '71'.str_pad((string) $i, 7, '0', STR_PAD_LEFT),
     'institutional_email' => 'p152-bulk-'.$i.'@upr.edu']);
 }
 echo json_encode(${Roster}::where('institutional_email', 'like', 'p152-bulk-%')->count());`)
+}
+
+/** A sport a test added, gone even when the test failed before removing it. */
+export function dropSport(name: string) {
+  tinker(`\\App\\Models\\Sport::where('name', '${name}')->where('preset', false)->delete();`)
 }
 
 export function dropBulkRoster() {
