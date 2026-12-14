@@ -93,7 +93,7 @@ flowchart TD
 - U-01 holds the Check In button and the Gym ID in the states of `check-in-flows.md` sections 6 and 7. Check In rejections are states of U-01, not separate screens, except "new term photo needed", which opens U-02. The server sends a fixed cause code for each rejection and the app writes the text in the account's language (E-74).
 - The language is chosen when the account is created and changed in the preferences of U-03 (C-06, SM-2). There is no language button in the top bar of the User app (E-64, E-104).
 - U-09 lists the User's own past Check Ins, newest first, each with date, entry time, exit time and duration. It opens from U-03 (E-105, E-204, REQ-F-92) and never shows location (REQ-NF-03). It shows the full history, kept 5 years (E-126, E-125).
-- During the athletes-only period the whole theme of the User app changes color, so every User sees the period at a glance. A text notice with the start time and an icon stay on U-01 for every User, athletes and paid members (E-76).
+- During the athletes-only period the User app keeps its colors (E-229). A text notice with the start time and an icon stay on U-01 for every User, athletes and paid members (E-76).
 
 ### 3. User with no active authorization
 

@@ -322,7 +322,7 @@ flowchart TD
   class N1,N2,T ok
 ```
 
-- The whole theme of the User app changes color, so every User sees at a glance which period it is. The Staff and Administrator dashboard does not change color (REQ-F-90).
+- The User app keeps its normal colors; the notice and the Solo atletas chip show the period (E-229).
 - Color is never the only signal (REQ-NF-14): the text notice and an icon stay (WCAG 1.4.1).
 - Without a connection the app returns to the normal color and does not claim an athletes-only period from cached schedules (REQ-F-90, REQ-NF-26).
 - The theme colors, and the colors of the Member and Athlete tags on the Gym ID, are the team's choice and are not picked yet. They must not overlap, so one color never means two things.
