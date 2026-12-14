@@ -118,3 +118,4 @@
 .registration.access .user-content { gap: var(--spacing-12); }
 /* An empty live region stays for screen readers but adds no gap. */
 .photo-update .user-content > [role="status"]:empty, .registration.access .user-content > [role="status"]:empty, .registration-form > [role="status"]:empty { margin-top: calc(-1 * var(--spacing-12)); }
+.photo-update-help { text-align: center; }
