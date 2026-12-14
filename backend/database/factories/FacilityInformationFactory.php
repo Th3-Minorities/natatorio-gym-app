@@ -13,7 +13,8 @@ class FacilityInformationFactory extends Factory
     public function definition(): array
     {
         return [
-            'topic' => fake()->randomElement(['rules', 'towel', 'footwear', 'machines', 'equipment']),
+            'title_es' => fake()->words(2, true),
+            'title_en' => fake()->optional()->words(2, true),
             'text_es' => fake()->paragraph(),
             'text_en' => fake()->optional()->paragraph(),
         ];

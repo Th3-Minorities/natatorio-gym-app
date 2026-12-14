@@ -267,7 +267,7 @@ describe('Gimnasio occupancy', () => {
     expect(screen.queryByText('18')).not.toBeInTheDocument()
   })
 
-  it('links each destination: Horarios, Avisos and the machine guide', async () => {
+  it('links each destination: Horarios, Avisos, Información and the machine guide', async () => {
     render(<Gym ended={ended} />)
     await flush()
     expect(screen.getByRole('link', { name: 'Horarios' })).toHaveAttribute('href', '/schedule')
@@ -275,9 +275,10 @@ describe('Gimnasio occupancy', () => {
     const guide = screen.getByRole('link', { name: /^Guía de máquinas\s*Aprende a usar el equipo$/ })
     expect(guide).toHaveAttribute('href', '/gym/machines')
     expect(guide.querySelector('img')).toHaveAttribute('alt', '')
-    // C-03 exists now (#200); no frame draws an Información shortcut.
     expect(screen.getByRole('link', { name: 'Avisos' })).toHaveAttribute('href', '/gym/notices')
-    expect(screen.queryByText('Información')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Información' })).toHaveAttribute('href', '/gym/information')
+    // Horarios, Avisos, Información: the same order as the team's menu.
+    expect(screen.getAllByRole('link').slice(0, 3).map((link) => link.getAttribute('href'))).toEqual(['/schedule', '/gym/notices', '/gym/information'])
   })
 
   async function openGym() {
