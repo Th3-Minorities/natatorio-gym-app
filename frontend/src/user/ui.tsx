@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import { ArrowLeft, Check, Dumbbell, Eye, EyeOff, RefreshCw, TriangleAlert, UserRound, WifiOff, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Check, Dumbbell, Eye, EyeOff, RefreshCw, TriangleAlert, UserRound, WifiOff, X, type LucideIcon } from 'lucide-react'
 import { Button, LoadingState, Notice, TextField } from '../components'
 import { useMessages } from '../i18n'
 import rackBar from './assets/rack-bar.svg'
@@ -28,6 +28,19 @@ export function UserNotice({ title, children, success = false, informational = f
   return <div className={`user-notice${danger ? ' user-notice--danger' : ''}`}>{success || informational ? <div className="notice" role="status">
     <p className="notice__title">{title}</p>{children && <p className="notice__text">{children}</p>}
   </div> : <Notice title={title}>{children}</Notice>}<Icon aria-hidden="true" size={18} absoluteStrokeWidth /></div>
+}
+
+/**
+ * A confirmation that floats above the navigation until it is closed or the screen changes. The live region stays on
+ * the page while it is empty, so screen readers announce the text without moving focus (WCAG 4.1.3).
+ */
+export function UserToast({ text, onClose }: { text?: string | null; onClose: () => void }) {
+  const close = useMessages().user.close
+  return <div className="user-toast-region" role="status">{text && <div className="user-toast">
+    <span className="user-toast__icon" aria-hidden="true"><Check size={18} strokeWidth={3} /></span>
+    <p>{text}</p>
+    <button type="button" aria-label={close} onClick={onClose}><X size={18} strokeWidth={1.5} aria-hidden="true" /></button>
+  </div>}</div>
 }
 
 export function UserLoading({ detail }: { detail: string }) {

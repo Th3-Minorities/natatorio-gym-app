@@ -4,7 +4,7 @@ import { ApiError, apiRequest } from '../api/client'
 import { Button } from '../components'
 import { useMessages } from '../i18n'
 import { useConnection } from './useConnection'
-import { UserPage, UserNotice } from './ui'
+import { UserPage, UserNotice, UserToast } from './ui'
 import type { UserProfile } from './UserApp'
 import './registration.css'
 
@@ -33,6 +33,7 @@ export function PhotoUpdate({ profile, reloadProfile, ended }: {
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<'failed' | 'format' | null>(null)
   const [saved, setSaved] = useState<Mode | null>(null)
+  const [toastClosed, setToastClosed] = useState(false)
   const pending = useRef(false)
 
   // The preview is a local file address; free it when it changes or the screen closes.
@@ -67,6 +68,7 @@ export function PhotoUpdate({ profile, reloadProfile, ended }: {
     try {
       await apiRequest('/user/photo-update', { method: 'POST', body: form })
       setSaved(mode)
+      setToastClosed(false)
       setPhoto(null)
       setPreview('')
       await reloadProfile().catch(() => undefined)
@@ -86,8 +88,7 @@ export function PhotoUpdate({ profile, reloadProfile, ended }: {
 
   return <UserPage header={false} current="check-in" offline={!online} offlineText={t.offline} className="registration photo-update">
     <h1 tabIndex={-1}>{t.title}</h1>
-    {/* One live region that is always on the page, for the saved message (WCAG 4.1.3). */}
-    <div role="status">{saved && <p className="registration-saved">{t.saved[saved]}</p>}</div>
+    <UserToast text={saved && !toastClosed ? t.saved[saved] : null} onClose={() => setToastClosed(true)} />
     {(mode || saved) && <div className="photo-update-account">
       <span className="user-avatar"><UserRound size={24} absoluteStrokeWidth aria-hidden="true" /></span>
       <div><p className="photo-update-account__name">{profile?.name ?? profile?.email}</p><p>{t.account}</p></div>

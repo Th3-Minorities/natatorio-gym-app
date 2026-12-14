@@ -69,6 +69,21 @@ describe('Actualizar foto', () => {
     expect(await screen.findByRole('link', { name: t.toCheckIn })).toHaveAttribute('href', '/check-in')
   })
 
+  it('says the photo was saved in a pop-up that a screen reader announces and the person can close', async () => {
+    await open()
+    await screen.findByText(t.intro)
+    pick()
+    fireEvent.click(screen.getByRole('button', { name: t.save }))
+
+    const text = await screen.findByText(t.saved.term)
+    expect(text.closest('[role="status"]')).toHaveClass('user-toast-region')
+    fireEvent.click(screen.getByRole('button', { name: es.user.close }))
+    expect(screen.queryByText(t.saved.term)).not.toBeInTheDocument()
+    // Closing the message keeps the way on to check in, and never says there was nothing to update.
+    expect(screen.getByRole('link', { name: t.toCheckIn })).toBeInTheDocument()
+    expect(screen.queryByText(t.nothingTitle)).not.toBeInTheDocument()
+  })
+
   it('says a new photo after a pending mark waits for the staff', async () => {
     profile = { ...base, authorization: { type: 'paid', term: 'Enero - mayo 2027' }, photo_update: 'pending', new_photo_waiting: true }
     answer = async () => new Response(JSON.stringify(profile))
