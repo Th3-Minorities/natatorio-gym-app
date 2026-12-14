@@ -384,7 +384,7 @@ class PaidRegistrationTest extends TestCase
         $this->keepingTheSessionOf($response)->getJson('/api/user/me')->assertOk();
     }
 
-    // E-195: the drawn signature and the observations are kept in the waiver row, so backups and deletion carry them.
+    // E-195, E-230: the drawn signature and the observations are kept in the waiver row, so backups and deletion carry them.
     public function test_a_drawn_signature_and_the_observations_are_kept_with_the_acceptance(): void
     {
         $this->membership();

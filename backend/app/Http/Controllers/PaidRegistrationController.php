@@ -27,7 +27,7 @@ class PaidRegistrationController extends Controller
 {
     private const PNG_PREFIX = 'data:image/png;base64,';
 
-    /** A drawn signature is a few KB; the cap keeps the waiver row and the backups small (E-195). */
+    /** A drawn signature is a few KB; the cap keeps the waiver row and the backups small (E-230). */
     private const MAX_SIGNATURE_BYTES = 100 * 1024;
 
     public function privacy(Request $request, PrivacyNotice $notice): JsonResponse
@@ -154,7 +154,7 @@ class PaidRegistrationController extends Controller
             'waiver_accepted' => ['required', 'accepted'],
             'waiver_version' => ['required', 'string', Rule::in([config('registration.waiver.version')])],
             ...WaiverAcceptance::CONTACT_RULES,
-            // The drawn signature as the canvas gives it, or the full name typed by a person who cannot draw (E-195).
+            // The drawn signature as the canvas gives it, or the full name typed by a person who cannot draw (E-230).
             'signature' => ['nullable', 'required_without:signature_name', 'prohibits:signature_name', 'string', 'max:140000', 'starts_with:'.self::PNG_PREFIX],
             'signature_name' => ['nullable', 'required_without:signature', 'string', 'max:255'],
             'observations' => ['nullable', 'string', 'max:1000'],
