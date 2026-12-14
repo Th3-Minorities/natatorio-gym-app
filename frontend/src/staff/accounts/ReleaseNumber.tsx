@@ -6,6 +6,7 @@ import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
+import { SavedCard } from '../SavedCard'
 import { releaseNumberFromHistory, STAFF_ACCOUNTS_PATH } from '../staffPath'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
@@ -71,16 +72,13 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
   useEffect(() => {
     if (view.kind !== 'start' && view.kind !== 'searching') resultTitle.current?.focus()
   }, [view])
+  // After a start over the cursor goes back to the search box, once the confirm dialog has closed and returned focus.
   useEffect(() => {
-    if (released) resultTitle.current?.focus()
-  }, [released])
-  // The search box is hidden while the result stands, so the cursor goes back to it once it shows again.
-  useEffect(() => {
-    if (!released && focusInput.current) {
+    if (focusInput.current) {
       focusInput.current = false
       input.current?.focus()
     }
-  }, [released])
+  })
 
   async function run(number: string) {
     if (!number || view.kind === 'searching') return
@@ -178,25 +176,11 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
       </a>
       <p className="release-intro">{t.intro}</p>
       <TermStatus text={texts.userAccounts.termText} noTermText={texts.userAccounts.noTermText} />
-      {/* The card is not a live region: focus moves to its title, so a screen reader reads it once. */}
-      <div className="team-live">
-        {released && (
-          <section className="accounts-card" aria-labelledby={`${numberId}-released`}>
-            <TermChip />
-            <h2 className="accounts-card__name release-title" id={`${numberId}-released`} ref={resultTitle} tabIndex={-1}>
-              {t.releasedTitle}
-            </h2>
-            <p className="accounts-modal-who">{t.releasedLead(released.number)}</p>
-            <p className="release-muted">{t.releasedText(released.name)}</p>
-            <div>
-              <Button variant="secondary" onClick={startOver}>
-                {t.findAnother}
-              </Button>
-            </div>
-          </section>
-        )}
-      </div>
-      <form className="release-search" noValidate hidden={released !== null} onSubmit={search}>
+      {released && (
+        <SavedCard text={t.releasedTitle} detail={`${t.releasedLead(released.number)} ${t.releasedText(released.name)}`}
+          term onClose={() => setReleased(null)} />
+      )}
+      <form className="release-search" noValidate onSubmit={search}>
         <div className="field">
           <label className="field__label" htmlFor={numberId}>
             {t.number}
@@ -299,6 +283,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
               <h2 className="modal__title release-title" id={`${numberId}-confirm`}>
                 {t.confirmTitle}
               </h2>
+              <ProblemNotice problem={problem} tone="error" />
               <p className="accounts-modal-lines">
                 {t.confirmWho(claim.number, claim.name ?? '')}
                 {claim.email && (
@@ -312,13 +297,12 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
               </p>
               <h3 className="accounts-modal-who">{t.confirmKeeps}</h3>
               <p className="modal__text">{t.confirmText}</p>
-              <ProblemNotice problem={problem} tone="error" />
-              <div className="modal__actions release-actions">
-                <Button variant="secondary" onClick={() => !releasing && closeConfirm()}>
-                  {t.cancel}
-                </Button>
+              <div className="modal__actions">
                 <Button aria-disabled={releasing || !online || undefined} onClick={() => void release(claim)}>
                   {t.confirmButton}
+                </Button>
+                <Button variant="secondary" onClick={() => !releasing && closeConfirm()}>
+                  {t.cancel}
                 </Button>
               </div>
             </div>

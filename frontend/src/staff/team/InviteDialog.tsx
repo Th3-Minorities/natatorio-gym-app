@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
-import { Button, Modal, TextField } from '../../components'
+import { Button, Modal, Notice, TextField } from '../../components'
 import { fieldErrorText, useMessages } from '../../i18n'
 import { ProblemNotice } from '../ProblemNotice'
 import type { TeamAccount } from './StaffTeam'
@@ -101,20 +101,23 @@ export function InviteDialog({ onClose, onInvited, onError }: InviteDialogProps)
       {view === 'emailInUse' ? (
         <div className="modal__body">
           <h2 className="modal__title" id={titleId} ref={inUseRef} tabIndex={-1}>
-            {t.emailInUseTitle}
+            {t.inviteTitle}
           </h2>
-          <p className="modal__text">{t.emailInUseText(email)}</p>
+          {/* The title stays; the refusal is the error under it and the field keeps a red border (D3). */}
+          <Notice tone="error" title={t.emailInUseTitle}>{t.emailInUseText(email)}</Notice>
           <TextField
             ref={emailRef}
             label={t.email}
             type="email"
             autoComplete="off"
+            aria-invalid
             value={email}
             onChange={(event) => setEmail(event.target.value)}
           />
           <div className="modal__actions">
-            <Button variant="secondary" onClick={fixEmail}>
-              {t.fixEmail}
+            <Button onClick={fixEmail}>{t.fixEmail}</Button>
+            <Button variant="secondary" onClick={close}>
+              {t.cancel}
             </Button>
           </div>
         </div>
@@ -123,8 +126,8 @@ export function InviteDialog({ onClose, onInvited, onError }: InviteDialogProps)
           <h2 className="modal__title" id={titleId}>
             {t.inviteTitle}
           </h2>
-          <p className="modal__text">{t.inviteText}</p>
           <ProblemNotice problem={problem} tone="error" />
+          <p className="modal__text">{t.inviteText}</p>
           <TextField
             ref={nameRef}
             label={t.fullName}

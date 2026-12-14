@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ApiError, apiDownload } from '../../api/client'
-import { Button, Modal } from '../../components'
+import { Button, Modal, Segments } from '../../components'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
@@ -81,22 +81,12 @@ export function DownloadDialog({ onClose, onDownloaded, onError }: DownloadDialo
           {t.downloadTitle}
         </h2>
         <ProblemNotice problem={problem} tone="error" />
-        <div role="group" aria-labelledby={formatId} className="roster-format">
+        <div className="roster-format">
           <p className="field__label" id={formatId}>
             {t.format}
           </p>
-          <div className="roster-format__options">
-            {(['docx', 'pdf'] as const).map((option) => (
-              <Button
-                key={option}
-                variant={format === option ? 'primary' : 'secondary'}
-                aria-pressed={format === option}
-                onClick={() => setFormat(option)}
-              >
-                {option === 'docx' ? t.word : t.pdf}
-              </Button>
-            ))}
-          </div>
+          <Segments labelledBy={formatId} value={format} onChange={setFormat}
+            options={[{ value: 'docx', label: t.word }, { value: 'pdf', label: t.pdf }]} />
         </div>
         <section className="roster-whole">
           <h3 className="roster-whole__title">{t.wholeTitle}</h3>

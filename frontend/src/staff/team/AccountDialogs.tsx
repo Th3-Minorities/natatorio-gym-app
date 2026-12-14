@@ -73,12 +73,12 @@ export function RoleDialog({ account, onClose, onDone, onError }: DialogProps) {
         <h2 className="modal__title" id={titleId}>
           {t.changeRole}
         </h2>
+        <ProblemNotice problem={problem} tone="error" />
         <p className="modal__name">{account.name}</p>
         <div className="modal__text">
           <p>{account.email}</p>
           <p>{t.currentRole(texts.dashboard.roles[account.role])}</p>
         </div>
-        <ProblemNotice problem={problem} tone="error" />
         <fieldset className="choice">
           <legend className="field__label">{t.newRole}</legend>
           <div className="choice__options">
@@ -146,10 +146,11 @@ export function DeactivateDialog({ account, onClose, onDone, onError }: DialogPr
         <h2 className="modal__title" id={titleId}>
           {t.deactivateTitle(account.name)}
         </h2>
-        <p className="modal__text">{t.deactivateText}</p>
         <ProblemNotice problem={problem} tone="error" />
+        <p className="modal__text">{t.deactivateText}</p>
         <div className="modal__actions" ref={actions}>
           <Button
+            className="button--danger"
             aria-disabled={sending || undefined}
             onClick={() => void run(`/staff/accounts/${account.id}/deactivate`, 'POST')}
           >

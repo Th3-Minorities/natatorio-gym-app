@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { InModal } from './inModal'
 
 type ModalProps = {
   /** id of the modal's heading, which names it for screen readers. */
@@ -20,6 +21,10 @@ export function Modal({ labelledBy, onClose, children }: ModalProps) {
   useLayoutEffect(() => {
     const element = dialog.current
     element?.showModal()
+    // The confirmation popover (SavedCard) goes back on top of the top layer, so it shows above this dialog.
+    document.querySelectorAll<HTMLElement>('.toast-region[popover]').forEach((region) => {
+      try { region.hidePopover(); region.showPopover() } catch { /* no popover support: the region stays in the page */ }
+    })
     return () => element?.close()
   }, [])
 
@@ -34,7 +39,7 @@ export function Modal({ labelledBy, onClose, children }: ModalProps) {
         onClose()
       }}
     >
-      {children}
+      <InModal.Provider value>{children}</InModal.Provider>
     </dialog>
   )
 }

@@ -7,6 +7,7 @@ import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
+import { SavedCard } from '../SavedCard'
 import { minutesBetween } from '../people/personText'
 import { ConfirmDialog, StaffLink } from '../people/StaffParts'
 import { PersonCard, type Person } from '../people/PersonCard'
@@ -138,7 +139,7 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
       {dialog()}
       {/* One live region that stays on the page, so a new message is read out (WCAG 4.1.3). */}
       <div role="status" className="sessions-live">
-        {message && <p className="sessions-message">{message}</p>}
+        {message && <SavedCard text={message} onClose={() => setMessage('')} />}
         {!online && load.status === 'ready' && updatedAt && <p className="sessions-message">{t.offlineText(dates.timeBeforePeriod(updatedAt))}</p>}
       </div>
       {changed && (

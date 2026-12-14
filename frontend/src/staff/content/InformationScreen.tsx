@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
-import { Button, ErrorState, LoadingState, Modal, OfflineState, TextArea, TextField } from '../../components'
+import { Button, ErrorState, LoadingState, Modal, Notice, OfflineState, TextArea, TextField } from '../../components'
 import { textFor, titleFor, type FacilityInformation, type GymSettings, type Topic } from '../../content/content'
 import { DashboardShell } from '../../dashboard/DashboardShell'
 import { fieldErrorText, useLocale, useMessages, type Messages } from '../../i18n'
@@ -261,7 +261,7 @@ function TopicDialog({ topic, onClose, onSaved, onError }: {
         <h2 className="modal__title" id={titleId}>
           {topic ? t.topicTitle(titleFor(locale, topic)) : t.addTopic}
         </h2>
-        {!online && <p className="modal__text">{t.offlineText}</p>}
+        {!online && <Notice tone="error" title={texts.states.offlineTitle}>{t.offlineText}</Notice>}
         <ProblemNotice problem={problem} tone="error" />
         <TextField label={t.titleEs} required maxLength={100} autoComplete="off" ref={titleEsRef}
           value={values.title_es} error={errors.title_es} onChange={change('title_es')} />
@@ -309,11 +309,11 @@ function DeleteTopicDialog({ topic, onClose, onDeleted, onError }: {
         <h2 className="modal__title" id={titleId}>
           {t.deleteTopicTitle}
         </h2>
+        <ProblemNotice problem={problem} tone="error" />
         <p className="modal__text">{t.deleteTopicText}</p>
         <p className="modal__text content-quote">{titleFor(locale, topic)}</p>
-        <ProblemNotice problem={problem} tone="error" />
         <div className="modal__actions">
-          <Button aria-disabled={sending || !online || undefined} onClick={remove}>
+          <Button className="button--danger" aria-disabled={sending || !online || undefined} onClick={remove}>
             {t.deleteTopicTitle}
           </Button>
           <Button variant="secondary" onClick={() => !busy.current && onClose()}>
@@ -363,7 +363,7 @@ function SettingsDialog({ settings, onClose, onSaved, onError }: { settings: Gym
         <h2 className="modal__title" id={titleId}>
           {t.settingsTitle}
         </h2>
-        {!online && <p className="modal__text">{t.offlineText}</p>}
+        {!online && <Notice tone="error" title={texts.states.offlineTitle}>{t.offlineText}</Notice>}
         <ProblemNotice problem={problem} tone="error" />
         <TextField ref={contactRef} label={t.contactNumber} type="tel" autoComplete="off" required maxLength={30}
           aria-describedby={contactHintId} value={values.contact_number} error={errors.contact_number}

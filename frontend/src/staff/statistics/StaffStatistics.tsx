@@ -6,6 +6,7 @@ import { useDateFormat } from '../../format/dateTime'
 import { useLocale, useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
+import { SavedCard } from '../SavedCard'
 import { save } from '../saveFile'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
@@ -386,7 +387,7 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
       {/* Always on the page, so the result is announced (WCAG 4.1.3). */}
       <div role="status" className="statistics-download__status">
         {download.status === 'preparing' && <p className="statistics-card statistics-muted">{messages.statistics.preparing}</p>}
-        {download.status === 'done' && <p className="statistics-card statistics-muted">{messages.statistics.downloaded}</p>}
+        {download.status === 'done' && <SavedCard text={messages.statistics.downloaded} onClose={() => setDownload({ status: 'idle' })} />}
       </div>
       {download.status === 'error' && <ProblemNotice problem={download.problem} tone="error" />}
       {waitingForRange && <p className="statistics-card statistics-muted" role="status">{messages.statistics.pickRange}</p>}

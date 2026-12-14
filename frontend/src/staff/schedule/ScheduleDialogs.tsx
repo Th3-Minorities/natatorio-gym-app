@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
-import { Button, Modal, TextField } from '../../components'
+import { Button, Modal, Notice, TextField } from '../../components'
 import { fieldErrorText, useMessages } from '../../i18n'
 import type { Slot } from '../../schedule/ScheduleView'
 import { WEEK_ORDER, type SlotType } from '../../schedule/useSchedule'
@@ -113,12 +113,7 @@ export function ScheduleDialog({ slot, onClose, onSaved, onError }: {
     <Modal labelledBy={titleId} onClose={close}>
       <form ref={form} className="modal__body schedule-dialog" noValidate onSubmit={save}>
         <h2 className="modal__title" id={titleId}>{slot ? t.editTitle : t.createTitle}</h2>
-        {!online && (
-          <section className="state">
-            <h3 className="state__title">{texts.states.offlineTitle}</h3>
-            <p className="state__detail">{t.offlineText}</p>
-          </section>
-        )}
+        {!online && <Notice tone="error" title={texts.states.offlineTitle}>{t.offlineText}</Notice>}
         <ProblemNotice problem={problem} tone="error" />
 
         <SelectField label={t.type} value={values.type} error={errors.type} onChange={(value) => set('type', value)}
@@ -192,11 +187,11 @@ export function DeleteSlotDialog({ slot, onClose, onDeleted, onError }: {
     <Modal labelledBy={titleId} onClose={() => !busy.current && onClose()}>
       <div className="modal__body">
         <h2 className="modal__title" id={titleId}>{t.deleteTitle}</h2>
+        <ProblemNotice problem={problem} tone="error" />
         <p className="modal__text">{t.types[slot.type]}</p>
         <p className="modal__text">{t.deleteText}</p>
-        <ProblemNotice problem={problem} tone="error" />
         <div className="modal__actions">
-          <Button aria-disabled={sending || !online || undefined} onClick={() => void remove()}>{t.deleteConfirm}</Button>
+          <Button className="button--danger" aria-disabled={sending || !online || undefined} onClick={() => void remove()}>{t.deleteConfirm}</Button>
           <Button variant="secondary" onClick={() => !busy.current && onClose()}>{t.cancel}</Button>
         </div>
       </div>

@@ -20,7 +20,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react'
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useMessages } from '../i18n'
 import { Brand } from './Brand'
 import { ConfirmationRegion } from './confirmationRegion'
@@ -160,6 +160,9 @@ type DashboardShellProps = {
   children: ReactNode
 }
 
+// Without popover support (old browsers, jsdom) an unopened popover is hidden, so the region stays a plain fixed box.
+const POPOVER = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype
+
 export function DashboardShell({
   account,
   onSignOut,
@@ -184,6 +187,10 @@ export function DashboardShell({
   const navId = useId()
   const [viewingAccount, setViewingAccount] = useState(false)
   const [confirmations, setConfirmations] = useState<HTMLElement | null>(null)
+  // A manual popover is in the top layer, so a confirmation shows above an open dialog too (Modal raises it again).
+  useEffect(() => {
+    try { confirmations?.showPopover() } catch { /* no popover support: the region stays in the page */ }
+  }, [confirmations])
 
   return (
     <div className={collapsed ? 'shell shell--collapsed' : 'shell'}>
@@ -279,7 +286,7 @@ export function DashboardShell({
 
       <main className="page" id="dashboard-content" tabIndex={-1}>
         {/* Confirmations float here (SavedCard). On the page before any text, so the text is announced (WCAG 4.1.3). */}
-        <div className="toast-region" role="status" ref={setConfirmations} />
+        <div className="toast-region" role="status" popover={POPOVER ? 'manual' : undefined} ref={setConfirmations} />
         {title ? (
           <div className={summary ? 'page__top page__top--summary' : 'page__top'}>
             <div className="page__heading">

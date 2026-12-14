@@ -63,6 +63,9 @@
   text-align: center;
 }
 .user-content .button--secondary { border-color: var(--primary); }
+/* Español / English (D2): the segmented control spans the column, each segment half, at the phone's control height. */
+.user-content .segments { align-self: stretch; }
+.user-content .segment { flex: 1; min-height: calc(var(--user-control-height) - 6px); font-size: var(--user-label-size); }
 .user-content .user-action--outline { border-color: var(--border); font-weight: var(--weight-medium); }
 .user-content .button:disabled, .user-content .button[aria-disabled="true"] { opacity: var(--user-disabled-opacity); }
 .user-content .field { gap: var(--user-space-6); }

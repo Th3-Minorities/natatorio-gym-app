@@ -36,6 +36,12 @@
   color: var(--primary);
 }
 
+.button--danger {
+  border-color: var(--danger-text);
+  background: var(--danger-text);
+  color: var(--primary-foreground);
+}
+
 .button--link {
   background: transparent;
   color: var(--primary);
@@ -147,6 +153,73 @@
   color: var(--danger-text);
 }
 
+/* An error inside a dialog: the icon to the left of the title, the text under the title. */
+.notice--icon {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--spacing-12);
+}
+
+.notice__icon {
+  grid-row: 1 / span 2;
+  margin-top: 1px;
+}
+
+.notice--icon > .notice__title,
+.notice--icon > .notice__text {
+  grid-column: 2;
+}
+
+/* One choice out of a few (Word or PDF, Español or English): a segmented control, the chosen segment white
+   with a check. Real radio buttons underneath, so arrow keys move the choice. */
+.segments {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--chip-off);
+}
+
+.segment {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-8);
+  min-height: 34px;
+  padding: var(--spacing-4) var(--spacing-20);
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.segment input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segment:has(input:checked) {
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 15%);
+}
+
+.segment:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.segment:has(input:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* Loading, empty, error and no connection */
 .state {
   display: flex;
@@ -251,6 +324,13 @@
   font-size: 16px;
   font-weight: 600;
   line-height: 24px;
+}
+
+/* Inside a dialog the title is larger (D3); the same class on a page card keeps 16px. */
+.modal .modal__title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
 }
 
 .modal__title:focus {

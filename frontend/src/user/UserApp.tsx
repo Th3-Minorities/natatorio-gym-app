@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { ArrowRight, ArrowUp, ChevronDown, ChevronRight, Download, Heart, History, Settings, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
 import { ApiError, apiRequest } from '../api/client'
-import { Button, LoadingState } from '../components'
+import { Button, LoadingState, Segments } from '../components'
 import { useDateFormat } from '../format/dateTime'
 import { I18nProvider, useLocale, useMessages, type Locale } from '../i18n'
 import { Access } from './Access'
@@ -322,9 +322,9 @@ function AccountView({ path, profile, loading, failed, offline, disconnected, re
   </>
   else if (path === '/account/settings') content = <>
     <AccountHeading title={t.settings} back="/account" backLabel={t.returnToAccount} />
-    <h2 className="user-label">{t.language}</h2>
-    <Button className="user-action" lang="es" variant={locale === 'es' ? 'primary' : 'secondary'} disabled={busy || offline} aria-pressed={locale === 'es'} onClick={() => changeLocale('es')}>{t.spanish}</Button>
-    <Button className="user-action" lang="en" variant={locale === 'en' ? 'primary' : 'secondary'} disabled={busy || offline} aria-pressed={locale === 'en'} onClick={() => changeLocale('en')}>{t.english}</Button>
+    <h2 className="user-label" id="language-label">{t.language}</h2>
+    <Segments labelledBy="language-label" value={locale} disabled={busy || offline} onChange={changeLocale}
+      options={[{ value: 'es', label: t.spanish, lang: 'es' }, { value: 'en', label: t.english, lang: 'en' }]} />
     {offline && <p className="user-caption">{t.offlineLanguage}</p>}
     {localeSaved && <UserNotice title={t.languageSaved} success>{t.languageSavedDetail}</UserNotice>}
     <Button className="user-action" variant="secondary" disabled={busy || offline} onClick={signOut}>{t.signOut}</Button>

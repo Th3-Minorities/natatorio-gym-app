@@ -227,7 +227,11 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
         <AthleteDialog
           athlete={editing.athlete}
           onClose={() => setEditing(null)}
-          onAdded={() => setAttempt((n) => n + 1)}
+          onAdded={(athlete) => {
+            // The confirmation shows above the dialog, which stays open for the next athlete.
+            setSaved(t.saved(athlete.name))
+            setAttempt((n) => n + 1)
+          }}
           onEdited={edited}
           onError={(error) => session.reportError(error)}
         />

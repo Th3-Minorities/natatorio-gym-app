@@ -89,6 +89,7 @@ export function MyAccountDialog({
         <h2 className="modal__title" id={titleId}>
           {t.title}
         </h2>
+        <ProblemNotice problem={problem} tone="error" />
         <div className="my-account__identity">
           <span className="my-account__initials" aria-hidden="true">
             {initials(account.name)}
@@ -102,7 +103,6 @@ export function MyAccountDialog({
           <dt>{t.email}</dt>
           <dd>{account.email}</dd>
         </dl>
-        <ProblemNotice problem={problem} tone="error" />
         <button
           type="button"
           className="my-account__password"

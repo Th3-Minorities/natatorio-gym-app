@@ -6,6 +6,7 @@ import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
+import { SavedCard } from '../SavedCard'
 import { save } from '../saveFile'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
@@ -98,8 +99,9 @@ function SelectField({ label, value, onChange, children }: { label: string; valu
 
 export function AuditLog({ shell }: { shell: ShellProps }) {
   const { notice, ...shellProps } = shell
-  const t = useMessages().auditLog
-  const states = useMessages().states
+  const texts = useMessages()
+  const t = texts.auditLog
+  const states = texts.states
   const session = useStaffSession()
   const format = useDateFormat()
   useDocumentTitle(t.title)
@@ -110,6 +112,7 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
   const [answer, setAnswer] = useState<{ key: string; load: Load } | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [exported, setExported] = useState(false)
   const listId = useId()
   const detailId = useId()
 
@@ -150,7 +153,14 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
   return (
     <DashboardShell {...shellProps} title={t.title} action={action}>
       {notice}
-      {exporting && data && <ExportDialog filters={filters} total={data.total} onClose={() => setExporting(false)} />}
+      {exporting && data && (
+        <ExportDialog filters={filters} total={data.total} onClose={() => setExporting(false)}
+          onDone={() => {
+            setExporting(false)
+            setExported(true)
+          }} />
+      )}
+      {exported && <SavedCard text={texts.statistics.downloaded} onClose={() => setExported(false)} />}
       {/* The entries on screen stay, marked as maybe out of date (Figma 132:3796). */}
       {!online && load.status === 'ready' && <OfflineState online={online} />}
 
@@ -388,8 +398,9 @@ function Detail({ id, entry, actionName }: { id: string; entry: Entry; actionNam
 }
 
 /** "Exportar entradas" (Figma 115:2330): every entry the current filters match, as a CSV file. */
-function ExportDialog({ filters, total, onClose }: { filters: Filters; total: number; onClose: () => void }) {
-  const t = useMessages().auditLog
+function ExportDialog({ filters, total, onClose, onDone }: { filters: Filters; total: number; onClose: () => void; onDone: () => void }) {
+  const texts = useMessages()
+  const t = texts.auditLog
   const session = useStaffSession()
   const online = useConnection()
   const titleId = useId()
@@ -403,7 +414,7 @@ function ExportDialog({ filters, total, onClose }: { filters: Filters; total: nu
     try {
       const { blob, filename } = await apiDownload(`/staff/audit-log/export${query(filters)}`)
       save(blob, filename)
-      onClose()
+      onDone()
     } catch (error) {
       session.reportError(error)
       setProblem(error instanceof ApiError ? error : new ApiError('server_error', 500))
@@ -417,11 +428,16 @@ function ExportDialog({ filters, total, onClose }: { filters: Filters; total: nu
         <h2 className="modal__title" id={titleId}>
           {t.exportTitle}
         </h2>
-        <p className="modal__text">{t.exportText(total)}</p>
         <ProblemNotice problem={problem} tone="error" />
-        <Button variant="secondary" className="audit-export__button" aria-disabled={busy || !online || undefined} onClick={() => void download()}>
-          {t.downloadCsv}
-        </Button>
+        <p className="modal__text">{t.exportText(total)}</p>
+        <div className="modal__actions">
+          <Button aria-disabled={busy || !online || undefined} onClick={() => void download()}>
+            {t.downloadCsv}
+          </Button>
+          <Button variant="secondary" onClick={() => !busy && onClose()}>
+            {texts.sessionDetail.cancel}
+          </Button>
+        </div>
       </div>
     </Modal>
   )

@@ -60,8 +60,9 @@ describe('downloading the roster', () => {
     const { fetchMock, dialog } = await openDialog({
       '/api/staff/roster/download?format=docx': file('roster-atletas-2026-11-08.docx', 'application/octet-stream'),
     })
-    expect(within(dialog).getByRole('button', { name: t.word })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(dialog).getByRole('button', { name: t.pdf })).toHaveAttribute('aria-pressed', 'false')
+    expect(within(dialog).getByRole('radiogroup', { name: t.format })).toBeInTheDocument()
+    expect(within(dialog).getByRole('radio', { name: t.word })).toBeChecked()
+    expect(within(dialog).getByRole('radio', { name: t.pdf })).not.toBeChecked()
     expect(within(dialog).getByText(t.wholeText)).toBeInTheDocument()
 
     fireEvent.click(within(dialog).getByRole('button', { name: t.downloadConfirm }))
@@ -81,8 +82,8 @@ describe('downloading the roster', () => {
       '/api/staff/roster/download?format=pdf': file('roster-atletas-2026-11-08.pdf', 'application/pdf'),
     })
 
-    fireEvent.click(within(dialog).getByRole('button', { name: t.pdf }))
-    expect(within(dialog).getByRole('button', { name: t.pdf })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(dialog).getByRole('radio', { name: t.pdf }))
+    expect(within(dialog).getByRole('radio', { name: t.pdf })).toBeChecked()
     fireEvent.click(within(dialog).getByRole('button', { name: t.downloadConfirm }))
 
     await waitFor(() => expect(saved).toEqual([{ href: 'blob:roster', download: 'roster-atletas-2026-11-08.pdf', onPage: true }]))

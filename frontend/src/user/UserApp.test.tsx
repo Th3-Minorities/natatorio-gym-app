@@ -377,7 +377,7 @@ describe('U-03 and U-05', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Eliminar mi cuenta' }))
       fireEvent.click(screen.getByRole('button', { name: 'Sí, eliminar mi cuenta' }))
     } else {
-      fireEvent.click(await screen.findByRole('button', { name: endpoint === 'locale' ? 'English' : 'Cerrar sesión' }))
+      fireEvent.click(await screen.findByRole(endpoint === 'locale' ? 'radio' : 'button', { name: endpoint === 'locale' ? 'English' : 'Cerrar sesión' }))
     }
     expect(await screen.findByRole('alert')).toHaveTextContent('Algo salió mal de nuestro lado. Intenta más tarde.')
     expect(window.location.pathname).toBe(endpoint === 'account' ? '/account/delete' : '/account/settings')
@@ -507,8 +507,11 @@ describe('U-03 and U-05', () => {
 
   it('identifies each settings language to assistive technology', async () => {
     open('/account/settings')
-    expect(await screen.findByRole('button', { name: 'Español' })).toHaveAttribute('lang', 'es')
-    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('lang', 'en')
+    // One choice of two, as a radio group with the chosen language checked (D2).
+    expect(await screen.findByRole('radio', { name: 'Español' })).toBeChecked()
+    expect(screen.getByRole('radiogroup', { name: 'Idioma' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Español' }).closest('label')).toHaveAttribute('lang', 'es')
+    expect(screen.getByRole('radio', { name: 'English' }).closest('label')).toHaveAttribute('lang', 'en')
   })
 
   it('shows loading and account load failures with retry', async () => {

@@ -16,7 +16,7 @@ type DialogProps = {
 }
 
 /** "Descargar copia cifrada" (Figma 4799:675): the password twice; the server encrypts the copy with it. */
-export function DownloadDialog({ backup, onClose, onError }: DialogProps) {
+export function DownloadDialog({ backup, onClose, onDone, onError }: DialogProps & { onDone: () => void }) {
   const texts = useMessages()
   const t = texts.backups
   const format = useDateFormat()
@@ -46,7 +46,7 @@ export function DownloadDialog({ backup, onClose, onError }: DialogProps) {
         password_confirmation: repeat,
       })
       save(blob, filename)
-      onClose()
+      onDone()
     } catch (error) {
       onError(error)
       const rule = error instanceof ApiError ? error.details?.password?.[0] : undefined
@@ -62,9 +62,9 @@ export function DownloadDialog({ backup, onClose, onError }: DialogProps) {
         <h2 className="modal__title" id={titleId}>
           {t.downloadTitle}
         </h2>
+        <ProblemNotice problem={problem} tone="error" />
         <p className="backups-modal__lead">{t.copyOf(format.date(backup.created_at), format.time(backup.created_at))}</p>
         <p className="modal__text">{t.downloadText}</p>
-        <ProblemNotice problem={problem} tone="error" />
         <TextField
           label={t.password}
           type="password"
@@ -134,9 +134,9 @@ export function RestoreDialog({ backup, onClose, onError, onStarted }: DialogPro
         <h2 className="modal__title" id={titleId}>
           {t.restoreTitle}
         </h2>
+        <ProblemNotice problem={problem} tone="error" />
         <p className="backups-modal__lead">{t.restoreLead(format.date(backup.created_at), format.time(backup.created_at))}</p>
         <p className="modal__text">{t.restoreText}</p>
-        <ProblemNotice problem={problem} tone="error" />
         <TextField
           label={t.confirmLabel}
           autoComplete="off"
@@ -146,7 +146,7 @@ export function RestoreDialog({ backup, onClose, onError, onStarted }: DialogPro
           onChange={(event) => setTyped(event.target.value)}
         />
         <div className="modal__actions">
-          <Button type="submit" aria-disabled={!ready || undefined}>
+          <Button type="submit" className="button--danger" aria-disabled={!ready || undefined}>
             {t.restoreConfirm}
           </Button>
           <Button variant="secondary" onClick={close}>
