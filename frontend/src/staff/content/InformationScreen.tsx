@@ -10,6 +10,7 @@ import { SavedCard } from '../SavedCard'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
+import '../sessions/activeSessions.css'
 import '../team/staffTeam.css'
 import './content.css'
 
@@ -313,7 +314,7 @@ function DeleteTopicDialog({ topic, onClose, onDeleted, onError }: {
         <p className="modal__text content-quote">{titleFor(locale, topic)}</p>
         <ProblemNotice problem={problem} tone="error" />
         <div className="modal__actions">
-          <Button aria-disabled={sending || !online || undefined} onClick={remove}>
+          <Button className="button--danger" aria-disabled={sending || !online || undefined} onClick={remove}>
             {t.deleteTopicTitle}
           </Button>
           <Button variant="secondary" onClick={() => !busy.current && onClose()}>

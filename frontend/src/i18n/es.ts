@@ -1392,6 +1392,8 @@ export const es = {
       'store_sync.failed': 'Falló la sincronización con la tienda',
       'store_sync.revoke': 'Acceso revocado por la tienda',
       'store_key.replace': 'Llave de la tienda reemplazada',
+      'facility_information.create': 'Añadir tema',
+      'facility_information.delete': 'Eliminar tema',
       registration_lookup_slow_mode: 'Alerta de búsqueda',
     } as Record<string, string>,
     // The option in the Acción menu (Figma 132:3812).
