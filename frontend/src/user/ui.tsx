@@ -43,6 +43,13 @@ export function UserToast({ text, onClose }: { text?: string | null; onClose: ()
   </div>}</div>
 }
 
+/** The person's saved photo, or the icon when there is none or it does not load. The name is next to it, so alt is empty. */
+export function UserPhoto({ iconSize }: { iconSize: number }) {
+  const [failed, setFailed] = useState(false)
+  return <span className="user-avatar">{failed ? <UserRound size={iconSize} absoluteStrokeWidth aria-hidden="true" />
+    : <img src="/api/user/photo" alt="" onError={() => setFailed(true)} />}</span>
+}
+
 export function UserLoading({ detail }: { detail: string }) {
   return <div className="user-loading">
     <LoadingState detail={detail} />

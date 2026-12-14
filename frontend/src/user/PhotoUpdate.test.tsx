@@ -69,6 +69,31 @@ describe('Actualizar foto', () => {
     expect(await screen.findByRole('link', { name: t.toCheckIn })).toHaveAttribute('href', '/check-in')
   })
 
+  it('shows the saved photo in My account, and the icon when it does not load', async () => {
+    window.history.replaceState({}, '', '/account')
+    render(<UserApp />)
+    await screen.findByRole('heading', { level: 2, name: 'Valeria Ramos' })
+    const image = document.querySelector('.user-profile .user-avatar img')!
+    expect(image).toHaveAttribute('src', '/api/user/photo')
+    expect(image).toHaveAttribute('alt', '')
+    fireEvent.error(image)
+    expect(document.querySelector('.user-profile .user-avatar img')).toBeNull()
+    expect(document.querySelector('.user-profile .user-avatar svg')).toBeInTheDocument()
+  })
+
+  it('loads the new photo in the account card after it is saved, also when there was none before', async () => {
+    await open()
+    await screen.findByText(t.intro)
+    const card = () => document.querySelector('.photo-update-account .user-avatar img')
+    expect(card()).toHaveAttribute('src', '/api/user/photo')
+    fireEvent.error(card()!)
+    expect(card()).toBeNull()
+    pick()
+    fireEvent.click(screen.getByRole('button', { name: t.save }))
+    await screen.findByText(t.saved.term)
+    expect(card()).toHaveAttribute('src', '/api/user/photo')
+  })
+
   it('says the photo was saved in a pop-up that a screen reader announces and the person can close', async () => {
     await open()
     await screen.findByText(t.intro)

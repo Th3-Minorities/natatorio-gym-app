@@ -4,7 +4,7 @@ import { ApiError, apiRequest } from '../api/client'
 import { Button } from '../components'
 import { useMessages } from '../i18n'
 import { useConnection } from './useConnection'
-import { UserPage, UserNotice, UserToast } from './ui'
+import { UserPage, UserNotice, UserPhoto, UserToast } from './ui'
 import type { UserProfile } from './UserApp'
 import './registration.css'
 
@@ -34,6 +34,7 @@ export function PhotoUpdate({ profile, reloadProfile, ended }: {
   const [problem, setProblem] = useState<'failed' | 'format' | null>(null)
   const [saved, setSaved] = useState<Mode | null>(null)
   const [toastClosed, setToastClosed] = useState(false)
+  const [photosSaved, setPhotosSaved] = useState(0)
   const pending = useRef(false)
 
   // The preview is a local file address; free it when it changes or the screen closes.
@@ -69,6 +70,7 @@ export function PhotoUpdate({ profile, reloadProfile, ended }: {
       await apiRequest('/user/photo-update', { method: 'POST', body: form })
       setSaved(mode)
       setToastClosed(false)
+      setPhotosSaved((count) => count + 1)
       setPhoto(null)
       setPreview('')
       await reloadProfile().catch(() => undefined)
@@ -90,7 +92,8 @@ export function PhotoUpdate({ profile, reloadProfile, ended }: {
     <h1 tabIndex={-1}>{t.title}</h1>
     <UserToast text={saved && !toastClosed ? t.saved[saved] : null} onClose={() => setToastClosed(true)} />
     {(mode || saved) && <div className="photo-update-account">
-      <span className="user-avatar"><UserRound size={24} absoluteStrokeWidth aria-hidden="true" /></span>
+      {/* The key loads the photo again after a save: its address never changes. */}
+      <UserPhoto key={photosSaved} iconSize={24} />
       <div><p className="photo-update-account__name">{profile?.name ?? profile?.email}</p><p>{t.account}</p></div>
     </div>}
     {!mode && !saved ? <>
