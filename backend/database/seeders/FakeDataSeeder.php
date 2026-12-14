@@ -439,8 +439,8 @@ class FakeDataSeeder extends Seeder
         $now = now();
         $rows = [];
 
-        // From 30 days back, so the first visit is at least 4 whole weeks old and every weekday has 4 dates.
-        foreach (range(30, 0) as $daysAgo) {
+        // From 31 days back: 29 to 31 days back always hold a weekday, so the first visit is at least 4 whole weeks old even on a Monday.
+        foreach (range(31, 0) as $daysAgo) {
             $day = today()->subDays($daysAgo);
             if (! isset($chance[$day->dayOfWeek])) {
                 continue;
