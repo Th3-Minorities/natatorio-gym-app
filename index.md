@@ -8,7 +8,7 @@ An installable web app for the Weight Gym at the UPRM Natatorio Complex, built a
 
 **On this page**
 
-[Overview](#overview) · [Progress](#progress) · [Demo](#demo) · [Coming soon](#coming-soon) · [How it is built](#how-it-is-built) · [Team](#team) · [Resources](#resources)
+[Overview](#overview) · [Progress](#progress) · [Demo](#demo) · [Next semester](#next-semester) · [How it is built](#how-it-is-built) · [Team](#team) · [Manuals](#manuals) · [Resources](#resources)
 
 </nav>
 
@@ -22,11 +22,11 @@ An installable web app for the Weight Gym at the UPRM Natatorio Complex, built a
 
 | Objective | Status |
 |---|---|
-| 1. Decide who may enter, from paid memberships and the athlete roster | We built paid member and athlete registration. Renewal and the store sync come in the Final report |
-| 2. Check In that opens a visit and closes it on its own | We built Check In, the Gym ID, Staff check-out and the 2-hour close. We still have to measure the location boundary at the gym |
-| 3. Show the same occupancy estimate across the app | Built in the User app and on the Staff dashboard |
-| 4. Tools for Staff and Administrators | We built Staff and Administrator accounts, the front desk screens, terms and the athlete roster. Hours and notices, access tools and the audit log screen come next |
-| 5. Gym use statistics | Planned |
+| 1. Decide who may enter, from paid memberships and the athlete roster | Done. Paid member and athlete registration, renewal for a new term, and one account per Authorization Number |
+| 2. Check In that opens a visit and closes it on its own | Done. Check In with location, the Gym ID, Staff check-out, assisted Check In, the 2-hour close and closures. The location boundary is measured at the gym next semester |
+| 3. Show the same occupancy estimate across the app | Done. The User app and the Staff dashboard show the same count |
+| 4. Tools for Staff and Administrators | Done. Staff and Administrator accounts, the front desk screens, terms and the athlete roster, hours and closures, notices, User accounts and manual access, backups and restore, and the audit log |
+| 5. Gym use statistics | Done. Visits by period, busy and quiet hours, occupancy by hour for Users, and a PDF or Excel download for Administrators. They run on test data until the gym reopens |
 
 ## Demo
 
@@ -34,13 +34,13 @@ Three recordings of the app running on test data, with no editing and no sound.
 
 ### Dashboard (desktop)
 
-Staff check a person out, find a member and check them in after comparing the photo, and look up an athlete on the roster. An Administrator then opens terms, the athlete roster and the Staff accounts.
+Staff check a person out, find a member and check them in after comparing the photo, and look up an athlete on the roster. An Administrator then goes through terms, the athlete roster, Staff accounts, hours and closures, notices, statistics, User accounts, backups and the audit log.
 
 <video controls preload="none" width="100%" poster="assets/poster-1.png" src="assets/demo-1.webm"></video>
 
 ### Paid member (phone)
 
-A member registers with the Authorization Number from their payment, adds a photo and accepts the waiver. They sign in, check in from inside the gym and show their Gym ID, and occupancy goes up by one.
+A member registers with the Authorization Number from their payment, adds a photo, accepts the waiver and adds an emergency contact. They check in from inside the gym and show their Gym ID, and occupancy goes up by one.
 
 <video controls preload="none" width="320" poster="assets/poster-2.png" src="assets/demo-2.webm"></video>
 
@@ -50,30 +50,13 @@ An athlete enters their student number, gets a link at their university email an
 
 <video controls preload="none" width="320" poster="assets/poster-3.png" src="assets/demo-3.webm"></video>
 
-## Coming soon
+## Next semester
 
-For Staff and Administrators:
+The gym was closed this semester for renovations, so these wait until it reopens:
 
-- Tools to grant or release access by hand, and to delete an account
-- Screens to edit the hours, closures and notices
-- A screen to read the log of what Staff and Administrators did
-
-For Users:
-
-- Athletes: add athlete access to an existing account, and renew each term
-- Paid memberships synced from the gym's online store
-- My visits, a list of your past Check Ins
-- Edit your emergency contact in My account
-- Draw your signature on the waiver
-
-For the gym:
-
-- Statistics on when the gym is busy, and a way for other services to read them
-- Backups, restore, and removal of old data
-- A way to enter the paper log after an outage
-- Mail through the CTI mail gateway, and the app running on a CTI server
-- Manuals for Users, Staff, Administrators and developers, in Spanish and English
-- A security scan and an acceptance test with the gym
+- An acceptance test with the gym staff and real users
+- Measuring the location boundary inside the gym
+- A drawn signature on the waiver
 
 ## How it is built
 
@@ -85,10 +68,22 @@ The app uses React, TypeScript and Vite, with a Laravel backend and a PostgreSQL
 - Pierre G. Vales Torres
 - Viviana V. Ramos Vivoni
 
+## Manuals
+
+In Spanish and English, with a printable PDF of each.
+
+| Manual | Español | English |
+|---|---|---|
+| Users | [Manual](docs/manuals/user.es.md) · [PDF](docs/manuals/print/manual-user.es.pdf) | [Manual](docs/manuals/user.en.md) · [PDF](docs/manuals/print/manual-user.en.pdf) |
+| Staff | [Manual](docs/manuals/staff.es.md) · [PDF](docs/manuals/print/manual-staff.es.pdf) | [Manual](docs/manuals/staff.en.md) · [PDF](docs/manuals/print/manual-staff.en.pdf) |
+| Administrators | [Manual](docs/manuals/admin.es.md) · [PDF](docs/manuals/print/manual-admin.es.pdf) | [Manual](docs/manuals/admin.en.md) · [PDF](docs/manuals/print/manual-admin.en.pdf) |
+| Developers | [Manual](docs/manuals/developer.es.md) · [PDF](docs/manuals/print/manual-developer.es.pdf) | [Manual](docs/manuals/developer.en.md) · [PDF](docs/manuals/print/manual-developer.en.pdf) |
+
+For the front desk: the [desk card](docs/manuals/print/desk-card.es.pdf), the [paper log sheet](docs/manuals/print/paper-log.es.pdf), and the [guide for when the app fails](docs/manuals/print/admin-if-fails.es.pdf) (in English: [desk card](docs/manuals/print/desk-card.en.pdf), [paper log](docs/manuals/print/paper-log.en.pdf), [if the app fails](docs/manuals/print/admin-if-fails.en.pdf)).
+
 ## Resources
 
 - [Source code](https://github.com/Th3-Minorities/natatorio-gym-app)
 - [Documentation](docs/README.md)
-- Progress report: coming soon
 
 The elevator pitch video and the final slides will be linked here when they are ready.
