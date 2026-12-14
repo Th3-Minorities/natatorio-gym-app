@@ -132,6 +132,16 @@ class StaffInviteAcceptTest extends TestCase
         $this->assertNull($this->link->fresh()->used_at);
     }
 
+    public function test_a_password_of_14_characters_is_refused_and_15_is_saved(): void
+    {
+        $this->accept(['password' => 'abcdefghijklmn', 'password_confirmation' => 'abcdefghijklmn'])
+            ->assertUnprocessable()->assertJsonPath('error.details.password', ['password']);
+        $this->assertNull($this->account->fresh()->password);
+
+        $this->accept(['password' => 'abcdefghijklmno', 'password_confirmation' => 'abcdefghijklmno'])->assertNoContent();
+        $this->assertTrue(Hash::check('abcdefghijklmno', $this->account->fresh()->password));
+    }
+
     public function test_a_leaked_password_is_refused(): void
     {
         $this->leakedSuffixes = substr(strtoupper(sha1(self::PASSWORD)), 5).':42';

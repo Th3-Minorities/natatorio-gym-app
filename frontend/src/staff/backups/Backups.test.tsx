@@ -18,7 +18,6 @@ function status(changes: object = {}) {
     running_kind: null,
     running_name: null,
     backups: [nov4, oct21],
-    kept: 2,
     next_at: '2026-11-18T06:00:00.000000Z',
     failed_at: null,
     last_restore: null,
@@ -88,26 +87,28 @@ describe('the backups screen', () => {
     expect(screen.getByRole('link', { name: es.dashboard.adminItems.backups })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('shows the last and next backup, the copies kept and each copy with its actions', async () => {
+  it('shows the next backup and the copies on the server under the title, and each copy with its actions', async () => {
     await openScreen()
 
-    expect(await screen.findByText(t.lastBackup)).toBeInTheDocument()
+    const strip = (await screen.findByText(t.onServer)).closest('dl') as HTMLElement
     // The term does not change what Respaldos shows, so it has no term chip.
     expect(screen.queryByText('Agosto - diciembre 2026')).not.toBeInTheDocument()
-    expect(screen.getByText(t.nextAutomatic)).toBeInTheDocument()
-    expect(screen.getByText('18 nov 2026 · 2:00 AM')).toBeInTheDocument()
-    expect(screen.getByText('2 de 2 conservadas')).toBeInTheDocument()
-    const rows = within(screen.getByRole('table', { name: t.listTitle })).getAllByRole('row')
+    expect(within(strip).getByText(t.nextAutomatic)).toBeInTheDocument()
+    expect(within(strip).getByText('18 nov 2026')).toBeInTheDocument()
+    expect(within(strip).getByText('2')).toBeInTheDocument()
+    const table = screen.getByRole('table', { name: t.listTitle })
+    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      t.columns.date,
+      t.columns.size,
+      es.staffTeam.columns.actions,
+    ])
+    const rows = within(table).getAllByRole('row')
     expect(rows).toHaveLength(3)
     expect(within(rows[1]).getByText('4 nov 2026 · 2:00 AM')).toBeInTheDocument()
-    expect(within(rows[1]).getByText(t.correct)).toBeInTheDocument()
-    expect(within(rows[1]).getByText(t.databaseAndPhotos)).toBeInTheDocument()
     expect(within(rows[1]).getByText('1.28 GB')).toBeInTheDocument()
     expect(within(rows[2]).getByText('1.24 GB')).toBeInTheDocument()
     expect(within(rows[1]).getByRole('button', { name: `${t.download}, 4 nov 2026 · 2:00 AM` })).toBeInTheDocument()
     expect(within(rows[2]).getByRole('button', { name: `${t.restore}, 21 oct 2026 · 2:00 AM` })).toBeInTheDocument()
-    expect(screen.getByText(t.encryptedText)).toBeInTheDocument()
-    expect(screen.getByText(t.replacesText)).toBeInTheDocument()
   })
 
   it('says it is loading first', async () => {
@@ -126,6 +127,7 @@ describe('the backups screen', () => {
     expect(screen.getByText('Próximo automático: 18 nov 2026, 2:00 AM.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: new RegExp(t.restore) })).not.toBeInTheDocument()
+    expect(screen.queryByText(t.onServer)).not.toBeInTheDocument()
   })
 
   it('backs up now, shows Respaldando while it runs and asks again until it ends', async () => {
@@ -134,7 +136,7 @@ describe('the backups screen', () => {
     const fetchMock = await openScreen([status(), status({ running: true }), status({ backups: [newer, nov4] })], {
       [`POST ${BACKUPS}`]: () => json({ running: true }, 202),
     })
-    await screen.findByText(t.lastBackup)
+    await screen.findByText(t.onServer)
 
     fireEvent.click(screen.getAllByRole('button', { name: t.backUpNow })[0])
 
@@ -150,7 +152,7 @@ describe('the backups screen', () => {
       await vi.advanceTimersByTimeAsync(3000)
     })
 
-    expect(await screen.findAllByText('18 nov 2026 · 10:15 AM')).toHaveLength(2)
+    expect(await screen.findByText('18 nov 2026 · 10:15 AM')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: t.runningTitle })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: t.backUpNow })).not.toHaveAttribute('aria-disabled')
   })
@@ -225,7 +227,7 @@ describe('the backups screen', () => {
 
   it('disables every action without a connection and says so', async () => {
     await openScreen()
-    await screen.findByText(t.lastBackup)
+    await screen.findByText(t.onServer)
 
     act(() => goOffline())
 
@@ -413,12 +415,12 @@ describe('the restore', () => {
   it('drops the restore result once a newer backup or a newer failure exists, or while one runs', async () => {
     const newer = { name: 'backup-2026-11-12-020000.tar', created_at: '2026-11-12T06:00:00.000000Z', size: 1_300_000_000 }
     await openScreen([status({ backups: [newer, nov4], last_restore: restored(true) })])
-    expect(await screen.findByText(t.lastBackup)).toBeInTheDocument()
+    expect(await screen.findByText(t.onServer)).toBeInTheDocument()
     expect(screen.queryByText(t.restored('4 nov 2026'))).not.toBeInTheDocument()
     cleanup()
 
     await openScreen([status({ failed_at: '2026-11-12T06:00:00.000000Z', last_restore: restored(false) })])
-    expect(await screen.findByText(t.lastBackup)).toBeInTheDocument()
+    expect(await screen.findByText(t.onServer)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: t.restoreFailedTitle })).not.toBeInTheDocument()
     cleanup()
 

@@ -155,6 +155,8 @@ type DashboardShellProps = {
   summary?: ReactNode
   /** The page's main button, top right. */
   action?: ReactNode
+  /** A link back to the screen this page opened from, above the title. */
+  back?: ReactNode
   children: ReactNode
 }
 
@@ -166,6 +168,7 @@ export function DashboardShell({
   description,
   summary,
   action,
+  back,
   children,
 }: DashboardShellProps) {
   const texts = useMessages().dashboard
@@ -280,6 +283,7 @@ export function DashboardShell({
         {title ? (
           <div className={summary ? 'page__top page__top--summary' : 'page__top'}>
             <div className="page__heading">
+              {back}
               <h1 className="page__title" tabIndex={-1}>
                 {title}
               </h1>
