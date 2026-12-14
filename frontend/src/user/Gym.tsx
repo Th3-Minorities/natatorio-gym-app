@@ -13,7 +13,7 @@ export function Gym({ ended, athlete = false }: { ended: (error: unknown) => boo
   const t = useMessages().gym
   const user = useMessages().user
   // The same word as the team's menu item for C-04.
-  const information = useMessages().dashboard.generalItems.information
+  const { information, machines } = useMessages().dashboard.generalItems
   const dates = useDateFormat()
   const { data, problem, online, offline, available } = useOccupancy('/user/occupancy', ended)
 
@@ -39,6 +39,8 @@ export function Gym({ ended, athlete = false }: { ended: (error: unknown) => boo
       <a href="/gym/notices"><Megaphone aria-hidden="true" /><span>{t.notices}</span></a>
       {/* C-04 (#349). */}
       <a href="/gym/information"><Info aria-hidden="true" /><span>{information}</span></a>
+      {/* On a short screen the guide card below folds into this fourth shortcut (gym.css). */}
+      <a className="gym-shortcuts__machines" href="/gym/machines"><img src={cableMachine} alt="" /><span>{machines}</span></a>
     </div>
     {/* The machine guide (#201): one card with the drawing, as in the team's design B (2026-12-11). */}
     {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label */}
