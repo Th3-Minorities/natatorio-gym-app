@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
-import { Button, Modal, Notice, TextField } from '../../components'
+import { Button, Modal, Segments, Notice, TextField } from '../../components'
 import { fieldErrorText, useMessages } from '../../i18n'
 import { ProblemNotice } from '../ProblemNotice'
 import type { TeamAccount } from './StaffTeam'
@@ -22,6 +22,7 @@ export function InviteDialog({ onClose, onInvited, onError }: InviteDialogProps)
   const texts = useMessages()
   const t = texts.staffTeam
   const titleId = useId()
+  const roleId = useId()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<Role>('staff')
@@ -147,24 +148,12 @@ export function InviteDialog({ onClose, onInvited, onError }: InviteDialogProps)
             error={errors.email}
             onChange={(event) => setEmail(event.target.value)}
           />
-          <fieldset className="choice">
-            <legend className="field__label">{t.role}</legend>
-            <div className="choice__options">
-              {(['staff', 'admin'] as const).map((option) => (
-                <label key={option} className="choice__option">
-                  <input
-                    type="radio"
-                    name="role"
-                    value={option}
-                    checked={role === option}
-                    onChange={() => setRole(option)}
-                  />
-                  <span>{texts.dashboard.roles[option]}</span>
-                </label>
-              ))}
-            </div>
+          <div className="choice">
+            <p className="field__label" id={roleId}>{t.role}</p>
+            <Segments labelledBy={roleId} value={role} onChange={setRole}
+              options={(['staff', 'admin'] as const).map((option) => ({ value: option, label: texts.dashboard.roles[option] }))} />
             {errors.role && <p className="field__error">{errors.role}</p>}
-          </fieldset>
+          </div>
           <div className="modal__actions">
             <Button type="submit" aria-disabled={sending || undefined}>
               {t.sendInvite}

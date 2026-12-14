@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
-import { Button, Modal } from '../../components'
+import { Button, Modal, Segments } from '../../components'
 import { useMessages } from '../../i18n'
 import { ProblemNotice } from '../ProblemNotice'
 import type { TeamAccount } from './StaffTeam'
@@ -55,6 +55,7 @@ export function RoleDialog({ account, onClose, onDone, onError }: DialogProps) {
   const titleId = useId()
   // Figma starts on the role the account does not have: that is the change being made.
   const [role, setRole] = useState<TeamAccount['role']>(account.role === 'staff' ? 'admin' : 'staff')
+  const roleId = useId()
   const { sending, problem, run, close } = useChange(onDone, onError, onClose)
 
   function save(event: FormEvent) {
@@ -79,17 +80,11 @@ export function RoleDialog({ account, onClose, onDone, onError }: DialogProps) {
           <p>{account.email}</p>
           <p>{t.currentRole(texts.dashboard.roles[account.role])}</p>
         </div>
-        <fieldset className="choice">
-          <legend className="field__label">{t.newRole}</legend>
-          <div className="choice__options">
-            {(['staff', 'admin'] as const).map((option) => (
-              <label key={option} className="choice__option">
-                <input type="radio" name="role" value={option} checked={role === option} onChange={() => setRole(option)} />
-                <span>{texts.dashboard.roles[option]}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <div className="choice">
+          <p className="field__label" id={roleId}>{t.newRole}</p>
+          <Segments labelledBy={roleId} value={role} onChange={setRole}
+            options={(['staff', 'admin'] as const).map((option) => ({ value: option, label: texts.dashboard.roles[option] }))} />
+        </div>
         <p className="modal__text">{t.roleAudit}</p>
         <div className="modal__actions">
           <Button type="submit" aria-disabled={sending || undefined}>

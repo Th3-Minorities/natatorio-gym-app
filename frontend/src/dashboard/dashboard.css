@@ -534,8 +534,7 @@
 }
 
 /* The shared buttons, fields, notices and modals at the dashboard's size; the User app keeps its own. */
-.page .button,
-.page .choice__option {
+.page .button {
   min-height: var(--dash-control);
   font-size: var(--dash-text);
   line-height: var(--dash-line);
