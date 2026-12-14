@@ -302,6 +302,15 @@ describe('DashboardShell', () => {
     expect(screen.getByRole('button', { name: en.dashboard.collapseMenu })).toBeInTheDocument()
   })
 
+  it('tells the collapsed labels how far the menu scrolled, so each one stays next to its item', () => {
+    renderShell(admin)
+    const menu = screen.getByRole('navigation', { name: es.dashboard.menu })
+    menu.scrollTop = 120
+    fireEvent.scroll(menu)
+
+    expect(menu.style.getPropertyValue('--nav-scroll')).toBe('120px')
+  })
+
   it('shows the account name as text, never as HTML', () => {
     renderShell({ name: '<img src=x onerror="alert(1)">', email: 'x@example.edu', role: 'staff' })
 

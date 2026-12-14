@@ -24,7 +24,8 @@
   left: var(--spacing-8);
 }
 
-/* Sidebar: a floating card 16px from the window edges, 8px from the page (Figma 4837:3830). */
+/* Sidebar: a floating card 16px from the window edges, 8px from the page (Figma 4837:3830). On a short window only
+   the menu scrolls (.nav), so the person's card is always in view at the bottom. */
 .sidebar {
   position: sticky;
   top: var(--spacing-16);
@@ -35,7 +36,6 @@
   width: 256px;
   height: calc(100vh - 2 * var(--spacing-16));
   margin: var(--spacing-16) var(--spacing-8) var(--spacing-16) var(--spacing-16);
-  overflow-y: auto;
   padding: var(--spacing-20);
   border-radius: 20px;
   background: var(--hero);
@@ -121,10 +121,18 @@
   display: flex;
   flex-direction: column;
   gap: var(--spacing-16);
+  min-height: 0;
+  /* The padding keeps the focus outlines inside the scroll box; the margin puts the items back in place. */
+  margin: calc(-1 * var(--spacing-4)) calc(-1 * var(--spacing-8));
+  padding: var(--spacing-4) var(--spacing-8);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sage) transparent;
 }
 
 .nav__section {
   display: flex;
+  flex-shrink: 0;
   flex-direction: column;
   gap: var(--spacing-4);
 }
@@ -577,6 +585,9 @@ main.page select {
     width: 100%;
     height: auto;
     margin: 0;
+  }
+
+  .nav {
     overflow-y: visible;
   }
 
@@ -672,7 +683,7 @@ main.page select {
 /* 18px between groups, where the expanded menu has its group names. */
 .shell--collapsed .nav {
   gap: 18px;
-  margin-top: 14px;
+  margin-top: 10px;
 }
 
 .shell--collapsed .nav,
@@ -740,6 +751,11 @@ main.page select {
   font-weight: var(--weight-medium);
   line-height: 15px;
   clip-path: none;
+}
+
+.shell--collapsed .nav__item:hover .nav__text,
+.shell--collapsed .nav__item:focus-visible .nav__text {
+  transform: translateY(calc(-1 * var(--nav-scroll, 0px)));
 }
 
 .shell--collapsed .person:has(.person__account:hover, .person__account:focus-visible) {
