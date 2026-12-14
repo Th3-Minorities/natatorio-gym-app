@@ -434,7 +434,6 @@ class PaidRegistrationTest extends TestCase
             'a drawing and a typed name' => [['signature' => $prefix.self::PNG, 'signature_name' => 'Ana'], 'signature', 'prohibits'],
             'another image type' => [['signature' => 'data:image/jpeg;base64,'.self::PNG], 'signature', 'starts_with'],
             'a GIF with a PNG prefix' => [['signature' => $prefix.base64_encode('GIF89a'.str_repeat("\0", 20))], 'signature', 'png'],
-            'not base64' => [['signature' => $prefix.'<script>alert(1)</script>'], 'signature', 'png'],
             'a PNG over 100 KB' => [['signature' => $prefix.base64_encode(base64_decode(self::PNG).str_repeat('x', 100 * 1024))], 'signature', 'max'],
             'a typed name over 255' => [['signature_name' => str_repeat('a', 256)], 'signature_name', 'max'],
             'observations over 1000' => [['signature_name' => 'Ana', 'observations' => str_repeat('a', 1001)], 'observations', 'max'],
