@@ -340,7 +340,7 @@ One list, entered by hand (E-116). An athlete is `{"id", "name", "sport", "stude
 | `POST /api/staff/roster/search` | Staff and Administrators | `status` (`active`, `withdrawn` or `all`, `active` by default), `search`, both optional and in the JSON body | `200` with `athletes` by name, `active_count` and `total_count` (every athlete, whatever the filter; for Staff only the active ones). Administrators also get `withdrawn_count` and `sport_count` (sports of the active athletes, in any case), for the numbers under the A-05 title. Staff always get the active athletes, whatever `status` says. `search` matches part of the name, in any case, or part of the student number |
 | `POST /api/staff/roster` | Administrators | `name`, `sport`, `student_number`, `institutional_email` | `201` with the new `athlete` |
 | `POST /api/staff/roster/paste/review` | Administrators | `sport`, `rows` (the pasted text) | `200` with `rows` and `counts`. It saves nothing. See Roster paste |
-| `POST /api/staff/roster/paste` | Administrators | `sport`, `rows` and the `counts` the review returned | `201` with `saved` (the new athletes), `rows` and `counts`. See Roster paste |
+| `POST /api/staff/roster/paste` | Administrators | `sport`, `rows`, the `counts` the review returned and `update` (optional: the `line` of each `different` row to update) | `201` with `saved` (the new athletes), `updated` (the updated athletes), `rows` and `counts`. See Roster paste |
 | `PATCH /api/staff/roster/{id}` | Administrators | the same four fields | `200` with the `athlete`. A new `institutional_email` cancels the athlete's unused registration and "Soy atleta" links, which went to the old address |
 | `POST /api/staff/roster/{id}/withdraw` | Administrators | | `200` with the `athlete`. It revokes the athlete's active authorizations in terms that have not ended, with the reason `removed from roster`. An open visit stays open until it closes |
 | `POST /api/staff/roster/{id}/reinstate` | Administrators | `reason`, 10 to 1000 characters | `200` with the `athlete`. Only the authorizations the withdrawal revoked become active again |
@@ -369,11 +369,13 @@ An Administrator pastes one sport's list (E-196). Each line with text is a row. 
 Each row is `{"line", "name", "student_number", "institutional_email", "result", "errors"}`. `result` is one of:
 
 - `new`: the row passes the field rules and is not on the roster. Only these rows are saved.
-- `on_roster`: an athlete has the number, or has the email under another number. The row adds `athlete`: `{"name", "sport", "status"}`.
+- `different`: an athlete has the number, or has the email under another number, and at least one field differs (the request's `sport` counts as the row's sport). The row adds `athlete_id` and `differences`: `{field: {"list", "app"}}` for each field that differs.
+
+A row whose athlete has the same four fields is left out of `rows` and of `counts`: the summary reports only what saving would change.
 - `repeated`: an earlier row has the same number or email. The row adds `same_as`, that row's line.
 - `error`: `errors` lists the codes below, at most one per field.
 
-`counts` is `{"new", "on_roster", "repeated", "error"}`.
+`counts` is `{"new", "different", "repeated", "error"}`.
 
 | Row code | When |
 |---|---|
@@ -386,14 +388,14 @@ Each row is `{"line", "name", "student_number", "institutional_email", "result",
 | `email_not_institutional` | The email does not end in `@` plus the institutional domain |
 | `email_invalid` | The email is not valid, or is longer than 255 characters |
 
-The save reads `rows` again inside a lock on the roster table and counts them again. If the counts differ from the `counts` sent, it saves nothing. Otherwise it saves only the `new` rows, with the request's `sport`, and writes one `roster.add` audit entry per saved athlete. Rows on the roster are never changed.
+The save reads `rows` again inside a lock on the roster table and counts them again. If the counts differ from the `counts` sent, or a line in `update` is not a `different` row, it saves nothing (`roster_paste_changed`). Otherwise, in one transaction, it updates the `different` rows listed in `update` and saves the `new` rows, with the request's `sport`. An update follows the `PATCH /api/staff/roster/{id}` rules and errors, cancels unused links the same way and writes the same `roster.update` entry; any error there saves nothing. Each new athlete gets a `roster.add` entry. Rows not listed in `update` are never changed.
 
 | Status | Code | When |
 |---|---|---|
 | 422 | `validation_failed` | `sport` breaks its rule, `rows` is missing or longer than 100,000 characters, or the save's `counts` lacks one of the four keys |
 | 422 | `roster_paste_too_many_rows` | More than 500 rows. `details.max` is `500` |
-| 422 | `roster_paste_nothing_new` | The save has no `new` row |
-| 409 | `roster_paste_changed` | The counts at save time differ from the `counts` sent, or another save took one of the student numbers at the same moment |
+| 422 | `roster_paste_nothing_new` | The save has no `new` row and no line in `update` |
+| 409 | `roster_paste_changed` | The counts at save time differ from the `counts` sent, a line in `update` is not a `different` row, or another save took one of the student numbers at the same moment |
 
 ### Roster download
 
