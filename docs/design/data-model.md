@@ -12,7 +12,7 @@ This document turns the logical data model in `design-notes.md` into PostgreSQL 
 
 ## Conventions
 
-- Table names are the snake_case plurals of the logical entities, plus `imports` for the WooCommerce store sync runs (D19).
+- Table names are the snake_case plurals of the logical entities, plus `imports` for the WooCommerce store sync runs and `store_connections` for the store key (D19).
 - Every table has a `bigint` identity `id` unless the diagram says otherwise, and Laravel `created_at` and `updated_at`. The timestamps are not drawn.
 - Times are `timestamptz`. Term dates are `date` in the `America/Puerto_Rico` time zone (REQ-NF-37).
 - `PK` primary key, `FK` foreign key, `UK` unique. A composite unique key is written in the field comment.
@@ -47,6 +47,7 @@ erDiagram
   staff_accounts |o--o{ audit_log_entries : "records"
   staff_accounts |o--o{ facility_sessions : "checks out or enters"
   staff_accounts |o--o{ manual_visit_counts : "enters"
+  staff_accounts |o--o{ store_connections : "saved"
   daily_visit_totals {
     date day PK
   }
@@ -75,7 +76,7 @@ erDiagram
 
 ### 2. Accounts and access tables
 
-**Type:** Entity-relationship diagram. **Use it to:** write the migrations and constraints for accounts, staff accounts, sign-in sessions, terms, imports, the roster, emailed links and authorizations.
+**Type:** Entity-relationship diagram. **Use it to:** write the migrations and constraints for accounts, staff accounts, sign-in sessions, terms, imports, the store key, the roster, emailed links and authorizations.
 
 ```mermaid
 erDiagram
@@ -92,6 +93,7 @@ erDiagram
   users |o--o{ email_links : "asked for by"
   staff_accounts |o--o{ email_links : "invited by"
   staff_accounts |o..o{ staff_password_reset_tokens : "resets by email, no FK column"
+  staff_accounts |o--o{ store_connections : "saved"
 
   users {
     bigint id PK
@@ -161,6 +163,16 @@ erDiagram
     integer skipped_count
     jsonb result "the order reference and reason of each skipped order, no names or emails (E-149); the counts are the four columns above"
   }
+  store_connections {
+    bigint id PK "one row only, a unique index on (true)"
+    text consumer_key "encrypted, never sent back"
+    text consumer_secret "encrypted, never sent back"
+    varchar(7) key_last7 "last 7 characters of the consumer key, as WooCommerce lists it"
+    bigint saved_by FK "staff account that saved the key, NULL if that account is deleted or the key was saved from the server"
+    timestamptz saved_at
+    varchar(40) last_error "error code of the last failed sync, NULL after a good one"
+    timestamptz last_error_at
+  }
   imported_memberships {
     bigint id PK
     bigint import_id FK "import that created the row"
@@ -221,7 +233,7 @@ Notes:
 - **Last sign-in (E-131).** `users.last_signed_in_at` is set on each sign-in. With the last Check In it says when the User was last active, which starts the 5 years before the account is deleted.
 - **One roster (D16, E-116).** The roster is one list. Administrators add, edit and remove records by hand; there is no roster import. An athlete keeps one roster record across terms and gets one authorization per term, created at the first app open of the term in the same step that saves the new photo. The waiver is not asked again.
 - **Refunds (E-120).** Refunds are made in the payment gateway, outside the store, so the store does not show them. An Administrator revokes the authorization by hand with `reason` set to the refund (REQ-F-87). If an order ever arrives as `refunded` or `cancelled` after it was `completed`, the sync revokes its authorization with `reason = 'order refunded'` or `'order cancelled'`.
-- **Store sync (D19, E-127).** Orders come from the store's API, not from a file. Each sync run is a row in `imports` (the name stays): its counts and its `result`. `file_name` holds the sync kind (`registration lookup`, `scheduled` or `sync now`). There is no undo, so the table has no `undone_at`. Only `completed` orders create rows that can be claimed.
+- **Store sync (D19, E-127).** Orders come from the store's API, not from a file. Each sync run is a row in `imports` (the name stays): its counts and its `result`. `file_name` holds the sync kind (`lookup`, `scheduled` or `sync_now`). A registration lookup that creates, updates and revokes nothing leaves no row. There is no undo, so the table has no `undone_at`. Only `completed` orders create rows that can be claimed.
 - **Roster sport (#62 question 15).** Each coach's list gives the sport, so every roster record stores it. Employees pay through the store and say in the order that they are employees (#62 question 18). They have the same access as paid students, so they keep the `paid` type; `imported_memberships.member_group` says `student` or `employee`, and statistics show them apart (D15).
 
 ### Sign-in sessions
@@ -424,6 +436,7 @@ There is no import undo any more (E-127, REQ-F-31 Removed), so its old column is
 | `imported_memberships` | Kept: it is a copy of the WooCommerce order, not account data. It becomes unclaimed (gap 5) | Kept and unclaimed again |
 | `roster_records` | Kept: it is the department's list. It becomes unclaimed | Not affected |
 | `imports` | Not affected | Not affected |
+| `store_connections` | Not affected | Not affected |
 | `audit_log_entries` | Kept unchanged for 5 years (E-125, REQ-NF-05) | Kept; a release entry is added (REQ-NF-39) |
 | `password_reset_tokens` | Rows for the old email deleted | Not affected |
 | `email_links` | The User's rows deleted | Not affected |
@@ -440,6 +453,7 @@ Foreign key on-delete behavior that follows from this table:
 | `waiver_acceptances.user_id` | CASCADE | Same as above |
 | `authorizations.academic_term_id`, `imported_memberships.academic_term_id` | RESTRICT | Terms are never deleted (E-107); RESTRICT stops a term with data from being removed by mistake |
 | `imported_memberships.import_id` | RESTRICT | A sync record with orders cannot be deleted by mistake |
+| `store_connections.saved_by` | SET NULL | A staff account is deleted 5 years after its last deactivation (E-145). The stored key stays and only who saved it is lost |
 | `audit_log_entries.staff_account_id` | RESTRICT | A staff account is deleted 5 years after its last deactivation, after its entries are gone; RESTRICT guards the order (D13, E-145) |
 | `sign_in_sessions.user_id` | No SQL foreign key (Laravel default) | The backend deletes the rows in (a) |
 | `email_links.roster_record_id` | CASCADE | A link for a deleted roster record must stop working |
@@ -460,7 +474,8 @@ Foreign key on-delete behavior that follows from this table:
 | `authorizations.photo_path` and the file | Term photo |
 | `waiver_acceptances`: all fields | REQ-F-60 |
 | `audit_log_entries`: `ip_address`, `user_agent`, `before_values`, `after_values` | REQ-NF-39 |
-| `imports.result` | Rows of the result hold a name and an email (REQ-F-28, REQ-F-29). Each sync record is deleted 5 years after it was created (E-131) |
+| `store_connections`: `consumer_key`, `consumer_secret`, `key_last7`, `saved_by`, `saved_at` | Not personal data of a User or an athlete: it is the store's read-only key, kept encrypted (E-221). `saved_by` points at a staff account, already allowed above |
+| `imports.result` | Rows of the result hold only the order reference and the reason of each skipped order, no name or email (REQ-F-28, REQ-F-29, E-149). Each sync record is deleted 5 years after it was created (E-131) |
 | `sign_in_sessions.ip_address`, `sign_in_sessions.user_agent` | Always NULL, so nothing is stored (decision D4, E-91) |
 | `cache` attempt counters | Temporary counters, discarded when the wait ends: sign-in counters by IP and email, link requests by student number. REQ-NF-21 now says so (SRS v0.7, E-91) |
 | `email_links` | No new personal data: a token hash, times, and links to a roster record and an account. The email goes to `roster_records.institutional_email`, already allowed (REQ-F-51) |
@@ -541,7 +556,7 @@ Decided by the team on 2026-10-17 and 2026-10-19; D10 to D12 on 2026-10-20; D13 
 **D18. Manual entries from the paper log (G-07, E-119).** Decided (team, 2026-11-04; changed 2026-12-11): a manual entry is a `facility_sessions` row with `entered_by_staff_account_id` set, the paper times and `status = 'checked_out'`. Staff and Administrators create them (E-218), and each writes an audit log entry. A wrong one is voided, never deleted (E-146): a session gets `status = 'void'` and a count gets `manual_visit_counts.voided_at`. The void's audit log entry keeps who voided it and the reason.
 - Why: the same table keeps statistics in one place, and the column lets reports filter manual entries out. `manual_visit_counts` holds people without an account as counts only (E-132), so no personal data of people outside the app is stored.
 
-**D19. Store sync instead of a file import (E-127).** Decided (team, 2026-11-04): the `imports` table records each sync run from the WooCommerce API. No new table.
+**D19. Store sync instead of a file import (E-127).** Decided (team, 2026-11-04; changed 2026-12-11): the `imports` table records each sync run from the WooCommerce API. E-221 adds one table, `store_connections`, with a single row: the key and secret encrypted with Laravel's `encrypted` cast, `key_last7`, `saved_by`, `saved_at`, `last_error` and `last_error_at`.
 - Why: the run counts and the rejected rows still need a home, and the columns already fit. Renaming the table is optional and left to the migration author.
 
 **D20. Daily totals for statistics (E-133).** Decided (team, 2026-11-05; changed 2026-12-10): the 5-year cleanup writes one `daily_visit_totals` row per day, with counts only, in the same transaction and just before it deletes that day's first visits. It never rewrites or deletes a saved row. Each row keeps the counts with and without the paper log, so reports can leave the paper log out (E-216). Because a saved row is never rewritten, the app refuses a manual entry or a void on a day whose totals are already saved (`manual_entry_day_saved`, #87).
