@@ -73,7 +73,7 @@
 .registration--step .registration-caption { font-size: var(--user-label-size); line-height: var(--spacing-20); color: var(--muted-foreground); }
 .registration-photo { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 112px; text-align: center; }
 .registration-photo .user-avatar { margin-top: 0; overflow: hidden; }
-.registration-photo .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.registration-photo .user-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
 .registration-alert { display: flex; flex-direction: column; gap: var(--spacing-8); padding: var(--spacing-12); border: var(--user-border-width) solid var(--user-danger); border-radius: var(--spacing-20); background: var(--check-in-danger-soft); }
 .registration-alert p { font-size: var(--user-body-size); line-height: var(--user-body-line); color: var(--foreground); }
 .registration-alert .registration-alert__title { display: flex; align-items: center; gap: var(--spacing-8); font-size: var(--spacing-16); font-weight: var(--user-weight-semibold); color: var(--user-danger); }

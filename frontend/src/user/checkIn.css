@@ -18,7 +18,8 @@
 .check-in-photo { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--user-sage-soft); color: var(--hero); }
 .check-in-photo svg { width: 23.4px; height: 23.4px; }
 .check-in-photo { overflow: hidden; }
-.check-in-photo img { width: 100%; height: 100%; object-fit: cover; }
+/* A portrait keeps its top in the circle, where the face usually is (Carlos, 2026-12-14). */
+.check-in-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
 .check-in-name-end { white-space: nowrap; }
 .check-in-badge { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; margin-left: var(--user-space-6); width: 18px; height: 18px; border-radius: 50%; background: var(--check-in-member); color: var(--surface); }
 .check-in--athlete .check-in-badge { background: var(--primary); }
