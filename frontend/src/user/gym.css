@@ -60,11 +60,11 @@
 /* The bars and the hours leave a narrow column on the right for the numbers of the lines (team's mockup A, 2026-12-13). */
 .gym-hours__chart { --gym-hours-scale: 1.75rem; position: relative; margin: 0; padding-right: var(--gym-hours-scale); }
 /* Dashed lines every 10 people (every 5 under a top of 20), over the bars' room only and behind the bars. */
-.gym-hours__grid { position: absolute; left: 0; right: var(--gym-hours-scale); top: var(--spacing-12); height: calc(7.375rem - var(--spacing-12)); pointer-events: none; }
+.gym-hours__grid { position: absolute; left: 0; right: var(--gym-hours-scale); top: var(--spacing-12); height: calc(var(--gym-chart-height) - var(--spacing-12)); pointer-events: none; }
 .gym-hours__grid > span { position: absolute; left: 0; right: 0; border-bottom: var(--user-border-width) dashed var(--border-input); }
 /* Each number sits past the end of its line, in the column, centred on the line. */
 .gym-hours__grid > span > span { position: absolute; left: calc(100% + var(--spacing-4)); bottom: 0; transform: translateY(50%); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: 1; }
-.gym-hours__chart ol { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 7.375rem; margin: 0; padding: var(--spacing-12) 0 0; list-style: none; }
+.gym-hours__chart ol { position: relative; display: flex; align-items: flex-end; gap: 3px; height: var(--gym-chart-height); margin: 0; padding: var(--spacing-12) 0 0; list-style: none; }
 .gym-hours__chart li { position: relative; flex: 1; height: 100%; min-width: 0; }
 /* Usual behind, full width and light; today in front, narrower and dark; the hour now in orange. */
 .gym-hours__usual, .gym-hours__bar { position: absolute; bottom: 0; border-radius: 3px 3px 0 0; }
@@ -78,7 +78,7 @@
 .gym-hours__key { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--spacing-16); min-height: var(--user-touch); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: var(--user-caption-line); }
 /* A day with no chart keeps the chart's room (peak line, 7.375rem of bars, axis, key at a touch target's height), so the card
    is as tall on a closed day as on an open one; the note sits in the middle of that room. */
-.gym-hours__note--room { display: flex; align-items: center; justify-content: center; min-height: calc(var(--user-body-line) + 7.375rem + var(--user-space-6) + var(--user-caption-line) + var(--user-touch) + 2 * var(--spacing-8)); text-align: center; }
+.gym-hours__note--room { display: flex; align-items: center; justify-content: center; min-height: calc(var(--user-body-line) + var(--gym-chart-height) + var(--user-space-6) + var(--user-caption-line) + var(--user-touch) + 2 * var(--spacing-8)); text-align: center; }
 .gym-hours__key > span { display: flex; align-items: center; gap: var(--user-space-6); }
 /* Each key item is a round dot of its layer's colour and its word (team's design L2, 2026-12-13). On today's chip Hoy and
    Promedio are switches drawn as check boxes (team's design K, 2026-12-13): a square of the layer's colour with a check
@@ -98,7 +98,7 @@
 .gym-hours__swatch--usual { background: var(--sage); }
 .gym-hours__swatch--now { background: var(--accent); }
 .gym .gym-hours__note { font-size: var(--user-body-size); line-height: var(--user-body-line); color: var(--hero); }
-.gym-hours__skeleton { height: 7.375rem; border-radius: var(--spacing-12); background: var(--border); }
+.gym-hours__skeleton { height: var(--gym-chart-height); border-radius: var(--spacing-12); background: var(--border); }
 
 /* A tap shows at once: the card darkens a little and sinks, so it is clear the press landed. */
 .gym-shortcuts > a, .gym-guide, .machine-guide__card, .machine-guide__zones button {
@@ -132,3 +132,24 @@
 .gym .gym-content__list .gym-content__text { font-size: var(--user-body-size); }
 /* min-height: a long contact email wraps inside the button instead of spilling out (#349). */
 .gym-content .user-content .gym-content__call { width: 100%; height: auto; min-height: var(--spacing-32); border-color: var(--border); white-space: normal; overflow-wrap: anywhere; }
+
+/* Gimnasio fits the screen without scrolling (team's decision, 2026-12-14). The chart gives up height first: 7.375rem where
+   everything fits (390x844 and taller), less on shorter screens. Under 47.5rem of height the guide card becomes a fourth
+   shortcut and the spacing tightens, so a 375x667 phone shows every block above the navigation. */
+.gym { --gym-chart-height: clamp(3.75rem, 100dvh - 45.375rem, 7.375rem); }
+.gym-shortcuts__machines { display: none !important; }
+.gym-shortcuts__machines img { width: auto; height: var(--user-navigation-account-icon-size); flex: none; }
+@media (max-height: 47.5rem) {
+  .gym { --gym-chart-height: clamp(3rem, 100dvh - 37.9rem, 7.375rem); }
+  .gym .user-content { padding-top: var(--spacing-12); gap: var(--spacing-12); }
+  .gym-occupancy { padding-block: var(--spacing-8); }
+  .gym-occupancy__count strong { font-size: 2.25rem; }
+  .gym .gym-hours__title { font-size: var(--user-label-size); line-height: var(--spacing-20); }
+  .gym-hours__days button { min-height: 2.5rem; }
+  .gym-hours__days:has(.is-today) { padding-top: 1rem; }
+  .gym-hours__peak strong { font-size: 1.125rem; }
+  .gym-hours__panel { padding-bottom: var(--spacing-4); }
+  .gym-guide { display: none; }
+  .gym-shortcuts__machines { display: flex !important; }
+  .gym-shortcuts > a { flex-direction: column; gap: var(--spacing-4); padding: var(--spacing-8) var(--spacing-4); font-size: 0.8125rem; text-align: center; }
+}
