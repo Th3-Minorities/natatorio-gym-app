@@ -26,6 +26,8 @@
 .gym-shortcuts { display: flex; gap: var(--spacing-8); }
 .gym-shortcuts > div, .gym-shortcuts > a { text-decoration: none; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: var(--spacing-8); min-height: var(--user-large-control-height); padding: var(--spacing-8) var(--user-input-padding); border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-16); color: var(--hero); font-size: var(--user-nav-size); font-weight: var(--weight-medium); }
 .gym-shortcuts svg { width: var(--user-navigation-account-icon-size); height: var(--user-navigation-account-icon-size); flex: none; }
+/* On a 320px phone the shortcuts size to their label, so "Información" fits its button (#349). */
+@media (max-width: 22.5rem) { .gym-shortcuts { gap: var(--spacing-4); } .gym-shortcuts > div, .gym-shortcuts > a { flex: 1 1 auto; gap: var(--spacing-4); padding-inline: var(--spacing-4); } }
 /* Design B (2026-12-11): the drawing on the left, a thin line, then the title and its line. */
 .gym-guide { display: flex; align-items: center; gap: var(--spacing-16); padding: var(--spacing-12) var(--spacing-16); border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-20); color: var(--hero); text-decoration: none; }
 .gym-guide img { width: auto; height: 4rem; flex: none; }
