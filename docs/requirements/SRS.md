@@ -2,7 +2,7 @@
 
 **Project:** UPRM Weight Gym Operations and Member-Access Platform
 
-**Version:** 0.44 draft, not approved
+**Version:** 0.45 draft, not approved
 
 **Authors:** Carlos J. Pepin Delgado, Pierre G Vales Torres, Viviana V Ramos Vivoni
 
@@ -109,6 +109,7 @@
 | Team | 2026-12-13 | Team decision E-229 (`team.md`): the User app keeps its normal colors during an athletes-only period; the notice and the Solo atletas chip show it (REQ-F-90 removed, E-229) | 0.42 |
 | Team | 2026-12-11 | Team decision E-221 (`team.md`): an Administrator enters the store key in the app, stored encrypted; only the store address stays in the environment file (REQ-F-28 rewritten, REQ-NF-39 extended; 2.5, 3.5 and 5.2 updated) | 0.43 |
 | Team | 2026-12-13 | Team decision E-230 (`team.md`): the waiver signature is drawn on screen as a PNG of at most 100 KB, or typed as a full name by a person who cannot draw, and is kept in the waiver record; Staff do not see it (REQ-F-60, REQ-NF-21, closes the research of E-155) | 0.44 |
+| Team | 2026-12-13 | Team decision E-231 (`team.md`): the Administrator adds, edits and deletes the information topics, in Spanish and optional English, and may set an optional contact email (REQ-F-55) | 0.45 |
 
 </details>
 
@@ -369,7 +370,7 @@ Today rules and instructions are given in person or on paper (Proposal:218). The
 
 | ID | Requirement | Proposal priority | Final priority | Status | Source |
 |---|---|---|---|---|---|
-| REQ-F-55 | The Administrator shall be able to publish and edit, and every User shall be able to see: (a) schedules, special hours and closures; (b) athletes-only slots; (c) maintenance notices and other updates; (d) facility information: rules, towel, footwear (including the Crocs and flip-flop restriction); (e) the gym contact number of REQ-F-73. The regular weekly schedule is written once, and special hours and closures are added for their dates. Schedules and notices require sign in as a User, Staff member or Administrator; a User does not need an active gym authorization to read them. They are available on Gimnasio for Users and in the staff dashboard menu, and are absent from N-01 and signed-out routes. The contact number remains available before sign in. The notice editor tells the Administrator not to put sensitive data in notices. A closure ends the active sessions when it starts, not when it is published (REQ-F-38, E-169). To correct a closure, the Administrator may move one that has started to a later date, or extend one that has ended (E-214). Occupancy and analytics need sign in (REQ-F-61). The machines and how to use them are in the machine guide (REQ-F-104, E-194, E-225). | Secondary | Medium | Clear | Proposal:104, 218; Team decision (E-66, E-90, E-169, E-183, E-194, E-214, E-225) |
+| REQ-F-55 | The Administrator shall be able to publish and edit, and every User shall be able to see: (a) schedules, special hours and closures; (b) athletes-only slots; (c) maintenance notices and other updates; (d) facility information as topics the Administrator adds, edits and deletes, each with a title and text in Spanish and optional English; the first topics are rules, towel and footwear (including the Crocs and flip-flop restriction) (E-231); (e) the gym contact number of REQ-F-73 and an optional contact email (E-231). The regular weekly schedule is written once, and special hours and closures are added for their dates. Schedules and notices require sign in as a User, Staff member or Administrator; a User does not need an active gym authorization to read them. They are available on Gimnasio for Users and in the staff dashboard menu, and are absent from N-01 and signed-out routes. The contact number remains available before sign in. The notice editor tells the Administrator not to put sensitive data in notices. A closure ends the active sessions when it starts, not when it is published (REQ-F-38, E-169). To correct a closure, the Administrator may move one that has started to a later date, or extend one that has ended (E-214). Occupancy and analytics need sign in (REQ-F-61). The machines and how to use them are in the machine guide (REQ-F-104, E-194, E-225). | Secondary | Medium | Clear | Proposal:104, 218; Team decision (E-66, E-90, E-169, E-183, E-194, E-214, E-225, E-231) |
 | REQ-F-58 | Texts the gym writes (rules, notices, closures, information) shall have a Spanish version and may have an English version. The English text of a notice is optional: if there is no English version, the Spanish text is shown. The team translates the initial texts and the gym approves them. | N/A | Medium | Clear | Team decision (E-126) |
 
 ### 3.12 Membership and Safety Records
