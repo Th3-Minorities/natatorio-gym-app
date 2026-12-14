@@ -459,3 +459,10 @@ Without the set, the User's machines have empty zones, muscles and steps, the an
 | 422 | `validation_failed` | `ids` is missing, over 200, has a repeated id or one that is not a UUID, or an id that is neither on the guide nor in the set (`ids.N: ["exists"]`) |
 
 The audit log gets `machines.update` with the list of names before and after, and only when the list changed.
+
+## Store sync (A-07)
+
+| Route | Who | Answer |
+|---|---|---|
+| `GET /api/staff/store-sync` | Administrators | `200` with `last_sync`, `key` (`last7`, `saved_by`, `saved_at`), `last_error` and `memberships`: `active` and `revoked` counts and `rows` (`authorization_id`, `name` from the store order, `authorization_number`, `order_reference`, `status`, `refunded`, `revoked_at`) for the paid authorizations of the current term, ordered by name |
+| `POST /api/staff/authorizations/{id}/revoke` with `refund: true` | Administrators | Same as a revoke, but the stored reason is `order refunded`, the reason the store sync writes for a refunded order; the typed reason goes to the audit log. A-07 lists as refunds the revoked rows with that reason |
