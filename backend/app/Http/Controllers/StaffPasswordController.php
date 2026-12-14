@@ -49,7 +49,7 @@ class StaffPasswordController extends Controller
     {
         $input = $request->validate([
             ...$this->linkRules(),
-            'password' => ['required', 'string', 'max:255', 'confirmed', PasswordRule::min(10)->uncompromised()],
+            'password' => ['required', 'string', 'max:255', 'confirmed', PasswordRule::min(15)->uncompromised()],
             'password_confirmation' => ['required', 'string', 'max:255'],
         ]);
 

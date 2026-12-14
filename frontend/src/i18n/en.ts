@@ -441,7 +441,7 @@ export const en: Messages = {
     confirmPassword: 'Confirm password',
     confirmPasswordPlaceholder: 'Repeat the password',
     passwordHint:
-      'Use at least 10 characters. A long phrase works well. Avoid known or leaked passwords. Both passwords must match.',
+      'Use at least 15 characters. A long phrase works well. Avoid known or leaked passwords. Both passwords must match.',
     checking: 'Checking the link…',
     expiredTitle: 'Link expired or used',
     inviteExpiredHelp: 'Ask an Administrator to send you a new invitation to create your password.',
@@ -852,6 +852,34 @@ export const en: Messages = {
     pdfName: 'PDF',
     preparing: 'Preparing the file…',
     downloaded: 'The roster was downloaded.',
+    // Pegar roster, Figma 4850:5442, 4850:6265 and 4850:7088 (#207). The hint under "Paste the rows" joins the column names.
+    paste: 'Paste roster',
+    addSport: 'Add sport',
+    addSportConfirm: 'Add',
+    pasteRows: 'Paste the rows',
+    pasteNew: 'New',
+    pasteDifferent: 'Different data',
+    pasteRepeated: 'Repeated',
+    pasteErrors: 'With errors',
+    pasteUpdate: 'Update',
+    pasteList: (value: string) => `List: ${value}`,
+    pasteApp: (value: string) => `In the app: ${value}`,
+    pasteLines: (lines: number[]) =>
+      lines.length === 1 ? `Row ${lines[0]}` : `Rows ${lines.slice(0, -1).join(', ')} and ${lines[lines.length - 1]}`,
+    pasteEmailDomain: 'The email must end in @upr.edu.',
+    pasteWillSave: (added: number, updated: number) => {
+      const add = added === 1 ? '1 athlete will be added' : `${added} athletes will be added`
+      const update = updated === 1 ? '1 will be updated' : `${updated} will be updated`
+      if (added > 0 && updated > 0) return `${add} and ${update}.`
+      if (added > 0) return `${add}.`
+      return updated > 0 ? `${updated === 1 ? '1 athlete will be updated' : `${updated} athletes will be updated`}.` : ''
+    },
+    pasteSaved: (added: number, updated: number) => {
+      const add = added === 1 ? 'Added 1 athlete' : `Added ${added} athletes`
+      if (added > 0 && updated > 0) return `${add} and updated ${updated}.`
+      if (added > 0) return `${add}.`
+      return updated === 1 ? 'Updated 1 athlete.' : `Updated ${updated} athletes.`
+    },
   },
 
   userAccounts: {
@@ -1045,21 +1073,12 @@ export const en: Messages = {
   backups: {
     title: 'Backups',
     backUpNow: 'Back up now',
-    lastBackup: 'Last backup · successful',
     nextAutomatic: 'Next automatic · every 2 weeks',
-    keptCount: (count: number, kept: number) => `${count} of ${kept} kept`,
     onServer: 'Copies on the server',
     listTitle: 'Available copies',
-    columns: { date: 'Backup date', result: 'Result', content: 'Content', size: 'Size', download: 'Download', restore: 'Restore' },
-    correct: 'Successful',
-    databaseAndPhotos: 'Database and photos',
+    columns: { date: 'Backup date', size: 'Size' },
     download: 'Download',
     restore: 'Restore',
-    encryptedTitle: 'Encrypted download',
-    encryptedText:
-      'The downloaded file is encrypted and needs a password to open. It holds all the personal data and the photos. Download a copy every Friday and keep it off the server. It is the only copy that survives if the server is lost.',
-    replacesTitle: 'Restoring replaces the current data',
-    replacesText: 'Restoring a copy replaces everything saved after that backup. Audit log entries made after it are saved to a separate file.',
     loadingTitle: 'Loading…',
     loadingText: 'Wait a moment while the data loads.',
     emptyTitle: 'No backup yet',
@@ -1426,7 +1445,7 @@ export const en: Messages = {
     in: 'Select a valid option.',
     unique: 'This value is already in use.',
     confirmed: 'The confirmation does not match.',
-    password: 'Use at least 10 characters and avoid known or leaked passwords.',
+    password: 'Use at least 15 characters and avoid known or leaked passwords.',
     date_format: 'Enter a valid date.',
     digits: 'Enter the full number, digits only.',
     after: 'The end time or date must come after the start and not be in the past.',
