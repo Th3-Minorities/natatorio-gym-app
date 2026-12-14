@@ -534,8 +534,7 @@
 }
 
 /* The shared buttons, fields, notices and modals at the dashboard's size; the User app keeps its own. */
-.page .button,
-.page .choice__option {
+.page .button {
   min-height: var(--dash-control);
   font-size: var(--dash-text);
   line-height: var(--dash-line);
@@ -815,17 +814,15 @@ main.page select {
   background: #285a2c;
 }
 
-/* Confirmation notification (SavedCard): fixed at the top right of the page, below the header actions (they end
-   about 72px down) so it never covers them, and clear of the floating sidebar (16 + 256 + 8px, or 16 + 124 + 8px
-   collapsed). It stays until closed or the screen changes. */
+/* Confirmation notification (SavedCard): at the bottom center of the content area, clear of the floating sidebar
+   (16 + 256 + 8px, or 16 + 124 + 8px collapsed). While a dialog is open the region sits inside it (Modal), so it shows
+   above the dialog. It stays until closed or the screen changes. */
 .toast-region {
   position: fixed;
-  top: 88px;
-  right: var(--spacing-32);
-  left: calc(280px + var(--spacing-32));
+  inset: auto var(--spacing-32) var(--spacing-24) calc(280px + var(--spacing-32));
   z-index: 20;
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
   pointer-events: none;
 }
 
@@ -838,8 +835,8 @@ main.page select {
   align-items: center;
   gap: var(--spacing-12);
   width: 100%;
-  max-width: 400px;
-  padding: var(--spacing-12) var(--spacing-12) var(--spacing-12) var(--spacing-16);
+  max-width: 520px;
+  padding: var(--spacing-16) var(--spacing-16) var(--spacing-16) var(--spacing-20);
   border: 1px solid var(--border);
   border-left: 5px solid var(--primary);
   border-radius: 10px;
@@ -853,8 +850,8 @@ main.page select {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: var(--primary);
   color: var(--primary-foreground);
@@ -872,9 +869,17 @@ main.page select {
 .toast__text {
   margin: 0;
   color: var(--foreground);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 24px;
+}
+
+.toast__detail {
+  margin: 0;
+  margin-top: calc(var(--spacing-4) * -1);
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 21px;
 }
 
 .toast__close {

@@ -154,12 +154,6 @@
   width: 45%;
 }
 
-.button--danger {
-  border-color: var(--danger-text);
-  background: var(--danger-text);
-  color: var(--primary-foreground);
-}
-
 .sessions-live:empty {
   display: none;
 }

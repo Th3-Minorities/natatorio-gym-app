@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { InModal } from './inModal'
 
 type ModalProps = {
   /** id of the modal's heading, which names it for screen readers. */
@@ -20,7 +21,15 @@ export function Modal({ labelledBy, onClose, children }: ModalProps) {
   useLayoutEffect(() => {
     const element = dialog.current
     element?.showModal()
-    return () => element?.close()
+    // The confirmation region (SavedCard) moves into the dialog while it is open: the rest of the page is inert, so
+    // outside it a confirmation would sit under the backdrop, unread by screen readers and with a Cerrar that does nothing.
+    const region = document.querySelector<HTMLElement>('.toast-region')
+    const home = region?.parentElement
+    if (element && region) element.append(region)
+    return () => {
+      if (region && home?.isConnected) home.append(region)
+      element?.close()
+    }
   }, [])
 
   return (
@@ -34,7 +43,7 @@ export function Modal({ labelledBy, onClose, children }: ModalProps) {
         onClose()
       }}
     >
-      {children}
+      <InModal.Provider value>{children}</InModal.Provider>
     </dialog>
   )
 }

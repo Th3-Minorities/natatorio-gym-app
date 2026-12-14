@@ -94,9 +94,9 @@ export function PhotoUpdate({ profile, reloadProfile, ended }: {
     </div>}
     {!mode && !saved ? <>
       <UserNotice title={t.nothingTitle} />
-      <a className="button user-action" href="/check-in">{t.toCheckIn}</a>
+      <a className="button button--primary user-action" href="/check-in">{t.toCheckIn}</a>
     </> : !mode ? (
-      <a className="button user-action" href="/check-in">{t.toCheckIn}</a>
+      <a className="button button--primary user-action" href="/check-in">{t.toCheckIn}</a>
     ) : (
       <div className="registration-form">
         <p>{t.intro}</p>

@@ -239,8 +239,10 @@ describe('adding and editing athletes', () => {
     fill(dialog, { name: 'Zarela Vélez Matos', number: '802645901', email: 'zarela.velez@upr.edu' })
     fireEvent.click(within(dialog).getByRole('button', { name: t.saveAndNext }))
 
-    expect(await within(dialog).findByText(t.savedNext('Zarela Vélez Matos'))).toBeInTheDocument()
-    expect(within(dialog).getByText(t.savedChip)).toBeInTheDocument()
+    // The confirmation is the toast above the open dialog, not a line inside it (D1).
+    const toast = document.querySelector('.toast-region[role="status"]') as HTMLElement
+    await waitFor(() => expect(toast).toHaveTextContent(t.saved('Zarela Vélez Matos')))
+    expect(within(dialog).queryByText(t.savedChip)).toBeNull()
     expect(within(dialog).getByLabelText(t.sport)).toHaveValue('Voleibol')
     expect(within(dialog).getByLabelText(t.fullName)).toHaveValue('')
     expect(within(dialog).getByLabelText(t.studentNumber)).toHaveValue('')
@@ -251,8 +253,10 @@ describe('adding and editing athletes', () => {
     ])
     await waitFor(() => expect(callsTo(fetchMock, ROSTER_PATH).length).toBeGreaterThan(1))
 
-    fireEvent.click(within(dialog).getByRole('button', { name: t.close }))
+    // The toast's own close button is also "Cerrar" while it sits in the dialog, after the dialog's own.
+    fireEvent.click(within(dialog).getAllByRole('button', { name: t.close })[0])
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(toast).toHaveTextContent(t.saved('Zarela Vélez Matos'))
   })
 
   it('names the athlete who already has the student number', async () => {
@@ -267,8 +271,10 @@ describe('adding and editing athletes', () => {
     fill(dialog, { sport: 'Voleibol', name: 'Otra Persona', number: '802612346', email: 'otra@upr.edu' })
     fireEvent.click(within(dialog).getByRole('button', { name: t.saveAndNext }))
 
-    expect(await within(dialog).findByRole('heading', { name: t.takenTitle })).toBeInTheDocument()
-    expect(within(dialog).getByText(t.takenText('802612346', alina.name))).toBeInTheDocument()
+    // The title stays the form's; the refusal is the pink error under it (D3).
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(t.takenTitle)
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t.takenText('802612346', alina.name))
+    expect(within(dialog).getByRole('heading', { name: t.addingTitle('Voleibol') })).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: t.fixNumber }))
 
     await waitFor(() => expect(within(dialog).getByLabelText(t.studentNumber)).toHaveFocus())

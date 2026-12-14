@@ -124,7 +124,7 @@ export const rowOf = (page: Page, text: string) => page.getByRole('row').filter(
 export const dialog = (page: Page) => page.getByRole('dialog')
 export const staffCount = (page: Page) => page.locator('.staff-occupancy__count strong')
 export const listTitle = (page: Page) => page.locator('.sessions-panel__title')
-export const message = (page: Page) => page.locator('.sessions-message')
+export const message = (page: Page) => page.getByRole('status').locator('.toast__text')
 export const searchBox = (page: Page) => page.getByLabel('Buscar por nombre')
 export const findBox = (page: Page) => page.getByLabel('Nombre o número de estudiante')
 export const POLL_WAIT = 45_000
