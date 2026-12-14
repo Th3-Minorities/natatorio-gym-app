@@ -82,7 +82,7 @@ export function RefundDialog({
           <Button variant="secondary" onClick={() => !busy.current && onClose()}>
             {t.cancel}
           </Button>
-          <Button type="submit" className="sync-danger" aria-disabled={sending || !online || undefined}>
+          <Button type="submit" className="button--danger" aria-disabled={sending || !online || undefined}>
             {t.refundConfirm}
           </Button>
         </div>
