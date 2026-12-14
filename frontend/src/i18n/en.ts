@@ -1395,6 +1395,7 @@ export const en: Messages = {
     validation_failed: 'Some fields need to be fixed.',
     authorization_active: 'Your account already has current access.',
     too_many_requests: 'Too many attempts. Wait a moment and try again.',
+    store_sync_running: 'A store sync is already running. Wait for it to finish.',
     service_unavailable: 'The service is not available right now. Try again later.',
     server_error: 'Something went wrong on our side. Try again later.',
     database_unavailable: 'The service is not available right now. Try again later.',

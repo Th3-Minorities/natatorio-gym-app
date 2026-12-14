@@ -1508,6 +1508,7 @@ export const es = {
     validation_failed: 'Algunos campos necesitan corrección.',
     authorization_active: 'Tu cuenta ya tiene un acceso vigente.',
     too_many_requests: 'Demasiados intentos. Espera un momento e intenta de nuevo.',
+    store_sync_running: 'Ya hay una sincronización en curso. Espera a que termine.',
     service_unavailable: 'El servicio no está disponible ahora. Intenta más tarde.',
     server_error: 'Algo salió mal de nuestro lado. Intenta más tarde.',
     database_unavailable: 'El servicio no está disponible ahora. Intenta más tarde.',
