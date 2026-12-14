@@ -169,6 +169,25 @@ class AuditLogScreenTest extends TestCase
         $this->assertSame('Withdraw athlete', $english[1][13]);
     }
 
+    public function test_the_export_says_the_sync_kind_and_the_cleanup_flag_in_words(): void
+    {
+        $this->entry('2026-11-05 09:42:00', [
+            'action' => 'store_sync.failed', 'subject_table' => 'store_connections', 'subject_id' => 1,
+            'before_values' => null, 'after_values' => ['kind' => 'sync_now', 'error' => 'store_unreachable'],
+        ]);
+        $this->entry('2026-11-05 09:00:00', [
+            'action' => 'backup.create', 'subject_table' => 'backups', 'subject_id' => 1,
+            'before_values' => null, 'after_values' => ['name' => 'backup.dump', 'prune_ok' => false],
+        ]);
+
+        $rows = array_map(str_getcsv(...), explode("\n", trim(substr($this->export(), 3))));
+
+        $this->assertStringContainsString('Tipo: Manual', $rows[1][16]);
+        $this->assertStringNotContainsString('sync_now', $rows[1][16]);
+        $this->assertStringContainsString('Limpieza completada: No', $rows[2][16]);
+        $this->assertStringNotContainsString('false', $rows[2][16]);
+    }
+
     public function test_staff_cannot_read_or_export_the_log(): void
     {
         $staff = StaffAccount::factory()->create();

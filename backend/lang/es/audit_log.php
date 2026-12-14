@@ -188,6 +188,10 @@ return [
         'ended_by' => [
             'timeout' => 'Tiempo de inactividad agotado',
         ],
+        'prune_ok' => [
+            'true' => 'Sí',
+            'false' => 'No',
+        ],
     ],
     'family_values' => [
         'roster' => [
@@ -220,6 +224,10 @@ return [
             ],
         ],
         'store_sync' => [
+            'kind' => [
+                'sync_now' => 'Manual',
+                'scheduled' => 'Automática',
+            ],
             'error' => [
                 'check_in_no_authorization' => 'No encontramos una autorización vigente para registrar tu entrada.',
                 'check_in_gym_closed' => 'Consulta los horarios y los avisos antes de tu próxima visita.',

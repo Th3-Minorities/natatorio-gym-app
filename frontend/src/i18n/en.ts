@@ -1317,6 +1317,8 @@ export const en: Messages = {
     },
     backupName: 'Backup',
     endedBy: { timeout: 'Inactivity timeout' },
+    syncKind: { sync_now: 'Manual', scheduled: 'Scheduled' },
+    yesNo: { true: 'Yes', false: 'No' },
     loadingLead: 'Loading audit entries…',
     loadingText: 'Your selected filters are kept.',
     emptyTitle: 'No entries for this filter',

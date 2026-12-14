@@ -188,6 +188,10 @@ return [
         'ended_by' => [
             'timeout' => 'Inactivity timeout',
         ],
+        'prune_ok' => [
+            'true' => 'Yes',
+            'false' => 'No',
+        ],
     ],
     'family_values' => [
         'roster' => [
@@ -220,6 +224,10 @@ return [
             ],
         ],
         'store_sync' => [
+            'kind' => [
+                'sync_now' => 'Manual',
+                'scheduled' => 'Scheduled',
+            ],
             'error' => [
                 'check_in_no_authorization' => 'We did not find an active authorization to register your entry.',
                 'check_in_gym_closed' => 'Check the schedules and notices before your next visit.',

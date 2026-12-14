@@ -1419,6 +1419,8 @@ export const es = {
     } as Record<string, string>,
     backupName: 'Copia',
     endedBy: { timeout: 'Tiempo de inactividad agotado' } as Record<string, string>,
+    syncKind: { sync_now: 'Manual', scheduled: 'Automática' } as Record<string, string>,
+    yesNo: { true: 'Sí', false: 'No' } as Record<string, string>,
     loadingLead: 'Cargando entradas de auditoría…',
     loadingText: 'Conservamos los filtros seleccionados.',
     emptyTitle: 'Sin entradas para el filtro',

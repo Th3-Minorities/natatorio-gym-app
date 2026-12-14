@@ -149,6 +149,8 @@ function shown(texts: Messages, format: DateFormat, action: string, field: strin
     weekday: Object.fromEntries(texts.schedule.weekdays.map((day, index) => [String(index), day])),
     user_id: people,
     ended_by: texts.auditLog.endedBy,
+    prune_ok: texts.auditLog.yesNo,
+    kind: family === 'store_sync' ? texts.auditLog.syncKind : undefined,
     error: family === 'store_sync' ? (texts.errors as Record<string, string>) : undefined,
   }
   const text = typeof value === 'string' ? value : JSON.stringify(value)

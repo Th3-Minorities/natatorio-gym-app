@@ -226,6 +226,8 @@ describe('the audit log screen', () => {
 
     fireEvent.click(rows()[4])
     expect(field(t.backupName)).toHaveTextContent('backup-2026-12-14.dump')
+    expect(field(t.fields.prune_ok)).toHaveTextContent(t.yesNo.false)
+    expect(within(detail).queryByText('false')).not.toBeInTheDocument()
     expect(within(detail).getByText(t.fields.prune_ok)).toBeInTheDocument()
     expect(within(detail).queryByText('staff_account_id')).not.toBeInTheDocument()
 
@@ -237,7 +239,8 @@ describe('the audit log screen', () => {
     expect(field(t.fields.window_seconds)).toHaveTextContent('60')
 
     fireEvent.click(rows()[7])
-    expect(field(t.fields.kind)).toHaveTextContent('sync_now')
+    expect(field(t.fields.kind)).toHaveTextContent(t.syncKind.sync_now)
+    expect(within(detail).queryByText('sync_now')).not.toBeInTheDocument()
     expect(field(t.fields.error)).toHaveTextContent(es.errors.store_unreachable)
 
     fireEvent.click(rows()[8])
