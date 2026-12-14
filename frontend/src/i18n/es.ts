@@ -10,6 +10,16 @@ export const es = {
     draftTitle: 'BORRADOR · Pendiente de aprobación', placeholder: 'Texto provisional para el wireframe.',
     noticeBody: 'Aquí se mostrará el aviso de privacidad aprobado por el gimnasio, antes de recopilar datos personales.',
     noticeSections: ['[Datos que se recopilan]', '[Finalidad y uso]', '[Retención e información de contacto]'],
+    notice: {
+      title: 'Aviso de privacidad del Gimnasio de Pesas',
+      updated: 'Última actualización: 14 de diciembre de 2026.',
+      intro: 'El Departamento de Actividades Atléticas del RUM es responsable de los datos de esta app, que da acceso al Gimnasio de Pesas. Antes de registrarte, lee qué datos guardamos y para qué.',
+      sections: [
+        { heading: 'Datos que se recopilan', body: 'Tu correo, contraseña e idioma; tu nombre y tu número de estudiante o de autorización de pago; la foto del término; el relevo de responsabilidad con tu firma y tus observaciones; tu contacto de emergencia; y tus visitas (entrada y salida). Para el Check In, la app usa tu ubicación solo en ese momento y guarda únicamente si estabas en el gimnasio, nunca dónde estabas.' },
+        { heading: 'Finalidad y uso', body: 'Usamos estos datos para verificar que tienes acceso, identificarte en la entrada, saber cuántas personas hay en el gimnasio y preparar estadísticas sin nombres para el Departamento. Solo el personal del gimnasio y sus administradores ven tus datos, y solo para esas tareas. No los vendemos ni los enviamos a servicios externos sin aprobación. El pago de la membresía se hace en la tienda del RUM, que tiene su propia política de privacidad.' },
+        { heading: 'Retención e información de contacto', body: 'Guardamos tus datos hasta 5 años y luego se borran. Al subir la foto de un término nuevo se borra la anterior. Puedes ver tus datos y tus visitas en Mi cuenta. Si no tienes un acceso activo, puedes borrar tu cuenta desde la app. Para corregir un dato o hacer preguntas, escribe a actividadesatleticas@uprm.edu o llama al (787) 265‑3866, Coliseo Rafael A. Mangual, oficina 209.' },
+      ],
+    },
     offlineAvailable: 'El aviso está disponible sin conexión.',
     loading: 'Cargando el aviso…', errorTitle: 'No pudimos mostrar el aviso',
     errorDetail: 'Intenta de nuevo antes de continuar con el registro.',

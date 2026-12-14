@@ -3,12 +3,22 @@ import { Button } from '../components'
 import { useMessages } from '../i18n'
 import './registration.css'
 
+/** The approved notice text: date, intro and one heading with its paragraph per section. */
+export function PrivacyNoticeBody() {
+  const n = useMessages().registration.notice
+  return <>
+    <p>{n.updated}</p><p>{n.intro}</p>
+    <div className="registration-sections">{n.sections.map((section) => <div key={section.heading}><h3>{section.heading}</h3><p>{section.body}</p></div>)}</div>
+  </>
+}
+
 /** The N-08 notice card, drawn the same in registration and in My account. */
 export function PrivacyNoticeCard({ draft, linked = false }: { draft: boolean; linked?: boolean }) {
   const t = useMessages().registration
+  const title = draft ? t.privacy : t.notice.title
   return <section className="registration-notice" aria-label={t.privacy}>
-    <div className="registration-notice-heading"><h2>{linked ? <a href="/privacy">{t.privacy}</a> : t.privacy}</h2>{draft && <span>{t.draft}</span>}</div>
-    <p>{t.provisional}</p><p>{t.pendingNotice}</p><p>{t.pendingApproval}</p>
+    <div className="registration-notice-heading"><h2>{linked ? <a href="/privacy">{title}</a> : title}</h2>{draft && <span>{t.draft}</span>}</div>
+    {draft ? <><p>{t.provisional}</p><p>{t.pendingNotice}</p><p>{t.pendingApproval}</p></> : <PrivacyNoticeBody />}
   </section>
 }
 

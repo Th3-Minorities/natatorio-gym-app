@@ -5,7 +5,7 @@ import { Button, TextArea, TextField } from '../components'
 import { useDateFormat } from '../format/dateTime'
 import { errorText, I18nProvider, useLocale, useMessages, type Locale } from '../i18n'
 import { PasswordField, UserLoading, UserNotice, UserPage } from './ui'
-import { PrivacyNoticeCard } from './PrivacyNoticeCard'
+import { PrivacyNoticeBody, PrivacyNoticeCard } from './PrivacyNoticeCard'
 import { NO_SIGNATURE, signed } from './signature'
 import { SignaturePad } from './SignaturePad'
 import type { Privacy } from './privacyNotice'
@@ -473,8 +473,10 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
         {compact ? <>
           <h1 tabIndex={-1}>{t.privacy}</h1>
           {offline || (!failed && privacy) ? <>
-            {languages}<UserNotice title={t.draftTitle} informational>{t.placeholder}</UserNotice>
-            <p>{t.noticeBody}</p><div className="registration-sections">{t.noticeSections.map((section) => <p key={section}>{section}</p>)}</div>
+            {languages}{privacy?.draft ? <>
+              <UserNotice title={t.draftTitle} informational>{t.placeholder}</UserNotice>
+              <p>{t.noticeBody}</p><div className="registration-sections">{t.noticeSections.map((section) => <p key={section}>{section}</p>)}</div>
+            </> : <><h2>{t.notice.title}</h2><PrivacyNoticeBody /></>}
             {offline && <p className="user-caption">{t.offlineAvailable}</p>}
             <Button className="user-action" variant="secondary" onClick={() => {
               if (locale !== accountLocale || path === '/privacy') { setLocale(accountLocale); setWaiver(null); navigate('/register') }

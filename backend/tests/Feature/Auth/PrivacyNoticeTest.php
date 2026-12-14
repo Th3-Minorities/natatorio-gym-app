@@ -15,7 +15,7 @@ class PrivacyNoticeTest extends TestCase
     public function test_a_guest_reads_the_notice_without_starting_the_registration_step(): void
     {
         $response = $this->fromThePwa()->getJson('/api/privacy')->assertOk()
-            ->assertJsonPath('version', 'draft')->assertJsonPath('draft', true)
+            ->assertJsonPath('version', '2026-12-14')->assertJsonPath('draft', false)
             ->assertSessionMissing('registration_privacy_shown');
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
     }
@@ -25,7 +25,7 @@ class PrivacyNoticeTest extends TestCase
         $user = User::factory()->create(['current_session_id' => 'current-device']);
         $this->actingAs($user, 'web')->withSession(['user_session_id' => 'current-device'])->fromThePwa();
 
-        $this->getJson('/api/privacy')->assertOk()->assertJsonPath('version', 'draft')->assertJsonPath('draft', true)
+        $this->getJson('/api/privacy')->assertOk()->assertJsonPath('version', '2026-12-14')->assertJsonPath('draft', false)
             ->assertSessionMissing('registration_privacy_shown')->assertSessionMissing('registration_privacy_accepted');
     }
 
