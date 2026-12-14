@@ -50,7 +50,8 @@ test('an Administrator creates and edits a term', async ({ page }) => {
   await dialog.getByLabel('Fecha de inicio').fill(`${year}-12-18`)
   await dialog.getByLabel('Fecha de fin').fill(`${year}-08-10`)
   await dialog.getByRole('button', { name: 'Guardar término' }).click()
-  await expect(dialog.getByRole('heading', { name: 'Revisa el orden de las fechas' })).toBeVisible()
+  await expect(dialog.getByRole('alert')).toContainText('Revisa el orden de las fechas')
+  await expect(dialog.getByRole('heading', { name: 'Crear término' })).toBeVisible()
   await expectNoViolations(page)
 
   await dialog.getByRole('button', { name: 'Corregir fechas' }).click()
@@ -91,7 +92,7 @@ test('an Administrator adds, edits, withdraws and reinstates an athlete', async 
   await add.getByLabel('Número de estudiante').fill(number)
   await add.getByLabel('Correo institucional').fill(`e2e-${number}@upr.edu`)
   await sendAndExpectOk(page, add.getByRole('button', { name: 'Guardar y añadir otro' }), 'POST', /^\/api\/staff\/roster$/)
-  await expect(add.getByText(`${name} se guardó. Añade el próximo atleta.`)).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: `${name} se guardó.` })).toBeVisible()
   await expect(add.getByLabel('Deporte')).toHaveValue('Voleibol de cancha')
   await expect(add.getByLabel('Nombre completo')).toBeFocused()
   await expectNoViolations(page)
@@ -145,7 +146,8 @@ test('an Administrator downloads the whole roster as Word and as PDF', async ({ 
   await page.getByRole('link', { name: 'Gestionar atletas' }).click()
   await page.getByRole('button', { name: 'Descargar roster' }).click()
   const dialog = page.getByRole('dialog', { name: 'Descargar roster' })
-  await expect(dialog.getByRole('button', { name: 'Word (.docx)' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(dialog.getByRole('radiogroup')).toBeVisible()
+  await expect(dialog.getByRole('radio', { name: 'Word (.docx)' })).toBeChecked()
   await expectNoViolations(page)
 
   const word = page.waitForEvent('download')
@@ -154,7 +156,7 @@ test('an Administrator downloads the whole roster as Word and as PDF', async ({ 
   await expect(page.getByRole('status').filter({ hasText: 'Se descargó el roster.' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Descargar roster' }).click()
-  await dialog.getByRole('button', { name: 'PDF (.pdf)' }).click()
+  await dialog.getByRole('radio', { name: 'PDF (.pdf)' }).click()
   const pdf = page.waitForEvent('download')
   await dialog.getByRole('button', { name: 'Descargar' }).click()
   expect((await pdf).suggestedFilename()).toMatch(/^roster-atletas-\d{4}-\d{2}-\d{2}\.pdf$/)
