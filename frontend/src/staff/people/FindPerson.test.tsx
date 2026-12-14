@@ -35,7 +35,7 @@ async function search(text: string, routes: Parameters<typeof fakeApi>[0] = {}, 
     ...routes,
   })
   render(<StaffApp />)
-  expect(await screen.findByPlaceholderText(t.search)).toBeInTheDocument()
+  expect(await screen.findByLabelText(t.search)).not.toHaveAttribute('placeholder')
   fireEvent.change(screen.getByLabelText(t.search), { target: { value: text } })
   fireEvent.click(screen.getByRole('button', { name: t.submit }))
   await waitFor(() => expect(screen.queryByText(t.searchingTitle)).not.toBeInTheDocument())
@@ -162,7 +162,7 @@ describe('S-03 assisted Check In', () => {
       '/api/staff/sessions': () => json({ sessions: [] }),
     })
     render(<StaffApp />)
-    expect(await screen.findByPlaceholderText(t.search)).toBeInTheDocument()
+    expect(await screen.findByLabelText(t.search)).not.toHaveAttribute('placeholder')
 
     for (const text of ['', '    ']) {
       fireEvent.change(screen.getByLabelText(t.search), { target: { value: text } })

@@ -194,7 +194,6 @@
 .user-app--large .field { gap: var(--spacing-8); }
 .user-app--large .field__label { font-weight: var(--weight-medium); }
 .user-app--large .field__input { height: var(--user-large-control-height); font-size: var(--spacing-16); }
-.user-app--large .field__input { background: var(--user-field-background); color: var(--foreground); }
 .user-app--large .user-caption, .user-app--large form > p { font-size: var(--user-label-size); line-height: var(--spacing-20); }
 .user-app--large .user-action { font-size: var(--spacing-16); line-height: var(--user-body-line); font-weight: var(--weight-medium); border-radius: var(--user-radius-10); }
 .user-app--large .user-password__toggle { top: var(--spacing-32); right: 0; }
@@ -286,6 +285,15 @@
 .user-visits .user-notice .notice { background: var(--visits-soft); }
 .user-visits .user-notice > svg { color: var(--visits-ink); }
 .user-visits .button--primary { background: var(--visits-action); border-color: var(--visits-action); }
+/* The disabled button is faded against the page color instead of see-through, so no wave line shows inside it;
+   the waves pass whole behind the buttons. The 55% matches --user-disabled-opacity;
+   it is a literal because WebKit may reject calc() in a color-mix percentage, which would make the disabled button look enabled. */
+.user-visits .user-content > .button:disabled {
+  opacity: 1;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--visits-action) 55%, var(--background));
+  color: color-mix(in srgb, var(--primary-foreground) 55%, var(--background));
+}
 .user-visits__list { display: flex; flex-direction: column; gap: var(--spacing-16); margin: 0; padding: 0; list-style: none; }
 .user-visit { display: flex; flex-direction: column; gap: var(--spacing-8); padding: var(--spacing-12); border: 1px solid var(--border); border-radius: var(--spacing-20); background: var(--visits-soft); color: var(--visits-ink); }
 .user-visit__top { display: flex; align-items: center; gap: var(--spacing-8); min-height: 26px; }

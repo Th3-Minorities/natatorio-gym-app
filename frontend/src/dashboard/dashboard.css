@@ -547,6 +547,18 @@
   line-height: var(--dash-line);
 }
 
+/* Every dashboard select draws the Figma chevron (lucide ChevronDown, 16px, --muted-foreground #616653, 16px from the
+   right edge) instead of the browser's arrow; the right padding keeps long options clear of it. main raises it above
+   page rules such as the statistics filters. */
+main.page select {
+  appearance: none;
+  padding-right: 48px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23616653' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  background-size: 16px;
+}
+
 .page .field__input--area {
   height: auto;
   min-height: calc(var(--dash-control) * 2);
