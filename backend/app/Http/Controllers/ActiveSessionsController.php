@@ -35,7 +35,7 @@ class ActiveSessionsController extends Controller
                 'started_at' => $session->started_at->toISOString(),
                 'name' => $session->getAttribute('full_name'),
                 'type' => $this->type($session),
-                'sport' => $session->sport,
+                'sports' => $session->sports ?? [],
                 'has_photo' => (bool) $session->getAttribute('has_photo'),
             ])->values()->all(),
             // The count of the card above the list, so S-01 asks once for both. Never filtered by the search.

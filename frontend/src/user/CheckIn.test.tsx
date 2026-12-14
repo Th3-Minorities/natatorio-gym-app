@@ -789,15 +789,19 @@ describe('U-01 Check In', () => {
 
   it.each([
     [{ account_type: 'member', member_group: 'student' }, 'Estudiante'],
-    [{ account_type: 'athlete', sport: 'Voleibol' }, 'Voleibol'],
+    [{ account_type: 'athlete', sports: ['Voleibol'] }, 'Voleibol'],
+    [{ account_type: 'athlete', sports: ['Judo', 'Natación'] }, 'Judo, Natación'],
   ])('shows the group or sport under the category on the confirmation', async (extra, line) => {
     status = { ...idle, ...extra, session }
     await open()
     expect(await screen.findByText(line)).toBeInTheDocument()
   })
 
-  it('shows no group line for employees, which no frame draws', async () => {
-    status = { ...idle, member_group: 'employee', session }
+  it.each([
+    { member_group: 'employee' },
+    { account_type: 'athlete', sports: [] },
+  ])('shows no line for employees, which no frame draws, or for an athlete with no sport', async (extra) => {
+    status = { ...idle, ...extra, session }
     await open()
     await screen.findByText('Sesión activa')
     expect(document.querySelectorAll('.check-in-id__small')).toHaveLength(2)

@@ -43,7 +43,7 @@ const ROWS: PastedRow[] = [
 ]
 const COUNTS = { new: 3, different: 1, repeated: 1, error: 1 }
 
-const athlete = { id: 1, name: 'Alina Mercado Cruz', sport: 'Voleibol', student_number: '802612346', institutional_email: 'alina.mercado@upr.edu', status: 'active' }
+const athlete = { id: 1, name: 'Alina Mercado Cruz', sports: ['Voleibol'], student_number: '802612346', institutional_email: 'alina.mercado@upr.edu', status: 'active' }
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token; path=/'
@@ -118,6 +118,25 @@ describe('pasting a roster', () => {
     fireEvent.click(screen.getByRole('button', { name: t.addSportConfirm }))
 
     await waitFor(() => expect(screen.getByLabelText(t.sport)).toHaveValue('Voleibol'))
+  })
+
+  it('says the sport is added to the ones the athlete has', async () => {
+    const differences = { sport: { list: 'Voleibol', app: 'Judo, Natación' } }
+    await openPaste({
+      [REVIEW]: () => json({
+        rows: [
+          row(1, 'Atleta Uno', '802000201', 'uno@upr.edu', 'different', { athlete_id: 9, differences }),
+          row(2, 'Atleta Dos', '802000202', 'dos@upr.edu', 'different', { athlete_id: 10, differences: { sport: { list: 'Voleibol', app: null } } }),
+        ],
+        counts: { new: 0, different: 2, repeated: 0, error: 0 },
+      }),
+    })
+    paste()
+
+    const rows = within(await group(t.pasteDifferent)).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('Se añade: Voleibol')
+    expect(rows[0]).toHaveTextContent('En la app: Judo, Natación')
+    expect(rows[1]).toHaveTextContent('En la app: Sin deporte')
   })
 
   it('groups the reviewed rows: new, different data with both values, repeated rows and rows with errors', async () => {

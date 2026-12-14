@@ -85,7 +85,7 @@ if ('${authorization}' !== 'none') {
       'member_group' => '${group}', 'email' => $email, 'name' => $name]);
     $auth = \\App\\Models\\Authorization::factory()->paid($order)->create($attributes);
   } elseif ('${kind}' === 'athlete') {
-    $record = \\App\\Models\\RosterRecord::factory()->create(['institutional_email' => $email, 'name' => $name, 'sport' => '${sport}']);
+    $record = \\App\\Models\\RosterRecord::factory()->create(['institutional_email' => $email, 'name' => $name, 'sports' => ['${sport}']]);
     $auth = \\App\\Models\\Authorization::factory()->athlete($record)->create($attributes);
   } else {
     $auth = \\App\\Models\\Authorization::factory()->manual()->create([...$attributes, 'member_group' => '${group}']);

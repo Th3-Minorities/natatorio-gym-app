@@ -17,12 +17,10 @@ use Illuminate\Support\Facades\DB;
  * A-05 "Pegar lista por deporte" (E-196, #207): the Administrator pastes one sport's rows, reviews the summary, then
  * saves. The save reads the rows again and sends back the counts the review showed: if they differ from what the
  * rows give now, nothing is saved. It adds the new athletes and updates the athletes with different data the
- * Administrator marked, in one transaction.
+ * Administrator marked, in one transaction. The pasted sport is added to the ones an athlete has (#346).
  */
 class RosterPasteController extends Controller
 {
-    private const FIELDS = ['name', 'sport', 'student_number', 'institutional_email'];
-
     public function __construct(private RosterPaste $paste) {}
 
     public function review(Request $request): JsonResponse
@@ -53,9 +51,10 @@ class RosterPasteController extends Controller
         try {
             [$rows, $saved, $updated] = DB::transaction(function () use ($request, $sport, $edit, $log, $reviewed, $marked) {
                 // The sport before the roster, in the same order as a sport removal, so the two never wait on each other.
-                RosterFields::holdSport($sport);
-                // Another save of the same rows waits here, then finds them on the roster.
-                DB::statement('LOCK TABLE roster_records IN SHARE ROW EXCLUSIVE MODE');
+                $sports = RosterFields::holdSports([$sport], 'sport');
+                // Another save of the same rows waits here, then finds them on the roster. The lock also waits for a save
+                // that holds an athlete's row, since adding a sport needs that row too.
+                DB::statement('LOCK TABLE roster_records IN EXCLUSIVE MODE');
                 [, $rows] = $this->read($request);
                 if (RosterPaste::counts($rows) !== $reviewed) {
                     throw new ApiException('roster_paste_changed', 409);
@@ -70,17 +69,22 @@ class RosterPasteController extends Controller
                 }
                 $updated = array_map(function (array $row) use ($edit) {
                     $athlete = RosterRecord::query()->findOrFail($row['athlete_id']);
-                    $values = array_map(fn (array $difference) => $difference['list'], $row['differences']) + $athlete->only(self::FIELDS);
+                    $values = array_map(fn (array $difference) => $difference['list'], $row['differences']) + RosterFields::values($athlete);
+                    if (isset($values['sport'])) {
+                        $values['sports'][] = $values['sport'];
+                        unset($values['sport']);
+                    }
                     $edit->check($athlete, $values);
 
                     return $edit->update($athlete, $values);
                 }, $update);
-                $saved = array_map(function (array $row) use ($sport, $log) {
+                $saved = array_map(function (array $row) use ($sports, $log) {
                     $athlete = RosterRecord::query()->create([
-                        'name' => $row['name'], 'sport' => $sport,
+                        'name' => $row['name'],
                         'student_number' => $row['student_number'], 'institutional_email' => $row['institutional_email'],
                     ]);
-                    $log->record('roster.add', $athlete, null, $athlete->only(self::FIELDS));
+                    $athlete->sports()->attach($sports);
+                    $log->record('roster.add', $athlete, null, RosterFields::values($athlete));
 
                     return $athlete;
                 }, $new);
@@ -92,7 +96,7 @@ class RosterPasteController extends Controller
         }
 
         $show = fn (RosterRecord $athlete) => [
-            'id' => $athlete->id, ...$athlete->only(self::FIELDS), 'status' => $athlete->removed_at === null ? 'active' : 'withdrawn',
+            'id' => $athlete->id, ...RosterFields::values($athlete), 'status' => $athlete->removed_at === null ? 'active' : 'withdrawn',
         ];
 
         return response()->json([
@@ -107,7 +111,7 @@ class RosterPasteController extends Controller
     private function read(Request $request): array
     {
         $input = $request->validate([
-            'sport' => RosterFields::rules()['sport'],
+            'sport' => RosterFields::sport(),
             'rows' => ['required', 'string', 'max:100000'],
         ]);
         $rows = $this->paste->review($input['rows'], trim($input['sport']));

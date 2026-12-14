@@ -9,6 +9,7 @@ import {
   rosterById, rosterByNumber, rosterOf, setTerms, snapshotTerms, termIdOf, todayPR, withdraw, type PhoneKind, type TermRow,
 } from './setup-terms.ts'
 import { onlyDesktopWithPhone } from './devices.ts'
+import { setSports } from './sports-picker.ts'
 
 // #152 cross-device rows of flow 9 (ids TR-Xnn): the Administrator works on the dashboard (desktop Chrome, A-04 and A-05, or S-05 for Staff)
 // while a User has the phone app open (Pixel 7 in Chromium, iPhone 13 in WebKit, location at the gym). The expected results come from
@@ -288,7 +289,7 @@ test('TR-X05 (android) an athlete added on A-05 is found by the phone lookup, wh
     await openRoster(desk.page)
     await desk.page.getByRole('button', { name: 'Añadir atleta' }).first().click()
     const dialog = desk.page.getByRole('dialog')
-    await dialog.getByLabel('Deporte').selectOption('Voleibol de cancha')
+    await setSports(dialog, 'Voleibol de cancha')
     await dialog.getByLabel('Nombre completo').fill(name)
     await dialog.getByLabel('Número de estudiante').fill(number)
     await dialog.getByLabel('Correo institucional').fill(`p152-x05-${number}@upr.edu`)

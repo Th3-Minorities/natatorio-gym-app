@@ -46,7 +46,7 @@ class StaffSessionDetailTest extends TestCase
             'emergency_contact_name' => 'Marisol Santiago', 'emergency_contact_phone' => '787-555-0146',
             'accepted_at' => now()->subDays(10),
         ]);
-        $record = RosterRecord::factory()->create(['student_number' => '802612345', 'sport' => 'Baloncesto femenino']);
+        $record = RosterRecord::factory()->create(['student_number' => '802612345', 'sports' => ['Baloncesto femenino']]);
         $this->authorization = Authorization::factory()->athlete($record)->create(['user_id' => $this->user->id]);
         $this->session = FacilitySession::factory()->athlete('Baloncesto femenino')->startedMinutesAgo(74)
             ->create(['user_id' => $this->user->id, 'authorization_id' => $this->authorization->id]);
@@ -67,7 +67,7 @@ class StaffSessionDetailTest extends TestCase
             ->assertJsonPath('person.name', 'Camila Rivera Santiago')
             ->assertJsonPath('person.student_number', '802612345')
             ->assertJsonPath('person.type', 'athlete')
-            ->assertJsonPath('person.sport', 'Baloncesto femenino')
+            ->assertJsonPath('person.sports', ['Baloncesto femenino'])
             ->assertJsonPath('person.authorization.current', true)
             ->assertJsonPath('person.waiver.version', '3')
             ->assertJsonPath('person.waiver.accepted_at', now()->subDays(10)->toISOString())

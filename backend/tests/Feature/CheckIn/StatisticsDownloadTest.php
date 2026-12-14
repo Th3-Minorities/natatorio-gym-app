@@ -44,7 +44,7 @@ class StatisticsDownloadTest extends TestCase
         $this->admin = StaffAccount::factory()->admin()->create(['locale' => 'es']);
         $this->visit('2026-12-07 07:10');
         $this->visit('2026-12-07 07:30');
-        $this->visit('2026-12-07 18:00', ['authorization_type' => 'athlete', 'member_group' => null, 'sport' => self::FORMULA]);
+        $this->visit('2026-12-07 18:00', ['authorization_type' => 'athlete', 'member_group' => null, 'sports' => [self::FORMULA]]);
         $this->visit('2026-12-09 18:30', ['member_group' => 'employee']);
     }
 
@@ -221,12 +221,27 @@ class StatisticsDownloadTest extends TestCase
 
     public function test_html_in_a_sport_is_shown_as_text_in_the_pdf(): void
     {
-        $this->visit('2026-12-08 09:00', ['authorization_type' => 'athlete', 'member_group' => null, 'sport' => '<script>alert(1)</script>']);
+        $this->visit('2026-12-08 09:00', ['authorization_type' => 'athlete', 'member_group' => null, 'sports' => ['<script>alert(1)</script>']]);
 
         $html = $this->page('period=week');
 
         $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $html);
         $this->assertStringNotContainsString('<script>', $html);
+    }
+
+    /** The total is the athletes' visits, not the sum of the rows (#346). */
+    public function test_a_visit_with_two_sports_is_in_both_rows_and_once_in_the_total(): void
+    {
+        FacilitySession::query()->delete();
+        $this->visit('2026-12-08 09:00', ['authorization_type' => 'athlete', 'member_group' => null, 'sports' => ['Judo', 'Natación']]);
+
+        $html = $this->page('period=week');
+
+        $row = fn (string $label) => "<td>{$label}</td><td class=\"num\">1</td><td class=\"num\">100.0%</td>";
+        $this->assertStringContainsString($row('Judo'), $html);
+        $this->assertStringContainsString($row('Natación'), $html);
+        // One total for the groups and one for the sports.
+        $this->assertSame(2, substr_count($html, $row('Total')));
     }
 
     public function test_a_date_between_terms_has_no_file(): void

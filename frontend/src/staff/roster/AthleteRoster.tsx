@@ -26,8 +26,8 @@ import './roster.css'
 export type Athlete = {
   id: number
   name: string
-  /** Null when the athlete's sport was removed from the list (#346). */
-  sport: string | null
+  /** Empty when every sport the athlete had was removed from the list (#346). */
+  sports: string[]
   student_number: string
   institutional_email: string
   status: 'active' | 'withdrawn'
@@ -468,7 +468,7 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
               <tr key={athlete.id} data-athlete={athlete.id}>
                 <td>{athlete.name}</td>
                 <td>
-                  <SportCell sport={athlete.sport} />
+                  <SportCell sports={athlete.sports} />
                 </td>
                 <td>{athlete.student_number}</td>
                 <td>{athlete.institutional_email}</td>

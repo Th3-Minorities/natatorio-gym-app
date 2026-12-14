@@ -18,7 +18,7 @@ class RosterFilters
         return [
             'status' => ['sometimes', 'string', Rule::in(['active', 'withdrawn', 'all'])],
             'search' => ['sometimes', 'nullable', 'string', 'max:255'],
-            // One sport, exactly as the list writes it, or the athletes with no sport (#346).
+            // The athletes who have this sport, exactly as the list writes it, or the ones with no sport (#346).
             'sport' => ['sometimes', 'nullable', 'string', 'max:50'],
             'no_sport' => ['sometimes', 'boolean'],
         ];
@@ -37,12 +37,12 @@ class RosterFilters
         $noSport = (bool) ($input['no_sport'] ?? false);
         $sport = $noSport ? null : ($input['sport'] ?? null);
 
-        return RosterRecord::query()
+        return RosterRecord::query()->with('sports')
             ->when($status === 'active', fn (Builder $query) => $query->whereNull('removed_at'))
             ->when($status === 'withdrawn', fn (Builder $query) => $query->whereNotNull('removed_at'))
             ->when($search !== '', fn (Builder $query) => self::search($query, $search))
-            ->when($noSport, fn (Builder $query) => $query->whereNull('sport'))
-            ->when($sport !== null, fn (Builder $query) => $query->where('sport', $sport))
+            ->when($noSport, fn (Builder $query) => $query->whereDoesntHave('sports'))
+            ->when($sport !== null, fn (Builder $query) => $query->whereHas('sports', fn (Builder $query) => $query->where('name', $sport)))
             ->orderBy('name')->orderBy('id');
     }
 

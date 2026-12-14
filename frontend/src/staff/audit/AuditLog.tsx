@@ -153,6 +153,7 @@ function shown(texts: Messages, format: DateFormat, action: string, field: strin
     kind: family === 'store_sync' ? texts.auditLog.syncKind : undefined,
     error: family === 'store_sync' ? (texts.errors as Record<string, string>) : undefined,
   }
+  if (Array.isArray(value) && value.every((item) => typeof item === 'string')) return value.join(', ')
   const text = typeof value === 'string' ? value : JSON.stringify(value)
   const word = words[field]?.[text]
   if (word) return word

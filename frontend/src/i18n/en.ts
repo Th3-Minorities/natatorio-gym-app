@@ -804,7 +804,7 @@ export const en: Messages = {
     noMatch: (text: string) => `No athletes found for “${text}”.`,
     noMatchText: 'Check the name or student number.',
     addTitle: 'Add athlete',
-    addingTitle: (sport: string) => `Adding athletes for: ${sport}`,
+    addingTitle: (sports: string) => `Adding athletes for: ${sports}`,
     savedNext: (name: string) => `${name} was saved. Add the next athlete.`,
     savedChip: 'Athlete saved',
     sport: 'Sport',
@@ -899,6 +899,7 @@ export const en: Messages = {
     pasteErrors: 'With errors',
     pasteUpdate: 'Update',
     pasteList: (value: string) => `List: ${value}`,
+    pasteAddsSport: (sport: string) => `Adds: ${sport}`,
     pasteApp: (value: string) => `In the app: ${value}`,
     pasteLines: (lines: number[]) =>
       lines.length === 1 ? `Row ${lines[0]}` : `Rows ${lines.slice(0, -1).join(', ')} and ${lines[lines.length - 1]}`,
@@ -1351,7 +1352,7 @@ export const en: Messages = {
     },
     lookupAlerts: 'Lookup alerts',
     fields: {
-      institutional_email: 'Institutional email on the roster', sport: 'Sport', machines: 'Machines',
+      institutional_email: 'Institutional email on the roster', sport: 'Sport', sports: 'Sport', machines: 'Machines',
       user_id: 'Person', authorizations: 'Authorizations', athletes_without_sport: 'Athletes without a sport', ended_by: 'Reason',
       prune_ok: 'Cleanup done', failure_count: 'Failed attempts', window_seconds: 'Window (seconds)',
       kind: 'Type', error: 'Error', created_count: 'Created', updated_count: 'Updated', revoked_count: 'Revoked',

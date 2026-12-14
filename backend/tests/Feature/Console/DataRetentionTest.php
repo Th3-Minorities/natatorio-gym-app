@@ -159,7 +159,7 @@ class DataRetentionTest extends TestCase
         $user = $authorization->user;
         $user->update(['current_session_id' => 'athlete-device']);
         $this->actingAs($user, 'web')->withSession(['user_session_id' => 'athlete-device'])->fromThePwa();
-        $this->getJson('/api/user/check-in')->assertOk()->assertJsonPath('sport', null);
+        $this->getJson('/api/user/check-in')->assertOk()->assertJsonPath('sports', []);
     }
 
     public function test_a_deactivated_staff_account_is_deleted_five_years_after_its_last_deactivation(): void

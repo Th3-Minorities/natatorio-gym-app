@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** One visit: from Check In to check-out, or to 2 hours after the Check In (D14). */
 #[Fillable([
-    'user_id', 'authorization_id', 'authorization_type', 'member_group', 'sport', 'started_at', 'ends_at', 'ended_at',
+    'user_id', 'authorization_id', 'authorization_type', 'member_group', 'sports', 'started_at', 'ends_at', 'ended_at',
     'status', 'assisted', 'entered_by_staff_account_id', 'checked_out_by_staff_account_id',
 ])]
 class FacilitySession extends Model
@@ -21,7 +21,11 @@ class FacilitySession extends Model
 
     protected function casts(): array
     {
-        return ['started_at' => 'datetime', 'ends_at' => 'datetime', 'ended_at' => 'datetime', 'assisted' => 'boolean'];
+        return [
+            'started_at' => 'datetime', 'ends_at' => 'datetime', 'ended_at' => 'datetime', 'assisted' => 'boolean',
+            // The names the athlete had at Check In (E-147); null for everyone else.
+            'sports' => 'array',
+        ];
     }
 
     /** @return BelongsTo<User, $this> */

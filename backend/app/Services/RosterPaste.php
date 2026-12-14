@@ -48,8 +48,8 @@ class RosterPaste
         }
 
         $valid = array_filter($rows, fn (array $row) => $row['errors'] === []);
-        $byNumber = RosterRecord::query()->whereIn('student_number', array_column($valid, 'student_number'))->get()->keyBy('student_number');
-        $byEmail = RosterRecord::query()->whereIn(DB::raw('lower(institutional_email)'), array_column($valid, 'institutional_email'))
+        $byNumber = RosterRecord::query()->with('sports')->whereIn('student_number', array_column($valid, 'student_number'))->get()->keyBy('student_number');
+        $byEmail = RosterRecord::query()->with('sports')->whereIn(DB::raw('lower(institutional_email)'), array_column($valid, 'institutional_email'))
             ->orderBy('id')->get()->unique(fn (RosterRecord $athlete) => mb_strtolower($athlete->institutional_email))
             ->keyBy(fn (RosterRecord $athlete) => mb_strtolower($athlete->institutional_email));
 
@@ -76,10 +76,13 @@ class RosterPaste
                 if ($athlete = $byNumber[$number] ?? $byEmail[$email] ?? null) {
                     // Only what saving would change is reported: an athlete with the same data is left out (#207).
                     $pasted = ['name' => $row['name'], 'sport' => $sport, 'student_number' => $number, 'institutional_email' => $email];
+                    // The list's sport is one more for the athlete, so it differs only when they do not have it yet (#346).
+                    $sports = $athlete->sportNames();
+                    $current = ['sport' => in_array($sport, $sports, true) ? $sport : (implode(', ', $sports) ?: null)] + $athlete->only(array_keys($pasted));
                     $differences = [];
                     foreach ($pasted as $field => $value) {
-                        if ($value !== $athlete->{$field}) {
-                            $differences[$field] = ['list' => $value, 'app' => $athlete->{$field}];
+                        if ($value !== $current[$field]) {
+                            $differences[$field] = ['list' => $value, 'app' => $current[$field]];
                         }
                     }
                     if ($differences === []) {

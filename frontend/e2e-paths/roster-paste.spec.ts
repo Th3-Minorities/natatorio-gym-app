@@ -17,8 +17,8 @@ test('RP-01 pasting a sport adds the new athletes, updates the marked one, skips
   const sport = 'Voleibol de cancha'
   const [first, second, changed, same] = [freeNumber(), freeNumber(), freeNumber(), freeNumber()]
   const old = `p152-rp-old-${changed}@upr.edu`
-  tinker(`\\App\\Models\\RosterRecord::factory()->create(['name' => 'Atleta RP Cambia', 'sport' => '${sport}', 'student_number' => '${changed}', 'institutional_email' => '${old}']);
-\\App\\Models\\RosterRecord::factory()->create(['name' => 'Atleta RP Igual', 'sport' => '${sport}', 'student_number' => '${same}', 'institutional_email' => 'p152-rp-${same}@upr.edu']);`)
+  tinker(`\\App\\Models\\RosterRecord::factory()->create(['name' => 'Atleta RP Cambia', 'sports' => ['${sport}'], 'student_number' => '${changed}', 'institutional_email' => '${old}']);
+\\App\\Models\\RosterRecord::factory()->create(['name' => 'Atleta RP Igual', 'sports' => ['${sport}'], 'student_number' => '${same}', 'institutional_email' => 'p152-rp-${same}@upr.edu']);`)
   const rows = (email: string) => [
     `Atleta RP Uno\t${first}\tp152-rp-${first}@upr.edu`,
     `Atleta RP Cambia\t${changed}\tp152-rp-${changed}@upr.edu`,
@@ -51,7 +51,7 @@ test('RP-01 pasting a sport adds the new athletes, updates the marked one, skips
     await expect(page.getByRole('heading', { level: 1, name: 'Roster de atletas' })).toBeVisible()
     await expect(page.getByText('Se añadieron 2 atletas y se actualizó 1.')).toBeVisible()
 
-    for (const number of [first, second]) expect(rosterByNumber(number)).toMatchObject({ sport, removed: false })
+    for (const number of [first, second]) expect(rosterByNumber(number)).toMatchObject({ sports: [sport], removed: false })
     const updated = rosterByNumber(changed)!
     expect(updated.institutional_email).toBe(`p152-rp-${changed}@upr.edu`)
     expect(auditOf('roster_records', updated.id).map((entry) => [entry.action, entry.before, entry.after])).toEqual([

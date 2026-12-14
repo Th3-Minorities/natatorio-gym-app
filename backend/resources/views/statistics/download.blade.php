@@ -7,7 +7,8 @@
         : number_format($value));
     $percent = fn (int $value, int $total) => $total > 0 ? number_format($value / $total * 100, 1).'%' : '0%';
     $groupTotal = array_sum(array_column($groups, 'visits'));
-    $sportTotal = array_sum(array_column($sports, 'visits'));
+    // A visit counts in each sport of the athlete, so the total is the athletes' visits and not the sum of the rows.
+    $sportTotal = $data['member_visits']['athlete'];
     $periodWord = $monthly ? 'month' : 'day';
 @endphp
 <!DOCTYPE html>
@@ -145,6 +146,7 @@
         @if ($sports === [])
             <p class="empty">{{ $texts['no_sports'] }}</p>
         @else
+            <p class="caption">{{ $texts['sport_basis'] }}</p>
             <table class="data">
                 <thead>
                     <tr><th>{{ $texts['sport'] }}</th><th class="num">{{ $texts['visits'] }}</th><th class="num">{{ $texts['share'] }}</th></tr>

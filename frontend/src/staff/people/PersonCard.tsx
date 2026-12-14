@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
+import { joinSports } from '../roster/sports'
 import { PersonPhoto } from './StaffParts'
 
 // The identity block of S-02 and S-03 (Figma 121:3317, 4283:1139): photo, name, student number, type, sport and
@@ -11,7 +12,8 @@ export type Person = {
   name: string | null
   student_number: string | null
   type: 'athlete' | 'student' | 'employee' | 'manual' | null
-  sport: string | null
+  /** Empty when the athlete has none, and for everyone else. */
+  sports: string[]
   authorization: { current: boolean; term: string | null }
   waiver: { accepted_at: string; version: string } | null
   photo_pending: boolean
@@ -65,9 +67,9 @@ export function PersonCard({ person, photo, newPhoto, extra, photoAction, onPhot
         {person.type && <span className="team-chip team-chip--invited-outline">{texts.activeSessions.types[person.type]}</span>}
         {newPhoto && <span className="team-chip person-card__pending">{t.pendingTitle}</span>}
         <p className="person-card__line person-card__line--strong">
-          {/* An athlete whose sport was removed shows "Sin deporte" (#346); other people have none to show. */}
-          {person.sport || person.type === 'athlete'
-            ? `${person.sport ?? texts.roster.noSport} · ${authorization}`
+          {/* An athlete with no sport left shows "Sin deporte" (#346); other people have none to show. */}
+          {person.type === 'athlete'
+            ? `${joinSports(person.sports, texts.roster.noSport)} · ${authorization}`
             : authorization}
         </p>
         {person.authorization.term && <p className="person-card__muted">{t.term(person.authorization.term)}</p>}

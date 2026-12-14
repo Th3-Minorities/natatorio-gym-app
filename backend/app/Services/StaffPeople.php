@@ -70,7 +70,7 @@ class StaffPeople
     {
         $ids = $users->pluck('id');
         $today = today()->toDateString();
-        $relations = ['academicTerm', 'rosterRecord', 'importedMembership'];
+        $relations = ['academicTerm', 'rosterRecord.sports', 'importedMembership'];
 
         // Both lists are newest term first, so the first row of each person is the one person() would pick.
         $current = Authorization::query()->select('authorizations.*')
@@ -99,7 +99,7 @@ class StaffPeople
             'name' => $waiver?->full_name,
             'student_number' => $authorization?->type === 'athlete' ? $authorization->rosterRecord?->student_number : null,
             'type' => $authorization ? self::type($authorization->type, CheckIns::memberGroup($authorization)) : null,
-            'sport' => $authorization?->type === 'athlete' ? $authorization->rosterRecord?->sport : null,
+            'sports' => $authorization?->type === 'athlete' ? ($authorization->rosterRecord?->sportNames() ?? []) : [],
             'authorization' => [
                 'current' => $current !== null,
                 'term' => $authorization?->academicTerm?->name,

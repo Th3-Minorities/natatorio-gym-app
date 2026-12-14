@@ -11,7 +11,7 @@ const t = es.roster
 const alina = {
   id: 1,
   name: 'Alina Mercado Cruz',
-  sport: 'Voleibol',
+  sports: ['Voleibol'],
   student_number: '802612346',
   institutional_email: 'alina.mercado@upr.edu',
   status: 'active',

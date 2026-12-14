@@ -27,8 +27,6 @@ use Illuminate\Validation\ValidationException;
  */
 class RosterController extends Controller
 {
-    private const FIELDS = ['name', 'sport', 'student_number', 'institutional_email'];
-
     /** The reason a withdrawal writes on the authorizations it revokes (E-93). */
     private const REMOVED = RosterWithdrawal::REMOVED;
 
@@ -45,8 +43,9 @@ class RosterController extends Controller
         // The whole roster's counts, whatever the filter, in one query. Sports count the active athletes only.
         $counts = RosterRecord::query()->toBase()->selectRaw('count(*) filter (where removed_at is null) as active,'
             .' count(*) filter (where removed_at is not null) as withdrawn,'
-            .' count(distinct lower(sport)) filter (where removed_at is null) as sports,'
-            .' count(*) filter (where removed_at is null and sport is null) as no_sport')->first();
+            .' count(*) filter (where removed_at is null and not exists (select 1 from athlete_sports where roster_record_id = roster_records.id)) as no_sport,'
+            .' (select count(distinct sport_id) from athlete_sports join roster_records as active on active.id = roster_record_id'
+            .' where active.removed_at is null) as sports')->first();
         [$active, $withdrawn] = [(int) $counts->active, (int) $counts->withdrawn];
 
         return response()->json([
@@ -59,7 +58,7 @@ class RosterController extends Controller
             'active_count' => $active,
             // Lets A-05 tell a roster with no athletes from a filter that hides them all. Staff never learn how many are withdrawn.
             'total_count' => $admin ? $active + $withdrawn : $active,
-            // The numbers under the A-05 title, and the active athletes whose sport was removed from the list.
+            // The numbers under the A-05 title, and the active athletes left with no sport when theirs was removed from the list.
             ...($admin ? ['withdrawn_count' => $withdrawn, 'sport_count' => (int) $counts->sports, 'no_sport_count' => (int) $counts->no_sport] : []),
         ]);
     }
@@ -89,9 +88,10 @@ class RosterController extends Controller
         $input = $this->validated($request);
 
         $athlete = $this->saving($input, function () use ($input, $log) {
-            RosterFields::holdSport($input['sport']);
-            $athlete = RosterRecord::query()->create($input);
-            $log->record('roster.add', $athlete, null, $this->values($athlete));
+            $sports = RosterFields::holdSports($input['sports']);
+            $athlete = RosterRecord::query()->create(Arr::except($input, 'sports'));
+            $athlete->sports()->sync($sports);
+            $log->record('roster.add', $athlete, null, RosterFields::values($athlete));
 
             return $athlete;
         });
@@ -103,11 +103,7 @@ class RosterController extends Controller
     {
         $input = $this->validated($request, $athlete);
 
-        $athlete = $this->saving($input, function () use ($input, $athlete, $edit) {
-            RosterFields::holdSport($input['sport']);
-
-            return $edit->update($athlete, $input);
-        }, $athlete);
+        $athlete = $this->saving($input, fn () => $edit->update($athlete, $input), $athlete);
 
         return response()->json(['athlete' => $this->show($athlete)]);
     }
@@ -198,7 +194,7 @@ class RosterController extends Controller
      * The rules are the paste's too (RosterFields). An email another record has, in any case, is refused here and by
      * the paste review, so one email never belongs to two athletes.
      *
-     * @return array{name: string, sport: string, student_number: string, institutional_email: string}
+     * @return array{name: string, sports: list<string>, student_number: string, institutional_email: string}
      */
     private function validated(Request $request, ?RosterRecord $athlete = null): array
     {
@@ -208,6 +204,7 @@ class RosterController extends Controller
         }
         $validator = Validator::make($request->all(), RosterFields::rules());
         $validator->after(function ($validator) use ($athlete) {
+            RosterFields::checkSports($validator);
             // The unique index ignores case, so this check does too.
             if (! $validator->errors()->has('institutional_email') && $this->emailTaken((string) $validator->getData()['institutional_email'], $athlete)) {
                 $validator->addFailure('institutional_email', 'unique');
@@ -258,15 +255,9 @@ class RosterController extends Controller
         return new ApiException('roster_student_number_taken', 422, ['athlete' => ['id' => $other->id, 'name' => $other->name]]);
     }
 
-    /** @return array{name: string, sport: ?string, student_number: string, institutional_email: string} */
-    private function values(RosterRecord $athlete): array
-    {
-        return $athlete->only(self::FIELDS);
-    }
-
-    /** @return array{id: int, name: string, sport: ?string, student_number: string, institutional_email: string, status: string} */
+    /** @return array{id: int, name: string, sports: list<string>, student_number: string, institutional_email: string, status: string} */
     private function show(RosterRecord $athlete): array
     {
-        return ['id' => $athlete->id, ...$this->values($athlete), 'status' => $athlete->removed_at === null ? 'active' : 'withdrawn'];
+        return ['id' => $athlete->id, ...RosterFields::values($athlete), 'status' => $athlete->removed_at === null ? 'active' : 'withdrawn'];
     }
 }

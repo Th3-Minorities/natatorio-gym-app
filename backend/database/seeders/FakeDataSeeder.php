@@ -20,6 +20,7 @@ use App\Models\Setting;
 use App\Models\StaffAccount;
 use App\Models\User;
 use App\Models\WaiverAcceptance;
+use App\Services\CheckIns;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Artisan;
@@ -398,7 +399,9 @@ class FakeDataSeeder extends Seeder
             $number = sprintf('%03d', $n);
             $record = RosterRecord::factory()->create([
                 'student_number' => "801900{$number}", 'name' => "Atleta de prueba {$number}",
-                'institutional_email' => "atleta-{$number}@example.com", 'sport' => $sports[$n % 4],
+                'institutional_email' => "atleta-{$number}@example.com",
+                // Every fifth one has two.
+                'sports' => $n % 5 === 0 ? [$sports[$n % 4], $sports[($n + 1) % 4]] : [$sports[$n % 4]],
             ]);
             $user = $this->userWithWaiver(['email' => $record->institutional_email], $record->name);
 
@@ -482,7 +485,8 @@ class FakeDataSeeder extends Seeder
                         'manual' => $authorization->member_group,
                         'athlete' => null,
                     },
-                    'sport' => $authorization->type === 'athlete' ? ($authorization->rosterRecord->sport ?? RosterRecord::NO_SPORT) : null,
+                    // A plain insert does not cast it.
+                    'sports' => $authorization->type === 'athlete' ? json_encode(CheckIns::sports($authorization)) : null,
                     // With offsets, since a plain insert would read a bare time as the database's UTC.
                     'started_at' => $start->toIso8601String(),
                     'ends_at' => $start->copy()->addHours(2)->toIso8601String(),
@@ -498,12 +502,12 @@ class FakeDataSeeder extends Seeder
         }
     }
 
-    /** A visit that copies the type, group and sport of its authorization, like Check In does. */
+    /** A visit that copies the type, group and sports of its authorization, like Check In does. */
     private function visit(Authorization $authorization): Factory
     {
         $factory = match ($authorization->type) {
             'paid' => FacilitySession::factory()->paid($authorization->importedMembership->member_group),
-            'athlete' => FacilitySession::factory()->athlete($authorization->rosterRecord->sport ?? RosterRecord::NO_SPORT),
+            'athlete' => FacilitySession::factory()->athlete(...CheckIns::sports($authorization)),
             'manual' => FacilitySession::factory()->state(['authorization_type' => 'manual', 'member_group' => $authorization->member_group]),
         };
 

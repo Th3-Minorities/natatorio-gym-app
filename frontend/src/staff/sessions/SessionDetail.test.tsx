@@ -39,7 +39,7 @@ describe('S-02 detail', () => {
     expect(await screen.findByRole('heading', { name })).toBeInTheDocument()
     expect(screen.getByText(t.studentNumber('802612345'))).toBeInTheDocument()
     expect(screen.getByText(es.activeSessions.types.athlete)).toBeInTheDocument()
-    expect(screen.getByText(`Baloncesto femenino · ${t.authorizationActive}`)).toBeInTheDocument()
+    expect(screen.getByText(`Baloncesto femenino, Natación · ${t.authorizationActive}`)).toBeInTheDocument()
     expect(screen.getByText(t.term('Agosto - diciembre 2026'))).toBeInTheDocument()
     expect(screen.getByText(t.waiver('12 ago 2026'))).toBeInTheDocument()
     expect(screen.getByText('Marisol Santiago · 787-555-0146')).toBeInTheDocument()
@@ -92,6 +92,12 @@ describe('S-02 detail', () => {
     expect(within(session).queryByRole('button')).not.toBeInTheDocument()
     expect(screen.getByText(t.done[status as keyof typeof t.done])).toBeInTheDocument()
     expect(callsTo(fetchMock, `${DETAIL}/${path}`)).toEqual([['POST', undefined]])
+  })
+
+  it('shows "Sin deporte" for an athlete with no sport', async () => {
+    openDetail({}, { ...camilaDetail, person: { ...camilaDetail.person, sports: [] } })
+
+    expect(await screen.findByText(`${es.roster.noSport} · ${t.authorizationActive}`)).toBeInTheDocument()
   })
 
   it('says the session changed elsewhere and reloads it', async () => {

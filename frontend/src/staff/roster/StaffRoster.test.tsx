@@ -11,8 +11,8 @@ import { apiError, bySearch, callsTo, fakeApi, goOffline, goOnline, json, lorena
 
 const t = es.staffRoster
 const staff = { ...lorena, name: 'Mariel Vélez Soto', role: 'staff' }
-const camilaRow = { id: 1, name: 'Camila Rivera Santiago', sport: 'Baloncesto femenino', student_number: '802612345', active_session: null }
-const jairo = { id: 2, name: 'Jairo Pagán Vélez', sport: 'Voleibol', student_number: '802523481', active_session: null }
+const camilaRow = { id: 1, name: 'Camila Rivera Santiago', sports: ['Baloncesto femenino', 'Natación'], student_number: '802612345', active_session: null }
+const jairo = { id: 2, name: 'Jairo Pagán Vélez', sports: ['Voleibol'], student_number: '802523481', active_session: null }
 const inside = { ...jairo, active_session: { started_at: '2026-11-09T13:42:00Z' } }
 
 const ROSTER_PATH = '/api/staff/roster/search'
@@ -62,6 +62,7 @@ describe('S-05 athlete roster, read only', () => {
     ])
     expect(within(table).getByText('802612345')).toBeInTheDocument()
     expect(within(table).getByText('Voleibol')).toBeInTheDocument()
+    expect(within(table).getByText('Baloncesto femenino, Natación')).toBeInTheDocument()
     // The search and the table share one card.
     const card = screen.getByLabelText(t.search).closest('.sessions-panel')!
     expect(card).toContainElement(table)
@@ -171,7 +172,7 @@ describe('S-05 athlete roster, read only', () => {
     expect(screen.queryByLabelText(t.search)).not.toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(within(panel).getByText(camilaRow.name)).toBeInTheDocument()
-    expect(within(panel).getByText('802612345 · Baloncesto femenino')).toBeInTheDocument()
+    expect(within(panel).getByText('802612345 · Baloncesto femenino, Natación')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: `${t.checkIn}, ${camilaRow.name}` })).not.toBeInTheDocument()
     const buttons = within(panel).getAllByRole('button', { name: new RegExp(`^${t.checkIn},`) })
     expect(buttons).toHaveLength(2)

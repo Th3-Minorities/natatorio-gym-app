@@ -21,7 +21,7 @@ export type Visit = {
   started_at: string
   name: string | null
   type: 'athlete' | 'student' | 'employee' | 'manual'
-  sport: string | null
+  sports: string[]
   has_photo: boolean
 }
 

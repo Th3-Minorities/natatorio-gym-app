@@ -8,20 +8,20 @@ import { apiError, callsTo, fakeApi, json, lorena } from '../team/fakeTeamApi'
 // Deportes on A-05, the sport filter on A-05 and S-05, and "Sin deporte" (#346).
 
 const t = es.roster
-const alina = { id: 1, name: 'Alina Mercado Cruz', sport: 'Voleibol', student_number: '802612346', institutional_email: 'alina.mercado@upr.edu', status: 'active' }
-const lost = { id: 2, name: 'Jairo Pagán Vélez', sport: null, student_number: '802523481', institutional_email: 'jairo.pagan@upr.edu', status: 'active' }
+const alina = { id: 1, name: 'Alina Mercado Cruz', sports: ['Voleibol'], student_number: '802612346', institutional_email: 'alina.mercado@upr.edu', status: 'active' }
+const lost = { id: 2, name: 'Jairo Pagán Vélez', sports: [], student_number: '802523481', institutional_email: 'jairo.pagan@upr.edu', status: 'active' }
 
 const ROSTER_PATH = '/api/staff/roster/search'
 const ROSTER = `POST ${ROSTER_PATH}`
 const SPORTS = '/api/staff/sports'
 
-function sportList(extra: { id: number; name: string; preset: boolean; active_count: number }[] = []) {
+function sportList(extra: { id: number; name: string; preset: boolean; active_count: number; only_count: number }[] = []) {
   return {
     sports: [
-      { id: 1, name: 'Baloncesto', preset: true, active_count: 0 },
-      { id: 3, name: 'Voleibol', preset: true, active_count: 1 },
-      { id: 4, name: 'Voleibol de cancha', preset: false, active_count: 3 },
-      { id: 5, name: 'Esgrima', preset: false, active_count: 0 },
+      { id: 1, name: 'Baloncesto', preset: true, active_count: 0, only_count: 0 },
+      { id: 3, name: 'Voleibol', preset: true, active_count: 1, only_count: 1 },
+      { id: 4, name: 'Voleibol de cancha', preset: false, active_count: 3, only_count: 2 },
+      { id: 5, name: 'Esgrima', preset: false, active_count: 0, only_count: 0 },
       ...extra,
     ],
     no_sport_count: 1,
@@ -32,7 +32,7 @@ function sportList(extra: { id: number; name: string; preset: boolean; active_co
 function rosterBySport(noSportCount = 1) {
   return (body: unknown) => {
     const { sport, no_sport: noSport } = (body ?? {}) as { sport?: string; no_sport?: boolean }
-    const athletes = noSport ? [lost] : sport ? [alina].filter((a) => a.sport === sport) : [alina, lost]
+    const athletes = noSport ? [lost] : sport ? [alina].filter((a) => a.sports.includes(sport)) : [alina, lost]
     return json({ athletes, active_count: 2, total_count: 2, withdrawn_count: 0, sport_count: 4, no_sport_count: noSportCount })
   }
 }
@@ -115,7 +115,7 @@ describe('Deportes on the Administrator roster', () => {
         if (calls === 1) return json(sportList())
         // Someone gave Esgrima to an athlete after the screen loaded. This answer waits until Quitar is pressed.
         const list = sportList()
-        const sports = list.sports.map((sport) => (sport.id === 5 ? { ...sport, active_count: 1 } : sport))
+        const sports = list.sports.map((sport) => (sport.id === 5 ? { ...sport, active_count: 1, only_count: 1 } : sport))
         return new Promise<Response>((resolve) => {
           answer = () => resolve(json({ ...list, sports }))
         })
@@ -132,7 +132,7 @@ describe('Deportes on the Administrator roster', () => {
   it('adds a sport from the new row, puts the row away and says so', async () => {
     let added = false
     const fetchMock = await openScreen({
-      [SPORTS]: () => json(sportList(added ? [{ id: 9, name: 'Polo acuático', preset: false, active_count: 0 }] : [])),
+      [SPORTS]: () => json(sportList(added ? [{ id: 9, name: 'Polo acuático', preset: false, active_count: 0, only_count: 0 }] : [])),
       'POST /api/staff/sports': (body) => {
         added = true
         return json({ sport: { id: 9, name: (body as { name: string }).name, preset: false, active_count: 0 } }, 201)
@@ -196,7 +196,7 @@ describe('Deportes on the Administrator roster', () => {
     expect(callsTo(fetchMock, SPORTS).filter(([method]) => method === 'POST')).toEqual([])
   })
 
-  it('removes a sport after asking, says how many athletes lose it, and goes back to the list', async () => {
+  it('removes a sport after asking, says how many athletes are left with none, and goes back to the list', async () => {
     let removed = false
     const fetchMock = await openScreen({
       [SPORTS]: () => json(removed ? { ...sportList(), sports: sportList().sports.filter((s) => s.id !== 4) } : sportList()),
@@ -210,7 +210,8 @@ describe('Deportes on the Administrator roster', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: `${t.removeSport}, Voleibol de cancha` }))
     const title = within(dialog).getByRole('heading', { name: t.removeSportTitle('Voleibol de cancha') })
     await waitFor(() => expect(title).toHaveFocus())
-    expect(within(dialog).getByText('3 atletas quedarán sin deporte.')).toBeInTheDocument()
+    // Of the 3 athletes who have it, one has another sport.
+    expect(within(dialog).getByText('2 atletas quedarán sin deporte.')).toBeInTheDocument()
     // Like the other destructive confirmations: the red confirm first, Cancelar after.
     const confirm = within(dialog).getByRole('button', { name: t.removeSportConfirm })
     expect(confirm).toHaveClass('button--danger')
@@ -224,13 +225,19 @@ describe('Deportes on the Administrator roster', () => {
     await waitFor(() => expect(callsTo(fetchMock, ROSTER_PATH).length).toBeGreaterThan(1))
   })
 
-  it('asks with no consequence line when no athlete has the sport, and Cancelar goes back to its Quitar', async () => {
-    const fetchMock = await openScreen()
+  it.each([
+    ['no athlete has the sport', 0],
+    ['every athlete who has it has another sport', 2],
+  ])('asks with no consequence line when %s, and Cancelar goes back to its Quitar', async (_case, activeCount) => {
+    const list = sportList()
+    const sports = list.sports.map((sport) => (sport.id === 5 ? { ...sport, active_count: activeCount } : sport))
+    const fetchMock = await openScreen({ [SPORTS]: () => json({ ...list, sports }) })
     const dialog = await openSports()
 
     fireEvent.click(within(dialog).getByRole('button', { name: `${t.removeSport}, Esgrima` }))
     expect(within(dialog).getByRole('heading', { name: t.removeSportTitle('Esgrima') })).toBeInTheDocument()
     expect(dialog.querySelectorAll('.modal__text')).toHaveLength(0)
+    expect(within(dialog).queryByText(/sin deporte/)).not.toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: t.cancel }))
 
     await waitFor(() => expect(within(dialog).getByRole('button', { name: `${t.removeSport}, Esgrima` })).toHaveFocus())
@@ -249,7 +256,7 @@ describe('Deportes on the Administrator roster', () => {
 })
 
 describe('the sport filter and "Sin deporte"', () => {
-  it('shows a null sport as "Sin deporte", muted', async () => {
+  it('shows an athlete with no sport as "Sin deporte", muted', async () => {
     await openScreen()
 
     const row = screen.getByText(lost.name).closest('tr')!
@@ -301,7 +308,7 @@ describe('the sport filter and "Sin deporte"', () => {
 
   it('filters the Staff roster too, and shows "Sin deporte" there', async () => {
     window.history.pushState(null, '', STAFF_ROSTER_VIEW_PATH)
-    const staffRow = (athlete: typeof alina | typeof lost) => ({ id: athlete.id, name: athlete.name, sport: athlete.sport, student_number: athlete.student_number, active_session: null })
+    const staffRow = (athlete: typeof alina | typeof lost) => ({ id: athlete.id, name: athlete.name, sports: athlete.sports, student_number: athlete.student_number, active_session: null })
     const fetchMock = fakeApi({
       '/api/staff/me': () => json({ ...lorena, role: 'staff' }),
       [SPORTS]: () => json(sportList()),

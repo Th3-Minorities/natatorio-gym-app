@@ -866,7 +866,7 @@ export const es = {
     noMatchText: 'Revisa el nombre o el número de estudiante.',
     // Añadir, Figma 101:1084 and 101:1150. The title before a sport is typed is not drawn.
     addTitle: 'Añadir atleta',
-    addingTitle: (sport: string) => `Añadiendo atletas de: ${sport}`,
+    addingTitle: (sports: string) => `Añadiendo atletas de: ${sports}`,
     savedNext: (name: string) => `${name} se guardó. Añade el próximo atleta.`,
     savedChip: 'Atleta guardado',
     sport: 'Deporte',
@@ -932,7 +932,7 @@ export const es = {
     preparing: 'Preparando archivo…',
     // Shown in the confirmation card above the list and announced (Figma 4745:2125).
     downloaded: 'Se descargó el roster.',
-    // Deportes (#346, design option A). A null sport shows as "Sin deporte" everywhere.
+    // Deportes (#346, design option A). No sport shows as "Sin deporte" everywhere.
     noSport: 'Sin deporte',
     sportsButton: 'Deportes',
     sportsTitle: 'Deportes',
@@ -973,6 +973,7 @@ export const es = {
     pasteErrors: 'Con errores',
     pasteUpdate: 'Actualizar',
     pasteList: (value: string) => `Lista: ${value}`,
+    pasteAddsSport: (sport: string) => `Se añade: ${sport}`,
     pasteApp: (value: string) => `En la app: ${value}`,
     pasteLines: (lines: number[]) =>
       lines.length === 1 ? `Fila ${lines[0]}` : `Filas ${lines.slice(0, -1).join(', ')} y ${lines[lines.length - 1]}`,
@@ -1454,7 +1455,7 @@ export const es = {
     lookupAlerts: 'Alertas de búsqueda',
     // The field names drawn in Figma. Other fields take the label of the screen that changes them (fieldName in AuditLog.tsx).
     fields: {
-      institutional_email: 'Correo institucional en el roster', sport: 'Deporte', machines: 'Máquinas',
+      institutional_email: 'Correo institucional en el roster', sport: 'Deporte', sports: 'Deporte', machines: 'Máquinas',
       // Approved by the team (2026-12-14).
       user_id: 'Persona', authorizations: 'Autorizaciones', athletes_without_sport: 'Atletas sin deporte', ended_by: 'Motivo',
       prune_ok: 'Limpieza completada', failure_count: 'Intentos fallidos', window_seconds: 'Ventana (segundos)',
