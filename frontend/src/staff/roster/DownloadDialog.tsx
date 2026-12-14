@@ -110,19 +110,16 @@ export function DownloadDialog({ filters, onClose, onDownloaded, onError }: Down
           <Segments labelledBy={formatId} value={format} onChange={setFormat}
             options={[{ value: 'docx', label: t.word }, { value: 'pdf', label: t.pdf }]} />
         </div>
-        <div role="group" aria-labelledby={whichId} className="roster-format">
+        <div className="roster-format">
           <p className="field__label" id={whichId}>
             {t.downloadWhich}
           </p>
-          <div className="roster-format__options">
-            <Button variant={whole ? 'primary' : 'secondary'} aria-pressed={whole} onClick={() => setWhole(true)}>
-              {t.wholeTitle}
-            </Button>
-            {/* With nobody on the table there is nothing to download. */}
-            <Button variant={whole ? 'secondary' : 'primary'} aria-pressed={!whole} disabled={filters.count === 0} onClick={() => setWhole(false)}>
-              {t.filteredTitle}
-            </Button>
-          </div>
+          {/* With nobody on the table there is nothing to download with its filters. */}
+          <Segments labelledBy={whichId} value={whole ? 'whole' : 'filtered'} onChange={(value) => setWhole(value === 'whole')}
+            options={[
+              { value: 'whole', label: t.wholeTitle },
+              { value: 'filtered', label: t.filteredTitle, disabled: filters.count === 0 },
+            ]} />
           <p className="roster-whole__text">{whole ? t.wholeText : shown}</p>
         </div>
         <div className="modal__actions">

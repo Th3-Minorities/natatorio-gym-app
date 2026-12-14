@@ -102,7 +102,7 @@ describe('downloading the roster', () => {
       'POST /api/staff/roster/download': file('roster-atletas-filtrado-2026-11-08.docx', 'application/octet-stream'),
     }, '802612346')
     // A search on the table: that choice comes first, and says what goes in the file.
-    expect(within(dialog).getByRole('button', { name: t.filteredTitle })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(dialog).getByRole('radio', { name: t.filteredTitle })).toBeChecked()
     expect(within(dialog).getByText('Activos · “802612346” · 1 atleta')).toBeInTheDocument()
 
     fireEvent.click(within(dialog).getByRole('button', { name: t.downloadConfirm }))
@@ -141,8 +141,12 @@ describe('downloading the roster', () => {
     const { dialog } = await openDialog({
       'POST /api/staff/roster/search': () => json({ athletes: [], active_count: 1, total_count: 1 }),
     })
-    expect(within(dialog).getByRole('button', { name: t.filteredTitle })).toBeDisabled()
-    expect(within(dialog).getByRole('button', { name: t.wholeTitle })).toHaveAttribute('aria-pressed', 'true')
+    const filtered = within(dialog).getByRole('radio', { name: t.filteredTitle })
+    expect(filtered).toBeDisabled()
+    // A click on the segment, as a person would, does not pick it.
+    fireEvent.click(filtered.closest('label')!)
+    expect(filtered).not.toBeChecked()
+    expect(within(dialog).getByRole('radio', { name: t.wholeTitle })).toBeChecked()
   })
 
   it('stays open and says why when the file cannot be made', async () => {
