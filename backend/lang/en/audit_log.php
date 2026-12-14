@@ -84,6 +84,7 @@ return [
     'fields' => [
         'institutional_email' => 'Institutional email on the roster',
         'sport' => 'Sport',
+        'sports' => 'Sport',
         'machines' => 'Machines',
         'user_id' => 'Person',
         'authorizations' => 'Authorizations',

@@ -169,6 +169,18 @@ class AuditLogScreenTest extends TestCase
         $this->assertSame('Withdraw athlete', $english[1][13]);
     }
 
+    public function test_the_export_lists_the_sports_of_an_athlete_in_words(): void
+    {
+        $this->entry('2026-11-05 09:42:00', [
+            'action' => 'roster.update', 'subject_table' => 'roster_records', 'subject_id' => 1,
+            'before_values' => ['sports' => []], 'after_values' => ['sports' => ['Judo', 'Natación']],
+        ]);
+
+        $rows = array_map(str_getcsv(...), explode("\n", trim(substr($this->export(), 3))));
+
+        $this->assertSame(['', 'Deporte: Judo, Natación'], array_slice($rows[1], 15));
+    }
+
     public function test_the_export_says_the_sync_kind_and_the_cleanup_flag_in_words(): void
     {
         $this->entry('2026-11-05 09:42:00', [
