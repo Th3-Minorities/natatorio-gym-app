@@ -172,12 +172,6 @@
   margin: 0;
 }
 
-.roster-format__options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-12);
-}
-
 .roster-whole__text {
   color: var(--foreground);
   font-size: var(--dash-text);
@@ -483,13 +477,7 @@
   color: var(--danger-text);
 }
 
-.button.roster-button--danger {
-  background: var(--danger-text);
-  color: var(--primary-foreground);
-}
-
-.roster-sports__remove:focus-visible,
-.roster-button--danger:focus-visible {
+.roster-sports__remove:focus-visible {
   outline: 2px solid var(--danger-text);
   outline-offset: 2px;
 }
