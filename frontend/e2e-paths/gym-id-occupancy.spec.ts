@@ -26,7 +26,6 @@ const POLL_WAIT = 40_000
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navegación principal' })
 const gymCount = (page: Page) => page.locator('.gym-occupancy__count strong')
 const gymBadge = (page: Page) => page.locator('.gym-occupancy__badge')
-const gymCaption = (page: Page) => page.locator('.gym-caption')
 const duration = (page: Page) => page.locator('.check-in-duration__value')
 const entry = (page: Page) => page.locator('.check-in-id__time').first()
 
