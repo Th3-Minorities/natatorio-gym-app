@@ -163,6 +163,35 @@ describe('the audit log screen', () => {
     expect(within(detail).getByText('future.thing')).toBeInTheDocument()
   })
 
+  it('names actions, fields and coded values in the words of the screens that change them, never as codes', async () => {
+    const release = {
+      ...edit, id: 5, action: 'authorization.release', subject: null,
+      before_values: { number: 'A123', status: 'active', term: 'Agosto - diciembre 2026' }, after_values: null,
+    }
+    const number = { ...edit, id: 6, before_values: { student_number: '802287614' }, after_values: { student_number: '802287615' } }
+    const withdraw = { ...edit, id: 7, action: 'roster.withdraw', before_values: { status: 'active', reason: null }, after_values: { status: 'withdrawn', reason: null } }
+    await openScreen({ [LOG]: () => json(page({ total: 3, entries: [release, number, withdraw], actions: ['authorization.release', 'roster.update', 'roster.withdraw'] })) })
+    await screen.findByText(t.count(3))
+    const detail = screen.getByRole('region', { name: t.detailTitle })
+    const rows = () => within(screen.getByRole('table', { name: t.title })).getAllByRole('button')
+
+    expect(within(detail).getByText(t.action).parentElement).toHaveTextContent(es.userAccounts.release)
+    expect(within(detail).getByText(es.releaseNumber.number)).toBeInTheDocument()
+    expect(within(detail).getByText(es.userAccounts.status.active)).toBeInTheDocument()
+    expect(within(detail).queryByText('number')).not.toBeInTheDocument()
+    expect(within(detail).queryByText('active')).not.toBeInTheDocument()
+
+    fireEvent.click(rows()[1])
+    expect(within(detail).getByText(es.roster.studentNumber)).toBeInTheDocument()
+    expect(within(detail).queryByText('student_number')).not.toBeInTheDocument()
+
+    fireEvent.click(rows()[2])
+    expect(within(detail).getByText(es.roster.status.withdrawn)).toBeInTheDocument()
+    expect(within(detail).queryByText('withdrawn')).not.toBeInTheDocument()
+    // A field empty before and after gets no box.
+    expect(within(detail).queryByText(t.reason)).not.toBeInTheDocument()
+  })
+
   it('shows the reason of an entry in its detail only when it has one', async () => {
     const withReason = { ...edit, id: 5, action: 'staff.deactivate', reason: 'Cuenta sin uso por un año' }
     await openScreen({ [LOG]: () => json(page({ total: 2, entries: [withReason, signIn] })) })

@@ -78,10 +78,77 @@ function device(userAgent: string): { browser: string | null; version: string; o
   return { browser: browser?.[0] ?? null, version: browser?.[1] ?? '', os: os ?? null }
 }
 
-/** A value from before or after a change, as plain text. */
-function shown(value: unknown): string {
+type Messages = ReturnType<typeof useMessages>
+type DateFormat = ReturnType<typeof useDateFormat>
+
+/** A form label without its "(opcional)" hint: the log shows what was saved, not what may be left empty. */
+const plain = (label: string) => label.replace(/ \([^)]*\)$/, '')
+
+/**
+ * The name of a before or after field, in the words the screen that changes it uses. The same code can mean different
+ * things in different actions ("name" of an athlete, a sport or a term), so the action's family picks first. Fields with
+ * no such words yet show their code.
+ */
+function fieldName(texts: Messages, action: string, field: string): string {
+  const family = action.split('.')[0]
+  const named: Record<string, string> = {
+    name: family === 'sport' ? texts.roster.sportName : family === 'term' ? texts.terms.columns.name
+      : family === 'roster' || family === 'staff' ? texts.roster.fullName : '',
+    student_number: texts.roster.studentNumber,
+    status: texts.terms.columns.status,
+    voided: texts.terms.columns.status,
+    reason: texts.auditLog.reason,
+    number: texts.releaseNumber.number,
+    term: texts.userAccounts.columns.term,
+    member_group: texts.statistics.memberGroup,
+    role: texts.staffTeam.role,
+    starts_on: texts.terms.columns.startsOn,
+    ends_on: texts.terms.columns.endsOn,
+    type: texts.schedule.type,
+    weekday: texts.schedule.weekday,
+    start_time: texts.schedule.startTime,
+    end_time: texts.schedule.endTime,
+    starts_at: family === 'schedule' ? texts.schedule.startsAt : texts.manualEntries.start,
+    ends_at: family === 'schedule' ? texts.schedule.endsAt : texts.manualEntries.end,
+    started_at: texts.manualEntries.entry,
+    ended_at: texts.manualEntries.exit,
+    visits: texts.manualEntries.visitCount,
+    text_es: family === 'schedule' ? texts.schedule.textEs : texts.content.textEs,
+    text_en: plain(family === 'schedule' ? texts.schedule.textEn : texts.content.textEn),
+    title_es: texts.content.titleEs,
+    title_en: plain(texts.content.titleEn),
+    shown_from: texts.content.shownFrom,
+    shown_until: plain(texts.content.shownUntil),
+    contact_number: texts.content.contactNumber,
+    contact_email: texts.content.contactEmail,
+    store_url: plain(texts.content.storeUrl),
+    athletes: texts.statistics.athletes,
+  }
+  return named[field] || texts.auditLog.fields[field] || field
+}
+
+/** A value from before or after a change, as plain text: codes in the words their screens use, dates as dates. */
+function shown(texts: Messages, format: DateFormat, action: string, field: string, value: unknown): string {
   if (value === null || value === undefined) return ''
-  return typeof value === 'string' ? value : JSON.stringify(value)
+  const family = action.split('.')[0]
+  const words: Record<string, Record<string, string> | undefined> = {
+    status: family === 'roster' ? texts.roster.status
+      : family === 'staff' ? texts.staffTeam.status
+      : family === 'session' ? { active: texts.sessionDetail.activeChip, ...texts.sessionDetail.ended }
+      : family === 'manual_entry' ? { checked_out: texts.manualEntries.statuses.recorded, void: texts.manualEntries.statuses.void }
+      : texts.userAccounts.status,
+    voided: { false: texts.manualEntries.statuses.recorded, true: texts.manualEntries.statuses.void },
+    role: texts.dashboard.roles,
+    member_group: texts.userAccounts.memberGroup,
+    type: texts.schedule.types,
+    weekday: Object.fromEntries(texts.schedule.weekdays.map((day, index) => [String(index), day])),
+  }
+  const text = typeof value === 'string' ? value : JSON.stringify(value)
+  const word = words[field]?.[text]
+  if (word) return word
+  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) return `${format.date(text)}, ${format.time(text)}`
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return format.date(text)
+  return text
 }
 
 function SelectField({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode }) {
@@ -315,7 +382,8 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
 
 /** "Detalle": what, to whom, by whom, when, each field before and after, and where from. */
 function Detail({ id, entry, actionName }: { id: string; entry: Entry; actionName: (action: string) => string }) {
-  const t = useMessages().auditLog
+  const texts = useMessages()
+  const t = texts.auditLog
   const format = useDateFormat()
   const titleId = useId()
   const before = entry.before_values ?? {}
@@ -358,11 +426,13 @@ function Detail({ id, entry, actionName }: { id: string; entry: Entry; actionNam
         )}
       </dl>
       {fields.map((field) => {
-        const old = shown(before[field])
-        const now = shown(after[field])
+        const old = shown(texts, format, entry.action, field, before[field])
+        const now = shown(texts, format, entry.action, field, after[field])
+        // A field left empty before and after (an optional text never written) says nothing.
+        if (!old && !now) return null
         return (
           <div className="audit-change" key={field}>
-            <p className="audit-change__field">{t.fields[field] ?? field}</p>
+            <p className="audit-change__field">{fieldName(texts, entry.action, field)}</p>
             <p className="audit-change__values">
               {old && (
                 <del>

@@ -1387,6 +1387,8 @@ export const es = {
       'backup.restore': 'Copia restaurada',
       'backup.restore_failed': 'Restauración fallida',
       'authorization.revoke': 'Acceso revocado',
+      'authorization.grant': 'Dar acceso manual',
+      'authorization.release': 'Liberar número',
       'user.delete': 'Cuenta eliminada',
       'store_sync.run': 'Sincronización con la tienda',
       'store_sync.failed': 'Falló la sincronización con la tienda',
@@ -1394,11 +1396,18 @@ export const es = {
       'store_key.replace': 'Llave de la tienda reemplazada',
       'facility_information.create': 'Añadir tema',
       'facility_information.delete': 'Eliminar tema',
+      'gym_settings.update': 'Editar contacto y tienda',
+      'notice.create': 'Crear aviso',
+      'notice.update': 'Editar aviso',
+      'notice.delete': 'Eliminar aviso',
+      'schedule.create': 'Añadir horario',
+      'schedule.update': 'Editar horario',
+      'schedule.delete': 'Eliminar horario',
       registration_lookup_slow_mode: 'Alerta de búsqueda',
     } as Record<string, string>,
     // The option in the Acción menu (Figma 132:3812).
     lookupAlerts: 'Alertas de búsqueda',
-    // The field names drawn in Figma; any other field shows its code.
+    // The field names drawn in Figma. Other fields take the label of the screen that changes them (fieldName in AuditLog.tsx).
     fields: { institutional_email: 'Correo institucional en el roster', sport: 'Deporte', machines: 'Máquinas' } as Record<string, string>,
     loadingLead: 'Cargando entradas de auditoría…',
     loadingText: 'Conservamos los filtros seleccionados.',
