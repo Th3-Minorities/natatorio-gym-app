@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react'
 import { useEffect, useEffectEvent, useId, useState, type ReactNode } from 'react'
 import { ApiError, apiDownload, apiRequest } from '../../api/client'
 import { Button, Modal, OfflineState } from '../../components'
@@ -432,6 +433,7 @@ function ExportDialog({ filters, total, onClose, onDone }: { filters: Filters; t
         <p className="modal__text">{t.exportText(total)}</p>
         <div className="modal__actions">
           <Button aria-disabled={busy || !online || undefined} onClick={() => void download()}>
+            <Download size={16} strokeWidth={2} aria-hidden="true" />
             {t.downloadCsv}
           </Button>
           <Button variant="secondary" onClick={() => !busy && onClose()}>

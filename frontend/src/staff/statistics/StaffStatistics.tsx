@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react'
 import { useEffect, useEffectEvent, useId, useState } from 'react'
 import { ApiError, apiDownload, apiRequest } from '../../api/client'
 import { Button, ErrorState, LoadingState, OfflineState } from '../../components'
@@ -377,6 +378,7 @@ export function StaffStatistics({ shell }: { shell: ShellProps }) {
               {(['pdf', 'xlsx'] as const).map((format) => (
                 <Button key={format} variant="secondary" aria-disabled={!shown || !online || download.status === 'preparing' || undefined}
                   onClick={() => void downloadFile(format)}>
+                  <Download size={16} strokeWidth={2} aria-hidden="true" />
                   {format === 'pdf' ? messages.statistics.downloadPdf : messages.statistics.downloadExcel}
                 </Button>
               ))}

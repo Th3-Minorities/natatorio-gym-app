@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ApiError, apiDownload } from '../../api/client'
 import { Button, Modal, Segments } from '../../components'
@@ -126,6 +127,7 @@ export function DownloadDialog({ filters, onClose, onDownloaded, onError }: Down
         </div>
         <div className="modal__actions">
           <Button aria-disabled={!online || undefined} onClick={() => void download()}>
+            <Download size={16} strokeWidth={2} aria-hidden="true" />
             {t.downloadConfirm}
           </Button>
           <Button variant="secondary" onClick={close}>
