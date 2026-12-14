@@ -647,7 +647,7 @@ test('TR-N27 A-04 without connection or on a server error offers Reintentar, and
     await typeTerm(page, { name: 'p152-n27', from: `${y}-12-11`, to: `${y}-12-18` })
     await goOffline(page)
     const dialog = termDialog(page)
-    await expect(dialog.getByRole('heading', { name: 'Sin conexión' })).toBeVisible()
+    await expect(dialog.getByRole('alert').filter({ hasText: 'Sin conexión' })).toBeVisible()
     await expect(dialog.getByText('Tus cambios siguen en el formulario. Podrás guardarlos cuando vuelva la conexión.', { exact: true })).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Guardar término' })).toHaveAttribute('aria-disabled', 'true')
     await expect(dialog.getByLabel('Nombre del término')).toHaveValue('p152-n27')
@@ -656,7 +656,7 @@ test('TR-N27 A-04 without connection or on a server error offers Reintentar, and
     await page.waitForTimeout(500)
     expect(posts).toEqual([])
     await goOnline(page)
-    await expect(dialog.getByRole('heading', { name: 'Sin conexión' })).toHaveCount(0)
+    await expect(dialog.getByRole('alert').filter({ hasText: 'Sin conexión' })).toHaveCount(0)
     await saveNewTerm(page)
     await expect(savedCard(page, 'p152-n27 se guardó.')).toBeVisible()
   } finally { dropTermsNamed('p152-n27') }
