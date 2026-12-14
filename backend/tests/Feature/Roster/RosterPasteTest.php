@@ -141,7 +141,7 @@ class RosterPasteTest extends TestCase
 
     public function test_an_email_of_a_roster_athlete_under_another_number_is_not_new(): void
     {
-        RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Existente', 'sport' => 'Voleibol', 'institutional_email' => 'atleta.existente@upr.edu']);
+        RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Existente', 'sport' => 'Voleibol de cancha', 'institutional_email' => 'atleta.existente@upr.edu']);
         RosterRecord::factory()->removed()->create(['student_number' => '802000102', 'name' => 'Atleta Retirado', 'sport' => 'Natación', 'institutional_email' => 'atleta.retirado@upr.edu']);
 
         $this->review(implode("\n", [
@@ -149,7 +149,7 @@ class RosterPasteTest extends TestCase
             "Atleta Ejemplo Dos\t802000302\tatleta.retirado@upr.edu",
         ]))->assertOk()
             ->assertJsonPath('rows.0.result', 'on_roster')
-            ->assertJsonPath('rows.0.athlete', ['name' => 'Atleta Existente', 'sport' => 'Voleibol', 'status' => 'active'])
+            ->assertJsonPath('rows.0.athlete', ['name' => 'Atleta Existente', 'sport' => 'Voleibol de cancha', 'status' => 'active'])
             ->assertJsonPath('rows.1.result', 'on_roster')
             ->assertJsonPath('rows.1.athlete.status', 'withdrawn')
             ->assertJsonPath('counts', ['new' => 0, 'on_roster' => 2, 'repeated' => 0, 'error' => 0]);
@@ -187,7 +187,7 @@ class RosterPasteTest extends TestCase
 
     public function test_the_review_flags_athletes_already_on_the_roster_and_rows_repeated_in_the_paste(): void
     {
-        RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Existente', 'sport' => 'Voleibol']);
+        RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Existente', 'sport' => 'Voleibol de cancha']);
         RosterRecord::factory()->removed()->create(['student_number' => '802000102', 'name' => 'Atleta Retirado', 'sport' => 'Natación']);
 
         $this->review(implode("\n", [
@@ -197,7 +197,7 @@ class RosterPasteTest extends TestCase
             "Atleta Ejemplo Tres\t802-00-0203\tatleta.tres@upr.edu",
         ]))->assertOk()
             ->assertJsonPath('rows.0.result', 'on_roster')
-            ->assertJsonPath('rows.0.athlete', ['name' => 'Atleta Existente', 'sport' => 'Voleibol', 'status' => 'active'])
+            ->assertJsonPath('rows.0.athlete', ['name' => 'Atleta Existente', 'sport' => 'Voleibol de cancha', 'status' => 'active'])
             ->assertJsonPath('rows.1.result', 'on_roster')
             ->assertJsonPath('rows.1.athlete.status', 'withdrawn')
             ->assertJsonPath('rows.2.result', 'new')

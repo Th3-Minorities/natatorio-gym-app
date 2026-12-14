@@ -391,7 +391,7 @@ class FakeDataSeeder extends Seeder
             return Authorization::factory()->paid($order)->create(['user_id' => $user->id, 'academic_term_id' => $term->id]);
         }, range(1, self::CROWD_MEMBERS));
 
-        $sports = ['Swimming', 'Volleyball', 'Basketball', 'Track'];
+        $sports = ['Natación', 'Voleibol de cancha', 'Baloncesto 5×5', 'Atletismo (pista y campo)'];
         $athletes = array_map(function (int $n) use ($term, $sports) {
             $number = sprintf('%03d', $n);
             $record = RosterRecord::factory()->create([
@@ -480,7 +480,7 @@ class FakeDataSeeder extends Seeder
                         'manual' => $authorization->member_group,
                         'athlete' => null,
                     },
-                    'sport' => $authorization->type === 'athlete' ? $authorization->rosterRecord->sport : null,
+                    'sport' => $authorization->type === 'athlete' ? ($authorization->rosterRecord->sport ?? RosterRecord::NO_SPORT) : null,
                     // With offsets, since a plain insert would read a bare time as the database's UTC.
                     'started_at' => $start->toIso8601String(),
                     'ends_at' => $start->copy()->addHours(2)->toIso8601String(),
@@ -501,7 +501,7 @@ class FakeDataSeeder extends Seeder
     {
         $factory = match ($authorization->type) {
             'paid' => FacilitySession::factory()->paid($authorization->importedMembership->member_group),
-            'athlete' => FacilitySession::factory()->athlete($authorization->rosterRecord->sport),
+            'athlete' => FacilitySession::factory()->athlete($authorization->rosterRecord->sport ?? RosterRecord::NO_SPORT),
             'manual' => FacilitySession::factory()->state(['authorization_type' => 'manual', 'member_group' => $authorization->member_group]),
         };
 

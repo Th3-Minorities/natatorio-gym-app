@@ -10,6 +10,7 @@ use App\Services\AuditLog;
 use App\Services\FacilitySessions;
 use App\Services\RosterWithdrawal;
 use App\Support\RosterFields;
+use App\Support\RosterFilters;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -18,7 +19,6 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -34,25 +34,19 @@ class RosterController extends Controller
 
     public function index(Request $request, FacilitySessions $sessions): JsonResponse
     {
-        $input = $request->validate([
-            'status' => ['sometimes', 'string', Rule::in(['active', 'withdrawn', 'all'])],
-            'search' => ['sometimes', 'nullable', 'string', 'max:255'],
-        ]);
+        $input = $request->validate(RosterFilters::rules());
         // Staff never see withdrawn athletes, whatever they ask for.
         $admin = $request->user('staff')->role === 'admin';
         $status = $admin ? ($input['status'] ?? 'active') : 'active';
 
-        $athletes = RosterRecord::query()
-            ->when($status === 'active', fn (Builder $query) => $query->whereNull('removed_at'))
-            ->when($status === 'withdrawn', fn (Builder $query) => $query->whereNotNull('removed_at'))
-            ->when(trim((string) ($input['search'] ?? '')) !== '', fn (Builder $query) => $this->search($query, trim($input['search'])))
-            ->orderBy('name')->orderBy('id')->get();
+        $athletes = RosterFilters::query([...$input, 'status' => $status])->get();
 
         $open = $this->openVisits($athletes, $sessions);
         // The whole roster's counts, whatever the filter, in one query. Sports count the active athletes only.
         $counts = RosterRecord::query()->toBase()->selectRaw('count(*) filter (where removed_at is null) as active,'
             .' count(*) filter (where removed_at is not null) as withdrawn,'
-            .' count(distinct lower(sport)) filter (where removed_at is null) as sports')->first();
+            .' count(distinct lower(sport)) filter (where removed_at is null) as sports,'
+            .' count(*) filter (where removed_at is null and sport is null) as no_sport')->first();
         [$active, $withdrawn] = [(int) $counts->active, (int) $counts->withdrawn];
 
         return response()->json([
@@ -65,8 +59,8 @@ class RosterController extends Controller
             'active_count' => $active,
             // Lets A-05 tell a roster with no athletes from a filter that hides them all. Staff never learn how many are withdrawn.
             'total_count' => $admin ? $active + $withdrawn : $active,
-            // The numbers under the A-05 title.
-            ...($admin ? ['withdrawn_count' => $withdrawn, 'sport_count' => (int) $counts->sports] : []),
+            // The numbers under the A-05 title, and the active athletes whose sport was removed from the list.
+            ...($admin ? ['withdrawn_count' => $withdrawn, 'sport_count' => (int) $counts->sports, 'no_sport_count' => (int) $counts->no_sport] : []),
         ]);
     }
 
@@ -95,6 +89,7 @@ class RosterController extends Controller
         $input = $this->validated($request);
 
         $athlete = $this->saving($input, function () use ($input, $log) {
+            RosterFields::holdSport($input['sport']);
             $athlete = RosterRecord::query()->create($input);
             $log->record('roster.add', $athlete, null, $this->values($athlete));
 
@@ -109,6 +104,7 @@ class RosterController extends Controller
         $input = $this->validated($request, $athlete);
 
         $athlete = $this->saving($input, function () use ($input, $athlete, $log) {
+            RosterFields::holdSport($input['sport']);
             $before = $this->values($athlete);
             $athlete->fill($input)->save();
             $changed = array_flip(array_keys(array_diff_assoc($this->values($athlete), $before)));
@@ -240,13 +236,6 @@ class RosterController extends Controller
             ->when($athlete, fn (Builder $query) => $query->whereKeyNot($athlete->id))->exists();
     }
 
-    /** Name in any case, or part of the student number. % and _ are searched as plain text. */
-    private function search(Builder $query, string $text): void
-    {
-        $like = '%'.addcslashes($text, '\\%_').'%';
-        $query->where(fn (Builder $query) => $query->where('name', 'ilike', $like)->orWhere('student_number', 'like', $like));
-    }
-
     /**
      * Refuses a student number another athlete has, withdrawn athletes included (one roster, D16), naming
      * that athlete (A-05 "Número repetido"). Two saves at the same moment: the unique indexes on the number and
@@ -282,13 +271,13 @@ class RosterController extends Controller
         return new ApiException('roster_student_number_taken', 422, ['athlete' => ['id' => $other->id, 'name' => $other->name]]);
     }
 
-    /** @return array{name: string, sport: string, student_number: string, institutional_email: string} */
+    /** @return array{name: string, sport: ?string, student_number: string, institutional_email: string} */
     private function values(RosterRecord $athlete): array
     {
         return $athlete->only(self::FIELDS);
     }
 
-    /** @return array{id: int, name: string, sport: string, student_number: string, institutional_email: string, status: string} */
+    /** @return array{id: int, name: string, sport: ?string, student_number: string, institutional_email: string, status: string} */
     private function show(RosterRecord $athlete): array
     {
         return ['id' => $athlete->id, ...$this->values($athlete), 'status' => $athlete->removed_at === null ? 'active' : 'withdrawn'];

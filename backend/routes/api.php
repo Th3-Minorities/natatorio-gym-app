@@ -24,6 +24,7 @@ use App\Http\Controllers\RosterController;
 use App\Http\Controllers\RosterDownloadController;
 use App\Http\Controllers\RosterPasteController;
 use App\Http\Controllers\ScheduleController;
+use App\Http\Controllers\SportController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffInvitationController;
 use App\Http\Controllers\StaffPasswordController;
@@ -195,10 +196,13 @@ Route::prefix('staff')->group(function () {
     Route::middleware(['auth:staff', 'staff.active', 'role:staff,admin'])->group(function () {
         // A POST with the search in the body, like S-03's: the search can be a student number.
         Route::post('/roster/search', [RosterController::class, 'index']);
+        // The sports the roster chooses from, with how many active athletes each has (#346).
+        Route::get('/sports', [SportController::class, 'index']);
     });
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
         // The whole roster as Word or PDF (REQ-F-100); Staff cannot download it (E-140).
-        Route::get('/roster/download', RosterDownloadController::class)->middleware('throttle:staff.export');
+        // With the table's filters it is a POST: the search can be a student number, which stays out of the address (#346).
+        Route::match(['get', 'post'], '/roster/download', RosterDownloadController::class)->middleware('throttle:staff.export');
         Route::post('/roster', [RosterController::class, 'store']);
         // One sport's rows pasted from the department's list: the review saves nothing (E-196, #207).
         Route::post('/roster/paste/review', [RosterPasteController::class, 'review']);
@@ -206,6 +210,9 @@ Route::prefix('staff')->group(function () {
         Route::patch('/roster/{athlete}', [RosterController::class, 'update'])->whereNumber('athlete');
         Route::post('/roster/{athlete}/withdraw', [RosterController::class, 'withdraw'])->whereNumber('athlete');
         Route::post('/roster/{athlete}/reinstate', [RosterController::class, 'reinstate'])->whereNumber('athlete');
+        // Administrators add sports and remove the ones they added; the presets stay (#346).
+        Route::post('/sports', [SportController::class, 'store']);
+        Route::delete('/sports/{sport}', [SportController::class, 'destroy'])->where('sport', '[0-9]{1,18}');
     });
 });
 

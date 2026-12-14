@@ -21,7 +21,8 @@ class RosterRecordFactory extends Factory
             'student_number' => fake()->unique()->numerify('802######'),
             'name' => $person['name'],
             'institutional_email' => $person['email'],
-            'sport' => fake()->randomElement(['Swimming', 'Volleyball', 'Basketball', 'Track']),
+            // Preset sports from the list (#346).
+            'sport' => fake()->randomElement(['Natación', 'Voleibol de cancha', 'Baloncesto 5×5', 'Atletismo (pista y campo)']),
         ];
     }
 
