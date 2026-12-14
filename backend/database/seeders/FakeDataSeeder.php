@@ -21,6 +21,9 @@ use App\Models\StaffAccount;
 use App\Models\User;
 use App\Models\WaiverAcceptance;
 use App\Services\CheckIns;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
+use Database\Factories\FakePerson;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Artisan;
@@ -61,6 +64,48 @@ class FakeDataSeeder extends Seeder
 
     public const CROWD_ATHLETES = 80;
 
+    /** Paid orders nobody has registered with, and roster athletes with no account, left so a new member and a new athlete can register on camera and again on a retake. */
+    public const FREE_ORDERS = 12;
+
+    public const FREE_ATHLETES = 12;
+
+    /** The presets of the sports table with how often each one is on the roster. */
+    private const SPORT_WEIGHTS = [
+        'Atletismo (pista y campo)' => 6, 'Natación' => 5, 'Voleibol de cancha' => 5, 'Baloncesto 5×5' => 5, 'Fútbol (balompié)' => 5,
+        'Béisbol' => 4, 'Sóftbol' => 4, 'Campo traviesa' => 3, 'Tenis de campo' => 3, 'Judo' => 2, 'Taekwondo' => 2,
+        'Halterofilia (levantamiento de pesas)' => 2, 'Lucha olímpica' => 2, 'Baile (Dance Team)' => 2, 'Porrismo (Cheerleading)' => 2,
+        'Voleibol de playa' => 2, 'Tenis de mesa' => 1, 'Baloncesto 3×3' => 1,
+    ];
+
+    private Randomizer $random;
+
+    /** @var array<string, true> */
+    private array $studentNumbers = [];
+
+    /** @var array<string, true> */
+    private array $authorizationNumbers = [];
+
+    /** The store order reference of the next order, in order, like the store's own count. */
+    private int $order = 1048;
+
+    /** Where the next person's name comes from: members, athletes, staff and emergency contacts each have their own run of the list. */
+    private int $members = 0;
+
+    private int $athleteNames = 400;
+
+    private int $staffNames = 700;
+
+    private int $contacts = 900;
+
+    /** @var array<int, CarbonInterface> the moment of the last order of each term, so a later order is never paid before an earlier one */
+    private array $paidCursors = [];
+
+    private Import $bulkImport;
+
+    private Import $pastImport;
+
+    private StaffAccount $invited;
+
     public function run(): void
     {
         if (app()->environment('production')) {
@@ -69,9 +114,15 @@ class FakeDataSeeder extends Seeder
             return;
         }
 
+        FakePerson::reset();
+        $this->random = new Randomizer(new Mt19937(2027));
+        // The three fixed numbers are never given to anyone else.
+        $this->studentNumbers = array_fill_keys([self::FREE_STUDENT_NUMBER, self::CLAIMED_STUDENT_NUMBER, self::CLAIMED_WITHOUT_ACCOUNT_STUDENT_NUMBER], true);
+
         $this->content();
         [$current, , $past] = $this->terms();
         [$admin, $staff] = $this->staff();
+        $this->imports($current, $past);
         $paid = $this->paidMembers($current);
         $athletes = $this->athletes($current);
         $manual = $this->manualGrant($current);
@@ -82,9 +133,11 @@ class FakeDataSeeder extends Seeder
         $this->signInData();
         $this->visits($paid, $athletes, $manual, $admin, $staff);
         [$crowdMembers, $crowdAthletes] = $this->crowd($current);
+        $this->freeRegistrations($current, $past);
         $this->pastWeeks([...$paid, $manual, ...$crowdMembers], [...$athletes, ...$crowdAthletes], [...$crowdMembers, ...$crowdAthletes]);
         $this->auditLog($admin, $staff);
         $this->photos();
+        $this->bulkImport->update(['created_count' => ImportedMembership::query()->where('import_id', $this->bulkImport->id)->count()]);
     }
 
     /** A drawn figure, not a real face, at every seeded photo path, so Staff can compare the photo right after a seed (#193). */
@@ -109,15 +162,42 @@ class FakeDataSeeder extends Seeder
 
     private function content(): void
     {
-        // The office's direct line, from the gym meeting (#62 question 24).
-        Setting::create(['name' => 'contact_phone', 'value' => '265-3866']);
+        // The office's direct line, its email and the store page of the membership, as the Comprar membresía button and the help line use them.
+        Setting::create(['name' => 'contact_phone', 'value' => '787-265-3866']);
+        Setting::create(['name' => 'contact_email', 'value' => 'actividadesatleticas@uprm.edu']);
+        Setting::create(['name' => 'store_url', 'value' => 'https://www.uprm.edu/actividadesatleticas/product/gym-membresia/']);
 
-        Notice::factory()->count(2)->create();
+        // A day or two ago, so the notices are already showing.
+        Notice::create([
+            'text_es' => 'Recuerda traer tu toalla y usar calzado deportivo cerrado en el gimnasio.',
+            'text_en' => 'Remember to bring your towel and wear closed athletic shoes in the gym.',
+            'shown_from' => now()->subDays(2), 'shown_until' => now()->addWeeks(3),
+        ]);
+        Notice::create([
+            'text_es' => 'La guía de máquinas ya está disponible en la pestaña Gimnasio.',
+            'text_en' => 'The machine guide is now available in the Gym tab.',
+            'shown_from' => now()->subDay(), 'shown_until' => now()->addWeeks(2),
+        ]);
 
-        // The migrations make the rules, towel and footwear topics; the test data fills in their texts.
-        foreach ([['Reglas', 'Rules'], ['Toalla', 'Towel'], ['Calzado', 'Footwear']] as $position => [$es, $en]) {
-            FacilityInformation::query()->updateOrCreate(['title_es' => $es],
-                FacilityInformation::factory()->raw(['title_es' => $es, 'title_en' => $en, 'position' => $position + 1]));
+        // The migrations make the rules, towel and footwear topics; the test data fills in their texts. Ubicación is one an Administrator added.
+        $topics = [
+            ['Reglas', 'Rules',
+                'Usa el gimnasio solo en el horario que le corresponde a tu tipo de acceso. Limpia el equipo después de usarlo y devuélvelo a su lugar. No se permiten alimentos en el área de ejercicios.',
+                'Use the gym only during the hours for your access type. Wipe equipment after use and return it to its place. No food in the exercise area.'],
+            ['Toalla', 'Towel',
+                'Trae tu propia toalla y úsala sobre los bancos y las máquinas.',
+                'Bring your own towel and use it on benches and machines.'],
+            ['Calzado', 'Footwear',
+                'Se requiere calzado deportivo cerrado. No se permiten Crocs ni chancletas.',
+                'Closed athletic shoes are required. Crocs and flip-flops are not allowed.'],
+            ['Ubicación', 'Location',
+                'Coliseo Rafael A. Mangual, oficina 209. Departamento de Actividades Atléticas, UPRM.',
+                'Rafael A. Mangual Coliseum, office 209. Department of Athletic Activities, UPRM.'],
+        ];
+        foreach ($topics as $position => [$titleEs, $titleEn, $textEs, $textEn]) {
+            FacilityInformation::query()->updateOrCreate(['title_es' => $titleEs], [
+                'title_en' => $titleEn, 'text_es' => $textEs, 'text_en' => $textEn, 'position' => $position + 1,
+            ]);
         }
 
         // The semester weekly hours, the same ones the install loads (LoadBaseSchedule::SLOTS), and one closure.
@@ -128,20 +208,24 @@ class FakeDataSeeder extends Seeder
     /** @return array{AcademicTerm, AcademicTerm, AcademicTerm} the term that contains today, the next one and the one that ended */
     private function terms(): array
     {
+        // Shaped like the real semesters: the current one started about 4 months ago and ends in a few weeks.
+        $currentEnd = today()->addWeeks(3);
         $current = AcademicTerm::factory()->create([
-            'name' => 'Término actual',
-            'starts_on' => today()->subMonths(2)->toDateString(),
-            'ends_on' => today()->addMonth()->toDateString(),
+            'name' => 'Primer semestre 2026-2027',
+            'starts_on' => today()->subMonthsNoOverflow(4)->toDateString(),
+            'ends_on' => $currentEnd->toDateString(),
         ]);
+        $nextStart = $currentEnd->copy()->addMonthNoOverflow();
         $next = AcademicTerm::factory()->create([
-            'name' => 'Próximo término',
-            'starts_on' => today()->addMonth()->addDay()->toDateString(),
-            'ends_on' => today()->addMonths(5)->toDateString(),
+            'name' => 'Segundo semestre 2026-2027',
+            'starts_on' => $nextStart->toDateString(),
+            'ends_on' => $nextStart->copy()->addMonthsNoOverflow(4)->addDays(15)->toDateString(),
         ]);
+        $pastEnd = today()->subMonthsNoOverflow(6);
         $past = AcademicTerm::factory()->create([
-            'name' => 'Término pasado',
-            'starts_on' => today()->subMonths(8)->toDateString(),
-            'ends_on' => today()->subMonths(2)->subDay()->toDateString(),
+            'name' => 'Segundo semestre 2025-2026',
+            'starts_on' => $pastEnd->copy()->subMonthsNoOverflow(5)->toDateString(),
+            'ends_on' => $pastEnd->toDateString(),
         ]);
 
         return [$current, $next, $past];
@@ -150,18 +234,32 @@ class FakeDataSeeder extends Seeder
     /** @return array{StaffAccount, StaffAccount} one Administrator and one front desk account */
     private function staff(): array
     {
-        $admin = StaffAccount::factory()->admin()->create(['name' => 'Administradora de prueba', 'email' => 'admin@example.com']);
-        $staff = StaffAccount::factory()->create(['name' => 'Recepción de prueba', 'email' => 'staff@example.com']);
-        StaffAccount::factory()->count(2)->create();
-        StaffAccount::factory()->deactivated()->create();
+        $admin = StaffAccount::factory()->admin()->create(['name' => 'Carmen Ortiz Rivera', 'email' => 'admin@example.com']);
+        $staff = StaffAccount::factory()->create(['name' => 'Luis Maldonado Vélez', 'email' => 'staff@example.com']);
+        foreach ([[], [], ['deactivated_at' => now()->subWeeks(3)]] as $extra) {
+            StaffAccount::factory()->create([...FakePerson::at($this->staffNames++), ...$extra]);
+        }
+        // Invited and not yet signed in: the invite link is made in links().
+        $this->invited = StaffAccount::factory()->create([...FakePerson::at($this->staffNames++), 'password' => null]);
 
         return [$admin, $staff];
+    }
+
+    /** The two store syncs: the first load of the term and the scheduled one that A-07 shows as the last. */
+    private function imports(AcademicTerm $current, AcademicTerm $past): void
+    {
+        $this->pastImport = Import::factory()->create([
+            'file_name' => 'sync_now', 'created_count' => 1, 'created_at' => Carbon::parse($past->starts_on)->addDays(10)->setTime(10, 0),
+        ]);
+        $this->bulkImport = Import::factory()->create([
+            'file_name' => 'sync_now', 'created_count' => 0,
+            'created_at' => $this->weekdayAt(Carbon::parse($current->starts_on)->addDays(22), 10, 0),
+        ]);
     }
 
     /** @return list<Authorization> six claimed orders; two more stay unclaimed */
     private function paidMembers(AcademicTerm $term): array
     {
-        $import = Import::factory()->create(['file_name' => 'sync-de-prueba', 'created_count' => 8]);
         $groups = ['student', 'student', 'student', 'student', 'employee', 'employee', 'student', 'employee'];
 
         $fixed = [
@@ -169,15 +267,10 @@ class FakeDataSeeder extends Seeder
             6 => ['authorization_number' => self::FREE_AUTHORIZATION_NUMBERS[0]],
             7 => ['authorization_number' => self::FREE_AUTHORIZATION_NUMBERS[1]],
         ];
-        $orders = collect($groups)->map(fn (string $group, int $index) => ImportedMembership::factory()->create([
-            'import_id' => $import->id,
-            'academic_term_id' => $term->id,
-            'member_group' => $group,
-            ...$fixed[$index] ?? [],
-        ]));
+        $orders = collect($groups)->map(fn (string $group, int $index) => $this->order($term, ['member_group' => $group, ...$fixed[$index] ?? []]));
 
         return $orders->take(6)->map(function (ImportedMembership $order) use ($term) {
-            $user = $this->userWithWaiver(['email' => $order->email], $order->name);
+            $user = $this->userWithWaiver(['email' => $order->email], $order->name, Carbon::parse($order->paid_at)->addHours(2));
 
             return Authorization::factory()->paid($order)->create(['user_id' => $user->id, 'academic_term_id' => $term->id]);
         })->all();
@@ -186,24 +279,20 @@ class FakeDataSeeder extends Seeder
     /** @return list<Authorization> four claimed roster records with matching accounts; one other claimed, one free, one removed */
     private function athletes(AcademicTerm $term): array
     {
-        $records = RosterRecord::factory()->count(4)->sequence(['student_number' => self::CLAIMED_STUDENT_NUMBER], [], [], [])->create();
+        $records = array_map(fn (int $index) => $this->athlete($index === 0 ? ['student_number' => self::CLAIMED_STUDENT_NUMBER] : []), range(0, 3));
         // On the roster and unclaimed, with a fixed number so registration can be tried by hand.
-        RosterRecord::factory()->create(['student_number' => self::FREE_STUDENT_NUMBER]);
-        RosterRecord::factory()->removed()->create();
+        $this->athlete(['student_number' => self::FREE_STUDENT_NUMBER]);
+        $this->athlete(['removed_at' => now()->subWeeks(2)]);
 
-        $authorizations = $records->map(function (RosterRecord $record) use ($term) {
-            $user = $this->userWithWaiver(['email' => $record->institutional_email], $record->name);
+        $authorizations = array_map(function (RosterRecord $record) use ($term) {
+            $user = $this->userWithWaiver(['email' => $record->institutional_email], $record->name, $this->acceptedDuring($term));
 
             return Authorization::factory()->athlete($record)->create(['user_id' => $user->id, 'academic_term_id' => $term->id]);
-        })->all();
+        }, $records);
 
-        $claimed = RosterRecord::factory()->create([
-            'student_number' => self::CLAIMED_WITHOUT_ACCOUNT_STUDENT_NUMBER,
-            'name' => 'Claimed athlete without account',
-            'institutional_email' => 'claimed.athlete.without.account@'.config('registration.institutional_email_domain'),
-        ]);
+        $claimed = $this->athlete(['student_number' => self::CLAIMED_WITHOUT_ACCOUNT_STUDENT_NUMBER]);
         Authorization::factory()->athlete($claimed)->create([
-            'user_id' => $this->userWithWaiver(['email' => 'claimed-athlete-owner@example.com'], 'Claimed athlete owner')->id,
+            'user_id' => $this->userWithWaiver(['email' => 'claimed-athlete-owner@example.com'], FakePerson::at($this->athleteNames++)['name'], $this->acceptedDuring($term))->id,
             'academic_term_id' => $term->id,
         ]);
 
@@ -212,13 +301,14 @@ class FakeDataSeeder extends Seeder
 
     private function manualGrant(AcademicTerm $term): Authorization
     {
-        $user = $this->userWithWaiver(['email' => 'concedido-manual@example.com'], 'Acceso manual de prueba');
+        $user = $this->userWithWaiver(['email' => 'concedido-manual@example.com'], FakePerson::at($this->members++)['name'], $this->acceptedDuring($term));
 
         return Authorization::factory()->manual()->create([
             'user_id' => $user->id,
             'academic_term_id' => $term->id,
             'member_group' => 'employee',
             'photo_path' => null,
+            'reason' => 'Pago confirmado en la recepción.',
         ]);
     }
 
@@ -230,27 +320,27 @@ class FakeDataSeeder extends Seeder
     private function accessCases(AcademicTerm $current, AcademicTerm $past): void
     {
         // Expired paid: a real order and authorization, but of a term that ended.
-        $expired = ImportedMembership::factory()->create([
-            'import_id' => Import::factory()->create(['file_name' => 'sync-de-prueba-pasado', 'created_count' => 1])->id,
-            'academic_term_id' => $past->id,
-            'paid_at' => today()->subMonths(5),
+        $expired = $this->order($past, [
+            'import_id' => $this->pastImport->id,
             'authorization_number' => self::EXPIRED_AUTHORIZATION_NUMBER,
-            'name' => 'Pago vencido de prueba',
             'email' => 'pago-vencido@example.com',
         ]);
-        Authorization::factory()->paid($expired)->create(['user_id' => $this->userWithWaiver(['email' => 'pago-vencido@example.com'], 'Pago vencido de prueba')->id, 'academic_term_id' => $past->id]);
+        Authorization::factory()->paid($expired)->create([
+            'user_id' => $this->userWithWaiver(['email' => $expired->email], $expired->name, Carbon::parse($expired->paid_at)->addHours(3))->id,
+            'academic_term_id' => $past->id,
+        ]);
 
         // Removed athlete: the roster row stays with removed_at and the authorization is revoked (REQ-F-22).
-        $removed = RosterRecord::factory()->removed()->create(['name' => 'Atleta removido de prueba', 'institutional_email' => 'atleta-removido@example.com']);
+        $removed = $this->athlete(['removed_at' => now()->subWeeks(1), 'institutional_email' => 'atleta-removido@example.com']);
         Authorization::factory()->athlete($removed)->create([
-            'user_id' => $this->userWithWaiver(['email' => 'atleta-removido@example.com'], 'Atleta removido de prueba')->id,
+            'user_id' => $this->userWithWaiver(['email' => 'atleta-removido@example.com'], $removed->name, $this->acceptedDuring($current))->id,
             'academic_term_id' => $current->id,
             'status' => 'revoked',
             'reason' => 'removed from roster',
         ]);
 
         // Missing authorization: an account that finished registration steps but has no authorization at all.
-        $this->userWithWaiver(['email' => 'sin-autorizacion@example.com'], 'Sin autorización de prueba');
+        $this->userWithWaiver(['email' => 'sin-autorizacion@example.com'], FakePerson::at($this->members++)['name'], $this->acceptedDuring($current));
     }
 
     /**
@@ -260,23 +350,21 @@ class FakeDataSeeder extends Seeder
      */
     private function storeOrderCases(): void
     {
-        $import = Import::factory()->create([
-            'file_name' => 'sync-de-prueba-omitidos',
-            'revoked_count' => 1,
-            'skipped_count' => 2,
+        $term = AcademicTerm::current();
+        // The last sync A-07 shows: it ran this morning, with its counts and the two orders it left out.
+        Import::factory()->create([
+            'file_name' => 'scheduled',
+            'created_count' => 4, 'updated_count' => 1, 'revoked_count' => 2, 'skipped_count' => 2,
+            'created_at' => now()->subHours(2),
             'result' => ['skipped' => [
-                ['order_reference' => 'WC-900001', 'reason' => 'paid date outside every term'],
-                ['order_reference' => 'WC-900002', 'reason' => 'repeated authorization number'],
+                ['order_reference' => '1031', 'reason' => 'outside_terms'],
+                ['order_reference' => '1033', 'reason' => 'outside_terms'],
             ]],
         ]);
-        $cancelled = ImportedMembership::factory()->create([
-            'import_id' => $import->id,
-            'order_status' => 'cancelled',
-            'name' => 'Orden cancelada de prueba',
-            'email' => 'orden-cancelada@example.com',
-        ]);
+        $cancelled = $this->order($term, ['order_status' => 'cancelled', 'email' => 'orden-cancelada@example.com']);
         Authorization::factory()->paid($cancelled)->create([
-            'user_id' => $this->userWithWaiver(['email' => 'orden-cancelada@example.com'], 'Orden cancelada de prueba')->id,
+            'user_id' => $this->userWithWaiver(['email' => $cancelled->email], $cancelled->name, Carbon::parse($cancelled->paid_at)->addHours(2))->id,
+            'academic_term_id' => $term->id,
             'status' => 'revoked',
             'reason' => 'order cancelled',
         ]);
@@ -287,13 +375,12 @@ class FakeDataSeeder extends Seeder
         $freeRecord = RosterRecord::query()
             ->whereNull('removed_at')
             ->whereNotIn('id', Authorization::query()->whereNotNull('roster_record_id')->select('roster_record_id'))
+            ->orderBy('id')
             ->firstOrFail();
 
-        EmailLink::factory()->athleteRegistration()->create(['roster_record_id' => $freeRecord->id]);
-        EmailLink::factory()->athleteLink()->create(['roster_record_id' => $freeRecord->id]);
-        EmailLink::factory()->staffInvite()->create([
-            'staff_account_id' => StaffAccount::factory()->create(['password' => null])->id,
-        ]);
+        EmailLink::factory()->athleteRegistration()->create(['roster_record_id' => $freeRecord->id, 'expires_at' => now()->addDay()]);
+        EmailLink::factory()->athleteLink()->create(['roster_record_id' => $freeRecord->id, 'expires_at' => now()->addDay()]);
+        EmailLink::factory()->staffInvite()->create(['staff_account_id' => $this->invited->id, 'expires_at' => now()->addDays(2)]);
     }
 
     private function signInData(): void
@@ -376,39 +463,151 @@ class FakeDataSeeder extends Seeder
 
     /**
      * Numbered demo people with a current authorization and a photo: socio-001@example.com and up for paid members,
-     * atleta-001@example.com and up for athletes.
+     * atleta-001@example.com and up for athletes. The sign-in emails keep their numbers; the names are Puerto Rican full names.
      *
      * @return array{list<Authorization>, list<Authorization>} members and athletes
      */
     private function crowd(AcademicTerm $term): array
     {
-        $import = Import::factory()->create(['file_name' => 'sync-de-prueba-demo', 'created_count' => self::CROWD_MEMBERS]);
-        $members = array_map(function (int $n) use ($import, $term) {
+        $members = array_map(function (int $n) use ($term) {
             $number = sprintf('%03d', $n);
-            $order = ImportedMembership::factory()->create([
-                'import_id' => $import->id, 'academic_term_id' => $term->id, 'member_group' => $n % 4 === 0 ? 'employee' : 'student',
-                'name' => "Socio de prueba {$number}", 'email' => "socio-{$number}@example.com", 'authorization_number' => "DEMO{$number}",
+            $order = $this->order($term, [
+                'member_group' => $n % 4 === 0 ? 'employee' : 'student',
+                'email' => "socio-{$number}@example.com", 'authorization_number' => "DEMO{$number}",
             ]);
-            $user = $this->userWithWaiver(['email' => $order->email], $order->name);
+            $user = $this->userWithWaiver(['email' => $order->email], $order->name, Carbon::parse($order->paid_at)->addMinutes($this->random->getInt(30, 600)));
 
             return Authorization::factory()->paid($order)->create(['user_id' => $user->id, 'academic_term_id' => $term->id]);
         }, range(1, self::CROWD_MEMBERS));
 
-        $sports = ['Natación', 'Voleibol de cancha', 'Baloncesto 5×5', 'Atletismo (pista y campo)'];
-        $athletes = array_map(function (int $n) use ($term, $sports) {
+        $athletes = array_map(function (int $n) use ($term) {
             $number = sprintf('%03d', $n);
-            $record = RosterRecord::factory()->create([
-                'student_number' => "801900{$number}", 'name' => "Atleta de prueba {$number}",
-                'institutional_email' => "atleta-{$number}@example.com",
-                // Every fifth one has two.
-                'sports' => $n % 5 === 0 ? [$sports[$n % 4], $sports[($n + 1) % 4]] : [$sports[$n % 4]],
-            ]);
-            $user = $this->userWithWaiver(['email' => $record->institutional_email], $record->name);
+            $record = $this->athlete(['institutional_email' => "atleta-{$number}@example.com"]);
+            $user = $this->userWithWaiver(['email' => $record->institutional_email], $record->name, $this->acceptedDuring($term));
 
             return Authorization::factory()->athlete($record)->create(['user_id' => $user->id, 'academic_term_id' => $term->id]);
         }, range(1, self::CROWD_ATHLETES));
 
         return [$members, $athletes];
+    }
+
+    /**
+     * Left for the live demo, which two people record with retakes: paid orders and roster athletes nobody has registered
+     * with (valid for the current term), and numbers that fail on purpose: an order of the ended term nobody claimed.
+     */
+    private function freeRegistrations(AcademicTerm $current, AcademicTerm $past): void
+    {
+        foreach (range(1, self::FREE_ORDERS) as $n) {
+            $this->order($current, ['member_group' => $n % 4 === 0 ? 'employee' : 'student']);
+        }
+        foreach (range(1, self::FREE_ATHLETES) as $ignored) {
+            $this->athlete();
+        }
+        $this->order($past, ['import_id' => $this->pastImport->id]);
+    }
+
+    /** A paid order of a term: the next store reference, a random 6-digit Authorization Number and a buyer with a Puerto Rican name. */
+    private function order(AcademicTerm $term, array $attributes = []): ImportedMembership
+    {
+        $person = FakePerson::at($this->members++);
+        $paidAt = $this->paidAt($term);
+
+        return ImportedMembership::factory()->create([
+            'import_id' => $this->bulkImport->id,
+            'academic_term_id' => $term->id,
+            'order_reference' => (string) $this->order++,
+            'authorization_number' => $this->authorizationNumber(),
+            'name' => $person['name'],
+            'email' => $person['email'],
+            'member_group' => $this->random->getInt(1, 100) <= 25 ? 'employee' : 'student',
+            'paid_at' => $paidAt,
+            'synced_at' => $paidAt->copy()->addMinutes(15),
+            ...$attributes,
+        ]);
+    }
+
+    /**
+     * A roster record with a Puerto Rican name, an institutional email built from it, a random 802 student number and
+     * one or, now and then, two of the sports on the list.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function athlete(array $attributes = []): RosterRecord
+    {
+        $person = FakePerson::at($this->athleteNames++, (string) config('registration.institutional_email_domain'));
+        $sports = [$this->sport()];
+        if ($this->random->getInt(1, 5) === 1) {
+            $sports[] = $this->sport(except: $sports[0]);
+        }
+        $number = $attributes['student_number'] ?? $this->studentNumber();
+        $this->studentNumbers[$number] = true;
+
+        return RosterRecord::factory()->create([
+            'name' => $person['name'], 'institutional_email' => $person['email'], 'sports' => $sports,
+            ...$attributes, 'student_number' => $number,
+        ]);
+    }
+
+    private function sport(?string $except = null): string
+    {
+        $weights = array_diff_key(self::SPORT_WEIGHTS, [$except => 0]);
+        $pick = $this->random->getInt(1, array_sum($weights));
+        foreach ($weights as $name => $weight) {
+            if (($pick -= $weight) <= 0) {
+                return $name;
+            }
+        }
+
+        return array_key_last($weights);
+    }
+
+    private function studentNumber(): string
+    {
+        do {
+            $number = '802'.sprintf('%06d', $this->random->getInt(0, 999999));
+        } while (isset($this->studentNumbers[$number]));
+
+        return $number;
+    }
+
+    private function authorizationNumber(): string
+    {
+        do {
+            $number = (string) $this->random->getInt(100000, 999999);
+        } while (isset($this->authorizationNumbers[$number]));
+        $this->authorizationNumbers[$number] = true;
+
+        return $number;
+    }
+
+    /** Orders come in over the first weeks of the term, on weekdays from 8:00 to 17:00, each after the one before it. */
+    private function paidAt(AcademicTerm $term): CarbonInterface
+    {
+        $at = ($this->paidCursors[$term->id] ?? Carbon::parse($term->starts_on)->setTime(8, 0))->copy()->addMinutes($this->random->getInt(10, 60));
+        if ($at->hour >= 17) {
+            $at = $at->copy()->addDay()->setTime(8, $this->random->getInt(0, 59));
+        }
+
+        return $this->paidCursors[$term->id] = $this->weekdayAt($at, $at->hour, $at->minute);
+    }
+
+    /** The day given, or the next weekday when it is a Saturday or Sunday, at that time. */
+    private function weekdayAt(CarbonInterface $day, int $hour, int $minute): CarbonInterface
+    {
+        $day = $day->copy();
+        $moved = false;
+        while ($day->isWeekend()) {
+            $day = $day->addDay();
+            $moved = true;
+        }
+
+        return $day->setTime($moved ? 8 : $hour, $moved ? $this->random->getInt(0, 59) : $minute);
+    }
+
+    /** A moment in the first three weeks of the term, in the hours the office is open. */
+    private function acceptedDuring(AcademicTerm $term): CarbonInterface
+    {
+        return $this->weekdayAt(Carbon::parse($term->starts_on)->addDays($this->random->getInt(0, 20)), $this->random->getInt(8, 16), $this->random->getInt(0, 59));
     }
 
     /**
@@ -525,10 +724,15 @@ class FakeDataSeeder extends Seeder
      *
      * @param  array<string, mixed>  $attributes
      */
-    private function userWithWaiver(array $attributes = [], ?string $name = null): User
+    private function userWithWaiver(array $attributes = [], ?string $name = null, ?CarbonInterface $acceptedAt = null): User
     {
         $user = User::factory()->create($attributes);
-        WaiverAcceptance::factory()->create(array_filter(['user_id' => $user->id, 'email' => $user->email, 'full_name' => $name]));
+        WaiverAcceptance::factory()->create(array_filter([
+            'user_id' => $user->id, 'email' => $user->email, 'full_name' => $name, 'signature_name' => $name,
+            'emergency_contact_name' => FakePerson::nameAt($this->contacts++),
+            'waiver_version' => config('registration.waiver.version'),
+            'accepted_at' => $acceptedAt,
+        ]));
 
         return $user;
     }
