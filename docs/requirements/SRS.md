@@ -2,7 +2,7 @@
 
 **Project:** UPRM Weight Gym Operations and Member-Access Platform
 
-**Version:** 0.42 draft, not approved
+**Version:** 0.43 draft, not approved
 
 **Authors:** Carlos J. Pepin Delgado, Pierre G Vales Torres, Viviana V Ramos Vivoni
 
@@ -105,7 +105,7 @@
 | Team | 2026-12-12 | Team decision E-224 (`team.md`): CI runs by stage. Pull requests run the backend, frontend checks, secrets scan and Chromium, Android and iPhone; main and a nightly run add Firefox, desktop WebKit and Edge; main requires the `test`, `check`, `e2e` and `gitleaks` checks and uses a merge queue (changes E-190) | 0.38 |
 | Team | 2026-12-12 | Team decisions E-225 and E-226 (`team.md`): the machine guide uses Carlos's exercise set, kept outside git, with machine names in English and the steps, muscles and zones in Spanish and English (REQ-F-104, changes E-194); Users see the occupancy by hour on Gimnasio, today's people inside over the usual day, and the separate statistics screen is gone (REQ-F-61, changes E-208) | 0.39 |
 | Team | 2026-12-13 | Team decision E-228 (`team.md`): on Gimnasio the by-hour chart shows the seven days in a fixed order, names the average of the last 4 weeks Promedio, and draws every day on one scale up to the occupancy limit of 30 (REQ-F-61, changes E-226 and E-178) | 0.41 |
-| Team | 2026-12-11 | Team decision E-221 (`team.md`): an Administrator enters the store key in the app, stored encrypted; only the store address stays in the environment file (REQ-F-28 rewritten, REQ-NF-39 extended; 2.5, 3.5 and 5.2 updated) | 0.42 |
+| Team | 2026-12-11 | Team decision E-221 (`team.md`): an Administrator enters the store key in the app, stored encrypted; only the store address stays in the environment file (REQ-F-28 rewritten, REQ-NF-39 extended; 2.5, 3.5 and 5.2 updated) | 0.43 |
 
 </details>
 
