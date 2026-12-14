@@ -766,6 +766,8 @@ describe('N-08 from My account', () => {
     open('/account/privacy')
     await screen.findByRole('region', { name: 'Aviso de privacidad' })
     expect(screen.queryByText('BORRADOR')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Finalidad y uso' })).toBeInTheDocument()
+    expect(screen.getByText(/actividadesatleticas@uprm\.edu/)).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('privacy-notice') ?? 'null')).toMatchObject({ version: '2026-12-01', draft: false })
   })
 
