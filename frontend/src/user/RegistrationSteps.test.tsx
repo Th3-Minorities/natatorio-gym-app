@@ -57,6 +57,8 @@ async function reachContact() {
   choose()
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   await screen.findByText('Versión oficial-2026-12-12')
+  // Navigation focuses the title on a later frame. Let it land first, or a frame that fires after the field focus under test takes the focus back.
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Relevo y contacto de emergencia' })).toHaveFocus(), FOCUS_WAIT)
 }
 
 function fillContact() {

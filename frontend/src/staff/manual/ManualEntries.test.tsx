@@ -396,7 +396,7 @@ describe('"Nueva entrada"', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
 
     await waitFor(() => expect(within(dialog).getByLabelText(t.exit)).toHaveAccessibleDescription(t.errors.overlap))
-    expect(within(dialog).getByLabelText(t.exit)).toHaveFocus()
+    await waitFor(() => expect(within(dialog).getByLabelText(t.exit)).toHaveFocus())
     expect(screen.getByRole('dialog', { name: t.newTitle })).toBeInTheDocument()
     expect(screen.queryByText(t.saved)).not.toBeInTheDocument()
   })
