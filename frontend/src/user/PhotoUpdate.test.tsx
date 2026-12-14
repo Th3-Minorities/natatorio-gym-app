@@ -124,6 +124,20 @@ describe('Actualizar foto', () => {
     expect(screen.queryByRole('button', { name: t.save })).not.toBeInTheDocument()
   })
 
+  it('reads the profile again on opening, so a pending mark made while the app was open asks for the photo', async () => {
+    profile = { ...base, authorization: { type: 'paid', term: 'Enero - mayo 2027' }, photo_update: null, new_photo_waiting: false }
+    window.history.replaceState({}, '', '/account')
+    render(<UserApp />)
+    await screen.findByText('Valeria Ramos')
+
+    profile = { ...profile, photo_update: 'pending' }
+    window.history.pushState({}, '', '/account/photo')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+
+    expect(await screen.findByText(t.intro)).toBeInTheDocument()
+    expect(screen.queryByText(t.nothingTitle)).not.toBeInTheDocument()
+  })
+
   it('cannot save without a connection', async () => {
     await open()
     await screen.findByText(t.intro)
