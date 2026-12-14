@@ -7,7 +7,7 @@ export const camilaVisit = {
   started_at: minutesAgo(74),
   name: 'Camila Rivera Santiago',
   type: 'athlete',
-  sport: 'Baloncesto femenino',
+  sports: ['Baloncesto femenino'],
   has_photo: true,
 }
 
@@ -16,7 +16,7 @@ export const luisVisit = {
   started_at: minutesAgo(38),
   name: 'Luis Méndez',
   type: 'student',
-  sport: null,
+  sports: [],
   has_photo: true,
 }
 
@@ -25,7 +25,7 @@ export const camila = {
   name: 'Camila Rivera Santiago',
   student_number: '802612345',
   type: 'athlete',
-  sport: 'Baloncesto femenino',
+  sports: ['Baloncesto femenino', 'Natación'],
   authorization: { current: true, term: 'Agosto - diciembre 2026' },
   waiver: { accepted_at: '2026-08-12T14:00:00Z', version: '3' },
   photo_pending: false,

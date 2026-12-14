@@ -118,11 +118,12 @@ describe('Gym ID and ended visits', () => {
   })
 
   it.each(['checked_out', 'expired', 'closed'] as const)('shows a fixed summary for %s and Continue checks current access without posting', async (reason) => {
-    status = { session: null, last_session: { id: 1, started_at: session.started_at, ended_at: '2026-11-07T18:10:00Z', end_reason: reason }, account_type: 'athlete', sport: 'Voleibol', athletes_period: null }
+    status = { session: null, last_session: { id: 1, started_at: session.started_at, ended_at: '2026-11-07T18:10:00Z', end_reason: reason }, account_type: 'athlete', sports: ['Voleibol', 'Natación'], athletes_period: null }
     render(<CheckIn profile={profile} reloadProfile={reloadProfile} ended={ended} />)
     await flush()
     expect(screen.getByText('Tu visita ha terminado')).toBeInTheDocument()
     expect(screen.getByText('Sesión finalizada')).toBeInTheDocument()
+    expect(screen.getByText('Voleibol, Natación')).toBeInTheDocument()
     expect(screen.getByText('01:28:00')).toBeInTheDocument()
     expect(screen.getByText({ checked_out: 'Tu salida fue registrada por el personal.', expired: 'La sesión se cerró automáticamente.', closed: 'La sesión terminó por cierre del gimnasio.' }[reason])).toBeInTheDocument()
     await act(async () => { await vi.advanceTimersByTimeAsync(3000) })

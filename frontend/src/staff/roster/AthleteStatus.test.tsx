@@ -11,7 +11,7 @@ const t = es.roster
 const alina = {
   id: 1,
   name: 'Alina Mercado Cruz',
-  sport: 'Voleibol',
+  sports: ['Voleibol', 'Natación'],
   student_number: '802612346',
   institutional_email: 'alina.mercado@upr.edu',
   status: 'active',
@@ -19,7 +19,7 @@ const alina = {
 const darel = {
   id: 3,
   name: 'Darel Colón Vega',
-  sport: 'Baloncesto',
+  sports: ['Baloncesto'],
   student_number: '802398412',
   institutional_email: 'darel.colon@upr.edu',
   status: 'withdrawn',
@@ -75,7 +75,7 @@ describe('withdrawing an athlete', () => {
     fireEvent.click(screen.getByRole('button', { name: `${t.withdraw}, ${alina.name}` }))
     const dialog = screen.getByRole('dialog', { name: t.withdrawTitle(alina.name) })
     expect(within(dialog).getByText(t.withdrawText)).toBeInTheDocument()
-    expect(within(dialog).getByText(t.withdrawMeta(alina.student_number, alina.sport))).toBeInTheDocument()
+    expect(within(dialog).getByText(t.withdrawMeta(alina.student_number, 'Voleibol, Natación'))).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: t.withdrawConfirm }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

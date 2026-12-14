@@ -3,11 +3,23 @@ import { apiRequest } from '../../api/client'
 
 // The list of sports the roster uses (#346). Staff and Administrators read it; only Administrators change it.
 
-export type Sport = { id: number; name: string; preset: boolean; active_count: number }
+export type Sport = {
+  id: number
+  name: string
+  preset: boolean
+  active_count: number
+  /** Active athletes who have only this sport: removing it leaves them with none. */
+  only_count: number
+}
 
 export type SportList = { sports: Sport[]; no_sport_count: number }
 
 export type SportsLoad = { status: 'loading' } | { status: 'error' } | { status: 'ready'; list: SportList }
+
+/** An athlete's sports in one line, "Judo, Natación", or the given text when there are none. */
+export function joinSports(sports: string[] | undefined, none = ''): string {
+  return sports?.join(', ') || none
+}
 
 /** Loads GET /staff/sports. reload() keeps the list on screen until the new one comes; retry() shows loading again. */
 export function useSports(onError: (error: unknown) => void) {

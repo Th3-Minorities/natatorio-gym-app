@@ -7,6 +7,7 @@ import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
+import { joinSports } from '../roster/sports'
 import { findNumberFromHistory, STAFF_PATH, STAFF_ROSTER_VIEW_PATH, staffSessionPath } from '../staffPath'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
@@ -354,7 +355,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
         [texts.roster.columns.studentNumber, person.student_number],
       ],
       [
-        [texts.roster.columns.sport, person.type === 'athlete' ? (person.sport ?? texts.roster.noSport) : person.sport],
+        [texts.roster.columns.sport, person.type === 'athlete' && joinSports(person.sports, texts.roster.noSport)],
         [texts.activeSessions.columns.authorization, person.authorization.current && texts.userAccounts.status.active],
         [texts.userAccounts.columns.term, person.authorization.term],
       ],

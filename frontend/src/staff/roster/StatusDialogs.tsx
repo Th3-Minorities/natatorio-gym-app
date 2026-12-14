@@ -5,6 +5,7 @@ import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
 import type { Athlete } from './AthleteRoster'
+import { joinSports } from './sports'
 
 // "Retirar" (Figma 101:1221) and "Restituir" (101:1248, 101:1285, 101:1383) on A-05, #21. The backend revokes or
 // reactivates the authorization; these dialogs only ask and report.
@@ -61,7 +62,7 @@ export function WithdrawDialog({ athlete, onClose, onDone, onError }: StatusDial
           {t.withdrawTitle(athlete.name)}
         </h2>
         <p className="modal__text">{t.withdrawText}</p>
-        <p className="roster-meta">{t.withdrawMeta(athlete.student_number, athlete.sport ?? t.noSport)}</p>
+        <p className="roster-meta">{t.withdrawMeta(athlete.student_number, joinSports(athlete.sports, t.noSport))}</p>
         <ProblemNotice problem={problem} tone="error" />
         <div className="modal__actions">
           <Button aria-disabled={sending || !online || undefined} onClick={() => void withdraw()}>

@@ -168,7 +168,7 @@ export function SportsDialog({ load, onRetry, onClose, onChanged, onError }: Spo
 
   if (removing) {
     // The count from the list as it is now: it may have loaded again after Quitar was pressed.
-    const count = (load.status === 'ready' && load.list.sports.find((sport) => sport.id === removing.id)?.active_count) || 0
+    const count = (load.status === 'ready' && load.list.sports.find((sport) => sport.id === removing.id)?.only_count) || 0
     return (
       <Modal labelledBy={titleId} onClose={cancelRemove}>
         <div className="modal__body roster-sports-dialog">

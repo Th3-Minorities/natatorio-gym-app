@@ -5,19 +5,21 @@ import { fieldErrorText, useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
 import type { Athlete } from './AthleteRoster'
-import { SportsNotReady } from './SportParts'
-import type { SportsLoad } from './sports'
+import { SportsNotReady, SportsPicker } from './SportParts'
+import { joinSports, type SportsLoad } from './sports'
 
 // "Añadir atleta" with the quick form (Figma 101:1084, 101:1150), "Editar atleta" (101:1314), "Número repetido"
-// (101:1380) and "Sin conexión" (101:1403), #21. Adding keeps the form open for the next athlete, with the same sport.
-// The sport is picked from the gym's list (#346); an athlete whose sport was removed starts with none.
+// (101:1380) and "Sin conexión" (101:1403), #21. Adding keeps the form open for the next athlete, with the same sports.
+// They are marked on the gym's list (#346); an athlete left with no sport starts with none.
 
-type Field = 'name' | 'sport' | 'student_number' | 'institutional_email'
-type Values = Record<Field, string>
+type Field = 'name' | 'sports' | 'student_number' | 'institutional_email'
+type Values = Record<Exclude<Field, 'sports'>, string> & { sports: string[] }
 type FieldErrors = Partial<Record<Field, string>>
 type View = { kind: 'form' } | { kind: 'taken'; number: string; name: string }
 
-const FIELDS: Field[] = ['sport', 'name', 'student_number', 'institutional_email']
+type FocusTarget = Field | 'title'
+
+const FIELDS: Field[] = ['sports', 'name', 'student_number', 'institutional_email']
 
 type AthleteDialogProps = {
   /** The athlete to edit, or null to add athletes. */
@@ -38,11 +40,9 @@ export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded
   const t = texts.roster
   const online = useConnection()
   const titleId = useId()
-  const sportId = useId()
-  const sportErrorId = `${sportId}-error`
   const [values, setValues] = useState<Values>({
     name: athlete?.name ?? '',
-    sport: athlete?.sport ?? '',
+    sports: athlete?.sports ?? [],
     student_number: athlete?.student_number ?? '',
     institutional_email: athlete?.institutional_email ?? '',
   })
@@ -51,10 +51,10 @@ export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded
   const [problem, setProblem] = useState<ApiError | null>(null)
   const [lastSaved, setLastSaved] = useState('')
   const [sending, setSending] = useState(false)
-  const [focus, setFocus] = useState<{ to: Field | 'title'; count: number } | null>(null)
+  const [focus, setFocus] = useState<{ to: FocusTarget; count: number } | null>(null)
 
   const nameRef = useRef<HTMLInputElement>(null)
-  const sportRef = useRef<HTMLSelectElement>(null)
+  const sportsRef = useRef<HTMLButtonElement>(null)
   const numberRef = useRef<HTMLInputElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -64,20 +64,20 @@ export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded
   useEffect(() => {
     if (!focus) return
     const target = {
-      name: nameRef,
-      sport: sportRef,
-      student_number: numberRef,
-      institutional_email: emailRef,
-      title: titleRef,
+      name: nameRef.current,
+      sports: sportsRef.current,
+      student_number: numberRef.current,
+      institutional_email: emailRef.current,
+      title: titleRef.current,
     }[focus.to]
-    target.current?.focus()
+    target?.focus()
   }, [focus])
 
-  function moveFocus(to: Field | 'title') {
+  function moveFocus(to: FocusTarget) {
     setFocus((current) => ({ to, count: (current?.count ?? 0) + 1 }))
   }
 
-  function set(field: Field, value: string) {
+  function set(field: Exclude<Field, 'sports'>, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
   }
 
@@ -94,7 +94,7 @@ export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded
           method: athlete ? 'PATCH' : 'POST',
           body: {
             name: values.name,
-            sport: values.sport,
+            sports: values.sports,
             student_number: values.student_number,
             institutional_email: values.institutional_email,
           },
@@ -104,10 +104,10 @@ export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded
         onEdited(saved)
         return
       }
-      // The next athlete: same sport, the rest empty, and the name first (Figma 101:1150).
+      // The next athlete: same sports, the rest empty, and the name first (Figma 101:1150).
       setErrors({})
       setLastSaved(saved.name)
-      setValues((current) => ({ ...current, name: '', student_number: '', institutional_email: '' }))
+      setValues({ sports: values.sports, name: '', student_number: '', institutional_email: '' })
       moveFocus('name')
       onAdded(saved)
     } catch (error) {
@@ -173,35 +173,13 @@ export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded
 
   const sportField =
     sports.status === 'ready' ? (
-      <div className="field">
-        <label className="field__label" htmlFor={sportId}>
-          {t.sport}
-        </label>
-        <select
-          ref={sportRef}
-          id={sportId}
-          className="field__input"
-          required
-          value={values.sport}
-          aria-invalid={errors.sport ? true : undefined}
-          aria-describedby={errors.sport ? sportErrorId : undefined}
-          onChange={(event) => set('sport', event.target.value)}
-        >
-          <option value="" disabled>
-            {t.chooseSport}
-          </option>
-          {sports.list.sports.map((sport) => (
-            <option key={sport.id} value={sport.name}>
-              {sport.name}
-            </option>
-          ))}
-        </select>
-        {errors.sport && (
-          <p id={sportErrorId} className="field__error">
-            {errors.sport}
-          </p>
-        )}
-      </div>
+      <SportsPicker
+        ref={sportsRef}
+        sports={sports.list.sports}
+        value={values.sports}
+        error={errors.sports}
+        onChange={(picked) => setValues((current) => ({ ...current, sports: picked }))}
+      />
     ) : (
       <SportsNotReady load={sports} onRetry={onRetrySports} />
     )
@@ -218,7 +196,7 @@ export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded
       onChange={(event) => set('name', event.target.value)}
     />
   )
-  const title = athlete ? t.editTitle : values.sport.trim() ? t.addingTitle(values.sport.trim()) : t.addTitle
+  const title = athlete ? t.editTitle : values.sports.length > 0 ? t.addingTitle(joinSports(values.sports)) : t.addTitle
 
   return (
     <Modal labelledBy={titleId} onClose={close}>
@@ -238,7 +216,7 @@ export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded
           </section>
         )}
         <ProblemNotice problem={problem} tone="error" />
-        {/* Adding starts with the sport, which stays for the next athlete (101:1084); editing starts with the name. */}
+        {/* Adding starts with the sports, which stay for the next athlete (101:1084); editing starts with the name. */}
         {athlete ? nameField : sportField}
         {athlete ? sportField : nameField}
         <TextField

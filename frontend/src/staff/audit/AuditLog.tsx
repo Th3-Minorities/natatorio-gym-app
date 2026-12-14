@@ -79,6 +79,7 @@ function device(userAgent: string): { browser: string | null; version: string; o
 /** A value from before or after a change, as plain text. */
 function shown(value: unknown): string {
   if (value === null || value === undefined) return ''
+  if (Array.isArray(value) && value.every((item) => typeof item === 'string')) return value.join(', ')
   return typeof value === 'string' ? value : JSON.stringify(value)
 }
 

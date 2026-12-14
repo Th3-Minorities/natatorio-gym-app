@@ -29,7 +29,7 @@ export type PastedRow = {
   errors: string[]
   same_as?: number
   athlete_id?: number
-  differences?: Partial<Record<Field, { list: string; app: string }>>
+  differences?: Partial<Record<Field, { list: string; app: string | null }>>
 }
 
 type Counts = { new: number; different: number; repeated: number; error: number }
@@ -320,10 +320,11 @@ export function RosterPaste({ shell, onBack, onSaved, onError, sports, onRetrySp
                   <span className="paste__muted">{row.student_number}</span>
                 </span>
                 <span className="paste__values">
-                  {Object.values(row.differences ?? {}).map((difference) => (
-                    <span key={`${difference.list}-${difference.app}`} className="paste__difference">
-                      <span className="paste__name">{t.pasteList(difference.list)}</span>
-                      <span className="paste__muted">{t.pasteApp(difference.app)}</span>
+                  {Object.entries(row.differences ?? {}).map(([field, difference]) => (
+                    <span key={field} className="paste__difference">
+                      {/* The list's sport joins the ones the athlete has; every other value takes the place of the app's. */}
+                      <span className="paste__name">{field === 'sport' ? t.pasteAddsSport(difference.list) : t.pasteList(difference.list)}</span>
+                      <span className="paste__muted">{t.pasteApp(difference.app ?? t.noSport)}</span>
                     </span>
                   ))}
                 </span>

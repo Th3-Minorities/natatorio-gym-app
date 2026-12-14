@@ -64,7 +64,7 @@ describe('S-01 occupancy', () => {
     [9, gym.low, 9 / 30 * 100], [10, gym.moderate, 10 / 30 * 100], [20, gym.moderate, 20 / 30 * 100],
     [21, gym.high, 21 / 30 * 100], [30, gym.high, 100], [31, gym.high, 100],
   ])('shows %i people inside as %s with the bar at the right width', async (count, level, percent) => {
-    const list = Array.from({ length: count }, (_, i) => ({ id: i + 1, started_at: new Date().toISOString(), name: `Persona ${i + 1}`, type: 'student', sport: null, has_photo: true }))
+    const list = Array.from({ length: count }, (_, i) => ({ id: i + 1, started_at: new Date().toISOString(), name: `Persona ${i + 1}`, type: 'student', sports: [], has_photo: true }))
     openScreen({ [OCCUPANCY]: () => json({ sessions: list, occupancy: { ...occupancy, count } }) })
 
     const card = await screen.findByRole('region', { name: t.inside })

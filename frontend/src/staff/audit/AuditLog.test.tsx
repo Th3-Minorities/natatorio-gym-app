@@ -279,6 +279,13 @@ describe('the audit log screen', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('joins a list of sports and names the field', async () => {
+    await openScreen({ [LOG]: () => json(page({ total: 1, entries: [{ ...edit, before_values: { sports: ['Judo'] }, after_values: { sports: ['Judo', 'Natación'] } }] })) })
+
+    expect(await screen.findByText('Judo, Natación')).toBeInTheDocument()
+    expect(screen.getByText('Deporte')).toBeInTheDocument()
+  })
+
   it('shows text saved in an entry as plain text', async () => {
     const script = '<script>alert(1)</script>'
     await openScreen({ [LOG]: () => json(page({ total: 1, entries: [{ ...edit, subject: { name: script }, after_values: { sport: script } }] })) })

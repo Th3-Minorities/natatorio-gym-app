@@ -300,7 +300,64 @@
   height: 52px;
 }
 
-/* A null sport in a table: "Sin deporte", muted. */
+/* Añadir and Editar atleta: one list of sports with a checkbox each. */
+.sports-picker__button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-8);
+  min-height: 52px;
+  height: auto;
+  padding: var(--spacing-8) var(--spacing-16) var(--spacing-8) 10px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sports-picker__button svg {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+.sports-picker__button[data-invalid] {
+  border-color: var(--danger-text);
+}
+
+.sports-picker__list {
+  max-height: 200px;
+  margin-top: 4px;
+  overflow-y: auto;
+  padding: var(--spacing-4) 0;
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.sports-picker__option {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-12);
+  min-height: 40px;
+  padding: var(--spacing-4) var(--spacing-12);
+  color: var(--foreground);
+  font-size: 15px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.sports-picker__option:hover,
+.sports-picker__option:has(:checked) {
+  background: var(--background);
+}
+
+.sports-picker__option input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+/* No sport in a table: "Sin deporte", muted. */
 .roster-no-sport {
   color: var(--muted-foreground);
 }

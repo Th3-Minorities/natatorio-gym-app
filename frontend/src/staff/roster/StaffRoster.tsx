@@ -10,7 +10,7 @@ import { findState, STAFF_FIND_PATH } from '../staffPath'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { SportCell, SportFilterSelect } from './SportParts'
-import { ALL_SPORTS, sportBody, useSports, type SportFilter } from './sports'
+import { ALL_SPORTS, joinSports, sportBody, useSports, type SportFilter } from './sports'
 import { useStaffSession } from '../useStaffSession'
 import '../team/staffTeam.css'
 import '../sessions/activeSessions.css'
@@ -22,8 +22,8 @@ import './roster.css'
 type StaffAthlete = {
   id: number
   name: string
-  /** Null when the athlete's sport was removed from the list (#346). */
-  sport: string | null
+  /** Empty when every sport the athlete had was removed from the list (#346). */
+  sports: string[]
   student_number: string
   /** When the open visit started, or null when the athlete is not inside. */
   active_session: { started_at: string } | null
@@ -264,7 +264,7 @@ export function StaffRoster({ shell }: { shell: ShellProps }) {
           {athletes.map((athlete) => (
             <li key={athlete.id} className="staff-roster-card">
               <strong className="staff-roster-card__name">{athlete.name}</strong>
-              <span className="staff-roster-card__meta">{`${athlete.student_number} · ${athlete.sport ?? texts.roster.noSport}`}</span>
+              <span className="staff-roster-card__meta">{`${athlete.student_number} · ${joinSports(athlete.sports, texts.roster.noSport)}`}</span>
               {action(athlete)}
             </li>
           ))}
@@ -293,7 +293,7 @@ export function StaffRoster({ shell }: { shell: ShellProps }) {
                 <td>{athlete.name}</td>
                 <td>{athlete.student_number}</td>
                 <td>
-                  <SportCell sport={athlete.sport} />
+                  <SportCell sports={athlete.sports} />
                 </td>
                 <td>{action(athlete)}</td>
               </tr>

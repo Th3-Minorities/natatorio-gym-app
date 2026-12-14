@@ -3,6 +3,7 @@ import { Camera, Check, Clock, DoorOpen, LockKeyhole, MapPin, TriangleAlert, Use
 import { ApiError, apiRequest } from '../api/client'
 import { useDateFormat } from '../format/dateTime'
 import { errorMessage, useMessages } from '../i18n'
+import { joinSports } from '../staff/roster/sports'
 import type { UserProfile } from './UserApp'
 import { LocationHelp } from './LocationHelp'
 import { UserPage } from './ui'
@@ -32,7 +33,7 @@ export type CheckInStatus = {
   /** The type of the latest authorization, current or not. */
   account_type: 'member' | 'athlete' | null
   member_group?: 'student' | 'employee' | null
-  sport?: string | null
+  sports?: string[]
 }
 type Problem = 'authorization' | 'closed' | 'termPhoto' | 'pendingPhoto' | 'denied' | 'unavailable' | 'accuracy' | 'outside' | 'offline' | 'failed'
 
@@ -264,7 +265,7 @@ export function CheckIn({ profile, reloadProfile, ended }: { profile: UserProfil
           setRegistration(null); setProblem(null)
         }
       })}
-      detail={athlete ? status?.sport : status?.member_group === 'student' ? t.student : null} /> : <>
+      detail={athlete ? joinSports(status?.sports) : status?.member_group === 'student' ? t.student : null} /> : <>
     <h1 ref={heading} tabIndex={-1}>{user.checkIn}</h1>
     {view !== 'loading' && <>
       {(progress || lead) && <p className="check-in-lead">{progress ? t.processing : lead}</p>}

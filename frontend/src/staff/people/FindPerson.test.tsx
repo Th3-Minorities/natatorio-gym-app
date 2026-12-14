@@ -13,7 +13,7 @@ const name = 'Camila Rivera Santiago'
 const PEOPLE_PATH = '/api/staff/people/search'
 const PEOPLE = `POST ${PEOPLE_PATH}`
 const NUMBER = '802612345'
-const luis = { ...camila, user_id: 8, name: 'Luis Méndez', student_number: null, type: 'student', sport: null, email: 'luis.mendez@upr.edu' }
+const luis = { ...camila, user_id: 8, name: 'Luis Méndez', student_number: null, type: 'student', sports: [], email: 'luis.mendez@upr.edu' }
 const luis2 = { ...luis, user_id: 9, name: 'Luis Méndez Rivera', email: 'luis.mendez4@upr.edu' }
 
 beforeEach(() => {
@@ -136,8 +136,14 @@ describe('S-03 assisted Check In', () => {
     expect(callsTo(fetchMock, '/api/staff/check-in')).toEqual([['POST', { user_id: 7 }]])
   })
 
+  it('shows every sport of an athlete in one line', async () => {
+    await search(NUMBER, { [PEOPLE]: () => json({ people: [camila] }) })
+
+    expect(await screen.findByText('Baloncesto femenino, Natación')).toBeInTheDocument()
+  })
+
   it('shows "Sin deporte" for an athlete whose sport was removed', async () => {
-    await search(NUMBER, { [PEOPLE]: () => json({ people: [{ ...camila, sport: null }] }) })
+    await search(NUMBER, { [PEOPLE]: () => json({ people: [{ ...camila, sports: [] }] }) })
 
     expect(await screen.findByRole('heading', { name })).toBeInTheDocument()
     expect(screen.getAllByText(new RegExp(es.roster.noSport)).length).toBeGreaterThan(0)
