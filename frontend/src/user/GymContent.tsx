@@ -1,13 +1,13 @@
 import { Megaphone, Phone, TriangleAlert } from 'lucide-react'
 import { useCallback, type ReactNode } from 'react'
 import { Button } from '../components'
-import { textFor, useContent, type FacilityInformation, type Notice } from '../content/content'
+import { textFor, titleFor, useContent, type FacilityInformation, type Notice } from '../content/content'
 import { useDateFormat } from '../format/dateTime'
 import { useLocale, useMessages } from '../i18n'
 import { AccountHeading, UserLoading, UserPage } from './ui'
 import './gym.css'
 
-// C-03 Notices and C-04 Facility information on the phone (#200), from Gimnasio. Every signed-in User reads them,
+// C-03 Notices and C-04 Facility information on the phone (#200, #349), from Gimnasio. Every signed-in User reads them,
 // also without a current authorization (REQ-F-55). Phone frames: C-03 4816:21468 and 4816:21513, C-04 4816:21940.
 
 type Ended = (error: unknown) => boolean
@@ -64,14 +64,16 @@ export function GymInformation({ ended }: { ended: Ended }) {
 
   return <ContentPage<FacilityInformation> title={t.informationTitle} loadingText={t.informationLoading}
     path="/user/facility-information" ended={ended}>
-    {({ topics, contact_number }) => <>
-      {topics.map((topic) => <section key={topic.topic} className="gym-content__card gym-content__card--topic" aria-labelledby={`topic-${topic.topic}`}>
-        <h2 id={`topic-${topic.topic}`}>{t.topics[topic.topic]}</h2>
+    {({ topics, contact_number, contact_email }) => <>
+      {topics.length === 0 && <section className="gym-content__card gym-content__card--empty"><p>{t.topicEmpty}</p></section>}
+      {topics.map((topic) => <section key={topic.id} className="gym-content__card gym-content__card--topic" aria-labelledby={`topic-${topic.id}`}>
+        <h2 id={`topic-${topic.id}`}>{titleFor(locale, topic)}</h2>
         <p className={textFor(locale, topic) ? 'gym-content__text' : undefined}>{textFor(locale, topic) ?? t.topicEmpty}</p>
       </section>)}
       <section className="gym-content__card gym-content__card--contact" aria-labelledby="topic-contact">
         <h2 id="topic-contact"><Phone aria-hidden="true" />{t.contactTitle}</h2>
         <a className="button button--secondary gym-content__call" href={`tel:${contact_number.replace(/[^\d+]/g, '')}`}>{t.call(contact_number)}</a>
+        {contact_email && <a className="button button--secondary gym-content__call" href={`mailto:${encodeURIComponent(contact_email).replace('%40', '@')}`}>{t.writeTo(contact_email)}</a>}
       </section>
     </>}
   </ContentPage>

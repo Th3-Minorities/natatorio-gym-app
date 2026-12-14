@@ -340,9 +340,11 @@ erDiagram
   }
   facility_information {
     bigint id PK
-    varchar(30) topic UK "rules, towel, footwear, machines or equipment"
-    text text_es
+    varchar(100) title_es
+    varchar(100) title_en "NULL shows the Spanish title"
+    text text_es "NULL only for a topic never written before #349"
     text text_en "NULL shows the Spanish text"
+    integer position "creation order; the screens sort by it"
   }
   gym_machines {
     bigint id PK
@@ -358,7 +360,8 @@ erDiagram
 
 Notes:
 
-- The gym contact number is a row in `settings`. The Administrator edits it in A-12, Facility information editor (E-66).
+- The gym contact number is a row in `settings`. The Administrator edits it in A-12, Facility information editor (E-66). The optional contact email is the `contact_email` row, edited next to it (#349).
+- Facility information topics are rows the Administrator adds and deletes in A-12, with no fixed list (#349). Rules, towel and footwear became the first three rows.
 - Schedule slots: one table, weekly or dated (E-90). The regular schedule is written once, and exceptions are separate rows.
 - The audit log has no `pin_active` column (E-93), and with personal accounts there is no PIN to record (D13).
 - The affected record is `subject_table` plus `subject_id`, with no foreign key. Deleting a User or an order never removes or changes an audit entry, which stays until the retention rule removes it (E-131, REQ-NF-05, REQ-NF-39, REQ-F-09).

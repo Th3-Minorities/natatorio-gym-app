@@ -1,4 +1,4 @@
-import { Calendar, Megaphone, TriangleAlert, Users, WifiOff } from 'lucide-react'
+import { Calendar, Info, Megaphone, TriangleAlert, Users, WifiOff } from 'lucide-react'
 import { type CSSProperties, useState } from 'react'
 import { useDateFormat } from '../format/dateTime'
 import { useMessages } from '../i18n'
@@ -12,6 +12,8 @@ import './gym.css'
 export function Gym({ ended, athlete = false }: { ended: (error: unknown) => boolean; athlete?: boolean }) {
   const t = useMessages().gym
   const user = useMessages().user
+  // The same word as the team's menu item for C-04.
+  const information = useMessages().dashboard.generalItems.information
   const dates = useDateFormat()
   const { data, problem, online, offline, available } = useOccupancy('/user/occupancy', ended)
 
@@ -35,6 +37,8 @@ export function Gym({ ended, athlete = false }: { ended: (error: unknown) => boo
       <a href="/schedule"><Calendar aria-hidden="true" /><span>{t.schedules}</span></a>
       {/* C-03 (#200). */}
       <a href="/gym/notices"><Megaphone aria-hidden="true" /><span>{t.notices}</span></a>
+      {/* C-04 (#349). */}
+      <a href="/gym/information"><Info aria-hidden="true" /><span>{information}</span></a>
     </div>
     {/* The machine guide (#201): one card with the drawing, as in the team's design B (2026-12-11). */}
     {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label */}
