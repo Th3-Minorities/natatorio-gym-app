@@ -15,7 +15,7 @@ class StoreKey extends Command
 {
     protected $signature = 'store:key';
 
-    protected $description = 'Save the store read-only key, encrypted, after testing it against the store';
+    protected $description = 'Save the store read-only key, encrypted, after testing it against the store, then run the first sync';
 
     public function handle(StoreSync $sync): int
     {
@@ -42,6 +42,16 @@ class StoreKey extends Command
         }
 
         $this->info("Store key saved, ending in {$connection->key_last7}.");
+
+        // Lookups refuse to ask the store before the first full import, so without this run new numbers get 503 until the schedule.
+        try {
+            $sync->run('scheduled');
+        } catch (StoreSyncFailed $failure) {
+            $this->error("Could not run the first sync ({$failure->errorCode}). The key stays saved; the scheduled sync tries again.");
+
+            return self::FAILURE;
+        }
+        $this->info('First sync done.');
 
         return self::SUCCESS;
     }

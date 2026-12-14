@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Console;
 
+use App\Models\AcademicTerm;
 use App\Models\AuditLogEntry;
+use App\Models\ImportedMembership;
 use App\Models\StoreConnection;
 use App\Services\StoreSync;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -49,6 +51,39 @@ class StoreKeyCommandTest extends TestCase
 
         Http::assertSent(fn (Request $request) => (int) $request['per_page'] === 100
             && $request->hasHeader('Authorization', 'Basic '.base64_encode(self::NEW_KEY.':'.self::NEW_SECRET)));
+    }
+
+    public function test_saving_the_key_runs_the_first_sync_so_a_new_number_is_found_right_away(): void
+    {
+        $this->freezeTime();
+        AcademicTerm::factory()->create(['starts_on' => today()->subMonth(), 'ends_on' => today()->addMonth()]);
+        $this->connectTheStore();
+        // One answer for the key test, then the first sync's page.
+        $this->storeAnswers([]);
+        $this->storeAnswers([$this->withNumber(7, 'AB12C3')]);
+
+        $this->artisan('store:key')
+            ->expectsQuestion('Consumer key (ck_...)', self::NEW_KEY)
+            ->expectsQuestion('Consumer secret (cs_...)', self::NEW_SECRET)
+            ->assertSuccessful();
+
+        $this->assertSame('7', ImportedMembership::query()->where('authorization_number', 'AB12C3')->value('order_reference'));
+    }
+
+    public function test_a_failed_first_sync_keeps_the_saved_key_and_says_so(): void
+    {
+        $this->connectTheStore();
+        Http::fake(['store.test/*' => Http::sequence()
+            ->push([], 200, ['X-WP-TotalPages' => '1'])
+            ->push(['code' => 'woocommerce_rest_authentication_error'], 401)]);
+
+        $this->artisan('store:key')
+            ->expectsQuestion('Consumer key (ck_...)', self::NEW_KEY)
+            ->expectsQuestion('Consumer secret (cs_...)', self::NEW_SECRET)
+            ->expectsOutputToContain('store_key_rejected')
+            ->assertFailed();
+
+        $this->assertSame(self::NEW_KEY, StoreConnection::query()->sole()->consumer_key);
     }
 
     public function test_a_key_the_store_rejects_is_not_saved_and_not_printed(): void
