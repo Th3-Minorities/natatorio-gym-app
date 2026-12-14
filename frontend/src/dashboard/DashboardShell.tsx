@@ -210,7 +210,10 @@ export function DashboardShell({
           <ToggleIcon size={18} strokeWidth={1.5} aria-hidden="true" />
         </button>
 
-        <nav className="nav" id={navId} aria-label={texts.menu}>
+        {/* The rail's fixed labels do not follow this scroll by themselves; dashboard.css moves them back by it. */}
+        <nav className="nav" id={navId} aria-label={texts.menu}
+          onScroll={(event) => event.currentTarget.style.setProperty('--nav-scroll', `${event.currentTarget.scrollTop}px`)}
+        >
           <NavSection
             label={texts.staffSection}
             navigation={navigation}
