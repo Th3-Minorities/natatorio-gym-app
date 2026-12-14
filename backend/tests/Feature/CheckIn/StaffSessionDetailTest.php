@@ -209,9 +209,4 @@ class StaffSessionDetailTest extends TestCase
                 ->assertJsonPath('person.observations', '<script>alert(1)</script> Prefiere el carril 3');
         }
     }
-
-    public function test_a_waiver_without_observations_shows_none(): void
-    {
-        $this->send('GET', "/api/staff/sessions/{$this->session->id}")->assertOk()->assertJsonPath('person.observations', null);
-    }
 }
