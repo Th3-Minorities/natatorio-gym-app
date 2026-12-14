@@ -158,13 +158,25 @@ class StoreSyncScreenTest extends TestCase
         }
     }
 
-    public function test_the_first_key_can_be_saved_and_clears_the_last_error(): void
+    public function test_the_first_key_can_be_saved(): void
     {
         Http::fake(['store.test/*' => Http::response([], 200)]);
 
         $this->asAdmin()->putJson('/api/staff/store-sync/key', $this->replace())->assertOk()->assertJsonPath('key.last7', '1234567');
 
         $this->assertNull(AuditLogEntry::query()->where('action', 'store_key.replace')->sole()->before_values);
+    }
+
+    public function test_saving_a_key_clears_the_last_error(): void
+    {
+        $this->connectTheStore()->forceFill(['last_error' => 'store_unreachable', 'last_error_at' => now()])->save();
+        Http::fake(['store.test/*' => Http::response([], 200)]);
+
+        $this->asAdmin()->putJson('/api/staff/store-sync/key', $this->replace())->assertOk();
+
+        $connection = StoreConnection::query()->sole();
+        $this->assertNull($connection->last_error);
+        $this->assertNull($connection->last_error_at);
     }
 
     public function test_a_key_the_store_rejects_is_not_saved(): void
