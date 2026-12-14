@@ -126,7 +126,7 @@ describe('S-03 assisted Check In', () => {
     expect(window.location.search).toBe('')
     expect(fetchMock.mock.calls.some(([path]) => String(path).includes(NUMBER))).toBe(false)
     expect(screen.getByText(t.noSession)).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: es.sessionDetail.photo })).toHaveAttribute('src', '/api/staff/people/7/photo')
+    expect(screen.getByRole('img', { name: es.sessionDetail.photo })).toHaveAttribute('src', '/api/staff/people/7/photo?v=p1')
     fireEvent.click(screen.getByRole('button', { name: t.photoMatches }))
     const dialog = screen.getByRole('dialog', { name: t.confirmTitle })
     expect(within(dialog).getByText(t.confirmText(name))).toBeInTheDocument()
@@ -222,7 +222,7 @@ describe('S-03 assisted Check In', () => {
         },
       })
 
-      expect(await screen.findByRole('img', { name: d.savedPhoto })).toHaveAttribute('src', '/api/staff/people/7/photo')
+      expect(await screen.findByRole('img', { name: d.savedPhoto })).toHaveAttribute('src', '/api/staff/people/7/photo?v=p1')
       expect(screen.getByRole('img', { name: d.newPhoto })).toHaveAttribute('src', '/api/staff/people/7/new-photo?id=abc')
       // No title or text of its own (team, 2026-12-12): focus lands on the name, and the facts say there is no visit.
       await waitFor(() => expect(screen.getByRole('heading', { name })).toHaveFocus())
@@ -241,7 +241,7 @@ describe('S-03 assisted Check In', () => {
       expect(screen.queryByRole('button', { name: d.approveNewPhoto })).not.toBeInTheDocument()
       // The approved photo is now the saved one: it loads fresh, then the usual identity check comes back.
       const photo = await screen.findByAltText(d.photo)
-      expect(photo.getAttribute('src')).toMatch(/^\/api\/staff\/people\/7\/photo\?retry=\d+$/)
+      expect(photo.getAttribute('src')).toMatch(/^\/api\/staff\/people\/7\/photo\?v=p1&retry=\d+$/)
       fireEvent.load(photo)
       expect(await screen.findByRole('button', { name: t.photoMatches })).toBeInTheDocument()
       await waitFor(() => expect(screen.getByRole('heading', { name: t.verifyTitle })).toHaveFocus())
@@ -291,7 +291,7 @@ describe('S-03 assisted Check In', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       expect(screen.queryByRole('button', { name: d.approveNewPhoto })).not.toBeInTheDocument()
       const photo = await screen.findByAltText(d.photo)
-      expect(photo.getAttribute('src')).toMatch(/^\/api\/staff\/people\/7\/photo\?retry=\d+$/)
+      expect(photo.getAttribute('src')).toMatch(/^\/api\/staff\/people\/7\/photo\?v=p1&retry=\d+$/)
     })
 
     it('offers no approval while the person has not uploaded a new photo', async () => {

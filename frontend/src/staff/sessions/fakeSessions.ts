@@ -9,6 +9,7 @@ export const camilaVisit = {
   type: 'athlete',
   sports: ['Baloncesto femenino'],
   has_photo: true,
+  photo_id: 'p1',
 }
 
 export const luisVisit = {
@@ -18,6 +19,7 @@ export const luisVisit = {
   type: 'student',
   sports: [],
   has_photo: true,
+  photo_id: 'p1',
 }
 
 export const camila = {
@@ -30,6 +32,7 @@ export const camila = {
   waiver: { accepted_at: '2026-08-12T14:00:00Z', version: '3' },
   photo_pending: false,
   has_photo: true,
+  photo_id: 'p1',
   active_session: null as null | { id: number; started_at: string },
 }
 

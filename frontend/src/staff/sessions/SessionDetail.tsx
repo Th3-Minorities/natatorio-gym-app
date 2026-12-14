@@ -209,7 +209,7 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
       <>
         <PersonCard
           person={person}
-          photo={person.has_photo ? `/api/staff/sessions/${visit.id}/photo` : null}
+          photo={person.has_photo ? `/api/staff/sessions/${visit.id}/photo?v=${person.photo_id ?? ''}` : null}
           newPhoto={newPhotoId ? `/api/staff/people/${person.user_id}/new-photo?id=${newPhotoId}` : undefined}
           photoAction={
             !person.photo_pending && person.authorization.current && (

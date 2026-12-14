@@ -85,7 +85,7 @@ class FacilitySessions
                 'waiver_acceptances.full_name', 'ilike', '%'.addcslashes($search, '%_\\').'%'
             ))
             ->orderBy('facility_sessions.started_at')->orderBy('facility_sessions.id')
-            ->get(['facility_sessions.*', 'waiver_acceptances.full_name', DB::raw('authorizations.photo_path IS NOT NULL AS has_photo')]);
+            ->get(['facility_sessions.*', 'waiver_acceptances.full_name', DB::raw('authorizations.photo_path IS NOT NULL AS has_photo'), 'authorizations.photo_path']);
     }
 
     /**

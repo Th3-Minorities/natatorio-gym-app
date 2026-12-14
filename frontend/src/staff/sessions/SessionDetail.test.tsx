@@ -43,7 +43,7 @@ describe('S-02 detail', () => {
     expect(screen.getByText(t.term('Agosto - diciembre 2026'))).toBeInTheDocument()
     expect(screen.getByText(t.waiver('12 ago 2026'))).toBeInTheDocument()
     expect(screen.getByText('Marisol Santiago · 787-555-0146')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: t.photo })).toHaveAttribute('src', '/api/staff/sessions/11/photo')
+    expect(screen.getByRole('img', { name: t.photo })).toHaveAttribute('src', '/api/staff/sessions/11/photo?v=p1')
     const session = screen.getByRole('region', { name: t.currentSession })
     expect(within(session).getByText(t.activeChip)).toBeInTheDocument()
     expect(within(session).getByText('1 h 14 min')).toBeInTheDocument()
@@ -149,12 +149,12 @@ describe('S-02 detail', () => {
       const fetchMock = openDetail({
         [DETAIL]: () => json(detail),
         [`POST ${APPROVE}`]: () => {
-          detail = camilaDetail
+          detail = { ...camilaDetail, person: { ...camilaDetail.person, photo_id: 'p2' } }
           return json({ person: camilaDetail.person })
         },
       })
 
-      expect(await screen.findByRole('img', { name: t.savedPhoto })).toHaveAttribute('src', '/api/staff/sessions/11/photo')
+      expect(await screen.findByRole('img', { name: t.savedPhoto })).toHaveAttribute('src', '/api/staff/sessions/11/photo?v=p1')
       expect(screen.getByRole('img', { name: t.newPhoto })).toHaveAttribute('src', '/api/staff/people/7/new-photo?id=abc')
       // The labels show under both photos even once they load (Carlos, 2026-12-09).
       for (const img of screen.getAllByRole('img')) fireEvent.load(img)
@@ -175,6 +175,8 @@ describe('S-02 detail', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: t.newPhotoTitle })).not.toBeInTheDocument()
       expect(callsTo(fetchMock, APPROVE)).toEqual([['POST', { new_photo_id: 'abc' }]])
+      // The approved photo shows at once: its address changes, so the browser does not reuse the old image.
+      expect(screen.getByRole('img', { name: t.photo })).toHaveAttribute('src', '/api/staff/sessions/11/photo?v=p2')
     })
 
     it('cancels without approving', async () => {
