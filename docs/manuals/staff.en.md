@@ -11,7 +11,7 @@ Each team member has their own account. An Administrator invites you.
 ### The first time
 
 1. Open the invitation email and click the link.
-2. On **Create your password**, type a password of at least 10 characters twice.
+2. On **Create your password**, type a password of at least 15 characters twice.
 3. Click **Create password**.
 
 If the link no longer works, ask an Administrator to send you a new invitation.

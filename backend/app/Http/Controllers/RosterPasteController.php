@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\ApiException;
 use App\Models\RosterRecord;
 use App\Services\AuditLog;
+use App\Services\RosterEdit;
 use App\Services\RosterPaste;
 use App\Support\RosterFields;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -15,10 +16,13 @@ use Illuminate\Support\Facades\DB;
 /**
  * A-05 "Pegar lista por deporte" (E-196, #207): the Administrator pastes one sport's rows, reviews the summary, then
  * saves. The save reads the rows again and sends back the counts the review showed: if they differ from what the
- * rows give now, nothing is saved. It adds only the new athletes.
+ * rows give now, nothing is saved. It adds the new athletes and updates the athletes with different data the
+ * Administrator marked, in one transaction.
  */
 class RosterPasteController extends Controller
 {
+    private const FIELDS = ['name', 'sport', 'student_number', 'institutional_email'];
+
     public function __construct(private RosterPaste $paste) {}
 
     public function review(Request $request): JsonResponse
@@ -28,21 +32,26 @@ class RosterPasteController extends Controller
         return response()->json(['rows' => $rows, 'counts' => RosterPaste::counts($rows)]);
     }
 
-    public function store(Request $request, AuditLog $log): JsonResponse
+    public function store(Request $request, RosterEdit $edit, AuditLog $log): JsonResponse
     {
         [$sport] = $this->read($request);
-        $reviewed = $request->validate([
-            'counts' => ['required', 'array:new,on_roster,repeated,error'],
+        $input = $request->validate([
+            'counts' => ['required', 'array:new,different,repeated,error'],
             'counts.new' => ['required', 'integer', 'min:0'],
-            'counts.on_roster' => ['required', 'integer', 'min:0'],
+            'counts.different' => ['required', 'integer', 'min:0'],
             'counts.repeated' => ['required', 'integer', 'min:0'],
             'counts.error' => ['required', 'integer', 'min:0'],
-        ])['counts'];
+            // The lines of the rows with different data marked "Actualizar".
+            'update' => ['sometimes', 'array'],
+            'update.*' => ['integer', 'distinct'],
+        ]);
+        $reviewed = $input['counts'];
         // The same keys in the same order as RosterPaste::counts().
-        $reviewed = ['new' => (int) $reviewed['new'], 'on_roster' => (int) $reviewed['on_roster'], 'repeated' => (int) $reviewed['repeated'], 'error' => (int) $reviewed['error']];
+        $reviewed = ['new' => (int) $reviewed['new'], 'different' => (int) $reviewed['different'], 'repeated' => (int) $reviewed['repeated'], 'error' => (int) $reviewed['error']];
+        $marked = array_map('intval', $input['update'] ?? []);
 
         try {
-            [$rows, $saved] = DB::transaction(function () use ($request, $sport, $log, $reviewed) {
+            [$rows, $saved, $updated] = DB::transaction(function () use ($request, $sport, $edit, $log, $reviewed, $marked) {
                 // Another save of the same rows waits here, then finds them on the roster.
                 DB::statement('LOCK TABLE roster_records IN SHARE ROW EXCLUSIVE MODE');
                 [, $rows] = $this->read($request);
@@ -50,29 +59,43 @@ class RosterPasteController extends Controller
                     throw new ApiException('roster_paste_changed', 409);
                 }
                 $new = array_values(array_filter($rows, fn (array $row) => $row['result'] === 'new'));
-                if ($new === []) {
+                $update = array_values(array_filter($rows, fn (array $row) => $row['result'] === 'different' && in_array($row['line'], $marked, true)));
+                if (count($update) !== count($marked)) {
+                    throw new ApiException('roster_paste_changed', 409);
+                }
+                if ($new === [] && $update === []) {
                     throw new ApiException('roster_paste_nothing_new', 422);
                 }
+                $updated = array_map(function (array $row) use ($edit) {
+                    $athlete = RosterRecord::query()->findOrFail($row['athlete_id']);
+                    $values = array_map(fn (array $difference) => $difference['list'], $row['differences']) + $athlete->only(self::FIELDS);
+                    $edit->check($athlete, $values);
+
+                    return $edit->update($athlete, $values);
+                }, $update);
                 $saved = array_map(function (array $row) use ($sport, $log) {
                     $athlete = RosterRecord::query()->create([
                         'name' => $row['name'], 'sport' => $sport,
                         'student_number' => $row['student_number'], 'institutional_email' => $row['institutional_email'],
                     ]);
-                    $log->record('roster.add', $athlete, null, $athlete->only(['name', 'sport', 'student_number', 'institutional_email']));
+                    $log->record('roster.add', $athlete, null, $athlete->only(self::FIELDS));
 
                     return $athlete;
                 }, $new);
 
-                return [$rows, $saved];
+                return [$rows, $saved, $updated];
             });
         } catch (UniqueConstraintViolationException) {
             throw new ApiException('roster_paste_changed', 409);
         }
 
+        $show = fn (RosterRecord $athlete) => [
+            'id' => $athlete->id, ...$athlete->only(self::FIELDS), 'status' => $athlete->removed_at === null ? 'active' : 'withdrawn',
+        ];
+
         return response()->json([
-            'saved' => array_map(fn (RosterRecord $athlete) => [
-                'id' => $athlete->id, ...$athlete->only(['name', 'sport', 'student_number', 'institutional_email']), 'status' => 'active',
-            ], $saved),
+            'saved' => array_map($show, $saved),
+            'updated' => array_map($show, $updated),
             'rows' => $rows,
             'counts' => RosterPaste::counts($rows),
         ], 201);
@@ -85,7 +108,7 @@ class RosterPasteController extends Controller
             'sport' => RosterFields::rules()['sport'],
             'rows' => ['required', 'string', 'max:100000'],
         ]);
-        $rows = $this->paste->review($input['rows']);
+        $rows = $this->paste->review($input['rows'], trim($input['sport']));
         if (count($rows) > RosterPaste::MAX_ROWS) {
             throw new ApiException('roster_paste_too_many_rows', 422, ['max' => RosterPaste::MAX_ROWS]);
         }

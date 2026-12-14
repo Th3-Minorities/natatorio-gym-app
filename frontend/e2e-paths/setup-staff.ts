@@ -141,7 +141,7 @@ export async function waitForLink(page: Page, address: string, path: string, pre
 // ---------------------------------------------------------------------------------------------------- passwords
 
 /** A password of the given length that is on no leaked list (a random suffix). */
-export function uniquePassword(length = 14): string {
+export function uniquePassword(length = 15): string {
   const tail = `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`
   return `Zq-${tail}`.padEnd(length, 'x').slice(0, length)
 }

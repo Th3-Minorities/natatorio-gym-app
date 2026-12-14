@@ -34,6 +34,12 @@ class StaffAccountInjectionTest extends TestCase
         return ['SQL' => ["' OR '1'='1"], 'script' => ['<script>alert(1)</script>']];
     }
 
+    /** The same attacks, long enough to pass the 15 character password minimum. */
+    public static function passwordInjections(): array
+    {
+        return ['SQL' => ["' OR '1'='1' --"], 'script' => ['<script>alert(1)</script>']];
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -145,7 +151,7 @@ class StaffAccountInjectionTest extends TestCase
         $this->assertTablesIntact(2);
     }
 
-    #[DataProvider('injections')]
+    #[DataProvider('passwordInjections')]
     public function test_the_invitation_password_is_kept_as_plain_text_and_the_confirmation_must_match(string $injection): void
     {
         $token = $this->invitedToken();
@@ -195,7 +201,7 @@ class StaffAccountInjectionTest extends TestCase
         $this->assertTablesIntact(1);
     }
 
-    #[DataProvider('injections')]
+    #[DataProvider('passwordInjections')]
     public function test_the_reset_password_is_kept_as_plain_text_and_the_confirmation_must_match(string $injection): void
     {
         $email = $this->admin->email;
