@@ -1,0 +1,4 @@
+# Fake store keys in the store sync tests (sequential hex, never real). Format: commit:file:rule:line.
+c6672b5dac43e91f028672844e5d61acd4e82ff0:backend/tests/Concerns/FakesTheStore.php:generic-api-key:16
+c6672b5dac43e91f028672844e5d61acd4e82ff0:backend/tests/Concerns/FakesTheStore.php:generic-api-key:18
+6afac065f890b5b7578db3fea07b75e5b020e415:backend/tests/Feature/StoreSync/StoreSyncScreenTest.php:generic-api-key:205
