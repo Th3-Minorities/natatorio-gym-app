@@ -253,7 +253,7 @@ class SportsTest extends TestCase
 
     public function test_the_migration_keeps_every_sport_already_on_the_roster(): void
     {
-        $migration = require base_path('database/migrations/2026_12_13_000001_create_sports_table.php');
+        $migration = require base_path('database/migrations/2026_12_13_000003_create_sports_table.php');
         $migration->down();
         $insert = fn (string $sport) => DB::table('roster_records')->insertGetId([
             'student_number' => (string) (802000000 + DB::table('roster_records')->count()), 'name' => 'Atleta', 'institutional_email' => 'atleta'.DB::table('roster_records')->count().'@upr.edu',
