@@ -457,7 +457,7 @@ export const es = {
     confirmPassword: 'Confirmar contraseña',
     confirmPasswordPlaceholder: 'Repite la contraseña',
     passwordHint:
-      'Usa al menos 10 caracteres. Puedes usar una frase larga. Evita contraseñas conocidas o filtradas. Ambas contraseñas deben coincidir.',
+      'Usa al menos 15 caracteres. Puedes usar una frase larga. Evita contraseñas conocidas o filtradas. Ambas contraseñas deben coincidir.',
     checking: 'Revisando el enlace…',
     expiredTitle: 'Enlace vencido o usado',
     inviteExpiredHelp: 'Pide a un Administrador que te envíe una nueva invitación para crear tu contraseña.',
@@ -1543,7 +1543,7 @@ export const es = {
     in: 'Selecciona una opción válida.',
     unique: 'Este valor ya está en uso.',
     confirmed: 'La confirmación no coincide.',
-    password: 'Usa al menos 10 caracteres y evita contraseñas conocidas o filtradas.',
+    password: 'Usa al menos 15 caracteres y evita contraseñas conocidas o filtradas.',
     date_format: 'Escribe una fecha válida.',
     digits: 'Escribe el número completo, solo con dígitos.',
     after: 'La hora o la fecha de fin debe ser posterior al inicio y no estar en el pasado.',

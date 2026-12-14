@@ -441,7 +441,7 @@ export const en: Messages = {
     confirmPassword: 'Confirm password',
     confirmPasswordPlaceholder: 'Repeat the password',
     passwordHint:
-      'Use at least 10 characters. A long phrase works well. Avoid known or leaked passwords. Both passwords must match.',
+      'Use at least 15 characters. A long phrase works well. Avoid known or leaked passwords. Both passwords must match.',
     checking: 'Checking the link…',
     expiredTitle: 'Link expired or used',
     inviteExpiredHelp: 'Ask an Administrator to send you a new invitation to create your password.',
@@ -1426,7 +1426,7 @@ export const en: Messages = {
     in: 'Select a valid option.',
     unique: 'This value is already in use.',
     confirmed: 'The confirmation does not match.',
-    password: 'Use at least 10 characters and avoid known or leaked passwords.',
+    password: 'Use at least 15 characters and avoid known or leaked passwords.',
     date_format: 'Enter a valid date.',
     digits: 'Enter the full number, digits only.',
     after: 'The end time or date must come after the start and not be in the past.',

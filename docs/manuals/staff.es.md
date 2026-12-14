@@ -11,7 +11,7 @@ Cada persona del equipo tiene su propia cuenta. Un Administrador te invita.
 ### La primera vez
 
 1. Abre el correo de invitación y toca el enlace.
-2. En **Crear tu contraseña**, escribe una contraseña de al menos 10 caracteres dos veces.
+2. En **Crear tu contraseña**, escribe una contraseña de al menos 15 caracteres dos veces.
 3. Toca **Crear contraseña**.
 
 Si el enlace ya no funciona, pide a un Administrador que te envíe una invitación nueva.
