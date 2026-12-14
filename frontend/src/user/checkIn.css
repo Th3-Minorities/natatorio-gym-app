@@ -18,6 +18,8 @@
 .check-in-photo { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--user-sage-soft); color: var(--hero); }
 .check-in-photo svg { width: 23.4px; height: 23.4px; }
 .check-in-photo { overflow: hidden; }
+/* One cell the size of the circle: a grid row grows with a tall photo, so height: 100% would follow the photo instead (#24). */
+.check-in-photo { grid-template: 100% / 100%; }
 /* A portrait keeps its top in the circle, where the face usually is (Carlos, 2026-12-14). */
 .check-in-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
 .check-in-name-end { white-space: nowrap; }
