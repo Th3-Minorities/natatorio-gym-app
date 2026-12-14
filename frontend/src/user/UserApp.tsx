@@ -68,7 +68,7 @@ const USER_ROUTES: Record<string, Route> = {
   '/account/delete': account,
   '/account/emergency-contact': { protected: true, render: (c) => <EmergencyContact ended={c.ended} /> },
   '/account/privacy': account,
-  '/account/photo': { protected: true, render: (c) => <PhotoUpdate profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} /> },
+  '/account/photo': { protected: true, render: (c) => <PhotoUpdate profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} navigate={c.navigate} /> },
   '/account/settings': account,
   '/account/visits': { protected: true, render: (c) => <MyVisits profile={c.profile} ended={c.ended} /> },
   '/athlete-link': { render: (c) => <AthleteLink navigate={c.navigate} /> },
@@ -434,7 +434,7 @@ function AccountOverview({ profile, offline }: { profile: UserProfile; offline: 
     <h1 className="user-account-title" tabIndex={-1}>{t.account}</h1>
     <div className="user-profile">
       <ProfileWaves />
-      <span className="user-avatar"><UserRound size={36} absoluteStrokeWidth aria-hidden="true" /></span>
+      <AccountPhoto />
       <div className="user-profile__details">
         <div className="user-profile__identity">
           {profile.name && <h2>{profile.name}</h2>}
@@ -538,4 +538,12 @@ function Welcome({ locale, chooseLocale }: { locale: Locale; chooseLocale: (loca
       </> : <button type="button" className="user-welcome__hint" onClick={() => setExpanded(true)}>{t.welcomeHint}<ArrowUp size={16} aria-hidden="true" /></button>}
     </main>
   </div>
+}
+
+/** The same photo Check In shows (#24), or the person icon when there is none or it fails to load. */
+function AccountPhoto() {
+  const [failed, setFailed] = useState(false)
+  return <span className="user-avatar">
+    {failed ? <UserRound size={36} absoluteStrokeWidth aria-hidden="true" /> : <img src="/api/user/photo" alt="" onError={() => setFailed(true)} />}
+  </span>
 }

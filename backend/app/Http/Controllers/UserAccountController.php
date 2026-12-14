@@ -24,8 +24,10 @@ class UserAccountController extends Controller
 
     public function photo(Request $request): StreamedResponse
     {
-        $path = Authorization::query()->where('user_id', $request->user('web')->id)
-            ->orderByDesc('id')->value('photo_path');
+        $current = Authorization::query()->where('user_id', $request->user('web')->id)
+            ->orderByDesc('id')->first(['photo_path', 'new_photo_path', 'photo_pending_at']);
+        // A photo Staff marked pending no longer shows the person; only the new one they sent, asked for by U-02's waiting screen.
+        $path = $current?->photo_pending_at === null ? $current?->photo_path : ($request->boolean('sent') ? $current->new_photo_path : null);
         if (! $path || ! Storage::disk('local')->exists($path)) {
             throw new ApiException('not_found', 404);
         }

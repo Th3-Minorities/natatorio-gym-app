@@ -16,8 +16,9 @@ const MAX_PHOTO_BYTES = 10 * 1024 * 1024
 
 type Mode = 'term' | 'required' | 'pending'
 
-export function PhotoUpdate({ profile, reloadProfile, ended }: {
+export function PhotoUpdate({ profile, reloadProfile, ended, navigate }: {
   profile: UserProfile | null
+  navigate: (path: string) => void
   reloadProfile: () => Promise<void>
   ended: (error: unknown) => boolean
 }) {
@@ -32,20 +33,29 @@ export function PhotoUpdate({ profile, reloadProfile, ended }: {
   const [tooBig, setTooBig] = useState(false)
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<'failed' | 'format' | null>(null)
-  const [saved, setSaved] = useState<Mode | null>(null)
+  // After a pending mark the sent photo waits for Staff (4668:9228 Esperando aprobación); Elegir otra foto opens the form again.
+  const [choosing, setChoosing] = useState(false)
+  const [phone, setPhone] = useState('')
   const pending = useRef(false)
 
   // The preview is a local file address; free it when it changes or the screen closes.
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
 
   const mode = (profile?.photo_update ?? null) as Mode | null
+  const waiting = mode === 'pending' && !!profile?.new_photo_waiting && !choosing
+
+  useEffect(() => {
+    if (!waiting) return
+    let current = true
+    apiRequest<{ contact_number: string }>('/user/facility-information').then((info) => { if (current) setPhone(info.contact_number) }).catch(() => undefined)
+    return () => { current = false }
+  }, [waiting])
 
   function choose(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
     setProblem(null)
-    setSaved(null)
     if (file.size > MAX_PHOTO_BYTES) {
       setPhoto(null)
       setPreview('')
@@ -66,10 +76,12 @@ export function PhotoUpdate({ profile, reloadProfile, ended }: {
     form.append('photo', photo)
     try {
       await apiRequest('/user/photo-update', { method: 'POST', body: form })
-      setSaved(mode)
       setPhoto(null)
       setPreview('')
       await reloadProfile().catch(() => undefined)
+      // A term or missing photo is done: back to Check In (U-01). A photo after a pending mark waits for Staff.
+      if (mode === 'pending') setChoosing(false)
+      else navigate('/check-in')
     } catch (error) {
       if (ended(error)) return
       const code = error instanceof ApiError ? error.code : ''
@@ -85,18 +97,25 @@ export function PhotoUpdate({ profile, reloadProfile, ended }: {
   const [errorTitle, errorDetail] = shown === 'size' ? r.photoErrors.size : shown === 'format' ? r.photoErrors.format : shown ? [t.failed, ''] : ['', '']
 
   return <UserPage header={false} current="check-in" offline={!online} offlineText={t.offline} className="registration photo-update">
-    <h1 tabIndex={-1}>{t.title}</h1>
-    {/* One live region that is always on the page, for the saved message (WCAG 4.1.3). */}
-    <div role="status">{saved && <p className="registration-saved">{t.saved[saved]}</p>}</div>
-    {(mode || saved) && <div className="photo-update-account">
+    <h1 tabIndex={-1}>{waiting ? t.sentTitle : t.title}</h1>
+    {mode && <div className="photo-update-account">
       <span className="user-avatar"><UserRound size={24} absoluteStrokeWidth aria-hidden="true" /></span>
       <div><p className="photo-update-account__name">{profile?.name ?? profile?.email}</p><p>{t.account}</p></div>
     </div>}
-    {!mode && !saved ? <>
+    {!mode ? <>
       <UserNotice title={t.nothingTitle} />
       <a className="button button--primary user-action" href="/check-in">{t.toCheckIn}</a>
-    </> : !mode ? (
-      <a className="button button--primary user-action" href="/check-in">{t.toCheckIn}</a>
+    </> : waiting ? (
+      <div className="registration-form">
+        <UserNotice title={t.waitingTitle}>{t.waitingText}</UserNotice>
+        <div className="registration-photo">
+          <span className="user-avatar"><SentPhoto /></span>
+        </div>
+        {term && <p className="photo-update-term__name">{t.term(term)}</p>}
+        <Button className="user-action" aria-disabled="true">{texts.access.unavailableTitle}</Button>
+        <Button className="user-action" variant="secondary" onClick={() => setChoosing(true)}>{t.chooseAnother}</Button>
+        {phone && <p className="photo-update-help">{r.unavailable.help(phone)}</p>}
+      </div>
     ) : (
       <div className="registration-form">
         <p>{t.intro}</p>
@@ -104,7 +123,6 @@ export function PhotoUpdate({ profile, reloadProfile, ended }: {
           {term && <p className="photo-update-term__name">{t.term(term)}</p>}
           <p>{t.historyKept}</p>
         </div>
-        {mode === 'pending' && profile?.new_photo_waiting && !saved && <UserNotice title={t.waitingTitle}>{t.waitingText}</UserNotice>}
         {shown && <div className="registration-alert" role="alert">
           <p className="registration-alert__title"><TriangleAlert aria-hidden="true" />{errorTitle}</p>{errorDetail && <p>{errorDetail}</p>}</div>}
         <div className="registration-photo">
@@ -125,4 +143,10 @@ export function PhotoUpdate({ profile, reloadProfile, ended }: {
       </div>
     )}
   </UserPage>
+}
+
+/** The photo sent after a pending mark, or the person icon while it loads or if it fails. */
+function SentPhoto() {
+  const [failed, setFailed] = useState(false)
+  return failed ? <UserRound size={36} absoluteStrokeWidth aria-hidden="true" /> : <img src="/api/user/photo?sent=1" alt="" onError={() => setFailed(true)} />
 }

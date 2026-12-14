@@ -40,4 +40,21 @@ class GymPhotoTest extends TestCase
         $this->actingAs($user, 'web')->withSession(['user_session_id' => 'device'])->fromThePwa()
             ->getJson('/api/user/photo')->assertNotFound()->assertJsonPath('error.code', 'not_found');
     }
+
+    public function test_a_photo_marked_pending_is_hidden_and_only_the_sent_one_is_shown_on_request(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create(['current_session_id' => 'device']);
+        $authorization = Authorization::factory()->manual()->create(['user_id' => $user->id, 'photo_path' => 'photos/old.jpg', 'photo_pending_at' => now()]);
+        Storage::disk('local')->put('photos/old.jpg', 'old-photo');
+        $this->actingAs($user, 'web')->withSession(['user_session_id' => 'device'])->fromThePwa();
+
+        $this->getJson('/api/user/photo')->assertNotFound();
+        $this->getJson('/api/user/photo?sent=1')->assertNotFound();
+
+        $authorization->update(['new_photo_path' => 'photos/new.jpg']);
+        Storage::disk('local')->put('photos/new.jpg', 'new-photo');
+        $this->getJson('/api/user/photo')->assertNotFound();
+        $this->assertSame('new-photo', $this->get('/api/user/photo?sent=1')->assertOk()->streamedContent());
+    }
 }
