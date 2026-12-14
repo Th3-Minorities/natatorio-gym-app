@@ -5,11 +5,10 @@
 .check-in .user-content h1 { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); font-weight: var(--user-weight-bold); color: var(--hero); }
 .check-in .user-content h2 { margin: 0; font-size: var(--user-title-size); line-height: var(--user-title-line); font-weight: var(--user-weight-semibold); color: var(--hero); }
 .check-in .check-in-lead { font-size: var(--user-body-size); line-height: var(--user-body-line); }
-/* 4106:1789: the banner sits 18px from the top (36px tall) and the title 12px below it. Online the same space stays empty, so the title never moves.
-   Offline UserPage renders no .user-top (12px), so the margin adds it back. .user-app.check-in outranks .user-app--account .user-offline in user.css. */
+/* 4106:1789: the banner sits 18px from the top (36px tall) and the title 12px below it. Online the title sits where Mi cuenta's does,
+   and the banner pushes it down when it shows. Offline UserPage renders no .user-top (12px), so the margin adds it back. .user-app.check-in outranks .user-app--account .user-offline in user.css. */
 .user-app.check-in .user-offline { margin: calc(var(--spacing-12) + var(--user-space-6)) 0 0; padding: 9px var(--spacing-24); background: var(--check-in-danger-soft); color: var(--user-danger); }
 .user-app.check-in .user-offline svg { color: inherit; }
-.check-in .user-content { padding-top: calc(var(--user-space-6) + 36px + var(--spacing-12)); }
 .check-in .user-offline + .user-content { padding-top: var(--spacing-12); }
 
 .check-in-identity { display: flex; align-items: center; gap: var(--spacing-12); height: 76px; padding: var(--spacing-12); border-radius: var(--spacing-20); }
@@ -116,7 +115,6 @@
 .check-in--confirmed .check-in-caption { text-align: center; }
 
 /* Gym ID offline (4105:1202, 4199:3897) and ended visits (4106:1076, 4160:2520). */
-.check-in--confirmed .user-content, .check-in--ended .user-content { padding-top: 3.125rem; }
 .check-in--stale .user-offline { margin-top: var(--spacing-32); }
 .check-in--stale .check-in-id__state { align-items: flex-start; }
 .check-in--stale .check-in-id__state span { width: 6.25rem; text-align: left; }

@@ -1,18 +1,22 @@
 .gym { border-radius: var(--user-large-radius); }
 .gym .user-navigation { padding-bottom: var(--user-icon-small); }
-.gym .user-content { gap: var(--spacing-8); padding-top: 3.125rem; }
+/* The title sits where Mi cuenta's does. On Gimnasio the small space at the bottom leaves the Guía card about 14px above the
+   Check-in circle, so on a 390x844 phone the whole screen fits above the menu with no scroll (team's option A, 2026-12-13).
+   The screens that scroll (Horarios, Avisos, Información, Máquinas) keep their last card clear of the menu. */
+.gym:not(.gym-content) .user-content { gap: var(--spacing-8); padding-bottom: var(--spacing-4); }
+.gym-content .user-content { gap: var(--spacing-8); padding-bottom: calc(var(--spacing-20) + var(--spacing-24)); }
 .gym .user-content h1 { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); font-weight: var(--user-weight-bold); color: var(--hero); }
 .gym .user-content > p { font-size: var(--user-body-size); line-height: var(--user-body-line); }
 .gym .user-offline + .user-content { padding-top: var(--spacing-12); }
 .gym .user-offline { margin: var(--user-space-6) 0 0; padding: 0.5625rem var(--spacing-24); background: var(--check-in-danger-soft); color: var(--user-danger); }
 /* One white card: the occupancy now, then the occupancy by hour in a sage panel (team's design, 2026-12-12). */
-.gym-occupancy { display: flex; flex-direction: column; gap: var(--spacing-8); padding: var(--spacing-20) var(--spacing-12) var(--spacing-12); border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-24); background: var(--surface); color: var(--hero); }
+.gym-occupancy { display: flex; flex-direction: column; gap: var(--spacing-4); padding: var(--spacing-12); border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-24); background: var(--surface); color: var(--hero); }
 .gym-occupancy > :not(.gym-hours) { margin-inline: var(--spacing-8); }
 .gym-occupancy__heading { display: flex; align-items: center; justify-content: space-between; }
 .gym .gym-occupancy h2 { font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--user-weight-semibold); }
 .gym-occupancy svg { width: var(--spacing-24); height: var(--spacing-24); flex: none; }
 .gym .gym-occupancy__count { display: flex; align-items: center; gap: var(--user-space-6); color: var(--hero); }
-.gym-occupancy__count strong { font-size: 2.75rem; line-height: var(--user-large-control-height); }
+.gym-occupancy__count strong { font-size: 2.75rem; line-height: 1; }
 .gym .gym-occupancy__badge { margin-left: auto; display: flex; align-items: center; justify-content: center; min-width: 5.875rem; min-height: var(--user-title-line); padding: 0 var(--user-input-padding); border-radius: 999rem; background: var(--user-sage-soft); font-size: var(--user-label-size); line-height: var(--user-caption-line); font-weight: var(--user-weight-semibold); }
 .gym-occupancy__bar { height: var(--spacing-8); overflow: hidden; border-radius: 999rem; background: var(--border); }
 .gym-occupancy__bar > div { height: 100%; border-radius: inherit; background: var(--primary); }
@@ -29,25 +33,36 @@
 .gym-guide__title { font-size: var(--user-title-size); line-height: var(--user-title-line); font-weight: var(--user-weight-bold); }
 .gym-guide__lead { color: var(--muted-foreground); font-size: var(--user-body-size); line-height: var(--user-body-line); }
 
-.gym-hours { display: flex; flex-direction: column; gap: var(--spacing-12); margin-top: var(--spacing-8); }
+.gym-hours { display: flex; flex-direction: column; gap: var(--spacing-8); margin-top: var(--spacing-4); }
 .gym .gym-hours__title { display: flex; align-items: center; gap: var(--spacing-16); margin: 0 var(--spacing-12); font-size: var(--user-title-size); line-height: var(--user-title-line); font-weight: var(--user-weight-bold); }
 .gym-hours__title::before, .gym-hours__title::after { content: ''; flex: 1; border-top: var(--user-border-width) solid var(--border); }
 .gym-hours__title span { flex: none; white-space: nowrap; }
 /* On a small phone (iPhone SE) the title keeps its lines on both sides. */
 @media (max-width: 22.5rem) { .gym .gym-hours__title { margin-inline: 0; gap: var(--spacing-8); font-size: 1.125rem; } }
-.gym-hours__panel { display: flex; flex-direction: column; gap: var(--spacing-12); padding: var(--spacing-12); border-radius: var(--spacing-20); background: var(--user-sage-soft); }
-.gym-hours__days { display: flex; gap: var(--user-space-6); overflow-x: auto; scrollbar-width: none; }
-.gym-hours__days button { position: relative; flex: 1 0 2.5rem; min-width: 2.5rem; min-height: var(--user-touch); padding: 0 var(--spacing-4); border: var(--user-border-width) solid var(--border-input); border-radius: 999rem; background: transparent; color: var(--hero); font: inherit; font-size: var(--user-label-size); font-weight: var(--user-weight-semibold); cursor: pointer; }
-.gym-hours__days button[aria-pressed='true'] { border-color: var(--hero); background: var(--hero); color: var(--surface); }
-.gym-hours__days button:focus-visible { outline: 2px solid var(--hero); outline-offset: 2px; }
+.gym-hours__panel { display: flex; flex-direction: column; gap: var(--spacing-8); padding: var(--spacing-8) var(--spacing-12); border-radius: var(--spacing-20); background: var(--user-sage-soft); }
+.gym-hours__days { display: flex; }
+/* The days are one segmented bar (team's design, 2026-12-13): equal touching segments with a thin line between them and a
+   pill outline around the bar, so every day fits on a 360px phone with no sideways scroll. */
+.gym-hours__days button { position: relative; flex: 1 1 0; min-width: 0; min-height: var(--user-touch); padding: 0; white-space: nowrap; border: var(--user-border-width) solid var(--border-input); border-left-width: 0; background: transparent; color: var(--hero); font: inherit; font-size: var(--user-label-size); font-weight: var(--user-weight-semibold); cursor: pointer; }
+.gym-hours__days button:first-child { border-left-width: var(--user-border-width); border-radius: 999rem 0 0 999rem; }
+.gym-hours__days button:last-child { border-radius: 0 999rem 999rem 0; }
+.gym-hours__days button:only-child { border-radius: 999rem; }
+.gym-hours__days button[aria-pressed='true'] { background: var(--hero); color: var(--surface); }
+.gym-hours__days button:focus-visible { z-index: 1; outline: 2px solid var(--hero); outline-offset: 2px; }
 /* "Hoy" sits over today's chip, so the row keeps room above for it. */
 .gym-hours__days:has(.is-today) { padding-top: 1.125rem; }
-.gym-hours__today { position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); color: var(--hero); font-size: 0.6875rem; line-height: 1rem; font-weight: var(--user-weight-bold); text-transform: uppercase; letter-spacing: 0.02em; }
+.gym-hours__today { position: absolute; white-space: nowrap; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); color: var(--hero); font-size: 0.6875rem; line-height: 1rem; font-weight: var(--user-weight-bold); text-transform: uppercase; letter-spacing: 0.02em; }
 .gym .gym-hours__peak { display: flex; align-items: center; gap: var(--user-space-6); color: var(--muted-foreground); font-size: var(--user-label-size); white-space: nowrap; }
 .gym-hours__peak strong { color: var(--hero); font-size: var(--user-title-size); font-weight: var(--user-weight-bold); }
 .gym-hours__peak-mark { width: 0; height: 0; border-inline: 6px solid transparent; border-top: 8px solid var(--hero); }
-.gym-hours__chart { margin: 0; }
-.gym-hours__chart ol { display: flex; align-items: flex-end; gap: 3px; height: 9rem; margin: 0; padding: var(--spacing-12) 0 0; list-style: none; }
+/* The bars and the hours leave a narrow column on the right for the numbers of the lines (team's mockup A, 2026-12-13). */
+.gym-hours__chart { --gym-hours-scale: 1.75rem; position: relative; margin: 0; padding-right: var(--gym-hours-scale); }
+/* Dashed lines every 10 people (every 5 under a top of 20), over the bars' room only and behind the bars. */
+.gym-hours__grid { position: absolute; left: 0; right: var(--gym-hours-scale); top: var(--spacing-12); height: calc(7.375rem - var(--spacing-12)); pointer-events: none; }
+.gym-hours__grid > span { position: absolute; left: 0; right: 0; border-bottom: var(--user-border-width) dashed var(--border-input); }
+/* Each number sits past the end of its line, in the column, centred on the line. */
+.gym-hours__grid > span > span { position: absolute; left: calc(100% + var(--spacing-4)); bottom: 0; transform: translateY(50%); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: 1; }
+.gym-hours__chart ol { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 7.375rem; margin: 0; padding: var(--spacing-12) 0 0; list-style: none; }
 .gym-hours__chart li { position: relative; flex: 1; height: 100%; min-width: 0; }
 /* Usual behind, full width and light; today in front, narrower and dark; the hour now in orange. */
 .gym-hours__usual, .gym-hours__bar { position: absolute; bottom: 0; border-radius: 3px 3px 0 0; }
@@ -55,25 +70,33 @@
 .gym-hours__bar { left: 18%; right: 18%; background: var(--hero); }
 .gym-hours__chart li.is-now .gym-hours__bar { background: var(--accent); }
 .gym-hours__chart.is-usual-only li.is-now .gym-hours__usual { background: var(--accent); }
-.gym-hours__toggle[aria-pressed='false'] .gym-hours__swatch--today { background: transparent; box-shadow: inset 0 0 0 1.5px var(--border-input); }
 /* The busiest hour gets the same triangle as the line above the chart, just over its tallest bar. */
 .gym-hours__chart li.is-peak::before { content: ''; position: absolute; bottom: calc(var(--peak) + 4px); left: 50%; transform: translateX(-50%); border-inline: 6px solid transparent; border-top: 8px solid var(--hero); }
 .gym-hours__axis { display: flex; justify-content: space-between; margin-top: var(--user-space-6); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: var(--user-caption-line); white-space: nowrap; }
-.gym-hours__key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-4) var(--spacing-16); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: var(--user-caption-line); }
+.gym-hours__key { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--spacing-16); min-height: var(--user-touch); color: var(--muted-foreground); font-size: var(--spacing-12); line-height: var(--user-caption-line); }
+/* A day with no chart keeps the chart's room (peak line, 7.375rem of bars, axis, key at a touch target's height), so the card
+   is as tall on a closed day as on an open one; the note sits in the middle of that room. */
+.gym-hours__note--room { display: flex; align-items: center; justify-content: center; min-height: calc(var(--user-body-line) + 7.375rem + var(--user-space-6) + var(--user-caption-line) + var(--user-touch) + 2 * var(--spacing-8)); text-align: center; }
 .gym-hours__key > span { display: flex; align-items: center; gap: var(--user-space-6); }
-/* "Lo normal" on today's chip is a switch: a pill, filled while the usual day shows, empty when it is off. */
-.gym-hours__toggle { display: flex; align-items: center; gap: var(--user-space-6); min-height: var(--spacing-32); padding: 0 var(--spacing-12) 0 var(--spacing-8); border: var(--user-border-width) solid var(--border-input); border-radius: 999rem; background: transparent; color: var(--muted-foreground); font: inherit; cursor: pointer; transition: background-color 120ms ease; }
-.gym-hours__toggle[aria-pressed='true'] { border-color: var(--sage); background: var(--surface); color: var(--hero); }
-.gym-hours__toggle[aria-pressed='false'] .gym-hours__swatch--usual { background: transparent; box-shadow: inset 0 0 0 1.5px var(--border-input); }
+/* Each key item is a round dot of its layer's colour and its word (team's design L2, 2026-12-13). On today's chip Hoy and
+   Promedio are switches drawn as check boxes (team's design K, 2026-12-13): a square of the layer's colour with a check
+   while the layer shows, an empty outlined square when it is off; the tap area is a touch target tall. Check on its box and
+   outline on the panel are at least 3:1 (Hoy white on hero 9.6, Promedio hero on sage 4.9, outline muted on panel 5.0). */
+.gym-hours__toggle { display: flex; align-items: center; gap: var(--user-space-6); min-height: var(--user-touch); padding: 0; border: 0; background: transparent; color: var(--muted-foreground); font: inherit; cursor: pointer; }
+.gym-hours__toggle[aria-pressed='true'] { color: var(--hero); }
+.gym-hours__toggle .gym-hours__swatch { position: relative; width: 1rem; height: 1rem; border-radius: 3px; }
+.gym-hours__toggle[aria-pressed='true'] .gym-hours__swatch::after { content: ''; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px; border: solid var(--primary-foreground); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.gym-hours__toggle[aria-pressed='true'] .gym-hours__swatch--usual::after { border-color: var(--hero); }
+.gym-hours__toggle[aria-pressed='false'] .gym-hours__swatch { background: transparent; box-shadow: inset 0 0 0 2px var(--muted-foreground); }
 .gym-hours__toggle:focus-visible { outline: 2px solid var(--hero); outline-offset: 2px; }
 .gym-hours__toggle:active { transform: scale(0.96); }
-@media (prefers-reduced-motion: reduce) { .gym-hours__toggle { transition: none; } .gym-hours__toggle:active { transform: none; } }
-.gym-hours__swatch { width: 0.75rem; height: 0.75rem; border-radius: 2px; }
+@media (prefers-reduced-motion: reduce) { .gym-hours__toggle:active { transform: none; } }
+.gym-hours__swatch { width: 0.75rem; height: 0.75rem; flex: none; border-radius: 50%; }
 .gym-hours__swatch--today { background: var(--hero); }
 .gym-hours__swatch--usual { background: var(--sage); }
 .gym-hours__swatch--now { background: var(--accent); }
 .gym .gym-hours__note { font-size: var(--user-body-size); line-height: var(--user-body-line); color: var(--hero); }
-.gym-hours__skeleton { height: 9rem; border-radius: var(--spacing-12); background: var(--border); }
+.gym-hours__skeleton { height: 7.375rem; border-radius: var(--spacing-12); background: var(--border); }
 
 /* A tap shows at once: the card darkens a little and sinks, so it is clear the press landed. */
 .gym-shortcuts > a, .gym-guide, .machine-guide__card, .machine-guide__zones button {

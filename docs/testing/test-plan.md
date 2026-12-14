@@ -95,11 +95,44 @@ The proposal names a 60-minute visit. The team replaced it with check-out at the
 | The count goes up after a Check In | the visit counts while it is open | REQ-NF-40 | `OccupancyTest::counts_only_non_void_ranges_containing_now_with_an_exclusive_end`, `StaffAssistedCheckInTest::staff_enter_a_person_without_a_phone_and_the_log_marks_it` | pass |
 | The count goes down after check-out or the 2-hour close | ended visits do not count | REQ-NF-40 | `OccupancyTest::counts_only_non_void_ranges_containing_now_with_an_exclusive_end` | pass |
 | The count goes down after a Staff correction | ending early or voiding removes the visit from the count | REQ-NF-40 | `StaffSessionDetailTest::staff_correct_an_active_visit_and_the_log_names_them` | pass |
+| The count drops on the next read after a desk action | after a check-out, an early end and a void, the next answer has the new count, even though the last answer is kept for 5 seconds | REQ-NF-40 | `OccupancyTest::the_count_drops_at_once_after_a_check_out_and_after_each_staff_correction` | pass |
 | Closures and the term end | the visit stops counting before the scheduled task runs | REQ-NF-40 | `OccupancyTest::a_closure_that_started_drops_out_before_the_scheduler_runs`, `OccupancyTest::a_term_that_ended_drops_out_before_the_scheduler_runs` | pass |
 | An empty gym | 0 is a real count | REQ-NF-40 | `OccupancyTest::empty_gym_has_zero_occupancy` | pass |
 | User, Staff and Administrator see the same number | the staff route answers exactly what the User route answers, and the S-01 list matches the count | REQ-F-42 | `StaffOccupancyTest::staff_and_administrators_see_the_same_answer_as_users`, `StaffSessionsListTest::the_list_and_occupancy_agree` | pass |
 | Concurrent events | two Check Ins at the same moment count once | REQ-NF-42 | `CheckInConcurrencyTest::a_simultaneous_check_in_returns_the_session_that_won` | pass |
 | Every screen updates the number | Gimnasio and S-01 poll every 25 seconds while visible, and S-01 updates at once after a check-out | REQ-F-43 | `GymId.test.tsx`: "shows the count, polls after 25 seconds and links the selected tab"; `SessionsList.test.tsx`: "updates the occupancy card at once after a check-out, without waiting for the next poll" | pass |
+
+### Objective 5: statistics
+
+Acceptance criterion: every finalized metric matches its expected value, by time period, higher and lower use, occupancy and summary values, and by authorization type (Proposal, Project Objectives).
+
+Each test seeds its own visits and paper-log entries with the clock frozen, and the expected value is worked out by hand from that data, never with the code that computes it. The statistics come from the Staff screen (`/api/staff/statistics`), the Administrator download (PDF and Excel), the User statistics (`/api/user/statistics`) and the daily totals saved before visits are deleted at 5 years. The two rows marked new were added in this round and passed in a run of their test classes on 2026-12-13; the next `npm run evidence` run includes them.
+
+| Statistic | Controlled dataset | Expected value | Test | Result |
+|---|---|---|---|---|
+| Visits in the period | Monday 7 December 2026 at noon: 3 visits that day, 1 void, 1 after noon, 1 the Sunday before | 3 | `StatisticsTest::checks_in_the_puerto_rico_week_use_distinct_people_and_session_intervals` | pass |
+| Unique people | the same week: one person with 2 visits, another with 1 | 2 | `StatisticsTest::checks_in_the_puerto_rico_week_use_distinct_people_and_session_intervals` | pass |
+| Average occupancy | the same week: 3 hours inside over the 12 hours so far | 0.25 | `StatisticsTest::checks_in_the_puerto_rico_week_use_distinct_people_and_session_intervals` | pass |
+| Maximum occupancy | the same week: two visits overlap at 10:30 | 2 | `StatisticsTest::checks_in_the_puerto_rico_week_use_distinct_people_and_session_intervals` | pass |
+| Visits by day | the same week | Monday 3 visits with a peak of 2, Tuesday 0 | `StatisticsTest::checks_in_the_puerto_rico_week_use_distinct_people_and_session_intervals` | pass |
+| Visits by hour | the same week, no weekly hours set | 10:00 has 2, 11:00 has 1 | `StatisticsTest::checks_in_the_puerto_rico_week_use_distinct_people_and_session_intervals` | pass |
+| Visits by hour, inside the opening hours | hours 6:00 to 22:00, visits at 6:59, 7:00, 7:59 and 23:10, one void | 6:00 has 1, 7:00 has 2, 21:00 has 0, 23:00 has 1; 18 hours shown | `StatisticsTest::visits_count_in_the_hour_of_their_check_in_within_the_opening_hours` | pass |
+| Visits by authorization type | the same week: 2 student visits and 1 athlete visit | student 2, employee 0, athlete 1, unclassified 0 | `StatisticsTest::checks_in_the_puerto_rico_week_use_distinct_people_and_session_intervals` | pass |
+| Visits by sport, most first (new) | one day: Atletismo 1, Natación 3 and Voleibol 2 athlete visits, saved in that order | Natación 3, Voleibol 2, Atletismo 1; athletes 6 | `StatisticsTest::sports_are_listed_from_the_most_visits_to_the_fewest` | pass |
+| Paper log counts, included and left out | one day: 1 Check In, 1 paper entry for a person with an account, 1 voided paper entry, a count of 5 people without an account from 8:00 | with the paper log: 7 visits, 6 from paper, 8:00 has 5, unclassified 5; without it: 1 visit | `StatisticsTest::paper_log_entries_count_and_can_be_left_out` | pass |
+| Two paper counts in the same hour (new) | one day: 1 Check In at 8:15, a count of 5 from 8:00 and a count of 3 from 8:30 | 9 visits, 8 from paper, 8:00 has 9, unclassified 8 | `StatisticsTest::two_paper_counts_in_the_same_hour_add_up` | pass |
+| Busiest hour and busiest day | the week of 7 December 2026, gym open Monday to Friday: 3 visits Monday (2 at 7:00), 1 on Wednesday | busiest hour 7 a. m., busiest day Monday 7 December | `StatisticsDownloadTest::the_pdf_file_has_the_totals_and_highlights_of_the_period` | pass |
+| Quietest hour and quietest day | the week of 7 December 2026, Tuesday closed: 4 visits Monday, 2 Wednesday, 1 today (Thursday) | quietest day Wednesday 9 December with 2; quietest hour 0 visits, 13 hours tied | `StatisticsTest::the_quietest_hour_and_day_count_only_days_that_ended_with_the_gym_open` | pass |
+| No quietest hour or day yet | today only, with 1 visit | none | `StatisticsTest::a_period_with_no_ended_open_day_has_no_quietest_hour_or_day` | pass |
+| An empty week | no visits | 0 visits, 0 people, 0 occupancy, 7 days and 24 hours at 0 | `StatisticsTest::an_administrator_gets_zeroes_for_an_empty_week` | pass |
+| Day, term, year and custom periods | visits on 2 November and 1 December 2026, term 10 August to 18 December | 1, 2, 2 and 1 visits, each with its own start and end date | `StatisticsTest::extended_periods_use_real_boundaries_and_count_visits` | pass |
+| A month, people counted once across weeks | November 2026: one person on 2 and 23 November, visits just before and after the month | 2 visits, 1 person, 30 days | `StatisticsTest::a_past_month_counts_only_its_visits_and_deduplicates_across_weeks` | pass |
+| The download has the screen's numbers | the week of 7 December 2026 above | 4 visits; Monday 3 visits with a peak of 2; 7:00 has 2; students 2, employees 1, athletes 1 | `StatisticsDownloadTest::the_excel_file_has_the_numbers_of_the_screen_as_numbers` | pass |
+| Totals saved before visits are deleted | 7 December 2026, cleaned up 5 years later: 4 Check Ins (1 void), 2 paper entries for people with an account, a count of 3 and a voided count of 7 | 8 visits, 5 people, peak 2, 9,000 person-seconds, busiest hour 14:00, 5 from paper; without the paper log 3 visits | `DailyVisitTotalsTest::the_cleanup_saves_each_day_before_its_visits_go_with_counts_only` | pass |
+| A report older than 5 years | saved totals for one day: 5 visits at 7:00, 3 students, 2 athletes in Natación | 5 visits, no unique people count, peak 3, average 0.1, Natación 2 | `DailyVisitTotalsTest::a_report_older_than_five_years_reads_the_daily_totals` | pass |
+| A period across the 5-year line | saved totals of 5 visits for one day, 1 kept visit the next day | 6 visits, 7:00 has 6, no unique people count | `DailyVisitTotalsTest::a_period_across_the_five_year_line_adds_the_totals_to_the_kept_visits` | pass |
+| People inside per hour today (User side) | Thursday 10 December 2026 at 9:30, open 6:00 to 22:00, visits from 6:10 on, one paper entry, a count of 4 without names | 6:00 0.5, 7:00 1.2, 8:00 0.3, 9:00 1 | `UserStatisticsTest::today_counts_people_inside_per_hour_from_opening_until_now` | pass |
+| Usual week (User side) | four Mondays with visits at 10:00, one void, a count of 5 without names | 4 weeks; Monday 10:00 0.8, 11:00 0.1 | `UserStatisticsTest::the_pattern_averages_people_inside_per_hour_over_the_last_four_weeks` | pass |
 
 ## Where each browser path case runs
 
@@ -842,4 +875,4 @@ A path with a range, such as GI-32..35, was one browser test per value.
 - Check In on real phones through the tunnel (REQ-NF-43): #174.
 - The load test (REQ-NF-50): #83 and #30. Thresholds are in the header of `tests/load/check-in.js` and the latest results are in `tests/load/results/`. The simultaneous requests through the server are `tests/load/race.js`. Both run with one documented command each, not in CI.
 - Check In usable in under 3 seconds on mobile data on a mid-range phone, and the load test repeated on the CTI server: #30, pending (they need the phone and the server).
-- Objectives 4 and 5 (roles and analytics): later issues.
+- Objective 4 (roles): later issues. Objective 5 (statistics) is in [Objective 5: statistics](#objective-5-statistics).

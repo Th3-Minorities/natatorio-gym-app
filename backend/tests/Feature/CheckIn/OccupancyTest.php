@@ -48,7 +48,7 @@ class OccupancyTest extends TestCase
         FacilitySession::factory()->startedMinutesAgo(10)->create(['status' => 'void', 'ended_at' => now()->addMinute()]);
 
         $this->getJson('/api/user/occupancy')->assertOk()
-            ->assertExactJson(['count' => 2, 'max' => 40, 'updated_at' => now()->toISOString(), 'gym' => 'closed']);
+            ->assertExactJson(['count' => 2, 'max' => 30, 'updated_at' => now()->toISOString(), 'gym' => 'closed']);
     }
 
     public function test_the_same_answer_is_kept_for_5_seconds(): void
@@ -108,7 +108,7 @@ class OccupancyTest extends TestCase
     public function test_empty_gym_has_zero_occupancy(): void
     {
         $this->signIn();
-        $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 0)->assertJsonPath('max', 40);
+        $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 0)->assertJsonPath('max', 30);
     }
 
     public function test_returns_the_configured_occupancy_maximum(): void
@@ -163,5 +163,22 @@ class OccupancyTest extends TestCase
         FacilitySession::factory()->count(2)->create(['started_at' => now(), 'ends_at' => now()->addHours(2)]);
 
         $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 2);
+    }
+
+    // A kept answer must not outlive a desk action: the count drops on the next read, not 5 seconds later.
+    public function test_the_count_drops_at_once_after_a_check_out_and_after_each_staff_correction(): void
+    {
+        [$out, $early, $void] = FacilitySession::factory()->count(3)->startedMinutesAgo(20)->create()->all();
+        $this->actingAs(StaffAccount::factory()->create(), 'staff')->fromThePwa();
+        $count = fn () => $this->getJson('/api/staff/occupancy')->assertOk()->json('count');
+
+        // This first answer is then kept for 5 seconds (App\Support\Answers).
+        $this->assertSame(3, $count());
+        $this->postJson("/api/staff/sessions/{$out->id}/check-out")->assertOk();
+        $this->assertSame(2, $count());
+        $this->postJson("/api/staff/sessions/{$early->id}/end-early")->assertOk();
+        $this->assertSame(1, $count());
+        $this->postJson("/api/staff/sessions/{$void->id}/void")->assertOk();
+        $this->assertSame(0, $count());
     }
 }

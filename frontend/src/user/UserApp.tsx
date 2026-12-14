@@ -325,7 +325,6 @@ function AccountView({ path, profile, loading, failed, offline, disconnected, re
     <h2 className="user-label">{t.language}</h2>
     <Button className="user-action" lang="es" variant={locale === 'es' ? 'primary' : 'secondary'} disabled={busy || offline} aria-pressed={locale === 'es'} onClick={() => changeLocale('es')}>{t.spanish}</Button>
     <Button className="user-action" lang="en" variant={locale === 'en' ? 'primary' : 'secondary'} disabled={busy || offline} aria-pressed={locale === 'en'} onClick={() => changeLocale('en')}>{t.english}</Button>
-    <p className="user-caption">{t.languageDetail}</p>
     {offline && <p className="user-caption">{t.offlineLanguage}</p>}
     {localeSaved && <UserNotice title={t.languageSaved} success>{t.languageSavedDetail}</UserNotice>}
     <Button className="user-action" variant="secondary" disabled={busy || offline} onClick={signOut}>{t.signOut}</Button>
@@ -396,7 +395,6 @@ function AccountPrivacy() {
   return <>
     <div className="user-account-intro">
       <AccountHeading title={registration.privacy} back="/account" backLabel={t.returnToAccount} />
-      <p>{t.privacyAccountLanguage}</p>
     </div>
     {failed ? <PrivacyNoticeError back="/account" onRetry={() => { setFailed(false); setSettled(false); setAttempt((count) => count + 1) }} />
       : notice || settled ? <>

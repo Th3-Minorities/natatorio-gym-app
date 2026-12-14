@@ -35,8 +35,6 @@
 .user-brand strong { font-size: var(--user-brand-size); line-height: var(--user-brand-line); font-weight: var(--user-weight-extra-bold); }
 .user-brand span { font-size: var(--user-brand-caption); line-height: var(--spacing-12); font-weight: var(--user-weight-semibold); }
 .user-top { height: var(--spacing-12); flex: none; }
-/* Figma 4468:2653 starts the heading 24 px from the top, with no spacer above the content. */
-.user-app--privacy .user-top { display: none; }
 .user-content {
   display: flex;
   flex: 1;
@@ -116,7 +114,12 @@
 .user-skeleton span:nth-of-type(1) { max-width: var(--user-skeleton-short); }
 .user-skeleton span:nth-of-type(3) { max-width: var(--user-skeleton-medium); }
 .user-content .user-account-title { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); font-weight: var(--user-weight-bold); }
-.user-account-heading { display: flex; align-items: center; gap: var(--spacing-8); }
+.user-account-heading { display: flex; align-items: flex-start; gap: var(--spacing-8); }
+/* Every title with a back arrow has Mi cuenta's size and starts at Mi cuenta's height; the taller arrow centers on its first line. */
+.user-content .user-account-heading h1 { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); font-weight: var(--user-weight-bold); }
+.user-account-heading .user-back { margin-block: calc((var(--user-account-title-line) - var(--user-touch)) / 2); }
+/* A row of chips that scrolls sideways fades at the edge while more chips are past it (useEdgeFade). */
+[data-fade] { mask-image: linear-gradient(to right, #000 calc(100% - var(--spacing-32)), transparent); }
 .user-account-heading .user-back { color: var(--hero); }
 .user-account-heading .user-back:focus-visible { outline-color: var(--hero); }
 .user-offline + .user-content > .user-account-heading { margin-top: calc(-1 * var(--spacing-8)); }
@@ -279,7 +282,6 @@
 .user-visits .user-content > * { position: relative; }
 .user-content > .user-visits__waves { position: absolute; top: 0; left: 0; width: 100%; height: 660px; pointer-events: none; }
 .user-visits .user-account-heading .user-back, .user-visits .user-account-heading h1 { color: var(--visits-ink); }
-.user-visits .user-account-heading h1 { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); font-weight: var(--user-weight-bold); }
 .user-visits .user-notice .notice { background: var(--visits-soft); }
 .user-visits .user-notice > svg { color: var(--visits-ink); }
 .user-visits .button--primary { background: var(--visits-action); border-color: var(--visits-action); }

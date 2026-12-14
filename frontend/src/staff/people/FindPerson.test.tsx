@@ -30,7 +30,7 @@ async function search(text: string, routes: Parameters<typeof fakeApi>[0] = {}, 
   const fetchMock = fakeApi({
     '/api/staff/me': () => json(lorena),
     [PEOPLE]: () => json({ people: [camila] }),
-    '/api/staff/occupancy': () => json({ count: 1, max: 40, updated_at: new Date().toISOString(), gym: 'open' }),
+    '/api/staff/occupancy': () => json({ count: 1, max: 30, updated_at: new Date().toISOString(), gym: 'open' }),
     '/api/staff/sessions': () => json({ sessions: [] }),
     ...routes,
   })
@@ -104,7 +104,7 @@ describe('S-03 assisted Check In', () => {
     window.history.pushState(null, '', STAFF_PATH)
     fakeApi({
       '/api/staff/me': () => json(lorena),
-      '/api/staff/occupancy': () => json({ count: 0, max: 40, updated_at: new Date().toISOString(), gym: 'open' }),
+      '/api/staff/occupancy': () => json({ count: 0, max: 30, updated_at: new Date().toISOString(), gym: 'open' }),
       '/api/staff/sessions': () => json({ sessions: [] }),
     })
     render(<StaffApp />)
@@ -151,7 +151,7 @@ describe('S-03 assisted Check In', () => {
     const fetchMock = fakeApi({
       '/api/staff/me': () => json(lorena),
       [PEOPLE]: () => json({ people: [camila] }),
-      '/api/staff/occupancy': () => json({ count: 1, max: 40, updated_at: new Date().toISOString(), gym: 'open' }),
+      '/api/staff/occupancy': () => json({ count: 1, max: 30, updated_at: new Date().toISOString(), gym: 'open' }),
       '/api/staff/sessions': () => json({ sessions: [] }),
     })
     render(<StaffApp />)

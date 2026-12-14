@@ -747,7 +747,7 @@ describe('N-08 from My account', () => {
     fireEvent.click(await screen.findByRole('link', { name: /Privacidad/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Aviso de privacidad' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/account/privacy')
-    expect(screen.getByText('Se muestra en el idioma de tu cuenta.')).toBeInTheDocument()
+    expect(screen.queryByText('Se muestra en el idioma de tu cuenta.')).toBeNull()
     const card = await screen.findByRole('region', { name: 'Aviso de privacidad' })
     expect(card).toHaveTextContent('BORRADOR')
     expect(card).toHaveTextContent('Texto provisional para el diseño.')
