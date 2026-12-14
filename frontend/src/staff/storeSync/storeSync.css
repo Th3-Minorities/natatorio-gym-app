@@ -53,6 +53,12 @@
   cursor: pointer;
 }
 
+/* "Marcar reembolso" starts at the column's left edge, like the text in the other cells. */
+.sync-action {
+  height: 32px;
+  padding: 0;
+}
+
 .sync-title {
   margin: 0 0 var(--spacing-12);
   color: var(--foreground);

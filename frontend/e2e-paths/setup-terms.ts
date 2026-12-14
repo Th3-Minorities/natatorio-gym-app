@@ -18,8 +18,8 @@ const b64 = (text: string) => Buffer.from(text, 'utf8').toString('base64')
 
 export type TermRow = { name: string; starts_on: string; ends_on: string }
 
-export const CURRENT = 'Término actual'
-export const NEXT = 'Próximo término'
+export const CURRENT = 'Primer semestre 2026-2027'
+export const NEXT = 'Segundo semestre 2026-2027'
 // -------------------------------------------------------------------------------------------------------- dates
 
 /** Today's date in Puerto Rico (the app time zone), as YYYY-MM-DD. */

@@ -6,7 +6,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 /** Seeded paid member with a current authorization and a photo (FakeDataSeeder::CHECK_IN_EMAIL), password "password". */
 export const MEMBER = { email: 'pago-activo@example.com', password: 'password' }
 export const STAFF = { email: 'staff@example.com', password: 'password' }
-export const ADMIN = { email: 'admin@example.com', name: 'Administradora de prueba', password: 'password' }
+export const ADMIN = { email: 'admin@example.com', name: 'Carmen Ortiz Rivera', password: 'password' }
 
 // GymBoundary placeholder center (CHECK_IN_CENTER_* empty), about 1 km north of it, and a fix worse than the 50 m maximum.
 export const INSIDE = { latitude: 18.211, longitude: -67.141, accuracy: 12 }

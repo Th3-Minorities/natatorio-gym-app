@@ -81,6 +81,16 @@ describe('the store sync screen', () => {
     expect(values.getByText('***a1b2c3d')).toBeInTheDocument()
   })
 
+  it('with no last sync the label shows no separator and no "Detalles", and with one it separates them with a dot', async () => {
+    await openScreen({}, status({ last_sync: null }))
+    const label = (await screen.findByText(new RegExp(`^${t.lastSync}`))).closest('dt') as HTMLElement
+    expect(label).toHaveTextContent(/^Última sincronización$/)
+    expect(within(label).queryByRole('button', { name: t.details })).not.toBeInTheDocument()
+    cleanup()
+    await openScreen()
+    expect((await screen.findByText(new RegExp(`^${t.lastSync}`))).closest('dt')).toHaveTextContent(/^Última sincronización · Detalles$/)
+  })
+
   it('"Sincronizar ahora" calls the API once and shows the new result', async () => {
     const fetchMock = await openScreen({
       [`POST ${SYNC}`]: () => json(status({ last_sync: { ...status().last_sync, kind: 'sync_now', ran_at: '2026-11-06T14:05:00.000000Z', skipped: 0, skipped_orders: [] } })),

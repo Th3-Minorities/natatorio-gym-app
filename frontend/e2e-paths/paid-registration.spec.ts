@@ -12,7 +12,7 @@ test.setTimeout(180_000)
 const A = 'android'
 const I = 'iphone'
 const PASSWORD = 'una frase larga para el registro de prueba'
-const UNAVAILABLE = 'No pudimos validar este número. Revisa tu recibo o llama al 265-3866.'
+const UNAVAILABLE = 'No pudimos validar este número. Revisa tu recibo o llama al 787-265-3866.'
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 const photo = (name = 'foto.png', buffer = PNG, mimeType = 'image/png') => ({ name, mimeType, buffer })
 
@@ -44,7 +44,7 @@ async function lookup(page: Page, number: string) {
 
 async function expectUnavailable(page: Page) {
   await expect(numberField(page)).toHaveAccessibleDescription(UNAVAILABLE)
-  await expect(page.getByRole('link', { name: 'Ayuda: 265-3866' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ayuda: 787-265-3866' })).toBeVisible()
 }
 
 async function toPassword(page: Page, number: string) {
@@ -661,7 +661,7 @@ test.describe('paid member registration paths', () => {
     await expect(page.getByRole('heading', { level: 2, name: order.name })).toBeVisible()
     await expect(page.getByText(order.email, { exact: true })).toBeVisible()
     await expect(page.getByText('Miembro', { exact: true })).toBeVisible()
-    await expect(page.getByText('Acceso vigente · Término actual')).toBeVisible()
+    await expect(page.getByText('Acceso vigente · Primer semestre 2026-2027')).toBeVisible()
     await expect(page.getByRole('link', { name: /Instalar app/ })).toBeVisible()
     await expect(page.getByText('Soy atleta')).toHaveCount(0)
   })
