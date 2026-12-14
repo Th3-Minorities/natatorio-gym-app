@@ -623,6 +623,9 @@ class PaidRegistrationTest extends TestCase
         if (in_array($field, ['password', 'password_confirmation', 'emergency_contact_name', 'signature_name', 'observations'], true)) {
             $this->savedPhoto();
             $this->post('/api/user/registration/complete', $data, ['Accept' => 'application/json'])->assertCreated();
+            if (in_array($field, ['signature_name', 'observations'], true)) {
+                $this->assertDatabaseHas('waiver_acceptances', [$field => $payload]);
+            }
         } else {
             $this->post('/api/user/registration/complete', $data, ['Accept' => 'application/json'])->assertUnprocessable();
         }
