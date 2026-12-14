@@ -144,11 +144,11 @@ async function toContact(page: Page, path: string, options: { password?: string;
   await choosePhoto(page, options.file)
   await next(page).click()
   await expect(page).toHaveURL(/\/register\/contact$/)
-  await expect(page.getByText(/^BORRADOR · Versión /)).toBeVisible()
+  await expect(page.getByText(/^Versión /)).toBeVisible()
 }
 
 async function fillContact(page: Page, name = 'Contacto de Prueba', phone = '787-555-0100') {
-  await expect(page.getByText(/^BORRADOR · Versión /)).toBeVisible()
+  await expect(page.getByText(/^Versión /)).toBeVisible()
   await page.getByLabel('He leído y acepto el relevo de responsabilidad.').check()
   await page.getByLabel('Nombre completo').fill(name)
   await page.getByLabel('Teléfono').fill(phone)

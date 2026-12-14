@@ -440,15 +440,16 @@ class PaidRegistrationTest extends TestCase
         $this->assertDatabaseCount('users', 0);
     }
 
-    public function test_shipped_config_has_the_draft_waiver_in_both_languages(): void
+    public function test_shipped_config_has_the_official_waiver_and_serves_the_spanish_text_in_english_until_the_department_approves_a_translation(): void
     {
         $waiver = (require config_path('registration.php'))['waiver'];
-        $this->assertSame('borrador-2026-11-08', $waiver['version']);
+        $this->assertSame('oficial-2026-12-12', $waiver['version']);
         $this->assertLessThanOrEqual(20, strlen($waiver['version']));
-        $this->assertStringStartsWith("Relevo de responsabilidad\n\n", $waiver['es']);
-        $this->assertStringStartsWith("Release of liability\n\n", $waiver['en']);
-        $this->assertCount(5, explode("\n\n", $waiver['es']));
-        $this->assertCount(5, explode("\n\n", $waiver['en']));
+        $this->assertStringStartsWith("Consentimiento informado y aceptación de responsabilidad\n\nYo declaro que", $waiver['es']);
+        $this->assertStringEndsWith('acepto voluntariamente sus términos.', $waiver['es']);
+        $this->assertCount(7, explode("\n\n", $waiver['es']));
+        // E-195: the Department approves a translation before English Users see it.
+        $this->assertSame($waiver['es'], $waiver['en']);
     }
 
     public function test_final_submit_answers_503_when_the_config_has_no_waiver(): void
