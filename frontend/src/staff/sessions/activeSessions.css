@@ -40,8 +40,7 @@
 .staff-occupancy__label,
 .staff-occupancy__count,
 .staff-occupancy__caption,
-.staff-occupancy__problem,
-.staff-occupancy__rule {
+.staff-occupancy__problem {
   margin: 0;
 }
 
@@ -95,17 +94,12 @@
   background: var(--primary);
 }
 
-.staff-occupancy__caption,
-.staff-occupancy__rule {
+.staff-occupancy__caption {
   color: var(--muted-foreground);
   font-size: 13px;
   line-height: 19px;
 }
 
-.staff-occupancy__rule {
-  flex: 1 1 280px;
-  max-width: 460px;
-}
 
 .staff-occupancy__problem {
   display: flex;

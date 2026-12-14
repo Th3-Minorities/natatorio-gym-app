@@ -54,7 +54,7 @@ describe('S-01 occupancy', () => {
     expect(await screen.findByText('18')).toBeInTheDocument()
     expect(card).toHaveTextContent(gym.moderate)
     expect(card).toHaveTextContent(gym.updated('1:07 PM'))
-    expect(card).toHaveTextContent(t.closeRule)
+    expect(card).not.toHaveTextContent('2 horas')
     expect(card.querySelector('.staff-occupancy__bar > div')).toHaveStyle({ width: '60%' })
     expect(callsTo(fetchMock, OCCUPANCY)).toHaveLength(1)
   })
