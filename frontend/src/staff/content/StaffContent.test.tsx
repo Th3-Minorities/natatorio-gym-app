@@ -13,12 +13,14 @@ const current = { id: 2, text_es: 'La máquina de remo está en reparación.', t
 const upcoming = { id: 3, text_es: 'Cierre por feriado.', text_en: 'Closed for the holiday.', shown_from: '2026-12-24', shown_until: null, status: 'upcoming' }
 const information = {
   topics: [
-    { topic: 'rules', text_es: 'Recoge las pesas al terminar.', text_en: null },
-    { topic: 'towel', text_es: null, text_en: null },
-    { topic: 'footwear', text_es: 'Tenis cerrados.', text_en: null },
+    { id: 1, title_es: 'Reglas', title_en: 'Rules', text_es: 'Recoge las pesas al terminar.', text_en: null },
+    { id: 2, title_es: 'Toalla', title_en: 'Towel', text_es: null, text_en: null },
+    { id: 3, title_es: 'Calzado', title_en: 'Footwear', text_es: 'Tenis cerrados.', text_en: null },
   ],
   contact_number: '265-3866',
+  contact_email: null as string | null,
 }
+const settings = { contact_number: '265-3866', store_url: null, contact_email: null }
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=token; path=/'
@@ -157,52 +159,131 @@ describe('notices on the dashboard', () => {
 })
 
 describe('facility information on the dashboard', () => {
-  it('Staff read the topics and the contact number, with no editor', async () => {
-    await openAt(STAFF_INFORMATION_PATH, { '/api/staff/facility-information': () => json(information) }, mariel, t.informationTitle)
+  it('Staff read the topics, the contact number and email, with no editor', async () => {
+    await openAt(STAFF_INFORMATION_PATH, {
+      '/api/staff/facility-information': () => json({ ...information, contact_email: 'gimnasio@uprm.edu' }),
+    }, mariel, t.informationTitle)
 
     expect(await screen.findByText('Recoge las pesas al terminar.')).toBeInTheDocument()
     expect(screen.getByText(t.topicEmpty)).toBeInTheDocument()
     expect(screen.getByText('265-3866')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: t.editTopic(t.topics.rules) })).not.toBeInTheDocument()
+    expect(screen.getByText('gimnasio@uprm.edu')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t.editTopic('Reglas') })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t.addTopic })).not.toBeInTheDocument()
+  })
+
+  it('shows no email row when none is set', async () => {
+    await openAt(STAFF_INFORMATION_PATH, { '/api/staff/facility-information': () => json(information) }, mariel, t.informationTitle)
+
+    await screen.findByText('265-3866')
+    expect(screen.queryByText(t.contactEmail)).not.toBeInTheDocument()
   })
 
   it('the Administrator edits a topic', async () => {
     const fetchMock = await openAt(STAFF_INFORMATION_PATH, {
       '/api/staff/facility-information': () => json(information),
-      '/api/staff/gym-settings': () => json({ contact_number: '265-3866', store_url: null }),
-      'PUT /api/staff/facility-information/towel': () => json({ topic: { topic: 'towel', text_es: 'Trae toalla.', text_en: null } }),
+      '/api/staff/gym-settings': () => json(settings),
+      'PATCH /api/staff/facility-information/2': () => json({ topic: { ...information.topics[1], text_es: 'Trae toalla.' } }),
     }, lorena, t.informationTitle)
 
-    fireEvent.click(await screen.findByRole('button', { name: t.editTopic(t.topics.towel) }))
-    const dialog = await screen.findByRole('dialog', { name: t.topicTitle(t.topics.towel) })
+    fireEvent.click(await screen.findByRole('button', { name: t.editTopic('Toalla') }))
+    const dialog = await screen.findByRole('dialog', { name: t.topicTitle('Toalla') })
     fireEvent.change(within(dialog).getByLabelText(t.textEs), { target: { value: 'Trae toalla.' } })
     fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
 
-    expect(await screen.findByText(t.topicSaved(t.topics.towel))).toBeInTheDocument()
-    expect(callsTo(fetchMock, '/api/staff/facility-information/towel')).toEqual([['PUT', { text_es: 'Trae toalla.', text_en: '' }]])
+    expect(await screen.findByText(t.topicSaved('Toalla'))).toBeInTheDocument()
+    expect(callsTo(fetchMock, '/api/staff/facility-information/2')).toEqual([
+      ['PATCH', { title_es: 'Toalla', title_en: 'Towel', text_es: 'Trae toalla.', text_en: '' }],
+    ])
   })
 
-  it('the Administrator changes the contact number and the store link, and sees a refused link', async () => {
+  it('the Administrator adds a topic, and a refused title gets the focus', async () => {
     const fetchMock = await openAt(STAFF_INFORMATION_PATH, {
       '/api/staff/facility-information': () => json(information),
-      '/api/staff/gym-settings': () => json({ contact_number: '265-3866', store_url: null }),
+      '/api/staff/gym-settings': () => json(settings),
+      'POST /api/staff/facility-information': (body) => (body as { title_es: string }).title_es
+        ? json({ topic: { id: 9, ...(body as object) } }, 201)
+        : apiError('validation_failed', 422, { title_es: ['required'] }),
+    }, lorena, t.informationTitle)
+
+    fireEvent.click(await screen.findByRole('button', { name: t.addTopic }))
+    const dialog = await screen.findByRole('dialog', { name: t.addTopic })
+    fireEvent.change(within(dialog).getByLabelText(t.textEs), { target: { value: 'Trae gorro.' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
+    await waitFor(() => expect(within(dialog).getByLabelText(t.titleEs)).toHaveFocus())
+
+    fireEvent.change(within(dialog).getByLabelText(t.titleEs), { target: { value: 'Piscina' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
+
+    expect(await screen.findByText(t.topicSaved('Piscina'))).toBeInTheDocument()
+    expect(callsTo(fetchMock, '/api/staff/facility-information').filter(([method]) => method === 'POST')).toEqual([
+      ['POST', { title_es: '', title_en: '', text_es: 'Trae gorro.', text_en: '' }],
+      ['POST', { title_es: 'Piscina', title_en: '', text_es: 'Trae gorro.', text_en: '' }],
+    ])
+  })
+
+  it('the Administrator deletes a topic only after confirming', async () => {
+    let topics = information.topics
+    const fetchMock = await openAt(STAFF_INFORMATION_PATH, {
+      '/api/staff/facility-information': () => json({ ...information, topics }),
+      '/api/staff/gym-settings': () => json(settings),
+      'DELETE /api/staff/facility-information/3': () => {
+        topics = topics.slice(0, 2)
+        return new Response(null, { status: 204 })
+      },
+    }, lorena, t.informationTitle)
+
+    fireEvent.click(await screen.findByRole('button', { name: `${t.delete}, Calzado` }))
+    const dialog = await screen.findByRole('dialog', { name: t.deleteTopicTitle })
+    fireEvent.click(within(dialog).getByRole('button', { name: t.cancel }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(callsTo(fetchMock, '/api/staff/facility-information/3')).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: `${t.delete}, Calzado` }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: t.deleteTopicTitle })).getByRole('button', { name: t.deleteTopicTitle }))
+
+    expect(await screen.findByText(t.topicDeleted('Calzado'))).toBeInTheDocument()
+    expect(callsTo(fetchMock, '/api/staff/facility-information/3')).toEqual([['DELETE', undefined]])
+    await waitFor(() => expect(screen.queryByText('Tenis cerrados.')).not.toBeInTheDocument())
+  })
+
+  it('shows the Administrator the add button when there are no topics', async () => {
+    await openAt(STAFF_INFORMATION_PATH, {
+      '/api/staff/facility-information': () => json({ ...information, topics: [] }),
+      '/api/staff/gym-settings': () => json(settings),
+    }, lorena, t.informationTitle)
+
+    expect(await screen.findByRole('heading', { name: t.topicEmpty })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: t.addTopic })).toHaveLength(2)
+  })
+
+  it('the Administrator changes the contact number, email and store link, and sees a refused link and email', async () => {
+    const fetchMock = await openAt(STAFF_INFORMATION_PATH, {
+      '/api/staff/facility-information': () => json(information),
+      '/api/staff/gym-settings': () => json(settings),
       'PUT /api/staff/gym-settings': (body) => (body as { store_url: string }).store_url.startsWith('https://')
-        ? json({ contact_number: '787-832-4040', store_url: 'https://tienda.example.com' })
-        : apiError('validation_failed', 422, { store_url: ['url'] }),
+        ? json({ contact_number: '787-832-4040', store_url: 'https://tienda.example.com', contact_email: 'gimnasio@uprm.edu' })
+        : apiError('validation_failed', 422, { contact_email: ['email'], store_url: ['url'] }),
     }, lorena, t.informationTitle)
 
     expect(await screen.findByText(t.storeNone)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: t.editSettings }))
     const dialog = await screen.findByRole('dialog', { name: t.settingsTitle })
     fireEvent.change(within(dialog).getByLabelText(t.contactNumber), { target: { value: '787-832-4040' } })
+    fireEvent.change(within(dialog).getByLabelText(t.contactEmail), { target: { value: 'gimnasio' } })
     fireEvent.change(within(dialog).getByLabelText(t.storeUrl), { target: { value: 'http://tienda.example.com' } })
     fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
-    await waitFor(() => expect(within(dialog).getByLabelText(t.storeUrl)).toHaveAccessibleDescription(`${t.storeHint} ${es.validation.url}`))
+    await waitFor(() => expect(within(dialog).getByLabelText(t.contactEmail)).toHaveFocus())
+    expect(within(dialog).getByLabelText(t.contactEmail)).toHaveAccessibleDescription(es.validation.email)
+    expect(within(dialog).getByLabelText(t.storeUrl)).toHaveAccessibleDescription(`${t.storeHint} ${es.validation.url}`)
 
+    fireEvent.change(within(dialog).getByLabelText(t.contactEmail), { target: { value: 'gimnasio@uprm.edu' } })
     fireEvent.change(within(dialog).getByLabelText(t.storeUrl), { target: { value: 'https://tienda.example.com' } })
     fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
 
     expect(await screen.findByText(t.settingsSaved)).toBeInTheDocument()
-    expect(callsTo(fetchMock, '/api/staff/gym-settings').filter(([method]) => method === 'PUT')).toHaveLength(2)
+    expect(callsTo(fetchMock, '/api/staff/gym-settings').filter(([method]) => method === 'PUT').at(-1)).toEqual([
+      'PUT', { contact_number: '787-832-4040', contact_email: 'gimnasio@uprm.edu', store_url: 'https://tienda.example.com' },
+    ])
   })
 })
