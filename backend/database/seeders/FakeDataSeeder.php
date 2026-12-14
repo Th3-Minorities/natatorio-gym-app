@@ -21,6 +21,7 @@ use App\Models\StaffAccount;
 use App\Models\User;
 use App\Models\WaiverAcceptance;
 use App\Services\CheckIns;
+use App\Support\RosterFields;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Database\Factories\FakePerson;
@@ -134,28 +135,49 @@ class FakeDataSeeder extends Seeder
         $this->visits($paid, $athletes, $manual, $admin, $staff);
         [$crowdMembers, $crowdAthletes] = $this->crowd($current);
         $this->freeRegistrations($current, $past);
+        $this->demoCases($crowdMembers);
         $this->pastWeeks([...$paid, $manual, ...$crowdMembers], [...$athletes, ...$crowdAthletes], [...$crowdMembers, ...$crowdAthletes]);
-        $this->auditLog($admin, $staff);
+        $this->auditLog($admin, $staff, $manual, $crowdMembers);
         $this->photos();
         $this->bulkImport->update(['created_count' => ImportedMembership::query()->where('import_id', $this->bulkImport->id)->count()]);
     }
 
-    /** A drawn figure, not a real face, at every seeded photo path, so Staff can compare the photo right after a seed (#193). */
+    /**
+     * A drawn figure, not a real face, at every seeded photo path, so Staff can compare the photo right after a seed (#193).
+     * Eight looks (background, figure, head, shoulders, hair) by authorization id, so a list of people shows different photos.
+     */
     private function photos(): void
     {
-        $draw = new \ImagickDraw;
-        $draw->setFillColor('#9a9a9a');
-        $draw->circle(150, 140, 150, 80);
-        $draw->ellipse(150, 400, 120, 130, 180, 360);
-        $image = new \Imagick;
-        $image->newImage(300, 400, '#e6e6e6');
-        $image->drawImage($draw);
-        $image->setImageFormat('jpeg');
-        $jpeg = $image->getImageBlob();
+        $backgrounds = ['#dfe7ef', '#e8e0d4', '#dcebe2', '#efdfe3', '#e3e0ef', '#f1ead2', '#d9e6ea', '#ebe1da'];
+        $figures = ['#5b6b7c', '#7a6652', '#4f7160', '#8a5c68', '#625a85', '#85763a', '#4d7380', '#80604c'];
+        $hair = ['#2b2b2b', null, '#4a3426', null, '#1c1c1c', '#6b4a2f', null, '#3a2a22'];
+        $jpegs = [];
+        $jpeg = function (int $variant) use (&$jpegs, $backgrounds, $figures, $hair): string {
+            return $jpegs[$variant] ??= (function () use ($variant, $backgrounds, $figures, $hair) {
+                $head = 54 + ($variant % 4) * 6;
+                $shoulders = 105 + ($variant % 3) * 15;
+                $draw = new \ImagickDraw;
+                $draw->setFillColor($figures[$variant]);
+                $draw->circle(150, 150, 150 + $head, 150);
+                $draw->ellipse(150, 410, $shoulders, 135, 180, 360);
+                if ($hair[$variant] !== null) {
+                    $draw->setFillColor($hair[$variant]);
+                    $draw->ellipse(150, 140, $head + 3, $head + 6, 180, 360);
+                }
+                $image = new \Imagick;
+                $image->newImage(300, 400, $backgrounds[$variant]);
+                $image->drawImage($draw);
+                $image->setImageFormat('jpeg');
 
-        foreach (Authorization::query()->whereNotNull('photo_path')->pluck('photo_path') as $path) {
-            if (! Storage::disk('local')->exists($path)) {
-                Storage::disk('local')->put($path, $jpeg);
+                return $image->getImageBlob();
+            })();
+        };
+
+        foreach (Authorization::query()->where(fn ($query) => $query->whereNotNull('photo_path')->orWhereNotNull('new_photo_path'))->get(['id', 'photo_path', 'new_photo_path']) as $authorization) {
+            foreach ([$authorization->photo_path, $authorization->new_photo_path] as $path) {
+                if ($path !== null && ! Storage::disk('local')->exists($path)) {
+                    Storage::disk('local')->put($path, $jpeg($authorization->id % 8));
+                }
             }
         }
     }
@@ -202,7 +224,15 @@ class FakeDataSeeder extends Seeder
 
         // The semester weekly hours, the same ones the install loads (LoadBaseSchedule::SLOTS), and one closure.
         Artisan::call('schedule:load-base');
-        ScheduleSlot::factory()->dated()->create();
+        // Never on a weekend: the gym is already closed then.
+        $closureDay = today()->addDay();
+        while ($closureDay->isWeekend()) {
+            $closureDay = $closureDay->addDay();
+        }
+        ScheduleSlot::factory()->dated()->create([
+            'starts_at' => $closureDay->copy()->startOfDay(), 'ends_at' => $closureDay->copy()->endOfDay(),
+            'text_es' => 'Cerrado por mantenimiento de las instalaciones.', 'text_en' => 'Closed for facility maintenance.',
+        ]);
     }
 
     /** @return array{AcademicTerm, AcademicTerm, AcademicTerm} the term that contains today, the next one and the one that ended */
@@ -412,25 +442,28 @@ class FakeDataSeeder extends Seeder
     private function visits(array $paid, array $athletes, Authorization $manual, StaffAccount $admin, StaffAccount $staff): void
     {
         foreach ([...$paid, ...$athletes, $manual] as $index => $authorization) {
-            // Yesterday, checked out by the front desk.
+            // The last weekday, in the hours open to everyone, checked out by the front desk.
             $this->visit($authorization)
-                ->state(['started_at' => now()->subDay()->setTime(7 + $index, 0)])
+                ->state(['started_at' => $this->weekdayAgo(1)->setTime(12 + $index % 6, $index % 4 * 15)])
                 ->checkedOut(45)
                 ->create(['checked_out_by_staff_account_id' => $staff->id]);
         }
 
-        // Three people inside right now.
-        foreach ([$paid[0], $athletes[0], $manual] as $authorization) {
-            $this->visit($authorization)->startedMinutesAgo(20)->create();
+        // Three people inside right now, only while the gym is open to everyone: nobody is seeded inside at night or on a weekend.
+        // The test suite always has them, whatever the hour it runs at.
+        if (app()->environment('testing') || ($this->inRegularHours(now()) && $this->inRegularHours(now()->subMinutes(20)))) {
+            foreach ([$paid[0], $athletes[0], $manual] as $authorization) {
+                $this->visit($authorization)->startedMinutesAgo(20)->create();
+            }
         }
 
-        $paperStart = now()->subDays(2)->setTime(9, 0);
+        $paperStart = $this->weekdayAgo(2)->setTime(9, 0);
         $this->visit($manual)
             ->state(['started_at' => $paperStart])
             ->checkedOut(45)
             ->create(['entered_by_staff_account_id' => $admin->id]);
 
-        $voidStart = now()->subDays(3)->setTime(9, 0);
+        $voidStart = $this->weekdayAgo(3)->setTime(9, 0);
         $this->visit($manual)->create([
             'status' => 'void',
             'started_at' => $voidStart,
@@ -439,7 +472,7 @@ class FakeDataSeeder extends Seeder
             'entered_by_staff_account_id' => $admin->id,
         ]);
 
-        $expiredStart = now()->subDays(4)->setTime(9, 0);
+        $expiredStart = $this->weekdayAgo(4)->setTime(9, 0);
         $this->visit($athletes[1])->create([
             'status' => 'expired',
             'started_at' => $expiredStart,
@@ -447,18 +480,49 @@ class FakeDataSeeder extends Seeder
             'ended_at' => null,
         ]);
 
-        $earlyStart = now()->subDays(4)->setTime(12, 0);
+        $earlyStart = $this->weekdayAgo(4)->setTime(12, 0);
         $this->visit($paid[2])
             ->state(['started_at' => $earlyStart])
             ->endedEarly(30)
             ->create();
 
         // Paper log counts for people without an account (E-132), and a week of daily totals.
-        ManualVisitCount::factory()->count(2)->create(['entered_by_staff_account_id' => $staff->id]);
-
-        foreach (range(1, 7) as $daysAgo) {
-            DailyVisitTotal::factory()->create(['day' => today()->subDays($daysAgo)->toDateString()]);
+        $countDay = $this->weekdayAgo(1);
+        foreach ([[8, 12], [14, 9]] as [$hour, $visits]) {
+            ManualVisitCount::factory()->create([
+                'starts_at' => $countDay->copy()->setTime($hour, 0), 'ends_at' => $countDay->copy()->setTime($hour + 1, 0),
+                'visits' => $visits, 'entered_by_staff_account_id' => $staff->id,
+            ]);
         }
+
+        foreach (range(1, 9) as $daysAgo) {
+            if (! today()->subDays($daysAgo)->isWeekend()) {
+                DailyVisitTotal::factory()->create(['day' => today()->subDays($daysAgo)->toDateString()]);
+            }
+        }
+    }
+
+    /** The last weekday that is $days or more days back (Saturday and Sunday move back to Friday), at midnight. */
+    private function weekdayAgo(int $days): CarbonInterface
+    {
+        $day = today()->subDays($days);
+        while ($day->isWeekend()) {
+            $day = $day->subDay();
+        }
+
+        return $day;
+    }
+
+    /** Whether the gym is open to everyone at that moment, by the semester weekly hours (Puerto Rico time). */
+    private function inRegularHours(CarbonInterface $at): bool
+    {
+        foreach (LoadBaseSchedule::SLOTS as [$weekday, $type, $start, $end]) {
+            if ($type === 'regular_hours' && $weekday === $at->dayOfWeek && $at->format('H:i') >= $start && $at->format('H:i') < $end) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -713,10 +777,61 @@ class FakeDataSeeder extends Seeder
         return $factory->state(['user_id' => $authorization->user_id, 'authorization_id' => $authorization->id]);
     }
 
-    private function auditLog(StaffAccount $admin, StaffAccount $staff): void
+    /** A member who paid and then got the money back (A-07 shows the refund), and one whose new photo waits for Staff. @param list<Authorization> $members */
+    private function demoCases(array $members): void
     {
-        AuditLogEntry::factory()->count(3)->create(['staff_account_id' => $admin->id]);
-        AuditLogEntry::factory()->count(2)->create(['staff_account_id' => $staff->id]);
+        $members[6]->update(['status' => 'revoked', 'reason' => 'order refunded']);
+        $members[6]->importedMembership->update(['order_status' => 'refunded']);
+        $members[2]->update(['photo_pending_at' => now()->subHours(5), 'new_photo_path' => 'photos/'.Str::uuid().'.jpg']);
+    }
+
+    /**
+     * Ten days of the office's work, each entry with a subject that exists, in business hours, from the same office computer.
+     *
+     * @param  list<Authorization>  $members
+     */
+    private function auditLog(StaffAccount $admin, StaffAccount $staff, Authorization $manual, array $members): void
+    {
+        $term = AcademicTerm::current();
+        [$first, $second] = Notice::query()->orderBy('id')->get()->all();
+        $closure = ScheduleSlot::query()->where('type', 'closure')->firstOrFail();
+        $athletes = RosterRecord::query()->whereNull('removed_at')
+            ->whereNotIn('id', Authorization::query()->whereNotNull('roster_record_id')->select('roster_record_id'))
+            ->orderByDesc('id')->take(2)->get();
+        $day = fn (int $daysAgo, int $hour) => $this->weekdayAgo($daysAgo)->setTime($hour, ($daysAgo * 17 + $hour * 7) % 60);
+        $noticeValues = fn (Notice $notice) => [
+            'text_es' => $notice->text_es, 'text_en' => $notice->text_en,
+            'shown_from' => $notice->shown_from->toDateString(), 'shown_until' => $notice->shown_until->subDay()->toDateString(),
+        ];
+
+        // [days ago, hour, who, action, subject, before, after, reason]
+        $entries = [
+            [9, 9, $admin, 'term.update', $term, ['ends_on' => $term->ends_on->copy()->subWeek()->toDateString()], ['ends_on' => $term->ends_on->toDateString()], null],
+            [8, 10, $admin, 'staff.invite', $this->invited, null, $this->invited->only('name', 'role'), null],
+            [7, 11, $admin, 'schedule.create', $closure, null, [
+                'type' => 'closure', 'weekday' => null, 'start_time' => null, 'end_time' => null,
+                'starts_at' => $closure->starts_at->toISOString(), 'ends_at' => $closure->ends_at->toISOString(),
+            ], null],
+            [6, 9, $admin, 'notice.create', $first, null, $noticeValues($first), null],
+            [5, 14, $admin, 'notice.create', $second, null, $noticeValues($second), null],
+            [4, 10, $admin, 'roster.add', $athletes[0], null, RosterFields::values($athletes[0]), null],
+            [4, 15, $admin, 'roster.add', $athletes[1], null, RosterFields::values($athletes[1]), null],
+            [3, 13, $admin, 'authorization.grant', $manual, null, [
+                'user_id' => $manual->user_id, 'term' => $term->name, 'member_group' => 'employee', 'status' => 'active',
+            ], 'Pago confirmado en la oficina.'],
+            [2, 11, $staff, 'photo.approve', $members[1], null, null, null],
+            [1, 16, $staff, 'photo.pending', $members[2], null, null, null],
+            [1, 9, $admin, 'authorization.revoke', $members[6], ['status' => 'active'], ['status' => 'revoked', 'reason' => 'order refunded'], 'Reembolso hecho en la tienda.'],
+        ];
+        foreach ($entries as [$daysAgo, $hour, $who, $action, $subject, $before, $after, $reason]) {
+            AuditLogEntry::query()->create([
+                'staff_account_id' => $who->id, 'occurred_at' => $day($daysAgo, $hour),
+                'ip_address' => '10.20.30.15',
+                'user_agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+                'action' => $action, 'subject_table' => $subject->getTable(), 'subject_id' => $subject->getKey(),
+                'before_values' => $before, 'after_values' => $after, 'reason' => $reason,
+            ]);
+        }
     }
 
     /**
