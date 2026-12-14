@@ -57,7 +57,7 @@ class StoreSync
         $lookup = $kind === 'lookup';
         $lock = Cache::lock('store-sync', 300);
         try {
-            if ($lookup ? ! $lock->get() : ! $lock->block(15)) {
+            if ($lookup ? ! $lock->get() : ! $lock->block((int) config('services.woocommerce.lock_wait_seconds', 15))) {
                 throw new LockTimeoutException;
             }
         } catch (LockTimeoutException) {
