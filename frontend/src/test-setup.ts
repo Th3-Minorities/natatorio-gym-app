@@ -3,7 +3,7 @@ import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
 
 // findBy and waitFor give up after 1 s by default, which a loaded machine running every file at once can miss.
-configure({ asyncUtilTimeout: 5000 })
+configure({ asyncUtilTimeout: 3000 })
 
 afterEach(() => {
   cleanup()
