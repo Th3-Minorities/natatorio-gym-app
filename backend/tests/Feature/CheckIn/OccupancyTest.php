@@ -164,4 +164,21 @@ class OccupancyTest extends TestCase
 
         $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 2);
     }
+
+    // A kept answer must not outlive a desk action: the count drops on the next read, not 5 seconds later.
+    public function test_the_count_drops_at_once_after_a_check_out_and_after_each_staff_correction(): void
+    {
+        [$out, $early, $void] = FacilitySession::factory()->count(3)->startedMinutesAgo(20)->create()->all();
+        $this->actingAs(StaffAccount::factory()->create(), 'staff')->fromThePwa();
+        $count = fn () => $this->getJson('/api/staff/occupancy')->assertOk()->json('count');
+
+        // This first answer is then kept for 5 seconds (App\Support\Answers).
+        $this->assertSame(3, $count());
+        $this->postJson("/api/staff/sessions/{$out->id}/check-out")->assertOk();
+        $this->assertSame(2, $count());
+        $this->postJson("/api/staff/sessions/{$early->id}/end-early")->assertOk();
+        $this->assertSame(1, $count());
+        $this->postJson("/api/staff/sessions/{$void->id}/void")->assertOk();
+        $this->assertSame(0, $count());
+    }
 }
