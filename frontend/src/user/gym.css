@@ -141,7 +141,7 @@
 .gym-shortcuts__machines img { width: auto; height: var(--user-navigation-account-icon-size); flex: none; }
 @media (max-height: 47.5rem) {
   .gym { --gym-chart-height: clamp(3rem, 100dvh - 37.9rem, 7.375rem); }
-  .gym .user-content { padding-top: var(--spacing-12); gap: var(--spacing-12); }
+  .gym:not(.gym-content) .user-content { padding-top: var(--spacing-12); gap: var(--spacing-12); }
   .gym-occupancy { padding-block: var(--spacing-8); }
   .gym-occupancy__count strong { font-size: 2.25rem; }
   .gym .gym-hours__title { font-size: var(--user-label-size); line-height: var(--spacing-20); }
