@@ -536,7 +536,6 @@ export const es = {
   activeSessions: {
     title: 'Sesiones activas',
     inside: 'Personas dentro ahora',
-    closeRule: 'Las sesiones se cierran automáticamente 2 horas después del Check In.',
     // The chip top right (Figma 121:3026). Only "Gimnasio abierto" is drawn on S-01; the other two are S-03's titles (4288:1256, 4288:1280).
     gymState: { open: 'Gimnasio abierto', closed: 'Gimnasio cerrado', athletes_only: 'Horario exclusivo para atletas' },
     // The list (Figma 121:3032) and its states (122:2957 to 122:3020, 4319:1662).

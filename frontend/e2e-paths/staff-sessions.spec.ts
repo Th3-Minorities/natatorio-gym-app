@@ -56,7 +56,7 @@ test('SS-01 Staff lands on S-01 with the chip, the occupancy card, the search an
   await expect(page.getByText('Gimnasio abierto', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Personas dentro ahora' })).toBeVisible()
   await expect(staffCount(page)).toHaveText(/^\d+$/)
-  await expect(page.getByText('Las sesiones se cierran automáticamente 2 horas después del Check In.')).toBeVisible()
+  await expect(page.getByText(/se cierran automáticamente/)).toHaveCount(0)
   await expect(searchBox(page)).toBeVisible()
   for (const name of ['Persona', 'Check In', 'Tiempo dentro', 'Autorización', 'Acción']) await expect(page.getByRole('columnheader', { name, exact: true })).toBeVisible()
   await expect(rowOf(page, member.name)).toBeVisible()

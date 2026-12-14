@@ -113,7 +113,6 @@ function OccupancyCard({ occupancy }: { occupancy: OccupancyState }) {
           </>
         )}
       </div>
-      <p className="staff-occupancy__rule">{t.closeRule}</p>
     </section>
   )
 }

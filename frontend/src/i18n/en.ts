@@ -512,7 +512,6 @@ export const en: Messages = {
   activeSessions: {
     title: 'Active sessions',
     inside: 'People inside now',
-    closeRule: 'Sessions close automatically 2 hours after Check In.',
     gymState: { open: 'Gym open', closed: 'Gym closed', athletes_only: 'Athletes-only hours' },
     search: 'Search by name',
     count: (count: number) => `${count} active ${count === 1 ? 'session' : 'sessions'}`,
