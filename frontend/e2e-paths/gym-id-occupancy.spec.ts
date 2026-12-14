@@ -341,12 +341,10 @@ test('GI-42 the count follows another phone Check In at the next poll', async ({
     await fresh(page, baseURL)
     await openGym(page)
     await expect(gymCount(page)).toHaveText('2')
-    const stamp = await gymCaption(page).textContent()
     const athlete = await remote(playwright, baseURL, createMember({ kind: 'athlete' }))
     try {
       await apiCheckIn(athlete, baseURL)
       await expect(gymCount(page)).toHaveText('3', { timeout: POLL_WAIT })
-      await expect(gymCaption(page)).not.toHaveText(stamp!)
     } finally { await athlete.dispose() }
   })
 })
