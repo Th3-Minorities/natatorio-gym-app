@@ -102,6 +102,15 @@
   line-height: 20px;
 }
 
+/* In a dialog a field with an error keeps its red border, also while it has focus (D3). */
+.modal .field__input[aria-invalid='true'] {
+  border-color: var(--danger-text);
+}
+
+.modal .field__input[aria-invalid='true']:focus-visible {
+  outline-color: var(--danger-text);
+}
+
 /* A text area grows with its rows instead of the single-line height (#200). */
 .field__input--area {
   height: auto;
