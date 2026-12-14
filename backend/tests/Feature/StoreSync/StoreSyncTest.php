@@ -219,6 +219,23 @@ class StoreSyncTest extends TestCase
         $this->assertSame(0, $this->sync()->revoked_count);
     }
 
+    public function test_an_authorization_an_administrator_set_active_again_stays_active_when_the_cancelled_order_is_read_again(): void
+    {
+        $this->storeAnswers([$this->order(1)]);
+        $this->sync();
+        $claim = Authorization::factory()->paid(ImportedMembership::query()->sole())->create(['academic_term_id' => $this->term->id]);
+        $this->storeAnswers([$this->order(1, ['status' => 'cancelled'])]);
+        $this->assertSame(1, $this->sync()->revoked_count);
+        $this->assertSame('revoked', $claim->fresh()->status);
+
+        $claim->fresh()->forceFill(['status' => 'active', 'reason' => null])->save();
+        $this->storeAnswers([$this->order(1, ['status' => 'cancelled'])]);
+        $import = $this->sync();
+
+        $this->assertSame('active', $claim->fresh()->status);
+        $this->assertSame(0, $import->revoked_count);
+    }
+
     public function test_an_order_cancelled_after_its_term_ended_keeps_its_authorization_as_it_was(): void
     {
         $ended = AcademicTerm::factory()->create(['starts_on' => today()->subYear(), 'ends_on' => today()->subMonths(2)]);
