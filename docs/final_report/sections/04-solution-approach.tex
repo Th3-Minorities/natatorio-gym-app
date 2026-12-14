@@ -1,0 +1,139 @@
+\section{Solution Approach}
+%=====================================================================
+
+The solution is a Progressive Web Application (PWA) for the UPRM Weight Gym located in the Natatorio Complex. The PWA is meant mainly for a user's phone, and it also works in a web browser. The system supports three roles: User, Staff, and Administrator. The Technical Approach (Section \roundthree{V}) covers the architecture, stack, security controls, and data model.
+
+\subsection{Accounts and Authorization}
+
+Users Create an Account or Sign In to one persistent account across semesters. Authorization is separate: a person can move between paid-member and athlete access without losing their account or Check In history. Users supply a current photograph at registration and at each semester renewal. The photo appears on the Gym ID, so users cannot replace it at will during an active authorization period. \final{When Staff mark a photo as not matching the person, the User uploads a new one, and Staff approve it before it replaces the old one.} To reduce account sharing, a User can stay signed in on only one device; signing in on another device ends the previous session.
+
+\textbf{Paid members.} The user types the Authorization Number from the payment receipt, \roundthree{which registration checks against the store's orders}, then creates a password, supplies a photograph, and accepts the waiver. When the membership expires, the account stays, Check In is disabled, and the PWA shows an expired status and \final{a Renew option, where the User types the new term's Authorization Number and uploads a new photo}.
+
+\textbf{Athletes.} \revised{A preapproved athlete types a 9-digit student number in the same field. If it matches the roster that Administrators enter by hand, the system emails a link to the institutional email on the roster record, and the account is created only when the athlete opens it, creates a password, and supplies a photograph.} Each roster record can be claimed by only one account.
+
+\revised{\textbf{Staff and Administrators.} Each person has an individual account\final{ and a page for their own account where they change their password}. An Administrator invites each person by email, assigns the Staff or Administrator role, and deactivates the account when the person leaves.}
+
+\subsection{Check In, Gym ID, and Occupancy}
+
+\revised{Normal Check In verifies current authorization and device location against the Weight Gym boundary, then prevents overlapping sessions and creates one facility session. The session stays open until Staff check the person out at the desk. A session nobody closes ends by itself 2 hours after Check In, and a closure or the end of the term ends every open session.} The Gym ID displays name, photograph, authorization, the Check In time, and the time elapsed since then; Staff check these against the backend session data and do not rely on the display alone.
+
+If an authorized user is at the gym without a smartphone, Staff check the current photograph and active authorization against backend records and create the same kind of session. This Staff-assisted Check In records the Staff actor and timestamp; it cannot bypass authorization or create a second active session. Estimated occupancy equals the count of open sessions. Users, Staff, and Administrators see the same estimate, which is not a physical headcount.
+
+\subsection{Operations and Facility Information}
+
+\final{Staff view active sessions and Gym IDs, assist with Check In exceptions, correct sessions, enter the paper log kept during an outage, and approve new photos. Administrators also maintain terms, the athlete roster, staff and User accounts, schedules, closures, notices, facility information (rules, towel and footwear), backups, and the audit log; the Technical Approach lists the details. Users see schedules, closures, notices, and facility information in the app. The system stores a liability-waiver acceptance, with the version of the text accepted, and an emergency contact (name and phone), and nothing more. The app still shows the draft waiver with a checkbox; the team has not built the department's official waiver with a drawn signature. Users see on Gimnasio how many people are inside now and per hour, today next to a usual day, with the peak hour; Staff and Administrators see the full statistics with a PDF download, in counts without names.} \final{The Gimnasio tab has a machine guide with equipment-use instructions.}
+
+\subsection{Gap with Existing Solutions}
+
+The current Weight Gym workflow is split. WooCommerce processes paid memberships, athlete authorization is kept separately, and manual registration produces no active-session, estimated-occupancy, or utilization information.
+
+GymMaster offers a member app and access control [1], and TeamUp offers membership-linked access control, customer Check In, and waivers [2]. The platform does not claim these capabilities as new. In the table, ``Not UPRM-specific'' means the product has the feature, but it is not designed around this institutional workflow.
+
+\begin{center}
+\small
+\begin{tabularx}{0.98\textwidth}{L{2.8cm} L{2.8cm} L{2.2cm} L{2.2cm} X}
+\toprule
+\textbf{Capability} &
+\textbf{Current UPRM} &
+\textbf{GymMaster [1]} &
+\textbf{TeamUp [2]} &
+\textbf{Proposed Platform} \\
+\midrule
+
+Member/mobile account
+&
+No Weight Gym account
+&
+Supported
+&
+Supported
+&
+Persistent account across semesters \\
+
+\addlinespace
+
+Digital Check In
+&
+Manual registration
+&
+Supported
+&
+Supported
+&
+Location-validated Check In with a facility session \\
+
+\addlinespace
+
+Existing WooCommerce process
+&
+Paid memberships, separate from Check In
+&
+Not UPRM-specific
+&
+Not UPRM-specific
+&
+Kept as the paid-authorization source \\
+
+\addlinespace
+
+Paid-member and athlete authorization
+&
+Separate processes
+&
+Not UPRM-specific
+&
+Not UPRM-specific
+&
+One Weight Gym authorization workflow \\
+
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+\subsection{Value Proposition}
+
+The platform connects UPRM's existing WooCommerce process and athlete authorization to one facility workflow, keeps each person's identity across semesters, and turns Check Ins into current sessions, occupancy estimates, and utilization data. It also puts access status, Gym ID, schedules, rules, equipment information, and approved membership records in one PWA.
+
+\subsection{Scope Prioritization}
+
+\final{The MVP and most Secondary features are built and tested. The live store connection is written and waits on its merge and the gym staff's read-only key; until then registration reads test orders. \pending{(close before submitting: store connection merged and the gym staff key set up)} One item is not done: the drawn signature on the waiver; the app shows the Department's official waiver text, accepted with a checkbox. \pending{(update before submitting if PR 358 merges: the drawn signature is done)} Stretch features remain future work.}
+
+\begin{center}
+\small
+\begin{tabularx}{0.95\textwidth}{L{2.4cm} X}
+\toprule
+\textbf{Scope} & \textbf{Capabilities} \\
+\midrule
+MVP & Persistent accounts; paid-member and athlete authorization; WooCommerce import and validation; location-validated Check In; one active \roundthree{2-hour} session; current Gym ID; estimated occupancy; basic Staff verification and correction\roundthree{; Administrator athlete-roster management}. \\
+\addlinespace
+Secondary & Staff and Administrator permissions; schedules and closures; rules and equipment information; approved waiver, emergency-contact, and safety records; utilization analytics\roundthree{; automated WooCommerce sync}. \\
+\addlinespace
+Stretch / Future & Equipment QR shortcuts; capacity-based admission after UPRM sets an official policy; Natatorio or other facility expansion; predictive occupancy after enough history exists. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Benefits and Limitations}
+
+\textbf{Benefits.} Paid members keep one account, renew with a new Authorization Number, Check In and show a live Gym ID, and view occupancy, use statistics, and facility information. Athletes use the same account across authorization periods through the approved roster, without buying a membership. Staff verify current authorization, sessions, Check In times, and Gym IDs, and handle approved exceptions without comparing disconnected records. Administrators and UPRM Athletic Activities manage rosters, Staff accounts, schedules, closures, and facility information, and use utilization data for staffing, scheduling, and planning.
+
+\textbf{Limitations.} The \roundthree{2-hour} session count estimates occupancy, not physical presence; users may leave early or stay longer. Indoor device location is imprecise and does not prove presence. The app does not track movement. Normal authorization and Check In depend on network access and accurate WooCommerce and athlete-roster records; incorrect or outdated source records can affect access until someone corrects them. \final{Lost or replaced devices use the password reset, which signs the old device out under the one-device rule.} Photos, visits, emergency contacts, waivers, and approved safety information need restricted access and institutional retention rules, and the platform is not a medical-record system. Capacity-based admission awaits an official UPRM capacity policy. The committed scope covers the Weight Gym, not other facilities or a complete commercial recreation-management platform.
+
+\subsection{Resources Required for Operation}
+
+\final{\textbf{People.} The three-member team builds, tests, documents, and maintains the platform, and keeps its server access after delivery. UPRM Athletic Activities validates the access and renewal rules, Staff permissions, Check In exceptions, schedules, privacy and retention, account recovery, and any future capacity policy.}
+
+\final{\textbf{Data from UPRM.} A read-only key to the WooCommerce API, current athlete records, schedules and closures, gym rules, equipment information, and the approved waiver text.}
+
+\final{\textbf{Production server.} A CTI virtual machine with Rocky Linux 10.3: 4 virtual CPUs, 7.7 GB of memory, and one 50 GB disk. It has the subdomain \texttt{gimnasiopesas.uprm.edu} with a trusted HTTPS certificate, VPN access for off-campus work, and permission to send mail through \texttt{mail.uprm.edu}. Five years of photos and visits take about 28 GB, which fits; three backup copies at once would not, so the team watches free space and keeps fewer copies if needed.}
+
+\final{\textbf{Development.} Each member runs the same \texttt{docker-compose} stack on Docker Engine with fake data on their own computer (Section \roundthree{V}). Location and accessibility tests need representative iPhone and Android phones, and the acceptance test needs the Staff's devices.}
+
+\subsection{Intellectual Property Used and Generated}
+
+\textbf{Existing materials.} The project uses UPRM's existing WordPress/WooCommerce environment, open-source dependencies (for example Laravel and its official packages, under the MIT license), and UPRM-approved facility rules, schedules, waiver language, equipment information, and branding, which keep their existing ownership and licenses. Operational data, including membership records, athlete records, photographs, emergency contacts, and Check In records, are not project-generated intellectual property.
+
+\textbf{Project-generated work.} This is the team's source code, interface design, visual assets, documentation, and instructional material. Final ownership and licensing terms must follow applicable UPRM and Capstone policies before long-term institutional deployment.
+
+%=====================================================================
