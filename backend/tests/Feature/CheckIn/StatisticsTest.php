@@ -277,6 +277,53 @@ class StatisticsTest extends TestCase
             ->assertJsonPath('quietest_day', null);
     }
 
+    public function test_sports_are_listed_from_the_most_visits_to_the_fewest(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-07T12:00:00-04:00'));
+        $time = static fn (string $local) => CarbonImmutable::parse($local, 'America/Puerto_Rico');
+        // Saved in alphabetical order with the fewest visits first, so only sorting by visits gives the order below.
+        foreach (['Atletismo' => 1, 'Natación' => 3, 'Voleibol' => 2] as $sport => $visits) {
+            foreach (range(1, $visits) as $ignored) {
+                $this->visit($time('2026-12-07 09:00'), 30, ['authorization_type' => 'athlete', 'member_group' => null, 'sport' => $sport]);
+            }
+        }
+
+        $this->actingAs(StaffAccount::factory()->create(), 'staff')->fromThePwa()
+            ->getJson('/api/staff/statistics?period=day')
+            ->assertOk()
+            ->assertJsonPath('member_visits.athlete', 6)
+            ->assertJsonPath('sports', [
+                ['sport' => 'Natación', 'visits' => 3],
+                ['sport' => 'Voleibol', 'visits' => 2],
+                ['sport' => 'Atletismo', 'visits' => 1],
+            ]);
+    }
+
+    public function test_two_paper_counts_in_the_same_hour_add_up(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-07T12:00:00-04:00'));
+        $staff = StaffAccount::factory()->admin()->create();
+        $time = static fn (string $local) => CarbonImmutable::parse($local, 'America/Puerto_Rico');
+        $this->visit($time('2026-12-07 08:15'), 30, ['member_group' => 'student']);
+        // Two paper-log counts for the same hour: 5 people from 8:00 and 3 more from 8:30.
+        foreach ([['08:00', 5], ['08:30', 3]] as [$start, $visits]) {
+            ManualVisitCount::factory()->create([
+                'starts_at' => $time("2026-12-07 {$start}"), 'ends_at' => $time('2026-12-07 09:00'),
+                'visits' => $visits, 'entered_by_staff_account_id' => $staff->id,
+            ]);
+        }
+
+        // 1 Check In and 5 + 3 people without an account, all at 8.
+        $this->actingAs($staff, 'staff')->fromThePwa()
+            ->getJson('/api/staff/statistics?period=day')
+            ->assertOk()
+            ->assertJsonPath('visits', 9)
+            ->assertJsonPath('paper_visits', 8)
+            ->assertJsonPath('days.0.visits', 9)
+            ->assertJsonPath('hours', [['hour' => 8, 'visits' => 9]])
+            ->assertJsonPath('member_visits', ['student' => 1, 'employee' => 0, 'athlete' => 0, 'unclassified' => 8]);
+    }
+
     private function visit(CarbonImmutable $start, int $minutes, array $overrides = []): void
     {
         FacilitySession::factory()->paid()->create([

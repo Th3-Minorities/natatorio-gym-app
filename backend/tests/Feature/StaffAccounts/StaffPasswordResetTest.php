@@ -250,16 +250,16 @@ class StaffPasswordResetTest extends TestCase
         $this->reset($newer)->assertNoContent();
     }
 
-    // Was paths SA-42 and SA-45. The 9 character password is the edge the shorter one in ::the_inputs_are_checked_on_the_server does not reach.
+    // Was paths SA-42 and SA-45. The 14 character password is the edge the shorter one in ::the_inputs_are_checked_on_the_server does not reach.
     public function test_the_new_password_is_checked_at_its_length_edges(): void
     {
         $this->mock(UncompromisedVerifier::class)->shouldReceive('verify')->andReturn(true);
         $token = $this->token();
 
-        $this->reset($token, ['password' => 'abcdefghi', 'password_confirmation' => 'abcdefghi'])
+        $this->reset($token, ['password' => 'abcdefghijklmn', 'password_confirmation' => 'abcdefghijklmn'])
             ->assertUnprocessable()->assertJsonPath('error.details.password', ['password']);
-        $this->reset($token, ['password' => 'abcdefghij', 'password_confirmation' => 'abcdefghij'])->assertNoContent();
-        $this->assertTrue(Hash::check('abcdefghij', $this->account->fresh()->password));
+        $this->reset($token, ['password' => 'abcdefghijklmno', 'password_confirmation' => 'abcdefghijklmno'])->assertNoContent();
+        $this->assertTrue(Hash::check('abcdefghijklmno', $this->account->fresh()->password));
 
         $long = str_repeat('abcde', 51);
         $this->reset($this->token(), ['password' => $long, 'password_confirmation' => $long])->assertNoContent();

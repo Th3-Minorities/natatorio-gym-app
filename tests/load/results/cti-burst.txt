@@ -1,0 +1,153 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /load/check-in.js
+ web dashboard: http://127.0.0.1:5665
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 50 max VUs, 5m30s max duration (incl. graceful stop):
+              * check_in: 1 iterations for each of 50 VUs (maxDuration: 5m0s, gracefulStop: 30s)
+
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+Run        [ 100% ] setup()
+check_in   [   0% ]
+
+running (0m26.0s), 50/50 VUs, 0 complete and 0 interrupted iterations
+check_in   [   0% ] 50 VUs  0m00.4s/5m0s  00/50 iters, 1 per VU
+
+running (0m27.0s), 50/50 VUs, 0 complete and 0 interrupted iterations
+check_in   [   0% ] 50 VUs  0m01.4s/5m0s  00/50 iters, 1 per VU
+
+running (0m28.0s), 02/50 VUs, 48 complete and 0 interrupted iterations
+check_in   [  96% ] 50 VUs  0m02.4s/5m0s  48/50 iters, 1 per VU
+time="2026-12-13T16:26:55Z" level=info msg="occupancy: 3 before, 53 after 50 users" source=console
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate==1' rate=100.00%
+
+    http_req_duration{name:check_in}
+    ✓ 'p(95)<5000' p(95)=1.11s
+
+    http_req_failed{name:check_in}
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_req_failed{name:occupancy}
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 152     5.258141/s
+    checks_succeeded...: 100.00% 152 out of 152
+    checks_failed......: 0.00%   0 out of 152
+
+    ✓ signed in
+    ✓ burst pair: one 201, one 200, same session
+    ✓ occupancy answers
+    ✓ occupancy rose by the users
+
+    HTTP
+    http_req_duration..............: avg=516.55ms min=121.9ms  med=432.2ms p(90)=983.23ms p(95)=1.06s p(99)=1.14s max=1.21s
+      { expected_response:true }...: avg=516.55ms min=121.9ms  med=432.2ms p(90)=983.23ms p(95)=1.06s p(99)=1.14s max=1.21s
+      { name:check_in }............: avg=707.14ms min=213.46ms med=713.5ms p(90)=1.06s    p(95)=1.11s p(99)=1.2s  max=1.21s
+    http_req_failed................: 0.00%  0 out of 254
+      { name:check_in }............: 0.00%  0 out of 100
+      { name:occupancy }...........: 0.00%  0 out of 52
+    http_reqs......................: 254    8.78663/s
+
+    EXECUTION
+    iteration_duration.............: avg=1.95s    min=1.7s     med=1.89s   p(90)=2.16s    p(95)=2.3s  p(99)=2.36s max=2.38s
+    iterations.....................: 50     1.729652/s
+    vus............................: 2      min=0        max=50
+    vus_max........................: 50     min=50       max=50
+
+    NETWORK
+    data_received..................: 800 kB 28 kB/s
+    data_sent......................: 345 kB 12 kB/s
+
+
+
+
+running (0m28.9s), 00/50 VUs, 50 complete and 0 interrupted iterations
+check_in ✓ [ 100% ] 50 VUs  0m02.4s/5m0s  50/50 iters, 1 per VU

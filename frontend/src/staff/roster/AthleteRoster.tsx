@@ -12,6 +12,7 @@ import type { ShellProps } from '../team/StaffTeam'
 import { TermStatus } from '../team/TermStatus'
 import { AthleteDialog } from './AthleteDialog'
 import { DownloadDialog } from './DownloadDialog'
+import { RosterPaste } from './RosterPaste'
 import { SportCell, SportFilterSelect } from './SportParts'
 import { ALL_SPORTS, sportBody, useSports, type SportFilter } from './sports'
 import { SportsDialog } from './SportsDialog'
@@ -71,6 +72,9 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
   const [statusChange, setStatusChange] = useState<StatusChange | null>(null)
   const [downloading, setDownloading] = useState(false)
   const [saved, setSaved] = useState('')
+  // "Pegar roster" (#207) takes the page until the Administrator saves or goes back.
+  const [pasting, setPasting] = useState(false)
+  const pasted = useRef(false)
   // The row whose first action gets focus once the list reloads, since the button pressed is gone.
   const focusRow = useRef<number | null>(null)
   const tableRef = useRef<HTMLDivElement>(null)
@@ -86,6 +90,12 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
     focusRow.current = null
     ;(target ?? tableRef.current)?.focus()
   }, [load])
+
+  useEffect(() => {
+    // Back from "Pegar roster": the roster's h1 takes focus, as after a menu click.
+    if (pasting) pasted.current = true
+    else if (pasted.current) document.querySelector<HTMLElement>('#dashboard-content h1')?.focus()
+  }, [pasting])
 
   const report = useEffectEvent((error: unknown) => session.reportError(error))
 
@@ -146,6 +156,24 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
     setAttempt((n) => n + 1)
   }
 
+  if (pasting) {
+    return (
+      <RosterPaste
+        shell={shell}
+        onBack={() => setPasting(false)}
+        onSaved={(added, updated) => {
+          setPasting(false)
+          setSaved(t.pasteSaved(added, updated))
+          setAttempt((n) => n + 1)
+        }}
+        onError={(error) => session.reportError(error)}
+        sports={sports.load}
+        onRetrySports={sports.retry}
+        onSportAdded={sports.reload}
+      />
+    )
+  }
+
   const addButton = (
     <Button aria-disabled={!online || undefined} onClick={() => open(null)}>
       {t.add}
@@ -182,6 +210,20 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
     </Button>
   )
 
+  const pasteButton = (
+    <Button
+      variant="secondary"
+      aria-disabled={!online || undefined}
+      onClick={() => {
+        if (!online) return
+        setSaved('')
+        setPasting(true)
+      }}
+    >
+      {t.paste}
+    </Button>
+  )
+
   // The roster's numbers under the title, with no boxes (layout K); the first rule is green.
   const summary = load.status === 'ready' && (
     <dl className="roster-strip">
@@ -209,6 +251,7 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
         <>
           {sportsButton}
           {downloadButton}
+          {pasteButton}
           {addButton}
         </>
       }

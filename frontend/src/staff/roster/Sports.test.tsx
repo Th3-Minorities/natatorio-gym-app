@@ -73,13 +73,13 @@ function openAdd(dialog: HTMLElement) {
 }
 
 describe('Deportes on the Administrator roster', () => {
-  it('opens from a plain Deportes button before the other two, with the list and no instructions', async () => {
+  it('opens from a plain Deportes button before the other header buttons, with the list and no instructions', async () => {
     await openScreen()
 
     const button = screen.getByRole('button', { name: t.sportsButton })
     expect(button.querySelector('svg')).toBeNull()
     const header = button.parentElement!
-    expect(within(header).getAllByRole('button').map((b) => b.textContent)).toEqual([t.sportsButton, t.download, t.add])
+    expect(within(header).getAllByRole('button').map((b) => b.textContent)).toEqual([t.sportsButton, t.download, t.paste, t.add])
 
     const dialog = await openSports()
     // The name field waits for Añadir deporte, so the table does not read as search suggestions.

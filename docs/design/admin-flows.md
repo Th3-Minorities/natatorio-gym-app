@@ -112,7 +112,7 @@ flowchart TD
 
 Notes:
 
-- Password rules (E-63): at least 10 characters, no rules about mixing letters, digits or symbols, at least 64 characters allowed, and a check against leaked passwords with Laravel `Password::min(10)->uncompromised()`. That check calls an outside service (haveibeenpwned.com, k-anonymity), so it needs a test for the case when the service does not answer. NIST SP 800-63B-4 asks for 15 characters for single-factor passwords. The team chose 10 for typing on a phone. Staff accounts are assumed to follow the same rule (to confirm).
+- Password rules (E-63, changed by the team on 2026-12-12): at least 15 characters, no rules about mixing letters, digits or symbols, at least 64 characters allowed, and a check against leaked passwords with Laravel `Password::min(15)->uncompromised()`. That check calls an outside service (haveibeenpwned.com, k-anonymity), so it needs a test for the case when the service does not answer. The minimum is 15 because NIST SP 800-63B-4 asks for 15 characters when the password is the only factor. The same rule applies to Users, Staff and Administrators.
 - Forgetting a staff password: reset with a single-use email link at `/staff/recuperar`, like Users (E-166, gap 1 closed).
 
 ### 4. Invite and deactivate staff accounts

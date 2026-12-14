@@ -1,7 +1,7 @@
-import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
 import { Button, ErrorState, LoadingState, Modal, OfflineState, TextArea, TextField } from '../../components'
-import { textFor, type FacilityInformation, type GymSettings, type Topic } from '../../content/content'
+import { textFor, titleFor, type FacilityInformation, type GymSettings, type Topic } from '../../content/content'
 import { DashboardShell } from '../../dashboard/DashboardShell'
 import { fieldErrorText, useLocale, useMessages, type Messages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
@@ -13,12 +13,13 @@ import { useStaffSession } from '../useStaffSession'
 import '../team/staffTeam.css'
 import './content.css'
 
-// C-04 for Staff and A-12 for Administrators (#200): the rules, towel and footwear texts, the gym's contact number
-// and, for Administrators, the membership store link. No Figma frame yet: cards and modals as on A-04.
+// C-04 for Staff and A-12 for Administrators (#200, #349): the information topics, the gym's contact number and email
+// and, for Administrators, the membership store link; Administrators add, edit and delete topics. No Figma frame yet:
+// cards and modals as on A-04 and A-11.
 
 type Loaded = { information: FacilityInformation; settings: GymSettings | null }
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'offline' } | ({ status: 'ready' } & Loaded)
-type Editing = { kind: 'topic'; topic: Topic } | { kind: 'settings'; settings: GymSettings }
+type Editing = { kind: 'topic'; topic: Topic | null } | { kind: 'delete'; topic: Topic } | { kind: 'settings'; settings: GymSettings }
 
 export function InformationScreen({ shell, admin }: { shell: ShellProps; admin: boolean }) {
   const { notice, ...shellProps } = shell
@@ -72,12 +73,22 @@ export function InformationScreen({ shell, admin }: { shell: ShellProps; admin: 
     setAttempt((n) => n + 1)
   }
 
+  const addButton = (
+    <Button aria-disabled={!online || undefined} onClick={() => open({ kind: 'topic', topic: null })}>
+      {t.addTopic}
+    </Button>
+  )
+
   return (
-    <DashboardShell {...shellProps} title={t.informationTitle}>
+    <DashboardShell {...shellProps} title={t.informationTitle} action={admin ? addButton : undefined}>
       {notice}
       {editing?.kind === 'topic' && (
         <TopicDialog topic={editing.topic} onClose={() => setEditing(null)}
-          onSaved={() => done(t.topicSaved(t.topics[editing.topic.topic]))} onError={(error) => session.reportError(error)} />
+          onSaved={(title) => done(t.topicSaved(title))} onError={(error) => session.reportError(error)} />
+      )}
+      {editing?.kind === 'delete' && (
+        <DeleteTopicDialog topic={editing.topic} onClose={() => setEditing(null)}
+          onDeleted={() => done(t.topicDeleted(titleFor(locale, editing.topic)))} onError={(error) => session.reportError(error)} />
       )}
       {editing?.kind === 'settings' && (
         <SettingsDialog settings={editing.settings} onClose={() => setEditing(null)}
@@ -100,17 +111,38 @@ export function InformationScreen({ shell, admin }: { shell: ShellProps; admin: 
     const { information, settings } = load
     return (
       <div className="content-list">
+        {/* The confirmation floats over the top of the page, where the first card's links are. This invisible copy of it
+            (same size, so the same wrapping) keeps the cards below it. */}
+        {saved && (
+          <div className="toast toast--space" aria-hidden="true">
+            <span className="toast__icon" />
+            <div className="toast__body"><p className="toast__text" data-text={saved} /></div>
+            <span className="toast__close" />
+          </div>
+        )}
+        {information.topics.length === 0 && (
+          <section className="state">
+            <h2 className="state__title">{t.topicEmpty}</h2>
+            {admin && <div className="state__action">{addButton}</div>}
+          </section>
+        )}
         {information.topics.map((topic) => (
-          <section key={topic.topic} className="content-card" aria-labelledby={`info-${topic.topic}`}>
+          <section key={topic.id} className="content-card" aria-labelledby={`info-${topic.id}`}>
             <div className="content-card__head">
-              <h2 className="content-card__title" id={`info-${topic.topic}`}>
-                {t.topics[topic.topic]}
+              <h2 className="content-card__title" id={`info-${topic.id}`}>
+                {titleFor(locale, topic)}
               </h2>
               {admin && (
-                <Button variant="link" className="team-action" aria-disabled={!online || undefined}
-                  aria-label={t.editTopic(t.topics[topic.topic])} onClick={() => open({ kind: 'topic', topic })}>
-                  {t.edit}
-                </Button>
+                <div className="content-card__actions">
+                  <Button variant="link" className="team-action" aria-disabled={!online || undefined}
+                    aria-label={t.editTopic(titleFor(locale, topic))} onClick={() => open({ kind: 'topic', topic })}>
+                    {t.edit}
+                  </Button>
+                  <Button variant="link" className="team-action" aria-disabled={!online || undefined}
+                    aria-label={`${t.delete}, ${titleFor(locale, topic)}`} onClick={() => open({ kind: 'delete', topic })}>
+                    {t.delete}
+                  </Button>
+                </div>
               )}
             </div>
             <p className="content-card__text">{textFor(locale, topic) ?? t.topicEmpty}</p>
@@ -131,6 +163,12 @@ export function InformationScreen({ shell, admin }: { shell: ShellProps; admin: 
           <dl className="content-values">
             <dt>{t.contactNumber}</dt>
             <dd>{information.contact_number}</dd>
+            {information.contact_email && (
+              <>
+                <dt>{t.contactEmail}</dt>
+                <dd>{information.contact_email}</dd>
+              </>
+            )}
             {admin && settings && (
               <>
                 <dt>{t.storeUrl}</dt>
@@ -176,30 +214,43 @@ function useSave(onError: (error: unknown) => void) {
   return { run, sending, busy }
 }
 
-function TopicDialog({ topic, onClose, onSaved, onError }: { topic: Topic; onClose: () => void; onSaved: () => void; onError: (error: unknown) => void }) {
+const TOPIC_FIELDS = ['title_es', 'title_en', 'text_es', 'text_en'] as const
+type TopicField = (typeof TOPIC_FIELDS)[number]
+
+/** Adds a topic (no topic given) or edits one. */
+function TopicDialog({ topic, onClose, onSaved, onError }: {
+  topic: Topic | null; onClose: () => void; onSaved: (title: string) => void; onError: (error: unknown) => void
+}) {
   const texts = useMessages()
   const t = texts.content
+  const locale = useLocale()
   const online = useConnection()
   const titleId = useId()
-  const [values, setValues] = useState({ text_es: topic.text_es ?? '', text_en: topic.text_en ?? '' })
-  const [errors, setErrors] = useState<Partial<Record<'text_es' | 'text_en', string>>>({})
+  const [values, setValues] = useState<Record<TopicField, string>>({
+    title_es: topic?.title_es ?? '', title_en: topic?.title_en ?? '', text_es: topic?.text_es ?? '', text_en: topic?.text_en ?? '',
+  })
+  const [errors, setErrors] = useState<Partial<Record<TopicField, string>>>({})
   const [problem, setProblem] = useState<ApiError | null>(null)
-  const esRef = useRef<HTMLTextAreaElement>(null)
-  const enRef = useRef<HTMLTextAreaElement>(null)
+  const titleEsRef = useRef<HTMLInputElement>(null)
+  const titleEnRef = useRef<HTMLInputElement>(null)
+  const textEsRef = useRef<HTMLTextAreaElement>(null)
+  const textEnRef = useRef<HTMLTextAreaElement>(null)
   const { run, sending, busy } = useSave(onError)
-  const name = t.topics[topic.topic]
+  const change = (name: TopicField) => (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setValues({ ...values, [name]: event.target.value })
 
   function save(event: FormEvent) {
     event.preventDefault()
     if (!online) return
     setProblem(null)
     void run(async () => {
-      await apiRequest(`/staff/facility-information/${topic.topic}`, { method: 'PUT', body: values })
-      onSaved()
+      if (topic) await apiRequest(`/staff/facility-information/${topic.id}`, { method: 'PATCH', body: values })
+      else await apiRequest('/staff/facility-information', { method: 'POST', body: values })
+      onSaved(titleFor(locale, { title_es: values.title_es, title_en: values.title_en || null }))
     }, (error) => {
-      const { found, first, apiError } = refusedFields(texts, error, ['text_es', 'text_en'] as const)
+      const { found, first, apiError } = refusedFields(texts, error, TOPIC_FIELDS)
       setErrors(found)
-      if (first) (first === 'text_es' ? esRef : enRef).current?.focus()
+      if (first) ({ title_es: titleEsRef, title_en: titleEnRef, text_es: textEsRef, text_en: textEnRef })[first].current?.focus()
       else setProblem(apiError)
     })
   }
@@ -208,14 +259,18 @@ function TopicDialog({ topic, onClose, onSaved, onError }: { topic: Topic; onClo
     <Modal labelledBy={titleId} onClose={() => !busy.current && onClose()}>
       <form className="modal__body" noValidate onSubmit={save}>
         <h2 className="modal__title" id={titleId}>
-          {t.topicTitle(name)}
+          {topic ? t.topicTitle(titleFor(locale, topic)) : t.addTopic}
         </h2>
         {!online && <p className="modal__text">{t.offlineText}</p>}
         <ProblemNotice problem={problem} tone="error" />
-        <TextArea ref={esRef} label={t.textEs} required maxLength={3000} rows={6} value={values.text_es} error={errors.text_es}
-          onChange={(event) => setValues({ ...values, text_es: event.target.value })} />
-        <TextArea ref={enRef} label={t.textEn} hint={t.textEnHint} maxLength={3000} rows={6} value={values.text_en} error={errors.text_en}
-          onChange={(event) => setValues({ ...values, text_en: event.target.value })} />
+        <TextField label={t.titleEs} required maxLength={100} autoComplete="off" ref={titleEsRef}
+          value={values.title_es} error={errors.title_es} onChange={change('title_es')} />
+        <TextField label={t.titleEn} maxLength={100} autoComplete="off" ref={titleEnRef}
+          value={values.title_en} error={errors.title_en} onChange={change('title_en')} />
+        <TextArea label={t.textEs} required maxLength={3000} rows={6} ref={textEsRef}
+          value={values.text_es} error={errors.text_es} onChange={change('text_es')} />
+        <TextArea label={t.textEn} hint={t.textEnHint} maxLength={3000} rows={6} ref={textEnRef}
+          value={values.text_en} error={errors.text_en} onChange={change('text_en')} />
         <div className="modal__actions">
           <Button type="submit" aria-disabled={sending || !online || undefined}>
             {t.save}
@@ -229,6 +284,47 @@ function TopicDialog({ topic, onClose, onSaved, onError }: { topic: Topic; onClo
   )
 }
 
+function DeleteTopicDialog({ topic, onClose, onDeleted, onError }: {
+  topic: Topic; onClose: () => void; onDeleted: () => void; onError: (error: unknown) => void
+}) {
+  const t = useMessages().content
+  const locale = useLocale()
+  const online = useConnection()
+  const titleId = useId()
+  const [problem, setProblem] = useState<ApiError | null>(null)
+  const { run, sending, busy } = useSave(onError)
+
+  function remove() {
+    if (!online) return
+    setProblem(null)
+    void run(async () => {
+      await apiRequest(`/staff/facility-information/${topic.id}`, { method: 'DELETE' })
+      onDeleted()
+    }, (error) => setProblem(error instanceof ApiError ? error : new ApiError('server_error', 500)))
+  }
+
+  return (
+    <Modal labelledBy={titleId} onClose={() => !busy.current && onClose()}>
+      <div className="modal__body">
+        <h2 className="modal__title" id={titleId}>
+          {t.deleteTopicTitle}
+        </h2>
+        <p className="modal__text">{t.deleteTopicText}</p>
+        <p className="modal__text content-quote">{titleFor(locale, topic)}</p>
+        <ProblemNotice problem={problem} tone="error" />
+        <div className="modal__actions">
+          <Button aria-disabled={sending || !online || undefined} onClick={remove}>
+            {t.deleteTopicTitle}
+          </Button>
+          <Button variant="secondary" onClick={() => !busy.current && onClose()}>
+            {t.cancel}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 function SettingsDialog({ settings, onClose, onSaved, onError }: { settings: GymSettings; onClose: () => void; onSaved: () => void; onError: (error: unknown) => void }) {
   const texts = useMessages()
   const t = texts.content
@@ -236,10 +332,13 @@ function SettingsDialog({ settings, onClose, onSaved, onError }: { settings: Gym
   const titleId = useId()
   const contactHintId = useId()
   const storeHintId = useId()
-  const [values, setValues] = useState({ contact_number: settings.contact_number, store_url: settings.store_url ?? '' })
-  const [errors, setErrors] = useState<Partial<Record<'contact_number' | 'store_url', string>>>({})
+  const [values, setValues] = useState({
+    contact_number: settings.contact_number, contact_email: settings.contact_email ?? '', store_url: settings.store_url ?? '',
+  })
+  const [errors, setErrors] = useState<Partial<Record<'contact_number' | 'contact_email' | 'store_url', string>>>({})
   const [problem, setProblem] = useState<ApiError | null>(null)
   const contactRef = useRef<HTMLInputElement>(null)
+  const emailRef = useRef<HTMLInputElement>(null)
   const storeRef = useRef<HTMLInputElement>(null)
   const { run, sending, busy } = useSave(onError)
 
@@ -251,9 +350,9 @@ function SettingsDialog({ settings, onClose, onSaved, onError }: { settings: Gym
       await apiRequest('/staff/gym-settings', { method: 'PUT', body: values })
       onSaved()
     }, (error) => {
-      const { found, first, apiError } = refusedFields(texts, error, ['contact_number', 'store_url'] as const)
+      const { found, first, apiError } = refusedFields(texts, error, ['contact_number', 'contact_email', 'store_url'] as const)
       setErrors(found)
-      if (first) (first === 'contact_number' ? contactRef : storeRef).current?.focus()
+      if (first) ({ contact_number: contactRef, contact_email: emailRef, store_url: storeRef })[first].current?.focus()
       else setProblem(apiError)
     })
   }
@@ -270,6 +369,9 @@ function SettingsDialog({ settings, onClose, onSaved, onError }: { settings: Gym
           aria-describedby={contactHintId} value={values.contact_number} error={errors.contact_number}
           onChange={(event) => setValues({ ...values, contact_number: event.target.value })} />
         <p className="content-field-hint" id={contactHintId}>{t.contactHint}</p>
+        <TextField ref={emailRef} label={t.contactEmail} type="email" autoComplete="off" maxLength={254}
+          value={values.contact_email} error={errors.contact_email}
+          onChange={(event) => setValues({ ...values, contact_email: event.target.value })} />
         <TextField ref={storeRef} label={t.storeUrl} type="url" autoComplete="off" maxLength={500}
           aria-describedby={storeHintId} value={values.store_url} error={errors.store_url}
           onChange={(event) => setValues({ ...values, store_url: event.target.value })} />

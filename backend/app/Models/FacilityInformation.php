@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['topic', 'text_es', 'text_en'])]
+#[Fillable(['title_es', 'title_en', 'text_es', 'text_en', 'position'])]
 class FacilityInformation extends Model
 {
     /** @use HasFactory<FacilityInformationFactory> */
