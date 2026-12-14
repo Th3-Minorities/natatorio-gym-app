@@ -28,13 +28,13 @@
 \addlinespace
 \final{O4 Role-controlled tools} & \final{Met} & \final{The backend tests check every route by role, and 270 scripted access checks matched. Schedules, closures, terms, the roster, staff accounts, User accounts, backups, and the audit log are built and tested.} \\
 \addlinespace
-\final{O5 Utilization metrics} & \final{Met in tests} & \final{Visits by period, unique people, peak and quietest hours, average and maximum occupancy, visits by member group and sport, the 4-week pattern, and the paper log on and off match exact values on controlled data (24 tests plus the PDF tests). Limit: no real gym data yet.} \\
+\final{O5 Utilization metrics} & \final{Met in tests} & \final{Visits by period, unique people, peak and quietest hours, average and maximum occupancy, visits by member group and sport, the 4-week pattern, and the paper log on and off match exact values on controlled data (23 tests plus the PDF tests). Limit: no real gym data yet.} \\
 \end{longtable}
 }
 
 \subsection{Performance Results and Documentation}
 
-\final{The load test supports the acceptance criteria of Objective 2 (each valid Check In creates exactly one session, and a duplicate returns the same session) and Objective 3 (the occupancy matches the number of open visits). Every profile must keep the Check In p95 under 2 seconds with under 1\% of requests failing; 2 seconds is about the longest wait people accept for a common task [14]. The peak, stress, and burst profiles ran on the CTI server. The session and race checks ran on a desktop with an Intel Core i5-8400 limited to the VM's resources (4 virtual CPUs, 7.7 GB of memory, a static pool of 8 PHP-FPM workers, the app in production mode), with k6 on separate CPUs. Table~\ref{tab:load} gives each result next to its target.} \pending{(close before submitting: CTI load result files committed)}
+\final{The load test supports the acceptance criteria of Objective 2 (each valid Check In creates exactly one session, and a duplicate returns the same session) and Objective 3 (the occupancy matches the number of open visits). Every profile must keep the Check In p95 under 2 seconds with under 1\% of requests failing; 2 seconds is about the longest wait people accept for a common task [14]. The peak, stress, and burst profiles ran on the CTI server. The session and race checks ran on a desktop with an Intel Core i5-8400 limited to the VM's resources (4 virtual CPUs, 7.7 GB of memory, a static pool of 8 PHP-FPM workers, the app in production mode), with k6 on separate CPUs. Table~\ref{tab:load} gives each result next to its target.}
 
 \begin{table}[!htbp]
 \centering

@@ -123,7 +123,7 @@
 
   /* N-09 install help (Figma 4078:792, 4078:869, 4078:919). */
   --install-icon-size: 56px;
-  --install-icon-radius: 14px;
+  --install-icon-radius: 9px; /* the C logo's own corner (rx 34 of 217) at 56 px */
   --install-name-size: 17px;
   --install-detail-size: 13px;
   --install-detail-line: 18px;
