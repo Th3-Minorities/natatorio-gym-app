@@ -48,7 +48,7 @@ class OccupancyTest extends TestCase
         FacilitySession::factory()->startedMinutesAgo(10)->create(['status' => 'void', 'ended_at' => now()->addMinute()]);
 
         $this->getJson('/api/user/occupancy')->assertOk()
-            ->assertExactJson(['count' => 2, 'max' => 40, 'updated_at' => now()->toISOString(), 'gym' => 'closed']);
+            ->assertExactJson(['count' => 2, 'max' => 30, 'updated_at' => now()->toISOString(), 'gym' => 'closed']);
     }
 
     public function test_the_same_answer_is_kept_for_5_seconds(): void
@@ -108,7 +108,7 @@ class OccupancyTest extends TestCase
     public function test_empty_gym_has_zero_occupancy(): void
     {
         $this->signIn();
-        $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 0)->assertJsonPath('max', 40);
+        $this->getJson('/api/user/occupancy')->assertOk()->assertJsonPath('count', 0)->assertJsonPath('max', 30);
     }
 
     public function test_returns_the_configured_occupancy_maximum(): void

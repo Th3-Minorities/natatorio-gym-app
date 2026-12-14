@@ -29,7 +29,7 @@ beforeEach(() => {
   connection(true)
   visibility(false)
   status = { session, athletes_period: null, account_type: 'member', member_group: 'student' }
-  occupancy = { count: 18, max: 40, updated_at: '2026-11-07T17:07:24Z' }
+  occupancy = { count: 18, max: 30, updated_at: '2026-11-07T17:07:24Z' }
   failOccupancy = null
   ended.mockClear()
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
@@ -39,6 +39,7 @@ beforeEach(() => {
       if (failOccupancy === 'server') return new Response(JSON.stringify({ error: { code: 'server_error' } }), { status: 500 })
       return json(occupancy)
     }
+    if (path.endsWith('/statistics')) return json({ max: 30, updated_at: '2026-11-07T17:07:24Z', today: { date: '2026-11-07', hour: 13, closed: false, hours: [] }, pattern: { weeks: 0, days: [] } })
     return json(status)
   }))
 })
@@ -266,16 +267,14 @@ describe('Gimnasio occupancy', () => {
     expect(screen.queryByText('18')).not.toBeInTheDocument()
   })
 
-  it('keeps future destinations visible without interactive or focusable elements', async () => {
+  it('links each destination: Horarios, Avisos and the machine guide', async () => {
     render(<Gym ended={ended} />)
     await flush()
-    // Horarios opens C-02 (#199); the machine guide waits for its own issue.
     expect(screen.getByRole('link', { name: 'Horarios' })).toHaveAttribute('href', '/schedule')
-    for (const label of ['Banco de pesas', 'Jalón al pecho', 'Aprende a usarlo →', 'Aprende a usarla →']) {
-      const text = screen.getByText(label)
-      expect(text).toBeVisible()
-      expect(text.closest('a, button, [role="link"], [role="button"], [tabindex]')).toBeNull()
-    }
+    // One card opens the machine guide (#201); its drawing has no text of its own, so the name is the visible text.
+    const guide = screen.getByRole('link', { name: /^Guía de máquinas\s*Aprende a usar el equipo$/ })
+    expect(guide).toHaveAttribute('href', '/gym/machines')
+    expect(guide.querySelector('img')).toHaveAttribute('alt', '')
     // C-03 exists now (#200); no frame draws an Información shortcut.
     expect(screen.getByRole('link', { name: 'Avisos' })).toHaveAttribute('href', '/gym/notices')
     expect(screen.queryByText('Información')).toBeNull()
@@ -290,7 +289,7 @@ describe('Gimnasio occupancy', () => {
     await openGym()
     expect(screen.getByText('18')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Gimnasio' })).toHaveAttribute('aria-current', 'page')
-    occupancy = { count: 0, max: 40, updated_at: '2026-11-07T17:07:49Z' }
+    occupancy = { count: 0, max: 30, updated_at: '2026-11-07T17:07:49Z' }
     await act(async () => { await vi.advanceTimersByTimeAsync(25000) })
     expect(screen.getByText('0')).toBeInTheDocument()
     expect(screen.getByText('Baja')).toBeInTheDocument()
@@ -318,24 +317,24 @@ describe('Gimnasio occupancy', () => {
     await flush()
     visibility(true)
     await act(async () => { await vi.advanceTimersByTimeAsync(50000) })
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path.endsWith('/occupancy'))).toHaveLength(1)
     visibility(false)
     await flush()
-    expect(fetch).toHaveBeenCalledTimes(2)
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path.endsWith('/occupancy'))).toHaveLength(2)
     unmount()
     visibility(true)
     visibility(false)
     await act(async () => { await vi.advanceTimersByTimeAsync(25000) })
-    expect(fetch).toHaveBeenCalledTimes(2)
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path.endsWith('/occupancy'))).toHaveLength(2)
   })
   it('waits for visibility before requesting initial occupancy', async () => {
     visibility(true)
     render(<Gym ended={ended} />)
     await flush()
-    expect(fetch).not.toHaveBeenCalled()
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path.endsWith('/occupancy'))).toHaveLength(0)
     visibility(false)
     await flush()
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect((fetch as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path.endsWith('/occupancy'))).toHaveLength(1)
   })
   it('hides stale numbers offline, stops requests, and refreshes on reconnect', async () => {
     await openGym()
@@ -365,7 +364,8 @@ describe('Gimnasio occupancy', () => {
   })
   it('shows the loading frame until the first answer arrives', async () => {
     let resolve!: (response: Response) => void
-    vi.mocked(fetch).mockImplementationOnce(() => new Promise<Response>((done) => { resolve = done }))
+    const answer = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((path) => String(path).endsWith('/occupancy') ? new Promise<Response>((done) => { resolve = done }) : answer(path))
     render(<Gym ended={ended} />)
     expect(screen.getByRole('status')).toHaveTextContent('Actualizando ocupación…')
     expect(screen.getByRole('region', { name: 'Ocupación estimada' })).toHaveAttribute('aria-busy', 'true')
@@ -373,12 +373,12 @@ describe('Gimnasio occupancy', () => {
     await flush()
     expect(screen.getByText('18')).toBeInTheDocument()
   })
-  // Was paths GI-32, GI-33, GI-34, GI-35 and GI-36: the edges of each level with the real maximum of 40.
+  // Was paths GI-32, GI-33, GI-34, GI-35 and GI-36: the edges of each level with the real maximum of 30.
   it.each([
-    [13, 'Baja', 13 / 40 * 100], [14, 'Moderada', 14 / 40 * 100], [26, 'Moderada', 26 / 40 * 100],
-    [27, 'Alta', 27 / 40 * 100], [40, 'Alta', 100], [41, 'Alta', 100],
-  ])('shows %i of 40 as %s with the bar at the right width', async (count, level, percent) => {
-    occupancy = { count, max: 40, updated_at: '2026-11-07T17:07:24Z' }
+    [9, 'Baja', 9 / 30 * 100], [10, 'Moderada', 10 / 30 * 100], [20, 'Moderada', 20 / 30 * 100],
+    [21, 'Alta', 21 / 30 * 100], [30, 'Alta', 100], [31, 'Alta', 100],
+  ])('shows %i of 30 as %s with the bar at the right width', async (count, level, percent) => {
+    occupancy = { count, max: 30, updated_at: '2026-11-07T17:07:24Z' }
     render(<Gym ended={ended} />)
     await flush()
     expect(document.querySelector('.gym-occupancy__count strong')).toHaveTextContent(String(count))

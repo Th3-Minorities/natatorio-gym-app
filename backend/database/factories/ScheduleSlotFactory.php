@@ -32,6 +32,7 @@ class ScheduleSlotFactory extends Factory
             'starts_at' => now()->addWeek()->startOfDay(),
             'ends_at' => now()->addWeek()->endOfDay(),
             'text_es' => 'Cerrado por mantenimiento.',
+            'text_en' => 'Closed for maintenance.',
         ]);
     }
 }

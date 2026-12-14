@@ -136,7 +136,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | AB-18 | the manifest, the icons and the worker are linked and served | browser main |
 | AB-19 | launched as the installed app and signed in, Mi cuenta shows the profile and the install row that leads to all set | browser full |
 | AB-20 | launched as the installed app with the session ended, Mi cuenta sends to sign in with no error | browser full |
-| AB-21 | a path outside the User routes opens the health page | browser full |
+| AB-21 | a path outside the User routes opens Página no encontrada | browser full |
 | AB-22 | the worker takes control, caches the app once and never the API | browser full |
 | AB-23 | Welcome opens offline in its collapsed state | browser main |
 | AB-24 | Welcome offline disables both actions and enables them back online | browser full |
@@ -436,7 +436,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | GI-52 | a staff session is refused on the occupancy endpoint | removed, covered by backend `OccupancyTest::staff_sign_in_does_not_grant_user_access` |
 | GI-53 | the occupancy endpoint answers count, max and updated_at | removed, covered by backend `OccupancyTest::counts_only_non_void_ranges_containing_now_with_an_exclusive_end` |
 | GI-54 | the tab bar marks the current tab and focuses the h1 from Gimnasio | browser full |
-| GI-55 | an English account sees the English Gimnasio at a count of 14 | browser full |
+| GI-55 | an English account sees the English Gimnasio at a count of 14 | removed, covered by browser GI-23 and unit `GymId.test.tsx`: "shows the level and capped bar for %i of %i" |
 | GI-56 | two Check Ins at the same moment both count | backend `OccupancyTest::two_people_who_start_at_the_same_moment_both_count` |
 | GI-57 | a Check In on one phone raises the count on another phone without a reload | browser full |
 | GI-58 | a desk check-out ends the visit on one phone and lowers the count on the other | browser full |

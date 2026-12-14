@@ -108,7 +108,6 @@ describe('the backups screen', () => {
     expect(within(rows[2]).getByRole('button', { name: `${t.restore}, 21 oct 2026 · 2:00 AM` })).toBeInTheDocument()
     expect(screen.getByText(t.encryptedText)).toBeInTheDocument()
     expect(screen.getByText(t.replacesText)).toBeInTheDocument()
-    expect(screen.getByText(t.footnote)).toBeInTheDocument()
   })
 
   it('says it is loading first', async () => {

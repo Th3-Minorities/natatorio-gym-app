@@ -131,9 +131,6 @@ export function NoticesScreen({ shell, admin }: { shell: ShellProps; admin: bool
     }
     return (
       <>
-        <section className="team-note">
-          <p className="team-note__text">{t.sensitive}</p>
-        </section>
         {/* Scrolls sideways on a narrow window; tabIndex lets the keyboard scroll it too (WCAG 2.1.1). */}
         {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
         <div className="team-table" role="region" aria-labelledby={tableId} tabIndex={0}>

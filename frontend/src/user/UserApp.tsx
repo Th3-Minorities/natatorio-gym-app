@@ -13,8 +13,9 @@ import { Gym } from './Gym'
 import { MyVisits } from './MyVisits'
 import { PhotoUpdate } from './PhotoUpdate'
 import { GymInformation, GymNotices } from './GymContent'
+import { GIF_CACHE } from '../../service-worker'
+import { forgetGuide, GymMachine, GymMachines } from './Machines'
 import { Schedule } from './Schedule'
-import { UserStatistics } from './UserStatistics'
 import { UserAccess } from './UserAccess'
 import { Registration } from './Registration'
 import { AccountHeading, OfflineBanner, UserLoading, UserNotice, UserPage } from './ui'
@@ -72,8 +73,12 @@ const USER_ROUTES: Record<string, Route> = {
   '/account/visits': { protected: true, render: (c) => <MyVisits profile={c.profile} ended={c.ended} /> },
   '/athlete-link': { render: (c) => <AthleteLink navigate={c.navigate} /> },
   '/check-in': { protected: true, render: (c) => <CheckIn profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} /> },
-  '/gym': { protected: true, render: (c) => <Gym ended={c.ended} /> },
+  '/gym': { protected: true, render: (c) => <Gym ended={c.ended}
+    athlete={(c.profile?.authorization?.type ?? c.profile?.account_type) === 'athlete'} /> },
   '/gym/information': { protected: true, render: (c) => <GymInformation ended={c.ended} /> },
+  // The machine guide (#201): the list, and one machine's page (/gym/machine?id=...).
+  '/gym/machine': { protected: true, render: (c) => <GymMachine ended={c.ended} /> },
+  '/gym/machines': { protected: true, render: (c) => <GymMachines ended={c.ended} /> },
   '/gym/notices': { protected: true, render: (c) => <GymNotices ended={c.ended} /> },
   '/install': { render: () => <InstallHelp /> },
   '/privacy': register,
@@ -87,8 +92,6 @@ const USER_ROUTES: Record<string, Route> = {
   '/register/waiver': register,
   '/reset-password': access('reset'),
   '/schedule': { protected: true, render: (c) => <Schedule ended={c.ended} /> },
-  '/statistics': { protected: true, render: (c) => <UserStatistics ended={c.ended}
-    athlete={(c.profile?.authorization?.type ?? c.profile?.account_type) === 'athlete'} /> },
   '/sign-in': access('sign-in'),
   '/welcome': { render: (c) => <Welcome locale={c.deviceLocale} chooseLocale={c.chooseLocale} /> },
 }
@@ -97,10 +100,20 @@ function RouteScreen({ route, context }: { route: Route; context: RouteContext }
 
 const isUserPath = (path: string) => Object.hasOwn(USER_ROUTES, path)
 
-export function UserEntry({ children }: { children: ReactNode }) {
+export function UserEntry() {
   // The bare address is where new people start; the installed app opens /account (manifest start_url).
   if (window.location.pathname === '/') window.history.replaceState({}, '', '/welcome')
-  return isUserPath(window.location.pathname) ? <UserApp /> : children
+  return isUserPath(window.location.pathname) ? <UserApp /> : <I18nProvider locale={storedLocale()}><NotFound /></I18nProvider>
+}
+
+/** N-00 (Figma 4871:5045): an address the app does not have. */
+function NotFound() {
+  const t = useMessages().notFound
+  return <UserPage back={null}>
+    <h1 tabIndex={-1}>{t.title}</h1>
+    <p>{t.text}</p>
+    <a className="button button--primary user-action" href="/account">{t.home}</a>
+  </UserPage>
 }
 
 export function UserApp() {
@@ -198,6 +211,8 @@ export function UserApp() {
     setActionFailed(false)
     try {
       await apiRequest('/user/sign-out', { method: 'POST' })
+      forgetGuide()
+      if (typeof caches !== 'undefined') void caches.delete(GIF_CACHE).catch(() => {})
       epoch.current += 1
       setProfile(null)
       setReplaced(false)
@@ -310,7 +325,6 @@ function AccountView({ path, profile, loading, failed, offline, disconnected, re
     <h2 className="user-label">{t.language}</h2>
     <Button className="user-action" lang="es" variant={locale === 'es' ? 'primary' : 'secondary'} disabled={busy || offline} aria-pressed={locale === 'es'} onClick={() => changeLocale('es')}>{t.spanish}</Button>
     <Button className="user-action" lang="en" variant={locale === 'en' ? 'primary' : 'secondary'} disabled={busy || offline} aria-pressed={locale === 'en'} onClick={() => changeLocale('en')}>{t.english}</Button>
-    <p className="user-caption">{t.languageDetail}</p>
     {offline && <p className="user-caption">{t.offlineLanguage}</p>}
     {localeSaved && <UserNotice title={t.languageSaved} success>{t.languageSavedDetail}</UserNotice>}
     <Button className="user-action" variant="secondary" disabled={busy || offline} onClick={signOut}>{t.signOut}</Button>
@@ -381,7 +395,6 @@ function AccountPrivacy() {
   return <>
     <div className="user-account-intro">
       <AccountHeading title={registration.privacy} back="/account" backLabel={t.returnToAccount} />
-      <p>{t.privacyAccountLanguage}</p>
     </div>
     {failed ? <PrivacyNoticeError back="/account" onRetry={() => { setFailed(false); setSettled(false); setAttempt((count) => count + 1) }} />
       : notice || settled ? <>

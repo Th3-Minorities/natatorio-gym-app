@@ -2,6 +2,13 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UserApp, UserEntry } from './UserApp'
 import { es } from '../i18n/es'
+import { GIF_CACHE } from '../../service-worker'
+import { forgetGuide } from './Machines'
+
+vi.mock('./Machines', async (original) => {
+  const machines = await original<typeof import('./Machines')>()
+  return { ...machines, forgetGuide: vi.fn(machines.forgetGuide) }
+})
 
 const account = {
   name: 'María Rodríguez', email: 'm***z@upr.edu', locale: 'es', account_type: null, authorization: null,
@@ -575,22 +582,60 @@ describe('U-03 and U-05', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
   })
+
+  it('forgets the machine guide and its cached GIFs when the User signs out', async () => {
+    const deleteCache = vi.fn(async () => true)
+    vi.stubGlobal('caches', { delete: deleteCache })
+    open('/account/settings')
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+    expect(forgetGuide).toHaveBeenCalled()
+    expect(deleteCache).toHaveBeenCalledWith(GIF_CACHE)
+  })
+
+  it('signs out in a browser without Cache Storage', async () => {
+    vi.stubGlobal('caches', undefined)
+    open('/account/settings')
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+  })
 })
 
 describe('User destinations', () => {
   it('sends the bare address to the welcome screen without a history entry', () => {
     window.history.replaceState({}, '', '/')
     const historyLength = window.history.length
-    render(<UserEntry><p>Health page</p></UserEntry>)
+    render(<UserEntry />)
     expect(window.location.pathname).toBe('/welcome')
     expect(window.history.length).toBe(historyLength)
     expect(screen.getByRole('heading', { name: 'Bienvenido' })).toBeInTheDocument()
-    expect(screen.queryByText('Health page')).toBeNull()
+    expect(screen.queryByRole('heading', { name: es.notFound.title })).toBeNull()
+  })
+
+  it('shows N-00 for an address the app does not have, with no back arrow and a button to the start', () => {
+    window.history.replaceState({}, '', '/holaaa')
+    render(<UserEntry />)
+    const heading = screen.getByRole('heading', { level: 1, name: 'Página no encontrada' })
+    expect(heading).toHaveAttribute('tabindex', '-1')
+    expect(screen.getByText('Esta dirección no existe en la app.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir al inicio' })).toHaveAttribute('href', '/account')
+    expect(screen.queryByRole('link', { name: es.user.back })).toBeNull()
+    expect(screen.getByText(es.user.brand)).toBeInTheDocument()
+    expect(screen.queryByText('API: conectada')).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('shows N-00 in the language chosen on this device', () => {
+    localStorage.setItem('user-locale', 'en')
+    window.history.replaceState({}, '', '/holaaa')
+    render(<UserEntry />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to start' })).toHaveAttribute('href', '/account')
   })
 
   it('opens the welcome screen collapsed, then expands it with the Figma copy and its links', () => {
     window.history.replaceState({}, '', '/welcome')
-    render(<UserEntry><p>Health page</p></UserEntry>)
+    render(<UserEntry />)
     expect(screen.getByRole('heading', { name: 'Bienvenido' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Comenzar' })).toBeNull()
     expandWelcome()
@@ -600,7 +645,7 @@ describe('User destinations', () => {
     expect(screen.getByRole('link', { name: 'Comenzar' })).toHaveAttribute('href', '/register')
     expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/sign-in')
     expect(screen.getByRole('button', { name: 'Español' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByText('Health page')).toBeNull()
+    expect(screen.queryByRole('heading', { name: es.notFound.title })).toBeNull()
     expect(screen.queryByText('Instalar app')).toBeNull()
     expect(screen.queryByText(/Ayuda para instalar/)).toBeNull()
   })
@@ -702,7 +747,7 @@ describe('N-08 from My account', () => {
     fireEvent.click(await screen.findByRole('link', { name: /Privacidad/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Aviso de privacidad' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/account/privacy')
-    expect(screen.getByText('Se muestra en el idioma de tu cuenta.')).toBeInTheDocument()
+    expect(screen.queryByText('Se muestra en el idioma de tu cuenta.')).toBeNull()
     const card = await screen.findByRole('region', { name: 'Aviso de privacidad' })
     expect(card).toHaveTextContent('BORRADOR')
     expect(card).toHaveTextContent('Texto provisional para el diseño.')
