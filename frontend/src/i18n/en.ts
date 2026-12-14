@@ -1403,6 +1403,7 @@ export const en: Messages = {
     store_key_rejected: 'The store did not accept the key. Check the key and secret.',
     store_key_no_read: 'The key cannot read orders. Create a read-only key.',
     store_owner_lost_rights: 'The account that owns the key lost its rights in the store. Ask for a new key.',
+    registration_store_unavailable: 'We could not check your number right now. Try again in a few minutes or call the gym.',
     service_unavailable: 'The service is not available right now. Try again later.',
     server_error: 'Something went wrong on our side. Try again later.',
     database_unavailable: 'The service is not available right now. Try again later.',

@@ -1516,6 +1516,7 @@ export const es = {
     store_key_rejected: 'La tienda no aceptó la llave. Revisa la llave y el secreto.',
     store_key_no_read: 'La llave no puede leer pedidos. Crea una llave de solo lectura.',
     store_owner_lost_rights: 'La cuenta dueña de la llave perdió sus permisos en la tienda. Pide una llave nueva.',
+    registration_store_unavailable: 'No pudimos revisar tu número ahora. Intenta de nuevo en unos minutos o llama al gimnasio.',
     service_unavailable: 'El servicio no está disponible ahora. Intenta más tarde.',
     server_error: 'Algo salió mal de nuestro lado. Intenta más tarde.',
     database_unavailable: 'El servicio no está disponible ahora. Intenta más tarde.',
