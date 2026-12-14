@@ -208,7 +208,7 @@ test('SS-40 S-02 of a paid student: identity, authorization, term, waiver, emerg
   await expect(page.locator('.person-card')).toContainText('Socio estudiante')
   await expect(page.locator('.person-card')).toContainText('Autorización activa')
   await expect(page.locator('.person-card')).toContainText('Término: Término actual')
-  await expect(page.locator('.person-card')).toContainText(/Waiver aceptado el .+ · Versión /)
+  await expect(page.locator('.person-card')).toContainText('Waiver aceptado el')
   await expect(page.getByText('Contacto de emergencia', { exact: true })).toBeVisible()
   await expect(page.locator('.person-card__line').filter({ hasText: /787-555-\d{4}/ })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Sesión actual' })).toBeVisible()
@@ -222,13 +222,13 @@ test('SS-40 S-02 of a paid student: identity, authorization, term, waiver, emerg
 })
 
 test('SS-41 S-02 of an athlete shows the student number in full, the sport and the athlete chip', async ({ page, baseURL, playwright }) => {
-  const { member, id } = await memberInside(playwright.request, baseURL, { kind: 'athlete', sport: 'Voleibol' }, `Prueba SS41 ${token()}`)
+  const { member, id } = await memberInside(playwright.request, baseURL, { kind: 'athlete', sport: 'Voleibol de cancha' }, `Prueba SS41 ${token()}`)
   await openS02(page, baseURL, id)
   const number = studentNumber(member)
   expect(number).toMatch(/^\d{9}$/)
   await expect(page.locator('.person-card')).toContainText(`Núm. estudiante: ${number}`)
   await expect(page.locator('.person-card')).toContainText('Atleta')
-  await expect(page.locator('.person-card')).toContainText('Voleibol · Autorización activa')
+  await expect(page.locator('.person-card')).toContainText('Voleibol de cancha · Autorización activa')
 })
 
 test('SS-43 Marcar salida on S-02: the question names the person and the number, and the page shows the visit as registered', async ({ page, baseURL, playwright }) => {

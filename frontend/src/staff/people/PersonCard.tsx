@@ -65,10 +65,13 @@ export function PersonCard({ person, photo, newPhoto, extra, photoAction, onPhot
         {person.type && <span className="team-chip team-chip--invited-outline">{texts.activeSessions.types[person.type]}</span>}
         {newPhoto && <span className="team-chip person-card__pending">{t.pendingTitle}</span>}
         <p className="person-card__line person-card__line--strong">
-          {person.sport ? `${person.sport} · ${authorization}` : authorization}
+          {/* An athlete whose sport was removed shows "Sin deporte" (#346); other people have none to show. */}
+          {person.sport || person.type === 'athlete'
+            ? `${person.sport ?? texts.roster.noSport} · ${authorization}`
+            : authorization}
         </p>
         {person.authorization.term && <p className="person-card__muted">{t.term(person.authorization.term)}</p>}
-        {person.waiver && <p className="person-card__line">{t.waiver(dates.date(person.waiver.accepted_at), person.waiver.version)}</p>}
+        {person.waiver && <p className="person-card__line">{t.waiver(dates.date(person.waiver.accepted_at))}</p>}
         {extra}
       </div>
     </section>

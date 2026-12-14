@@ -62,7 +62,7 @@ export function WithdrawDialog({ athlete, onClose, onDone, onError }: StatusDial
         </h2>
         <ProblemNotice problem={problem} tone="error" />
         <p className="modal__text">{t.withdrawText}</p>
-        <p className="roster-meta">{t.withdrawMeta(athlete.student_number, athlete.sport)}</p>
+        <p className="roster-meta">{t.withdrawMeta(athlete.student_number, athlete.sport ?? t.noSport)}</p>
         <div className="modal__actions">
           <Button className="button--danger" aria-disabled={sending || !online || undefined} onClick={() => void withdraw()}>
             {t.withdrawConfirm}

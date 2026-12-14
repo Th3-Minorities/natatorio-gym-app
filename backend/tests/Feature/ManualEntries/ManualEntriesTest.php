@@ -110,6 +110,18 @@ class ManualEntriesTest extends TestCase
             FacilitySession::query()->findOrFail($id)->member_group, FacilitySession::query()->findOrFail($id)->sport]);
     }
 
+    /** An athlete whose sport was removed from the list: the visit counts under "Sin deporte" (#346). */
+    public function test_an_athlete_visit_with_no_sport_is_sin_deporte(): void
+    {
+        Authorization::factory()->athlete(RosterRecord::factory()->create(['sport' => null]))
+            ->create(['user_id' => $this->user->id, 'academic_term_id' => $this->term->id])
+            ->forceFill(['created_at' => '2026-08-10 09:00:00'])->save();
+
+        $id = $this->visit()->assertCreated()->json('entry.id');
+
+        $this->assertSame(RosterRecord::NO_SPORT, FacilitySession::query()->findOrFail($id)->sport);
+    }
+
     public function test_a_count_has_no_names_and_counts_in_the_visits(): void
     {
         $id = $this->addCount()->assertCreated()->assertJsonPath('entry.kind', 'count')->json('entry.id');

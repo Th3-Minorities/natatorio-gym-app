@@ -199,4 +199,14 @@ class StaffSessionDetailTest extends TestCase
         $this->send('POST', "/api/staff/sessions/{$this->session->id}/end-early", StaffAccount::factory()->admin()->create())
             ->assertOk();
     }
+
+    // E-195: Staff and Administrators see the waiver's observations on the person's detail, as the person wrote them.
+    public function test_staff_and_administrators_see_the_observations_as_plain_text(): void
+    {
+        WaiverAcceptance::query()->where('user_id', $this->user->id)->update(['observations' => '<script>alert(1)</script> Prefiere el carril 3']);
+        foreach ([$this->staff, StaffAccount::factory()->admin()->create()] as $account) {
+            $this->send('GET', "/api/staff/sessions/{$this->session->id}", $account)->assertOk()
+                ->assertJsonPath('person.observations', '<script>alert(1)</script> Prefiere el carril 3');
+        }
+    }
 }

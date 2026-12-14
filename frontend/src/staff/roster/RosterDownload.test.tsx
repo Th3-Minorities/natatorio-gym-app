@@ -44,14 +44,20 @@ afterEach(() => {
   window.history.pushState(null, '', '/')
 })
 
-async function openDialog(routes: Parameters<typeof fakeApi>[0] = {}) {
+async function openDialog(routes: Parameters<typeof fakeApi>[0] = {}, search = '') {
   const fetchMock = fakeApi({
     '/api/staff/me': () => json(lorena),
+    '/api/staff/sports': () => json({ sports: [], no_sport_count: 0 }),
     'POST /api/staff/roster/search': bySearch({ active: () => json({ athletes: [alina], active_count: 1 }) }),
     ...routes,
   })
   render(<StaffApp />)
-  fireEvent.click(await screen.findByRole('button', { name: t.download }))
+  const searchBox = await screen.findByRole('searchbox', { name: t.search })
+  if (search) {
+    fireEvent.change(searchBox, { target: { value: search } })
+    await waitFor(() => expect(callsTo(fetchMock, '/api/staff/roster/search').at(-1)).toEqual(['POST', { status: 'active', search }]))
+  }
+  fireEvent.click(screen.getByRole('button', { name: t.download }))
   return { fetchMock, dialog: screen.getByRole('dialog', { name: t.downloadTitle }) }
 }
 
@@ -88,6 +94,30 @@ describe('downloading the roster', () => {
 
     await waitFor(() => expect(saved).toEqual([{ href: 'blob:roster', download: 'roster-atletas-2026-11-08.pdf', onPage: true }]))
     expect(callsTo(fetchMock, '/api/staff/roster/download?format=pdf')).toHaveLength(1)
+  })
+
+  it('downloads only what the table shows, with the search in the body and not in the address', async () => {
+    const { fetchMock, dialog } = await openDialog({
+      'POST /api/staff/roster/search': () => json({ athletes: [alina], active_count: 1, total_count: 1 }),
+      'POST /api/staff/roster/download': file('roster-atletas-filtrado-2026-11-08.docx', 'application/octet-stream'),
+    }, '802612346')
+    // A search on the table: that choice comes first, and says what goes in the file.
+    expect(within(dialog).getByRole('button', { name: t.filteredTitle })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(dialog).getByText('Activos · “802612346” · 1 atleta')).toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: t.downloadConfirm }))
+
+    expect(within(dialog).getByText(t.preparingText(t.wordName, false))).toBeInTheDocument()
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(callsTo(fetchMock, '/api/staff/roster/download')).toEqual([['POST', { format: 'docx', status: 'active', search: '802612346' }]])
+  })
+
+  it('cannot download the table when it shows nobody', async () => {
+    const { dialog } = await openDialog({
+      'POST /api/staff/roster/search': () => json({ athletes: [], active_count: 1, total_count: 1 }),
+    })
+    expect(within(dialog).getByRole('button', { name: t.filteredTitle })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: t.wholeTitle })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('stays open and says why when the file cannot be made', async () => {

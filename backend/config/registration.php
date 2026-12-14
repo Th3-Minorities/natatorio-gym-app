@@ -18,6 +18,9 @@ return [
     'global_failures' => 100,
     'window_seconds' => 900,
     'slow_milliseconds' => 500,
+    // Every Authorization Number lookup answers after at least this long, known or not (#25). The store ask itself
+    // gives up after 2 seconds.
+    'lookup_floor_milliseconds' => (int) env('REGISTRATION_LOOKUP_FLOOR_MS', 2500),
     'privacy_version' => 'draft',
     // Athlete email link (REQ-F-15). The limits are E-73. The validity is REG-6: 24 hours, decided by the team.
     'athlete_link_hours' => 24,

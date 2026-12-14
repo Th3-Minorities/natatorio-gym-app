@@ -28,6 +28,13 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // The store address is fixed at install; the key lives encrypted in store_connections (#25).
+    'woocommerce' => [
+        'url' => env('WOOCOMMERCE_URL'),
+        // How long a sync waits for a running one before it answers that one is running; tests set it to 0.
+        'lock_wait_seconds' => (int) env('WOOCOMMERCE_LOCK_WAIT_SECONDS', 15),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

@@ -3,10 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { storeLocale } from './deviceLocale'
 import { UserApp } from './UserApp'
 
+const waiverLoaded = () => waitFor(() => expect(screen.getByRole('button', { name: 'Leer relevo completo' })).toBeEnabled())
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 // Focus moves after a fetch settles and, for a new step, on the next animation frame; a busy full run can pass the default 1 s wait.
 const FOCUS_WAIT = { timeout: 3000 }
 const WAIVER = { version: 'oficial-2026-12-12', text: 'Relevo de responsabilidad\n\nPrimer párrafo.\n\nSegundo párrafo.' }
+const SIGNATURE = 'data:image/png;base64,c2lnbmF0dXJl'
 let sent: Record<string, FormDataEntryValue>[]
 let complete: () => Response | Promise<Response>
 let waiver: () => Response
@@ -25,6 +27,10 @@ beforeEach(() => {
   stubCamera([{ kind: 'videoinput' }])
   URL.createObjectURL = vi.fn(() => 'blob:photo')
   URL.revokeObjectURL = vi.fn()
+  // jsdom has no canvas drawing; the pad only needs a context to call and a PNG to hand back.
+  const context = { scale: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(), clearRect: vi.fn(), drawImage: vi.fn() }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D)
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(SIGNATURE)
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     if (path.endsWith('/registration/privacy') && !init?.body) return json({ version: 'draft', draft: true, store_url: null, contact_number: '265-3866' })
     if (path.endsWith('/lookup')) return json({ state: 'ready', name: 'Ana', masked_email: 'a***@upr.edu' })
@@ -56,11 +62,21 @@ async function reachContact() {
   await reachPhoto()
   choose()
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-  await screen.findByText('Versión oficial-2026-12-12')
+  await waiverLoaded()
+  // Navigation focuses the title on a later frame. Let it land first, or a frame that fires after the field focus under test takes the focus back.
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Relevo y contacto de emergencia' })).toHaveFocus(), FOCUS_WAIT)
+}
+
+function sign() {
+  const pad = screen.getByRole('img', { name: 'Recuadro para dibujar tu firma' })
+  fireEvent.pointerDown(pad, { clientX: 10, clientY: 10 })
+  fireEvent.pointerMove(pad, { clientX: 40, clientY: 20 })
+  fireEvent.pointerUp(pad)
 }
 
 function fillContact() {
   fireEvent.click(screen.getByLabelText('He leído y acepto el relevo de responsabilidad.'))
+  sign()
   fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Ana Rodríguez' } })
   fireEvent.change(screen.getByLabelText('Teléfono'), { target: { value: '787 555 0100' } })
 }
@@ -74,14 +90,15 @@ it('collects photo, waiver and contact, creates the account once, then opens ins
   expect(screen.getByRole('img', { name: 'Vista previa de la foto elegida' })).toHaveAttribute('src', 'blob:photo')
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   expect(await screen.findByRole('heading', { name: 'Relevo y contacto de emergencia' })).toBeInTheDocument()
-  expect(await screen.findByText('Versión oficial-2026-12-12')).toBeInTheDocument()
+  await waiverLoaded()
+  expect(screen.queryByText(/Versión/)).not.toBeInTheDocument()
   expect(screen.queryByText(/Pendiente del texto oficial/)).not.toBeInTheDocument()
   expect(screen.queryByText(/BORRADOR/)).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeEnabled()
   fillContact()
   fireEvent.click(screen.getByRole('button', { name: 'Leer relevo completo' }))
   expect(await screen.findByRole('heading', { name: 'Relevo' })).toBeInTheDocument()
-  expect(screen.getByText('Versión oficial-2026-12-12')).toBeInTheDocument()
+  expect(screen.queryByText(/Versión/)).not.toBeInTheDocument()
   expect(screen.queryByText(/Texto provisional/)).not.toBeInTheDocument()
   expect(screen.getByText('Segundo párrafo.')).toBeInTheDocument()
   // The official text is only in Spanish (E-195), so it is marked Spanish for screen readers in either language (WCAG 3.1.2).
@@ -96,7 +113,11 @@ it('collects photo, waiver and contact, creates the account once, then opens ins
   expect(sent[0]).toMatchObject({
     authorization_number: '4K7Q2B', password: 'a long password', password_confirmation: 'a long password', waiver_accepted: '1',
     waiver_version: 'oficial-2026-12-12', emergency_contact_name: 'Ana Rodríguez', emergency_contact_phone: '787 555 0100', locale: 'es',
+    // Drawn before reading the full waiver, and kept on the way back.
+    signature: SIGNATURE,
   })
+  expect(sent[0]).not.toHaveProperty('signature_name')
+  expect(sent[0]).not.toHaveProperty('observations')
   expect(sent[0].photo).toBeInstanceOf(File)
   expect(window.location.search).toBe('?registered')
   expect(document.querySelector('.user-navigation')).toBeNull()
@@ -200,7 +221,7 @@ it('blocks account creation when the waiver cannot load and retries it', async (
   expect(screen.queryByRole('button', { name: 'Crear cuenta' })).not.toBeInTheDocument()
   waiver = () => json(WAIVER)
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
-  expect(await screen.findByText('Versión oficial-2026-12-12')).toBeInTheDocument()
+  await waiverLoaded()
 })
 
 it('shows the waiver-failed screen for a 502 HTML response and loads the waiver on Reintentar', async () => {
@@ -211,7 +232,7 @@ it('shows the waiver-failed screen for a 502 HTML response and loads the waiver 
   expect(await screen.findByRole('heading', { name: 'No pudimos cargar el relevo' })).toBeInTheDocument()
   waiver = () => json(WAIVER)
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
-  expect(await screen.findByText('Versión oficial-2026-12-12')).toBeInTheDocument()
+  await waiverLoaded()
 })
 
 async function failOnPhoto(response: () => Response) {
@@ -340,18 +361,25 @@ it('reloads a rejected waiver version and requires a new acceptance before creat
   await reachContact()
   fillContact()
   waiver = () => json({ ...WAIVER, version: 'oficial-2026-12-13' })
+  const oldPad = screen.getByRole('img', { name: 'Recuadro para dibujar tu firma' })
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
-  expect(await screen.findByText('Versión oficial-2026-12-13')).toBeInTheDocument()
+  await screen.findByRole('alert')
+  await waiverLoaded()
+  // A new canvas node: the old drawing is gone from the screen, not only from the state.
+  expect(screen.getByRole('img', { name: 'Recuadro para dibujar tu firma' })).not.toBe(oldPad)
   expect(window.location.pathname).toBe('/register/contact')
   expect(screen.getByRole('alert')).toHaveTextContent('El relevo cambió. Léelo y acéptalo de nuevo para crear tu cuenta.')
   expect(screen.getByRole('alert')).toHaveClass('registration-field-error')
   expect(screen.getByLabelText('He leído y acepto el relevo de responsabilidad.')).not.toBeChecked()
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
   expect(sent).toHaveLength(1)
+  // The signature was for the old text, so the new one needs its own.
+  expect(screen.getByText('Firma para crear tu cuenta.')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Leer relevo completo' }))
-  expect(await screen.findByText('Versión oficial-2026-12-13')).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Relevo' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Volver al registro' }))
   fireEvent.click(screen.getByLabelText('He leído y acepto el relevo de responsabilidad.'))
+  sign()
   complete = () => json({ id: 1 }, 201)
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
   await waitFor(() => expect(window.location.pathname).toBe('/install'))
@@ -391,18 +419,20 @@ it('keeps the language chosen on Welcome: English privacy can continue and the w
   await screen.findByRole('heading', { name: 'Your ID photo' })
   choose()
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-  expect(await screen.findByText('Version oficial-2026-12-12')).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Read the full release' })).toBeEnabled())
+  expect(screen.queryByText(/Version/)).not.toBeInTheDocument()
   expect(screen.queryByText(/Pending the Department/)).not.toBeInTheDocument()
   const waiverCall = vi.mocked(fetch).mock.calls.find(([path]) => String(path).includes('/waiver'))!
   expect(String(waiverCall[0])).toContain('locale=en')
 })
 
-it('shows the three Figma errors and focuses the checkbox when Crear cuenta is pressed with nothing filled', async () => {
+it('shows the three Figma errors and the signature error, and focuses the checkbox when Crear cuenta is pressed with nothing filled', async () => {
   await reachContact()
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
   const box = screen.getByLabelText('He leído y acepto el relevo de responsabilidad.')
   await waitFor(() => expect(box).toHaveFocus(), FOCUS_WAIT)
   expect(screen.getByText('Acepta el relevo para crear tu cuenta.')).toBeInTheDocument()
+  expect(screen.getByText('Firma para crear tu cuenta.')).toBeInTheDocument()
   expect(screen.getByText('Escribe el nombre de tu contacto.')).toBeInTheDocument()
   expect(screen.getByText('Escribe un número de teléfono válido.')).toBeInTheDocument()
   expect(sent).toHaveLength(0)
@@ -416,8 +446,70 @@ it('shows the three Figma errors and focuses the checkbox when Crear cuenta is p
 it('focuses the first missing field when only the contact is empty', async () => {
   await reachContact()
   fireEvent.click(screen.getByLabelText('He leído y acepto el relevo de responsabilidad.'))
+  sign()
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
   await waitFor(() => expect(screen.getByLabelText('Nombre completo')).toHaveFocus(), FOCUS_WAIT)
   expect(screen.queryByText('Acepta el relevo para crear tu cuenta.')).not.toBeInTheDocument()
+  expect(screen.queryByText('Firma para crear tu cuenta.')).not.toBeInTheDocument()
   expect(sent).toHaveLength(0)
+})
+
+it('asks for the signature, and Borrar firma takes the drawing back', async () => {
+  await reachContact()
+  const clear = screen.getByRole('button', { name: 'Borrar firma' })
+  expect(clear).toBeDisabled()
+  fillContact()
+  fireEvent.click(clear)
+  expect(clear).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+  const pad = screen.getByRole('img', { name: 'Recuadro para dibujar tu firma' })
+  await waitFor(() => expect(pad).toHaveFocus(), FOCUS_WAIT)
+  expect(pad).toHaveAccessibleDescription('Dibuja tu firma dentro del recuadro. Firma para crear tu cuenta.')
+  expect(sent).toHaveLength(0)
+  sign()
+  expect(screen.queryByText('Firma para crear tu cuenta.')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0].signature).toBe(SIGNATURE)
+})
+
+it('moves focus to the typed name when the person switches to typing, and back to the button when they switch to drawing', async () => {
+  await reachContact()
+  expect(screen.getByRole('button', { name: 'Escribir mi nombre en lugar de dibujar' })).not.toHaveFocus()
+  fireEvent.click(screen.getByRole('button', { name: 'Escribir mi nombre en lugar de dibujar' }))
+  await waitFor(() => expect(screen.getByLabelText('Tu nombre completo como firma')).toHaveFocus())
+  fireEvent.click(screen.getByRole('button', { name: 'Dibujar mi firma' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Escribir mi nombre en lugar de dibujar' })).toHaveFocus())
+})
+
+it('lets a person who cannot draw sign by typing the full name, with the optional observations', async () => {
+  await reachContact()
+  fireEvent.click(screen.getByLabelText('He leído y acepto el relevo de responsabilidad.'))
+  fireEvent.click(screen.getByRole('button', { name: 'Escribir mi nombre en lugar de dibujar' }))
+  fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Ana Rodríguez' } })
+  fireEvent.change(screen.getByLabelText('Teléfono'), { target: { value: '787 555 0100' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+  const typed = screen.getByLabelText('Tu nombre completo como firma')
+  await waitFor(() => expect(typed).toHaveFocus(), FOCUS_WAIT)
+  expect(typed).toHaveAccessibleDescription('Firma para crear tu cuenta.')
+  fireEvent.change(typed, { target: { value: 'Carla Ortiz' } })
+  const observations = screen.getByLabelText('Observaciones (opcional)')
+  expect(observations).toHaveAccessibleDescription('El personal del gimnasio verá este texto. No escribas información de salud.')
+  expect(observations).toHaveAttribute('maxLength', '1000')
+  fireEvent.change(observations, { target: { value: 'Uso el carril lento.' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]).toMatchObject({ signature_name: 'Carla Ortiz', observations: 'Uso el carril lento.' })
+  expect(sent[0]).not.toHaveProperty('signature')
+})
+
+it('asks to sign again when the server cannot read the signature', async () => {
+  complete = () => json({ error: { code: 'validation_failed', details: { signature: ['png'] } } }, 422)
+  await reachContact()
+  fillContact()
+  fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+  const pad = await screen.findByRole('img', { name: 'Recuadro para dibujar tu firma' })
+  await waitFor(() => expect(pad).toHaveFocus(), FOCUS_WAIT)
+  expect(screen.getByText('No pudimos leer tu firma. Bórrala y firma de nuevo.')).toBeInTheDocument()
+  expect(screen.getByLabelText('He leído y acepto el relevo de responsabilidad.')).toBeChecked()
 })

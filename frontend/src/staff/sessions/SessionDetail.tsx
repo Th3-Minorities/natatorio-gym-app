@@ -25,7 +25,7 @@ type SessionStatus = 'active' | 'checked_out' | 'ended_early' | 'void' | 'expire
 
 type Detail = {
   session: { id: number; started_at: string; status: SessionStatus; ended_at: string | null }
-  person: Person & { emergency_contact: { name: string; phone: string } | null }
+  person: Person & { emergency_contact: { name: string; phone: string } | null; observations: string | null }
 }
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; detail: Detail }
@@ -220,10 +220,17 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
             )
           }
           extra={
-            emergency && (
+            (emergency || person.observations) && (
               <>
-                <p className="person-card__label">{t.emergency}</p>
-                <p className="person-card__line">{`${emergency.name} · ${emergency.phone}`}</p>
+                {emergency && <>
+                  <p className="person-card__label">{t.emergency}</p>
+                  <p className="person-card__line">{`${emergency.name} · ${emergency.phone}`}</p>
+                </>}
+                {/* E-195: what the person wrote on the waiver, as plain text. */}
+                {person.observations && <>
+                  <p className="person-card__label">{t.observations}</p>
+                  <p className="person-card__line person-card__line--text">{person.observations}</p>
+                </>}
               </>
             )
           }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AcademicTerm;
 use App\Models\AuditLogEntry;
 use App\Models\RosterRecord;
+use App\Models\Sport;
 use App\Models\StaffAccount;
 use App\Support\SafeCsv;
 use Illuminate\Database\Eloquent\Builder;
@@ -130,6 +131,7 @@ class AuditLogController extends Controller
             'roster_records' => [RosterRecord::class, ['name', 'student_number']],
             'staff_accounts' => [StaffAccount::class, ['name', 'email']],
             'academic_terms' => [AcademicTerm::class, ['name']],
+            'sports' => [Sport::class, ['name']],
         ];
         $found = [];
         foreach ($entries->whereNotNull('subject_id')->groupBy('subject_table') as $table => $group) {

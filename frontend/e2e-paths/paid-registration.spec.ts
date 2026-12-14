@@ -1,7 +1,7 @@
 
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
-import { createOrder, flushLimiter, type OrderOptions } from './setup-registration.ts'
+import { createOrder, flushLimiter, signWaiver, type OrderOptions } from './setup-registration.ts'
 
 // #152 path tests for paid member registration (ids PR-xx). Each test creates its own
 // orders with tinker on the test stack (TEST_PROJECT), so rows are independent and can run in any order, on every device.
@@ -77,12 +77,13 @@ async function toContact(page: Page, number: string, options: { password?: strin
   await choosePhoto(page, options.file)
   await next(page).click()
   await expect(page).toHaveURL(/\/register\/contact$/)
-  await expect(page.getByText(/^Versión /)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Leer relevo completo' })).toBeEnabled()
 }
 
 async function fillContact(page: Page, name = 'Contacto de Prueba', phone = '787-555-0100') {
-  await expect(page.getByText(/^Versión /)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Leer relevo completo' })).toBeEnabled()
   await page.getByLabel('He leído y acepto el relevo de responsabilidad.').check()
+  await signWaiver(page)
   await page.getByLabel('Nombre completo').fill(name)
   await page.getByLabel('Teléfono').fill(phone)
 }
@@ -499,6 +500,7 @@ test.describe('paid member registration paths', () => {
 
     await accept.check()
     await expect(acceptError).toHaveCount(0)
+    await signWaiver(page)
     await expect(nameError).toBeVisible()
     await page.getByLabel('Nombre completo').fill('Contacto')
     await expect(nameError).toHaveCount(0)
@@ -517,7 +519,7 @@ test.describe('paid member registration paths', () => {
     await expect(phoneError).toHaveCount(0)
   })
 
-  test('PR-47 the full waiver opens, shows its text and version, and Volver keeps the form', async ({ page }, info) => {
+  test('PR-47 the full waiver opens, shows its text, and Volver keeps the form', async ({ page }, info) => {
     onlyOn(info, A, I)
     const order = createOrder('PR')
     await toContact(page, order.number)
@@ -526,7 +528,6 @@ test.describe('paid member registration paths', () => {
     await expect(page).toHaveURL(/\/register\/waiver$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Relevo', exact: true })).toBeVisible()
     await expect(page.getByText(/Yo declaro que he decidido utilizar voluntariamente/)).toBeVisible()
-    await expect(page.getByText(/^Versión oficial-2026-12-12$/)).toBeVisible()
     await page.getByRole('button', { name: 'Volver al registro' }).click()
     await expect(page).toHaveURL(/\/register\/contact$/)
     await expect(page.getByLabel('He leído y acepto el relevo de responsabilidad.')).toBeChecked()
@@ -690,6 +691,7 @@ test.describe('paid member registration paths', () => {
     await expect(page.locator('.registration-document')).toContainText('Yo declaro que he decidido')
     await page.getByRole('button', { name: 'Back to registration' }).click()
     await page.getByLabel('I have read and accept the release of liability.').check()
+    await signWaiver(page)
     await page.getByLabel('Full name').fill('Test Contact')
     await page.getByLabel('Phone').fill('787-555-0100')
     await page.getByRole('button', { name: 'Create account' }).click()

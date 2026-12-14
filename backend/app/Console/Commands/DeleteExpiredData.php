@@ -24,13 +24,16 @@ use Throwable;
 
 class DeleteExpiredData extends Command
 {
+    /** Years a record is kept; the store sync reads no order older than this, so a deleted order never comes back. */
+    public const RETENTION_YEARS = 5;
+
     protected $signature = 'data:prune';
 
     protected $description = 'Delete records whose five-year retention period has ended';
 
     public function handle(UserAccountDeletion $deletion, VisitStatistics $statistics): int
     {
-        $cutoff = now()->subYears(5);
+        $cutoff = now()->subYears(self::RETENTION_YEARS);
 
         // Check account activity before pruning visits, so the last Check In is still available.
         User::query()->whereNull('deleted_at')

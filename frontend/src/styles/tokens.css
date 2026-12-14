@@ -90,7 +90,8 @@
   --user-field-background: var(--surface);
   /* User fields use the darker field border (3:1) instead of the Figma border (179:6164), as the team chose. */
   --user-border-input: var(--border-input);
-  --user-field-text: #737373;
+  /* Typed values use the label color so saved values never look like placeholders; placeholders stay muted. */
+  --user-field-text: var(--foreground);
   --user-field-error: var(--user-danger);
   --user-navigation-height: 90px;
   --user-check-in-size: 56px;

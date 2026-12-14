@@ -251,16 +251,19 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
       {dialog()}
       <section className="find-panel">
         <form className="find-search" onSubmit={search} noValidate>
-          <input
-            id={searchId}
-            className="field__input find-search__input"
-            aria-label={t.search}
-            placeholder={t.search}
-            autoComplete="off"
-            maxLength={255}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
+          <div className="field find-search__input">
+            <label className="field__label" htmlFor={searchId}>
+              {t.search}
+            </label>
+            <input
+              id={searchId}
+              className="field__input"
+              autoComplete="off"
+              maxLength={255}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+            />
+          </div>
           <Button type="submit" variant="secondary" aria-disabled={view.kind === 'searching' || undefined}>
             {t.submit}
           </Button>
@@ -351,7 +354,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
         [texts.roster.columns.studentNumber, person.student_number],
       ],
       [
-        [texts.roster.columns.sport, person.sport],
+        [texts.roster.columns.sport, person.type === 'athlete' ? (person.sport ?? texts.roster.noSport) : person.sport],
         [texts.activeSessions.columns.authorization, person.authorization.current && texts.userAccounts.status.active],
         [texts.userAccounts.columns.term, person.authorization.term],
       ],

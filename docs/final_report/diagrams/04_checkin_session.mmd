@@ -1,0 +1,55 @@
+---
+config:
+  sequence:
+    mirrorActors: false
+    messageFontSize: 20
+    noteFontSize: 20
+    actorFontSize: 20
+    actorMargin: 30
+    width: 130
+    noteMargin: 8
+---
+sequenceDiagram
+  actor U as User
+  participant P as PWA
+  participant B as Backend
+  participant AS as Authorization Service
+  participant DB as Application Database
+  actor S as Staff
+
+  U->>P: Press Check In
+  P->>B: Request Check In
+  B->>AS: Validate current authorization
+  AS-->>B: Authorization result
+  alt Invalid authorization
+    B-->>P: Refuse with the reason
+    P-->>U: Show why Check In is refused
+  else Valid authorization
+    B->>DB: Read current facility session
+    DB-->>B: Session status
+    alt Existing active session
+      B-->>P: Return current Gym ID
+      P-->>U: Display Gym ID
+    else No active session
+      B-->>P: Request location for a new session
+      P->>U: Ask for device location
+      U-->>P: Provide permission and location
+      P->>B: Send location result
+      alt Invalid or unavailable location
+        B-->>P: Refuse, no session created
+        P-->>U: Show location help
+      else Location inside the gym boundary
+        B->>DB: Atomically check and create 2-hour session
+        DB-->>B: Session created
+        B-->>P: Return current Gym ID
+        P-->>U: Display Gym ID
+      end
+    end
+  end
+  opt Front desk verification
+    S->>B: Verify current Gym ID
+    B->>DB: Read active session
+    DB-->>B: Current session state
+    B-->>S: Confirm valid session
+  end
+  Note over B,DB: Staff check-out or the 2-hour close ends the session and occupancy updates

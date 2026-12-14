@@ -123,6 +123,7 @@ export function UserApp() {
   const [failed, setFailed] = useState(false)
   const [networkFailed, setNetworkFailed] = useState(false)
   const [replaced, setReplaced] = useState(false)
+  const [titleFocus, setTitleFocus] = useState(0)
   const [confirmation, setConfirmation] = useState(false)
   const [refused, setRefused] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -142,8 +143,15 @@ export function UserApp() {
     setConfirmation(false)
     setRefused(false)
     setActionFailed(false)
-    requestAnimationFrame(() => document.querySelector<HTMLHeadingElement>('main h1')?.focus())
+    setTitleFocus((count) => count + 1)
   }, [])
+
+  // After the new page is in the DOM: a frame that fires before React commits would focus the outgoing title, which then disappears.
+  useEffect(() => {
+    if (!titleFocus) return
+    const frame = requestAnimationFrame(() => document.querySelector<HTMLHeadingElement>('main h1')?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [titleFocus])
 
   useEffect(() => {
     const back = () => { setPath(window.location.pathname); setConfirmation(false) }

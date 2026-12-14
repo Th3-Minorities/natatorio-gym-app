@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\RosterRecord;
 use App\Models\StaffAccount;
+use App\Support\RosterFilters;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\PhpWord;
@@ -16,9 +18,9 @@ use PhpOffice\PhpWord\Style\Language;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The whole athlete roster as a Word or PDF file, for Administrators only (REQ-F-100, E-140, A-05 4039:2032).
- * Every athlete, active and withdrawn, whatever the table shows. The file is built on the server, so Staff never
- * receive the file (the team's answer on #21).
+ * The athlete roster as a Word or PDF file, for Administrators only (REQ-F-100, E-140, A-05 4039:2032): every athlete,
+ * active and withdrawn, or only the ones the table's filters show (#346). The file is built on the server, so Staff
+ * never receive the file (the team's answer on #21).
  */
 class RosterDownloadController extends Controller
 {
@@ -29,10 +31,11 @@ class RosterDownloadController extends Controller
 
     public function __invoke(Request $request): Response
     {
-        $format = $request->validate(['format' => ['required', 'string', Rule::in(array_keys(self::TYPES))]])['format'];
-        $data = $this->pageData($request->user('staff'));
+        $input = $request->validate(['format' => ['required', 'string', Rule::in(array_keys(self::TYPES))], ...RosterFilters::rules()]);
+        $format = $input['format'];
+        $data = $this->pageData($request->user('staff'), $input);
         $content = $format === 'docx' ? $this->word($data) : $this->pdf($data);
-        $name = $data['texts']['file'].'-'.Carbon::now()->format('Y-m-d').'.'.$format;
+        $name = $data['file'].'-'.Carbon::now()->format('Y-m-d').'.'.$format;
 
         return response($content, 200, [
             'Content-Type' => self::TYPES[$format],
@@ -43,15 +46,19 @@ class RosterDownloadController extends Controller
     }
 
     /**
-     * The texts and rows of the file, in the Administrator's language.
+     * The texts and rows of the file, in the Administrator's language. With no filters it is the whole roster.
      *
-     * @return array{locale: string, texts: array<string, mixed>, made: string, count: string, rows: list<list<string>>}
+     * @param  array{status?: string, search?: ?string, sport?: ?string, no_sport?: bool}  $filters
+     * @return array{locale: string, texts: array<string, mixed>, file: string, made: string, count: string, rows: list<list<string>>}
      */
-    public function pageData(StaffAccount $admin): array
+    public function pageData(StaffAccount $admin, array $filters = []): array
     {
         $locale = $admin->locale === 'en' ? 'en' : 'es';
         $texts = trans('roster_download', [], $locale);
-        $athletes = RosterRecord::query()->orderBy('name')->orderBy('id')->get();
+        $athletes = RosterFilters::query($filters)->get();
+        $sport = ($filters['no_sport'] ?? false) ? $texts['no_sport'] : ($filters['sport'] ?? null);
+        $search = trim((string) ($filters['search'] ?? ''));
+        $used = array_filter([$texts['filter'][$filters['status'] ?? 'all'] ?? null, $sport, $search === '' ? null : '"'.$search.'"']);
         $now = Carbon::now();
         $date = strtr($texts['date'], [
             ':day' => $now->day, ':month' => $texts['months'][$now->month - 1], ':year' => $now->year,
@@ -60,11 +67,18 @@ class RosterDownloadController extends Controller
         return [
             'locale' => $locale,
             'texts' => $texts,
-            'made' => str_replace(':date', $date, $texts['made']),
+            // The sport goes in the name; a search can be a student's name or number, so it never does.
+            'file' => $texts['file'].match (true) {
+                $used === [] => '',
+                $sport !== null => '-'.Str::slug($sport),
+                default => '-'.$texts['filtered'],
+            },
+            // The file says what was left out, so a filtered one is never taken for the whole roster.
+            'made' => strtr($texts[$used === [] ? 'made' : 'made_filtered'], [':date' => $date, ':filters' => implode(', ', $used)]),
             'count' => trans_choice('roster_download.count', $athletes->count(), ['count' => $athletes->count()], $locale),
             'rows' => $athletes->map(fn (RosterRecord $athlete) => [
                 $athlete->name,
-                $athlete->sport,
+                $athlete->sport ?? $texts['no_sport'],
                 $athlete->student_number,
                 $athlete->institutional_email,
                 $texts['status'][$athlete->removed_at === null ? 'active' : 'withdrawn'],

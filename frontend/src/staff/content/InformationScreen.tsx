@@ -10,6 +10,7 @@ import { SavedCard } from '../SavedCard'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
 import { useStaffSession } from '../useStaffSession'
+import '../sessions/activeSessions.css'
 import '../team/staffTeam.css'
 import './content.css'
 

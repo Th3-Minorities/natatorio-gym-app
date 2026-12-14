@@ -11,8 +11,8 @@ use Illuminate\Support\Collection;
 
 /**
  * The person as Staff see them on S-02 and S-03 (#26): photo, authorization, waiver acceptance and, on S-02 only, the
- * emergency contact, and no other sensitive data (REQ-NF-19). The student number shows in full. The search adds the
- * email, in full, to tell two people with the same name apart (E-219).
+ * emergency contact and the waiver's observations (E-195), and no other sensitive data (REQ-NF-19). The student number
+ * shows in full. The search adds the email, in full, to tell two people with the same name apart (E-219).
  */
 class StaffPeople
 {
@@ -107,7 +107,7 @@ class StaffPeople
             'waiver' => $waiver ? ['accepted_at' => $waiver->accepted_at->toISOString(), 'version' => $waiver->waiver_version] : null,
             ...($emergencyContact ? ['emergency_contact' => $waiver
                 ? ['name' => $waiver->emergency_contact_name, 'phone' => $waiver->emergency_contact_phone]
-                : null] : []),
+                : null, 'observations' => $waiver?->observations] : []),
             'photo_pending' => $current?->photo_pending_at !== null,
             // The person uploaded a new photo after the mark; Staff approve it on S-02 (#178). The id names that photo,
             // so an approval never applies to a newer upload Staff did not see.

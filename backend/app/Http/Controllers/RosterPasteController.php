@@ -52,6 +52,8 @@ class RosterPasteController extends Controller
 
         try {
             [$rows, $saved, $updated] = DB::transaction(function () use ($request, $sport, $edit, $log, $reviewed, $marked) {
+                // The sport before the roster, in the same order as a sport removal, so the two never wait on each other.
+                RosterFields::holdSport($sport);
                 // Another save of the same rows waits here, then finds them on the roster.
                 DB::statement('LOCK TABLE roster_records IN SHARE ROW EXCLUSIVE MODE');
                 [, $rows] = $this->read($request);

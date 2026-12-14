@@ -1,0 +1,38 @@
+% Test traceability table (rubric 8c). Uses longtable, booktabs, array and the L column type from main.tex.
+{
+\small
+\begin{longtable}{L{3.0cm} L{1.9cm} r r r L{5.3cm}}
+\caption{Test files on \texttt{main} by area and objective}\label{tab:test-trace} \\
+\toprule
+\textbf{Area} & \textbf{Objectives} & \textbf{Backend} & \textbf{Unit} & \textbf{Browser} & \textbf{What the tests check} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Area} & \textbf{Objectives} & \textbf{Backend} & \textbf{Unit} & \textbf{Browser} & \textbf{What the tests check} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Registration and User sign in & O1 & \final{15} & \final{6} & \final{8} & Number lookup, email link, photo, waiver, \final{renewal,} one device at a time, lockout, password reset, account deletion \\
+\addlinespace
+Check In, sessions, and occupancy & O2, O3 & \final{16} & \final{8} & \final{9} & Each refusal cause, one session per user, the 2 hour close, assisted Check In, \final{the paper log, new photo approval,} occupancy counts \\
+\addlinespace
+\final{Statistics} & \final{O5} & \final{4} & \final{2} & \final{0} & \final{Each metric against exact values, the paper log switch, the PDF} \\
+\addlinespace
+Staff accounts, roles, and audit & O4 & \final{16} & \final{11} & \final{5} & Action allowed or refused by role, every route checked, invitations, last Administrator kept, audit entries that cannot change, \final{revoke, delete, and manual access} \\
+\addlinespace
+Terms and athlete roster & O1, O4 & \final{5} & \final{6} & \final{3} & Terms without overlaps; add, withdraw, and reinstate athletes; \final{paste by sport;} Word and PDF download \\
+\addlinespace
+\final{Schedules and content} & \final{O4} & \final{4} & \final{4} & \final{0} & \final{Hours, closures that end visits, corrections after a closure starts, notices} \\
+\addlinespace
+\final{Backups and retention} & \final{O4} & \final{2} & \final{1} & \final{0} & \final{Backup, encrypted download, restore that redoes later staff changes, deletion after 5 years} \\
+\addlinespace
+Database rules and seed & O1 to O3 & \final{8} & 0 & 0 & One active session per user, one claim per number, the controlled dataset \\
+\addlinespace
+Shared code \final{and security} & All & \final{14} & \final{14} & \final{9} & Injection text kept as data, \final{no CORS, hashed addresses,} Puerto Rico time, Spanish and English texts, no cached API data, install \\
+\addlinespace
+Load & O1 to O3 & \multicolumn{3}{c}{\final{2 k6 scripts}} & The stress and race runs (Table~\ref{tab:load}) \\
+\midrule
+Total & & \final{84} & \final{52} & \final{34} & \final{Browser: 19 full-stack and flow files, 14 path files, 1 demo screenshot file} \\
+\end{longtable}
+}

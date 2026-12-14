@@ -35,6 +35,17 @@ const darel = {
 
 const ROSTER_PATH = '/api/staff/roster/search'
 const ROSTER = `POST ${ROSTER_PATH}`
+const SPORTS = '/api/staff/sports'
+const sportList = {
+  sports: [
+    { id: 1, name: 'Baloncesto', preset: true, active_count: 1 },
+    { id: 2, name: 'Natación', preset: true, active_count: 0 },
+    { id: 3, name: 'Voleibol', preset: true, active_count: 1 },
+    { id: 4, name: 'Voleibol de cancha', preset: false, active_count: 3 },
+    { id: 5, name: 'Esgrima', preset: false, active_count: 0 },
+  ],
+  no_sport_count: 0,
+}
 
 function roster(athletes: object[], activeCount = 2, totalCount = Math.max(athletes.length, activeCount)) {
   return () =>
@@ -52,7 +63,12 @@ afterEach(() => {
 })
 
 async function openScreen(routes: Parameters<typeof fakeApi>[0] = {}) {
-  const fetchMock = fakeApi({ '/api/staff/me': () => json(lorena), [ROSTER]: bySearch({ active: roster([alina, jairo]) }), ...routes })
+  const fetchMock = fakeApi({
+    '/api/staff/me': () => json(lorena),
+    [SPORTS]: () => json(sportList),
+    [ROSTER]: bySearch({ active: roster([alina, jairo]) }),
+    ...routes,
+  })
   render(<StaffApp />)
   await screen.findByRole('heading', { level: 1, name: t.title })
   return fetchMock
@@ -217,6 +233,7 @@ describe('adding and editing athletes', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: t.add }))
     const dialog = screen.getByRole('dialog', { name: t.addTitle })
+    await within(dialog).findByLabelText(t.sport)
     fill(dialog, { sport: 'Voleibol' })
     expect(within(dialog).getByRole('heading', { name: t.addingTitle('Voleibol') })).toBeInTheDocument()
     fill(dialog, { name: 'Zarela Vélez Matos', number: '802645901', email: 'zarela.velez@upr.edu' })
@@ -250,6 +267,7 @@ describe('adding and editing athletes', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: t.add }))
     const dialog = screen.getByRole('dialog', { name: t.addTitle })
+    await within(dialog).findByLabelText(t.sport)
     fill(dialog, { sport: 'Voleibol', name: 'Otra Persona', number: '802612346', email: 'otra@upr.edu' })
     fireEvent.click(within(dialog).getByRole('button', { name: t.saveAndNext }))
 
@@ -268,6 +286,7 @@ describe('adding and editing athletes', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: t.add }))
     const dialog = screen.getByRole('dialog', { name: t.addTitle })
+    await within(dialog).findByLabelText(t.sport)
     fill(dialog, { sport: 'Voleibol', name: 'Otra Persona', number: '802612346', email: 'otra@upr.edu' })
     fireEvent.click(within(dialog).getByRole('button', { name: t.saveAndNext }))
 
@@ -283,12 +302,66 @@ describe('adding and editing athletes', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: t.add }))
     const dialog = screen.getByRole('dialog', { name: t.addTitle })
+    await within(dialog).findByLabelText(t.sport)
     fill(dialog, { sport: 'Voleibol', name: 'Ana', number: '12', email: 'ana@upr.edu' })
     fireEvent.click(within(dialog).getByRole('button', { name: t.saveAndNext }))
 
     const number = within(dialog).getByLabelText(t.studentNumber)
     await waitFor(() => expect(number).toHaveFocus())
     expect(number).toHaveAccessibleDescription(es.validation.digits)
+  })
+
+  it('picks the sport from the list, with "Elige un deporte" first', async () => {
+    await openScreen()
+
+    fireEvent.click(await screen.findByRole('button', { name: t.add }))
+    const dialog = screen.getByRole('dialog', { name: t.addTitle })
+    await within(dialog).findByLabelText(t.sport)
+    const sport = await within(dialog).findByRole('combobox', { name: t.sport })
+    expect(sport).toBeRequired()
+    expect(sport).toHaveValue('')
+    const options = within(sport).getAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual([t.chooseSport, ...sportList.sports.map((s) => s.name)])
+    expect(options[0]).toBeDisabled()
+  })
+
+  it('shows a refused sport under the select', async () => {
+    await openScreen({ 'POST /api/staff/roster': () => apiError('validation_failed', 422, { sport: ['required'] }) })
+
+    fireEvent.click(await screen.findByRole('button', { name: t.add }))
+    const dialog = screen.getByRole('dialog', { name: t.addTitle })
+    await within(dialog).findByLabelText(t.sport)
+    await within(dialog).findByRole('combobox', { name: t.sport })
+    fill(dialog, { name: 'Ana', number: '802600001', email: 'ana@upr.edu' })
+    fireEvent.click(within(dialog).getByRole('button', { name: t.saveAndNext }))
+
+    const sport = within(dialog).getByRole('combobox', { name: t.sport })
+    await waitFor(() => expect(sport).toHaveFocus())
+    expect(sport).toHaveAttribute('aria-invalid', 'true')
+    expect(sport).toHaveAccessibleDescription(es.validation.required)
+  })
+
+  it('offers a retry in the dialog when the sports cannot load', async () => {
+    let calls = 0
+    await openScreen({ [SPORTS]: () => (++calls === 1 ? apiError('server_error', 500) : json(sportList)) })
+
+    fireEvent.click(await screen.findByRole('button', { name: t.add }))
+    const dialog = screen.getByRole('dialog', { name: t.addTitle })
+    expect(await within(dialog).findByText(t.sportsError)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: es.states.retry }))
+
+    expect(await within(dialog).findByRole('combobox', { name: t.sport })).toBeInTheDocument()
+  })
+
+  it('edits an athlete with no sport: the select starts empty', async () => {
+    const lost = { ...alina, sport: null }
+    await openScreen({ [ROSTER]: bySearch({ active: roster([lost, jairo]) }) })
+
+    fireEvent.click(await screen.findByRole('button', { name: `${t.edit}, Alina Mercado Cruz` }))
+    const dialog = screen.getByRole('dialog', { name: t.editTitle })
+    await within(dialog).findByLabelText(t.sport)
+
+    expect(await within(dialog).findByRole('combobox', { name: t.sport })).toHaveValue('')
   })
 
   it('edits an athlete with the data filled in', async () => {
@@ -298,6 +371,7 @@ describe('adding and editing athletes', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: `${t.edit}, Alina Mercado Cruz` }))
     const dialog = screen.getByRole('dialog', { name: t.editTitle })
+    await within(dialog).findByLabelText(t.sport)
     expect(within(dialog).getByText('Alina Mercado Cruz')).toBeInTheDocument()
     expect(within(dialog).getByLabelText(t.studentNumber)).toHaveValue('802612346')
     fill(dialog, { sport: 'Natación' })

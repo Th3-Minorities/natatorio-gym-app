@@ -5,6 +5,7 @@ namespace Tests\Feature\CheckIn;
 use App\Models\AcademicTerm;
 use App\Models\Authorization;
 use App\Models\FacilitySession;
+use App\Models\RosterRecord;
 use App\Models\ScheduleSlot;
 use App\Models\StaffAccount;
 use App\Models\User;
@@ -130,6 +131,18 @@ class CheckInTest extends TestCase
         $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated()->assertJsonPath('sport', $authorization->rosterRecord->sport);
 
         $this->assertSame($authorization->rosterRecord->sport, FacilitySession::query()->sole()->sport);
+    }
+
+    /** An athlete whose sport was removed from the list still checks in; the visit counts under "Sin deporte" (#346). */
+    public function test_an_athlete_with_no_sport_checks_in_under_sin_deporte(): void
+    {
+        $authorization = $this->authorize('athlete');
+        $authorization->rosterRecord->forceFill(['sport' => null])->save();
+        $this->open();
+
+        $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated()->assertJsonPath('sport', null);
+
+        $this->assertSame(RosterRecord::NO_SPORT, FacilitySession::query()->sole()->sport);
     }
 
     public function test_an_active_session_is_returned_without_location_or_any_other_check(): void

@@ -7,6 +7,7 @@ use App\Models\AuditLogEntry;
 use App\Models\Authorization;
 use App\Models\FacilitySession;
 use App\Models\ManualVisitCount;
+use App\Models\RosterRecord;
 use App\Models\User;
 use App\Models\WaiverAcceptance;
 use App\Services\AuditLog;
@@ -153,7 +154,7 @@ class ManualEntryController extends Controller
                     'authorization_id' => $authorization->id,
                     'authorization_type' => $authorization->type,
                     'member_group' => CheckIns::memberGroup($authorization),
-                    'sport' => $authorization->type === 'athlete' ? $authorization->rosterRecord?->sport : null,
+                    'sport' => $authorization->type === 'athlete' ? ($authorization->rosterRecord?->sport ?? RosterRecord::NO_SPORT) : null,
                     'started_at' => $start,
                     'ends_at' => $start->addHours(2),
                     'ended_at' => $end,
