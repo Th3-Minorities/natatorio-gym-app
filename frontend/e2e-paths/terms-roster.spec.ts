@@ -406,7 +406,8 @@ test('TR-N10 the quick form keeps the sport and empties the rest after each save
       await expect(dialog.getByLabel('Nombre completo')).toBeFocused()
       await expect(dialog.getByRole('heading', { name: `Añadiendo atletas de: ${sport}` })).toBeVisible()
     }
-    await dialog.getByRole('button', { name: 'Cerrar' }).click()
+    // The toast's own close button is also "Cerrar" while it sits in the dialog, after the dialog's own.
+    await dialog.getByRole('button', { name: 'Cerrar' }).first().click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     for (const [index, number] of [first, second].entries()) {
       const record = rosterByNumber(number)!
