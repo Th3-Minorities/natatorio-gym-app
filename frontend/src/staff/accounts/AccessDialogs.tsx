@@ -288,7 +288,7 @@ export function RevokeDialog({
         </div>
         <p className="modal__text">{t.revokeEffect}</p>
         <div className="modal__actions">
-          <Button type="submit" aria-disabled={sending || short || !online || undefined}>
+          <Button type="submit" className="button--danger" aria-disabled={sending || short || !online || undefined}>
             {t.revokeConfirm}
           </Button>
           <Button variant="secondary" onClick={() => !busy.current && onClose()}>
