@@ -121,7 +121,7 @@ Route::prefix('staff')->group(function () {
     });
 
     // A-10 Schedules editor (REQ-F-55, #199): only Administrators change the schedule.
-    // A-11 notices editor and A-12 facility information, contact number and store link (REQ-F-55, E-66, #200).
+    // A-11 notices editor and A-12 facility information, contact number, email and store link (REQ-F-55, E-66, #200, #349).
     Route::middleware(['auth:staff', 'staff.active', 'role:admin'])->group(function () {
         Route::post('/schedule', [ScheduleController::class, 'store']);
         Route::patch('/schedule/{slot}', [ScheduleController::class, 'update'])->whereNumber('slot');
@@ -130,7 +130,9 @@ Route::prefix('staff')->group(function () {
         Route::post('/notices', [NoticeController::class, 'store']);
         Route::patch('/notices/{notice}', [NoticeController::class, 'update'])->whereNumber('notice');
         Route::delete('/notices/{notice}', [NoticeController::class, 'destroy'])->whereNumber('notice');
-        Route::put('/facility-information/{topic}', [FacilityInformationController::class, 'update'])->where('topic', '[a-z]{1,30}');
+        Route::post('/facility-information', [FacilityInformationController::class, 'store']);
+        Route::patch('/facility-information/{topic}', [FacilityInformationController::class, 'update'])->whereNumber('topic');
+        Route::delete('/facility-information/{topic}', [FacilityInformationController::class, 'destroy'])->whereNumber('topic');
         Route::get('/gym-settings', [GymSettingsController::class, 'show']);
         Route::put('/gym-settings', [GymSettingsController::class, 'update']);
         // The Administrator adds machines to the guide from the exercise set and removes them (#201).

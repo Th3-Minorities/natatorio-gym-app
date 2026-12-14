@@ -143,6 +143,13 @@ class DatabaseSeederTest extends TestCase
         $this->assertSame('265-3866', DB::table('settings')->where('name', 'contact_phone')->value('value'));
     }
 
+    public function test_the_three_information_topics_keep_their_titles(): void
+    {
+        $this->seed();
+
+        $this->assertSame(['Reglas', 'Toalla', 'Calzado'], DB::table('facility_information')->orderBy('position')->pluck('title_es')->all());
+    }
+
     public function test_it_seeds_the_browser_test_user_outside_production(): void
     {
         $this->seed();
