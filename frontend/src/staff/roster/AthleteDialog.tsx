@@ -5,9 +5,12 @@ import { fieldErrorText, useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
 import type { Athlete } from './AthleteRoster'
+import { SportsNotReady } from './SportParts'
+import type { SportsLoad } from './sports'
 
 // "Añadir atleta" with the quick form (Figma 101:1084, 101:1150), "Editar atleta" (101:1314), "Número repetido"
 // (101:1380) and "Sin conexión" (101:1403), #21. Adding keeps the form open for the next athlete, with the same sport.
+// The sport is picked from the gym's list (#346); an athlete whose sport was removed starts with none.
 
 type Field = 'name' | 'sport' | 'student_number' | 'institutional_email'
 type Values = Record<Field, string>
@@ -19,6 +22,9 @@ const FIELDS: Field[] = ['sport', 'name', 'student_number', 'institutional_email
 type AthleteDialogProps = {
   /** The athlete to edit, or null to add athletes. */
   athlete: Athlete | null
+  /** The list of sports, loaded by the roster. */
+  sports: SportsLoad
+  onRetrySports: () => void
   onClose: () => void
   /** An athlete was added; the form stays open for the next one. */
   onAdded: (athlete: Athlete) => void
@@ -27,11 +33,13 @@ type AthleteDialogProps = {
   onError: (error: unknown) => void
 }
 
-export function AthleteDialog({ athlete, onClose, onAdded, onEdited, onError }: AthleteDialogProps) {
+export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded, onEdited, onError }: AthleteDialogProps) {
   const texts = useMessages()
   const t = texts.roster
   const online = useConnection()
   const titleId = useId()
+  const sportId = useId()
+  const sportErrorId = `${sportId}-error`
   const [values, setValues] = useState<Values>({
     name: athlete?.name ?? '',
     sport: athlete?.sport ?? '',
@@ -46,7 +54,7 @@ export function AthleteDialog({ athlete, onClose, onAdded, onEdited, onError }: 
   const [focus, setFocus] = useState<{ to: Field | 'title'; count: number } | null>(null)
 
   const nameRef = useRef<HTMLInputElement>(null)
-  const sportRef = useRef<HTMLInputElement>(null)
+  const sportRef = useRef<HTMLSelectElement>(null)
   const numberRef = useRef<HTMLInputElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -163,18 +171,40 @@ export function AthleteDialog({ athlete, onClose, onAdded, onEdited, onError }: 
     )
   }
 
-  const sportField = (
-    <TextField
-      ref={sportRef}
-      label={t.sport}
-      autoComplete="off"
-      required
-      maxLength={50}
-      value={values.sport}
-      error={errors.sport}
-      onChange={(event) => set('sport', event.target.value)}
-    />
-  )
+  const sportField =
+    sports.status === 'ready' ? (
+      <div className="field">
+        <label className="field__label" htmlFor={sportId}>
+          {t.sport}
+        </label>
+        <select
+          ref={sportRef}
+          id={sportId}
+          className="field__input"
+          required
+          value={values.sport}
+          aria-invalid={errors.sport ? true : undefined}
+          aria-describedby={errors.sport ? sportErrorId : undefined}
+          onChange={(event) => set('sport', event.target.value)}
+        >
+          <option value="" disabled>
+            {t.chooseSport}
+          </option>
+          {sports.list.sports.map((sport) => (
+            <option key={sport.id} value={sport.name}>
+              {sport.name}
+            </option>
+          ))}
+        </select>
+        {errors.sport && (
+          <p id={sportErrorId} className="field__error">
+            {errors.sport}
+          </p>
+        )}
+      </div>
+    ) : (
+      <SportsNotReady load={sports} onRetry={onRetrySports} />
+    )
   const nameField = (
     <TextField
       ref={nameRef}

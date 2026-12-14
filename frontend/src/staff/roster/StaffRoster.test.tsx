@@ -34,7 +34,12 @@ afterEach(() => {
 })
 
 async function openScreen(routes: Parameters<typeof fakeApi>[0] = {}, account: object = staff) {
-  const fetchMock = fakeApi({ '/api/staff/me': () => json(account), [ROSTER]: roster([camilaRow, jairo]), ...routes })
+  const fetchMock = fakeApi({
+    '/api/staff/me': () => json(account),
+    '/api/staff/sports': () => json({ sports: [], no_sport_count: 0 }),
+    [ROSTER]: roster([camilaRow, jairo]),
+    ...routes,
+  })
   render(<StaffApp />)
   await screen.findByRole('heading', { level: 1, name: t.title })
   return fetchMock

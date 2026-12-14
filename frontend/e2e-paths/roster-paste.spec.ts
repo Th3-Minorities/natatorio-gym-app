@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ADMIN, api } from '../e2e/flows/flow.ts'
 import { tinker } from './setup.ts'
-import { unique } from './setup-sign-in.ts'
 import { auditOf, dropRoster, freeNumber, rosterByNumber } from './setup-terms.ts'
 import { onlyDesktop } from './devices.ts'
 
@@ -14,7 +13,8 @@ const group = (page: Page, name: string) => page.getByRole('region', { name, exa
 
 test('RP-01 pasting a sport adds the new athletes, updates the marked one, skips the repeated row and the unchanged athlete', async ({ page, baseURL }) => {
   onlyDesktop()
-  const sport = `Voleibol ${unique()}`.slice(0, 50)
+  // A sport from the list (#346): the paste refuses any other.
+  const sport = 'Voleibol de cancha'
   const [first, second, changed, same] = [freeNumber(), freeNumber(), freeNumber(), freeNumber()]
   const old = `p152-rp-old-${changed}@upr.edu`
   tinker(`\\App\\Models\\RosterRecord::factory()->create(['name' => 'Atleta RP Cambia', 'sport' => '${sport}', 'student_number' => '${changed}', 'institutional_email' => '${old}']);

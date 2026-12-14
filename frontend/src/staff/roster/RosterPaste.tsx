@@ -9,8 +9,10 @@ import { ProblemNotice } from '../ProblemNotice'
 import { useDocumentTitle } from '../useDocumentTitle'
 import type { ShellProps } from '../team/StaffTeam'
 import type { Athlete } from './AthleteRoster'
+import { SportsNotReady } from './SportParts'
+import type { Sport, SportsLoad } from './sports'
 
-// The list option that opens the field for a sport that is not on the roster yet.
+// The list option that opens the field for a sport that is not on the list yet; Añadir puts it on the list (#346).
 const ADD = '\u0000add'
 
 // A-05 "Pegar roster", concept 2 (Figma 4850:5442, 4850:6265, 4850:7088, #207): the pasted rows on the left, what
@@ -56,9 +58,13 @@ type RosterPasteProps = {
   onBack: () => void
   onSaved: (added: number, updated: number) => void
   onError: (error: unknown) => void
+  /** The list of sports, loaded by the roster (#346). */
+  sports: SportsLoad
+  onRetrySports: () => void
+  onSportAdded: () => void
 }
 
-export function RosterPaste({ shell, onBack, onSaved, onError }: RosterPasteProps) {
+export function RosterPaste({ shell, onBack, onSaved, onError, sports, onRetrySports, onSportAdded }: RosterPasteProps) {
   const { notice, ...shellProps } = shell
   const texts = useMessages()
   const t = texts.roster
@@ -66,7 +72,6 @@ export function RosterPaste({ shell, onBack, onSaved, onError }: RosterPasteProp
   const online = useConnection()
   const [sport, setSport] = useState('')
   const [text, setText] = useState('')
-  const [sports, setSports] = useState<string[]>([])
   // "Añadir deporte" turns the list into a text field until Añadir or Cancelar (approved design A, #207).
   const [newSport, setNewSport] = useState<string | null>(null)
   // The review with the sport and text it was made for: until the newest one arrives, the older groups stay on screen.
@@ -94,14 +99,22 @@ export function RosterPaste({ shell, onBack, onSaved, onError }: RosterPasteProp
     setNewSport(null)
     setSaveProblem(null)
   }
+  // The same POST as the Deportes window; a sport already on the list, maybe written another way, is picked instead.
+  const addSport = (name: string) =>
+    apiRequest<{ sport: Sport }>('/staff/sports', { method: 'POST', body: { name } }).then(
+      ({ sport: added }) => {
+        onSportAdded()
+        chooseSport(added.name)
+      },
+      (error: unknown) => {
+        const taken = error instanceof ApiError && error.code === 'sport_taken' ? (error.details?.sport as unknown as { name?: string } | undefined)?.name : undefined
+        if (taken) chooseSport(taken)
+        else onError(error)
+      },
+    )
 
   useEffect(() => {
     document.querySelector<HTMLElement>('#dashboard-content h1')?.focus()
-    // The sports already on the roster fill the list; "Añadir deporte" adds one that is not there yet.
-    apiRequest<{ athletes: Athlete[] }>('/staff/roster/search', { method: 'POST', body: { status: 'all' } }).then(
-      ({ athletes }) => setSports([...new Set(athletes.map((athlete) => athlete.sport))].sort()),
-      () => {},
-    )
   }, [])
 
   // Nothing is reviewed until there is a sport and some text; an older review then stops showing.
@@ -200,7 +213,9 @@ export function RosterPaste({ shell, onBack, onSaved, onError }: RosterPasteProp
             <label className="field__label" htmlFor={sportId}>
               {t.sport}
             </label>
-            {newSport === null ? (
+            {sports.status !== 'ready' ? (
+              <SportsNotReady load={sports} onRetry={onRetrySports} />
+            ) : newSport === null ? (
               <select
                 id={sportId}
                 className="field__input"
@@ -213,7 +228,7 @@ export function RosterPaste({ shell, onBack, onSaved, onError }: RosterPasteProp
                 <option value="" disabled hidden>
                   {t.sport}
                 </option>
-                {[...new Set([...sports, sport].filter(Boolean))].sort().map((name) => (
+                {[...new Set([...sports.list.sports.map((item) => item.name), sport].filter(Boolean))].map((name) => (
                   <option key={name} value={name}>
                     {name}
                   </option>
@@ -231,10 +246,10 @@ export function RosterPaste({ shell, onBack, onSaved, onError }: RosterPasteProp
                   value={newSport}
                   onChange={(event) => setNewSport(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter' && newSport.trim() !== '') chooseSport(newSport.trim())
+                    if (event.key === 'Enter' && newSport.trim() !== '') void addSport(newSport.trim())
                   }}
                 />
-                <Button disabled={newSport.trim() === ''} onClick={() => chooseSport(newSport.trim())}>
+                <Button disabled={newSport.trim() === ''} onClick={() => void addSport(newSport.trim())}>
                   {t.addSportConfirm}
                 </Button>
                 <Button variant="secondary" onClick={() => setNewSport(null)}>

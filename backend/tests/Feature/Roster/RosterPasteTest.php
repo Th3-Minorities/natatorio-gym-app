@@ -215,7 +215,7 @@ class RosterPasteTest extends TestCase
     public function test_the_review_reports_only_athletes_whose_data_differ_and_rows_repeated_in_the_paste(): void
     {
         $same = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Uno', 'sport' => 'Natación', 'institutional_email' => 'atleta.uno@upr.edu']);
-        $other = RosterRecord::factory()->removed()->create(['student_number' => '802000102', 'name' => 'Atleta Ejemplo Dos', 'sport' => 'Voleibol', 'institutional_email' => 'a.dos@upr.edu']);
+        $other = RosterRecord::factory()->removed()->create(['student_number' => '802000102', 'name' => 'Atleta Ejemplo Dos', 'sport' => 'Voleibol de cancha', 'institutional_email' => 'a.dos@upr.edu']);
 
         $this->review(implode("\n", [
             "Atleta Ejemplo Uno\t802-00-0101\tAtleta.Uno@upr.edu",
@@ -227,7 +227,7 @@ class RosterPasteTest extends TestCase
             ->assertJsonPath('rows.0.result', 'different')
             ->assertJsonPath('rows.0.athlete_id', $other->id)
             ->assertJsonPath('rows.0.differences', [
-                'sport' => ['list' => 'Natación', 'app' => 'Voleibol'],
+                'sport' => ['list' => 'Natación', 'app' => 'Voleibol de cancha'],
                 'institutional_email' => ['list' => 'atleta.dos@upr.edu', 'app' => 'a.dos@upr.edu'],
             ])
             ->assertJsonPath('rows.1.result', 'new')
@@ -279,7 +279,7 @@ class RosterPasteTest extends TestCase
 
     public function test_the_save_with_only_updates_marked_saves_them(): void
     {
-        $athlete = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Vieja', 'sport' => 'Voleibol', 'institutional_email' => 'atleta.uno@upr.edu']);
+        $athlete = RosterRecord::factory()->create(['student_number' => '802000101', 'name' => 'Atleta Vieja', 'sport' => 'Voleibol de cancha', 'institutional_email' => 'atleta.uno@upr.edu']);
 
         $this->save("Atleta Ejemplo Uno\t802000101\tatleta.uno@upr.edu", update: [1])->assertCreated()
             ->assertJsonPath('saved', [])

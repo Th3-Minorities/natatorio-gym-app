@@ -13,6 +13,8 @@ const t = es.roster
 const REVIEW = 'POST /api/staff/roster/paste/review'
 const SAVE = 'POST /api/staff/roster/paste'
 const SEARCH = 'POST /api/staff/roster/search'
+const ADD_SPORT = 'POST /api/staff/sports'
+const sportList = { sports: [{ id: 1, name: 'Voleibol', preset: true, active_count: 1 }], no_sport_count: 0 }
 
 const TEXT = [
   'Atleta Ejemplo Uno\t802-00-0201\tatleta.uno@upr.edu',
@@ -57,6 +59,7 @@ async function openPaste(routes: Parameters<typeof fakeApi>[0] = {}) {
   const fetchMock = fakeApi({
     '/api/staff/me': () => json(lorena),
     [SEARCH]: bySearch({ active: () => json({ athletes: [athlete], active_count: 1, total_count: 1 }), all: () => json({ athletes: [athlete], active_count: 1, total_count: 1 }) }),
+    '/api/staff/sports': () => json(sportList),
     [REVIEW]: () => json({ rows: ROWS, counts: COUNTS }),
     ...routes,
   })
@@ -87,8 +90,8 @@ describe('pasting a roster', () => {
     expect(await screen.findByRole('heading', { level: 1, name: t.title })).toBeInTheDocument()
   })
 
-  it('adds a sport that is not on the roster from the list, and Cancelar goes back to the list', async () => {
-    const fetchMock = await openPaste()
+  it('adds a sport to the list of sports, and Cancelar goes back to the list', async () => {
+    const fetchMock = await openPaste({ [ADD_SPORT]: () => json({ sport: { id: 2, name: 'Tenis de mesa', preset: false, active_count: 0 } }, 201) })
 
     fireEvent.change(screen.getByLabelText(t.sport), { target: { value: '\u0000add' } })
     fireEvent.click(screen.getByRole('button', { name: t.cancel }))
@@ -99,11 +102,22 @@ describe('pasting a roster', () => {
     fireEvent.change(screen.getByLabelText(t.sport), { target: { value: ' Tenis de mesa ' } })
     fireEvent.click(screen.getByRole('button', { name: t.addSportConfirm }))
 
-    expect(screen.getByLabelText(t.sport)).toHaveValue('Tenis de mesa')
+    await waitFor(() => expect(screen.getByLabelText(t.sport)).toHaveValue('Tenis de mesa'))
+    expect(callsTo(fetchMock, '/api/staff/sports').filter(([method]) => method === 'POST')).toEqual([['POST', { name: 'Tenis de mesa' }]])
     fireEvent.change(screen.getByLabelText(t.pasteRows), { target: { value: TEXT } })
     await waitFor(() =>
       expect(callsTo(fetchMock, '/api/staff/roster/paste/review')).toEqual([['POST', { sport: 'Tenis de mesa', rows: TEXT }]]),
     )
+  })
+
+  it('picks the sport already on the list when the added one is the same sport written another way', async () => {
+    await openPaste({ [ADD_SPORT]: () => json({ error: { code: 'sport_taken', details: { sport: { name: 'Voleibol' } } } }, 422) })
+
+    fireEvent.change(screen.getByLabelText(t.sport), { target: { value: '\u0000add' } })
+    fireEvent.change(screen.getByLabelText(t.sport), { target: { value: 'voleibol' } })
+    fireEvent.click(screen.getByRole('button', { name: t.addSportConfirm }))
+
+    await waitFor(() => expect(screen.getByLabelText(t.sport)).toHaveValue('Voleibol'))
   })
 
   it('groups the reviewed rows: new, different data with both values, repeated rows and rows with errors', async () => {

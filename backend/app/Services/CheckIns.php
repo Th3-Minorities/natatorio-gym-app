@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\ApiException;
 use App\Models\Authorization;
 use App\Models\FacilitySession;
+use App\Models\RosterRecord;
 use App\Models\StaffAccount;
 use App\Models\User;
 use App\Support\Answers;
@@ -79,7 +80,7 @@ class CheckIns
                     'authorization_id' => $authorization->id,
                     'authorization_type' => $authorization->type,
                     'member_group' => self::memberGroup($authorization),
-                    'sport' => $authorization->type === 'athlete' ? $authorization->rosterRecord->sport : null,
+                    'sport' => $authorization->type === 'athlete' ? ($authorization->rosterRecord->sport ?? RosterRecord::NO_SPORT) : null,
                     'status' => 'active',
                     'assisted' => $assistedBy !== null,
                 ]);

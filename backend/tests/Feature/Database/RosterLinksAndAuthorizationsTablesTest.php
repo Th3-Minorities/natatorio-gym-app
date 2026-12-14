@@ -28,9 +28,10 @@ class RosterLinksAndAuthorizationsTablesTest extends TestCase
         $this->assertRejected('23505', fn () => RosterRecord::factory()->create(['student_number' => '802-11-1111']));
     }
 
-    public function test_every_roster_record_has_a_sport(): void
+    /** NULL is "Sin deporte": the athlete's sport was removed from the list (#346). */
+    public function test_a_roster_record_may_have_no_sport(): void
     {
-        $this->assertRejected('23502', fn () => RosterRecord::factory()->create(['sport' => null]));
+        $this->assertNull(RosterRecord::factory()->create(['sport' => null])->fresh()->sport);
     }
 
     public function test_a_removed_roster_record_keeps_its_row(): void
