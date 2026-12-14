@@ -136,7 +136,7 @@ class StoreLookupTest extends TestCase
         $timeouts = [];
         Http::fake(['store.test/*' => function (Request $request, array $options) use (&$timeouts) {
             $timeouts[] = $options['timeout'];
-            usleep(600_000);
+            usleep(900_000);
 
             // A full page that says more pages follow: the lookup still stops here.
             return Http::response(array_map(fn ($id) => $this->order($id, ['status' => 'pending']), range(1, 100)), 200, ['X-WP-TotalPages' => '3']);
@@ -146,7 +146,9 @@ class StoreLookupTest extends TestCase
         $this->lookup('NOPE99')->assertUnprocessable();
         $elapsed = microtime(true) - $started;
 
+        // The floor counts from the start, so a 0.9 s store reply ends near 1 s, not 0.9 s plus a whole floor.
         $this->assertGreaterThanOrEqual(1.0, $elapsed);
+        $this->assertLessThan(1.8, $elapsed);
         $this->assertCount(1, $timeouts);
         $this->assertLessThanOrEqual(0.7, $timeouts[0]);
         $this->assertGreaterThan(0.4, $timeouts[0]);
@@ -157,6 +159,8 @@ class StoreLookupTest extends TestCase
         $this->connectTheStore();
         Import::factory()->create(['file_name' => 'scheduled']);
         Http::fake();
+        // phpunit.xml sets the sync wait to 0; give it a real wait so a lookup that blocks on the lock is caught.
+        config(['services.woocommerce.lock_wait_seconds' => 15]);
         $lock = Cache::lock('store-sync', 30);
         $this->assertTrue($lock->get());
 
