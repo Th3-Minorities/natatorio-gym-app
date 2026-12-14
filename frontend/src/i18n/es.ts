@@ -1267,7 +1267,7 @@ export const es = {
     title: 'Sincronización de la tienda',
     syncNow: 'Sincronizar ahora',
     omitted: 'Omitidos',
-    lastSync: 'Última sincronización ·',
+    lastSync: 'Última sincronización',
     details: 'Detalles',
     term: 'Término vigente',
     termRange: (from: string, to: string) => `${from} a ${to}`,

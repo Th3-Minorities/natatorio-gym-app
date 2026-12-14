@@ -148,7 +148,8 @@ export function StoreSync({ shell }: { shell: ShellProps }) {
       )}
       <div className="sync-strip__item">
         <dt className="sync-strip__label">
-          {t.lastSync} {last && link(t.details, 'details')}
+          {t.lastSync}
+          {last && <> · {link(t.details, 'details')}</>}
         </dt>
         <dd className="sync-strip__value">{last ? `${format.date(last.ran_at)}, ${format.time(last.ran_at)}` : none}</dd>
       </div>

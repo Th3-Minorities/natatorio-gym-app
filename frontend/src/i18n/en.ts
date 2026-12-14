@@ -1238,7 +1238,7 @@ export const en: Messages = {
     title: 'Store sync',
     syncNow: 'Sync now',
     omitted: 'Skipped',
-    lastSync: 'Last sync ·',
+    lastSync: 'Last sync',
     details: 'Details',
     term: 'Current term',
     termRange: (from: string, to: string) => `${from} to ${to}`,
