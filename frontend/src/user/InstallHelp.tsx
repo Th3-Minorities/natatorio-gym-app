@@ -4,7 +4,6 @@ import { Button } from '../components'
 import { useMessages } from '../i18n'
 import { AccountHeading, UserPage } from './ui'
 import { installState, promptUsed, subscribe } from './installPrompt'
-import dumbbell from './assets/install-dumbbell.svg'
 import './install.css'
 
 type Platform = 'iphone' | 'android'
@@ -71,7 +70,7 @@ export function InstallHelp() {
   ]
   return shell(<div className="install">
     <div className="install-intro">{fromAccount ? heading : <h1 tabIndex={-1}>{t.title}</h1>}</div>
-    <div className="install-identity"><span className="install-icon"><img src={dumbbell} alt="" width="32" height="32" /></span><strong>{t.appName}</strong></div>
+    <div className="install-identity"><img className="install-icon" src="/favicon.svg" alt="" /><strong>{t.appName}</strong></div>
     <div className="install-tabs" role="tablist" aria-label={t.platform}>
       {PLATFORMS.map((name) => <button key={name} type="button" role="tab" id={`install-tab-${name}`} aria-controls="install-panel"
         aria-selected={platform === name} tabIndex={platform === name ? 0 : -1} ref={(node) => { tabs.current[name] = node }}

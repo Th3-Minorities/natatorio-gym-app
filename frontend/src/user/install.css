@@ -6,11 +6,7 @@
 
 .install-identity { display: flex; align-items: center; gap: var(--spacing-16); }
 .install-identity strong { font-size: var(--install-name-size); line-height: var(--spacing-24); font-weight: var(--user-weight-semibold); }
-.install-icon {
-  display: grid; place-items: center; flex: none;
-  width: var(--install-icon-size); height: var(--install-icon-size);
-  border-radius: var(--install-icon-radius); background: var(--primary); color: var(--primary-foreground);
-}
+.install-icon { flex: none; width: var(--install-icon-size); height: var(--install-icon-size); border-radius: var(--install-icon-radius); }
 
 .install-tabs {
   display: flex; gap: var(--spacing-4); padding: var(--spacing-4);
