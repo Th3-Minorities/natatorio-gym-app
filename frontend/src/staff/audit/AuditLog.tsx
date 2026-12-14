@@ -33,7 +33,8 @@ type Entry = {
   reason: string | null
 }
 
-type Data = { total: number; entries: Entry[]; accounts: { id: number; name: string }[]; actions: string[] }
+// people: the name of each person a user_id in the entries points to, by id.
+type Data = { total: number; entries: Entry[]; accounts: { id: number; name: string }[]; actions: string[]; people?: Record<string, string> }
 
 type Filters = { from: string; to: string; action: string; account: string }
 
@@ -92,7 +93,7 @@ const plain = (label: string) => label.replace(/ \([^)]*\)$/, '')
 function fieldName(texts: Messages, action: string, field: string): string {
   const family = action.split('.')[0]
   const named: Record<string, string> = {
-    name: family === 'sport' ? texts.roster.sportName : family === 'term' ? texts.terms.columns.name
+    name: family === 'sport' ? texts.roster.sportName : family === 'term' ? texts.terms.columns.name : family === 'backup' ? texts.auditLog.backupName
       : family === 'roster' || family === 'staff' ? texts.roster.fullName : '',
     student_number: texts.roster.studentNumber,
     status: texts.terms.columns.status,
@@ -128,9 +129,13 @@ function fieldName(texts: Messages, action: string, field: string): string {
 }
 
 /** A value from before or after a change, as plain text: codes in the words their screens use, dates as dates. */
-function shown(texts: Messages, format: DateFormat, action: string, field: string, value: unknown): string {
+function shown(texts: Messages, format: DateFormat, action: string, field: string, value: unknown, people: Record<string, string>): string {
   if (value === null || value === undefined) return ''
   const family = action.split('.')[0]
+  // { "12": "revoked" }: each authorization's status after the change, said once per status.
+  if (field === 'authorizations' && typeof value === 'object') {
+    return [...new Set(Object.values(value as Record<string, string>))].map((status) => (texts.userAccounts.status as Record<string, string>)[status] ?? status).join(', ')
+  }
   const words: Record<string, Record<string, string> | undefined> = {
     status: family === 'roster' ? texts.roster.status
       : family === 'staff' ? texts.staffTeam.status
@@ -142,6 +147,9 @@ function shown(texts: Messages, format: DateFormat, action: string, field: strin
     member_group: texts.userAccounts.memberGroup,
     type: texts.schedule.types,
     weekday: Object.fromEntries(texts.schedule.weekdays.map((day, index) => [String(index), day])),
+    user_id: people,
+    ended_by: texts.auditLog.endedBy,
+    error: family === 'store_sync' ? (texts.errors as Record<string, string>) : undefined,
   }
   const text = typeof value === 'string' ? value : JSON.stringify(value)
   const word = words[field]?.[text]
@@ -290,7 +298,7 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
           </div>
           {content()}
         </div>
-        {selected && <Detail id={detailId} entry={selected} actionName={actionName} />}
+        {selected && <Detail id={detailId} entry={selected} actionName={actionName} people={data?.people ?? {}} />}
       </div>
     </DashboardShell>
   )
@@ -381,14 +389,15 @@ export function AuditLog({ shell }: { shell: ShellProps }) {
 }
 
 /** "Detalle": what, to whom, by whom, when, each field before and after, and where from. */
-function Detail({ id, entry, actionName }: { id: string; entry: Entry; actionName: (action: string) => string }) {
+function Detail({ id, entry, actionName, people }: { id: string; entry: Entry; actionName: (action: string) => string; people: Record<string, string> }) {
   const texts = useMessages()
   const t = texts.auditLog
   const format = useDateFormat()
   const titleId = useId()
   const before = entry.before_values ?? {}
   const after = entry.after_values ?? {}
-  const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+  // staff_account_id repeats "Hecho por" for a backup made from the screen.
+  const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((field) => field !== 'staff_account_id')
   const parsed = entry.user_agent ? device(entry.user_agent) : null
   const system = !entry.account
 
@@ -426,8 +435,8 @@ function Detail({ id, entry, actionName }: { id: string; entry: Entry; actionNam
         )}
       </dl>
       {fields.map((field) => {
-        const old = shown(texts, format, entry.action, field, before[field])
-        const now = shown(texts, format, entry.action, field, after[field])
+        const old = shown(texts, format, entry.action, field, before[field], people)
+        const now = shown(texts, format, entry.action, field, after[field], people)
         // A field left empty before and after (an optional text never written) says nothing.
         if (!old && !now) return null
         return (

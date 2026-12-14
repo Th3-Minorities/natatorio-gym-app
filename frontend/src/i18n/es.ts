@@ -1395,6 +1395,7 @@ export const es = {
       'store_sync.revoke': 'Acceso revocado por la tienda',
       'store_key.replace': 'Llave de la tienda reemplazada',
       'facility_information.create': 'Añadir tema',
+      'facility_information.update': 'Editar tema',
       'facility_information.delete': 'Eliminar tema',
       'gym_settings.update': 'Editar contacto y tienda',
       'notice.create': 'Crear aviso',
@@ -1408,7 +1409,16 @@ export const es = {
     // The option in the Acción menu (Figma 132:3812).
     lookupAlerts: 'Alertas de búsqueda',
     // The field names drawn in Figma. Other fields take the label of the screen that changes them (fieldName in AuditLog.tsx).
-    fields: { institutional_email: 'Correo institucional en el roster', sport: 'Deporte', machines: 'Máquinas' } as Record<string, string>,
+    fields: {
+      institutional_email: 'Correo institucional en el roster', sport: 'Deporte', machines: 'Máquinas',
+      // Approved by the team (2026-12-14).
+      user_id: 'Persona', authorizations: 'Autorizaciones', athletes_without_sport: 'Atletas sin deporte', ended_by: 'Motivo',
+      prune_ok: 'Limpieza completada', failure_count: 'Intentos fallidos', window_seconds: 'Ventana (segundos)',
+      kind: 'Tipo', error: 'Error', created_count: 'Creadas', updated_count: 'Actualizadas', revoked_count: 'Revocadas',
+      skipped_count: 'Omitidas', key_last7: 'Llave (últimos 7)',
+    } as Record<string, string>,
+    backupName: 'Copia',
+    endedBy: { timeout: 'Tiempo de inactividad agotado' } as Record<string, string>,
     loadingLead: 'Cargando entradas de auditoría…',
     loadingText: 'Conservamos los filtros seleccionados.',
     emptyTitle: 'Sin entradas para el filtro',

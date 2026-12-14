@@ -7,6 +7,7 @@ use App\Models\AuditLogEntry;
 use App\Models\RosterRecord;
 use App\Models\StaffAccount;
 use App\Models\User;
+use App\Models\WaiverAcceptance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
@@ -131,6 +132,41 @@ class AuditLogScreenTest extends TestCase
         $this->assertSame('{"sport":"Natación"}', $rows[1][10]);
         // A spreadsheet opens a formula typed into a reason as plain text.
         $this->assertSame('\'=HYPERLINK("http://example.com")', $rows[1][12]);
+    }
+
+    public function test_a_released_number_names_its_person_and_not_the_id(): void
+    {
+        $person = WaiverAcceptance::factory()->create(['full_name' => 'Ana Rivera Soto']);
+        $this->entry('2026-11-05 09:42:00', ['action' => 'authorization.release', 'before_values' => ['number' => 'A123', 'user_id' => $person->user_id]]);
+
+        $this->list()->assertOk()->assertJsonPath("people.{$person->user_id}", 'Ana Rivera Soto');
+    }
+
+    public function test_the_export_adds_the_action_table_and_values_in_words_after_the_raw_columns(): void
+    {
+        $person = WaiverAcceptance::factory()->create(['full_name' => 'Ana Rivera Soto']);
+        $this->entry('2026-11-05 09:42:00', [
+            'action' => 'roster.withdraw', 'subject_table' => 'roster_records', 'subject_id' => 1,
+            'before_values' => ['status' => 'active', 'authorizations' => ['7' => 'active', '8' => 'active'], 'reason' => null],
+            'after_values' => ['status' => 'withdrawn', 'authorizations' => ['7' => 'revoked', '8' => 'revoked']],
+        ]);
+        $this->entry('2026-11-05 09:00:00', [
+            'action' => 'authorization.release', 'subject_table' => 'authorizations', 'subject_id' => 2,
+            'before_values' => ['number' => 'A123', 'user_id' => $person->user_id, 'status' => 'active'], 'after_values' => null,
+        ]);
+
+        $rows = array_map(str_getcsv(...), explode("\n", trim(substr($this->export(), 3))));
+
+        $this->assertSame(['Acción (texto)', 'Tabla (texto)', 'Antes (texto)', 'Después (texto)'], array_slice($rows[0], 13));
+        $this->assertSame(['Retirar atleta', 'Roster', 'Estado: Activo; Autorizaciones: Activa', 'Estado: Retirado; Autorizaciones: Revocada'], array_slice($rows[1], 13));
+        // The raw columns stay as they were, for a machine or a restore to read.
+        $this->assertSame('roster.withdraw', $rows[1][7]);
+        $this->assertSame(['Liberar número', 'Autorizaciones', 'Número de autorización: A123; Estado: Activa; Persona: Ana Rivera Soto', ''], array_slice($rows[2], 13));
+
+        $this->admin->forceFill(['locale' => 'en'])->save();
+        $english = array_map(str_getcsv(...), explode("\n", trim(substr($this->export(), 3))));
+        $this->assertSame(['Action (text)', 'Table (text)', 'Before (text)', 'After (text)'], array_slice($english[0], 13));
+        $this->assertSame('Withdraw athlete', $english[1][13]);
     }
 
     public function test_staff_cannot_read_or_export_the_log(): void

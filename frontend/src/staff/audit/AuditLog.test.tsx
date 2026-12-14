@@ -192,6 +192,63 @@ describe('the audit log screen', () => {
     expect(within(detail).queryByText(t.reason)).not.toBeInTheDocument()
   })
 
+  it('names the person, statuses, reasons and counts the approved labels give, and hides the staff account id', async () => {
+    const at = { ...edit, subject: null, before_values: null }
+    const entries = [
+      { ...at, id: 10, action: 'authorization.release', before_values: { number: 'A123', user_id: 41 }, after_values: null },
+      { ...at, id: 11, action: 'roster.withdraw', after_values: { status: 'withdrawn', authorizations: { 7: 'revoked', 8: 'revoked' } } },
+      { ...at, id: 12, action: 'sport.remove', after_values: { athletes_without_sport: 2 } },
+      { ...at, id: 13, action: 'staff.sign_out', after_values: { ended_by: 'timeout' } },
+      { ...at, id: 14, action: 'backup.create', after_values: { name: 'backup-2026-12-14.dump', prune_ok: false, staff_account_id: 1 } },
+      { ...at, id: 15, action: 'facility_information.update', after_values: null },
+      { ...lookupAlert, id: 16, after_values: { failure_count: 50, window_seconds: 60 } },
+      { ...at, id: 17, action: 'store_sync.failed', after_values: { kind: 'sync_now', error: 'store_unreachable' } },
+      { ...at, id: 18, action: 'store_sync.run', after_values: { kind: 'scheduled', created_count: 1, updated_count: 2, revoked_count: 3, skipped_count: 4 } },
+      { ...at, id: 19, action: 'store_key.replace', after_values: { key_last7: 'abc1234' } },
+    ]
+    await openScreen({ [LOG]: () => json(page({ total: entries.length, entries, actions: [], people: { 41: 'Ana Rivera Soto' } })) })
+    await screen.findByText(t.count(entries.length))
+    const detail = screen.getByRole('region', { name: t.detailTitle })
+    const rows = () => within(screen.getByRole('table', { name: t.title })).getAllByRole('button')
+    const field = (label: string) => within(detail).getByText(label).nextElementSibling
+
+    expect(field(t.fields.user_id)).toHaveTextContent('Ana Rivera Soto')
+    expect(within(detail).queryByText('41')).not.toBeInTheDocument()
+
+    fireEvent.click(rows()[1])
+    expect(field(t.fields.authorizations)).toHaveTextContent(new RegExp(`^${es.userAccounts.status.revoked}$`))
+
+    fireEvent.click(rows()[2])
+    expect(field(t.fields.athletes_without_sport)).toHaveTextContent('2')
+
+    fireEvent.click(rows()[3])
+    expect(field(t.fields.ended_by)).toHaveTextContent(t.endedBy.timeout)
+
+    fireEvent.click(rows()[4])
+    expect(field(t.backupName)).toHaveTextContent('backup-2026-12-14.dump')
+    expect(within(detail).getByText(t.fields.prune_ok)).toBeInTheDocument()
+    expect(within(detail).queryByText('staff_account_id')).not.toBeInTheDocument()
+
+    fireEvent.click(rows()[5])
+    expect(within(detail).getByText(t.action).parentElement).toHaveTextContent('Editar tema')
+
+    fireEvent.click(rows()[6])
+    expect(field(t.fields.failure_count)).toHaveTextContent('50')
+    expect(field(t.fields.window_seconds)).toHaveTextContent('60')
+
+    fireEvent.click(rows()[7])
+    expect(field(t.fields.kind)).toHaveTextContent('sync_now')
+    expect(field(t.fields.error)).toHaveTextContent(es.errors.store_unreachable)
+
+    fireEvent.click(rows()[8])
+    for (const label of [t.fields.created_count, t.fields.updated_count, t.fields.revoked_count, t.fields.skipped_count]) {
+      expect(within(detail).getByText(label)).toBeInTheDocument()
+    }
+
+    fireEvent.click(rows()[9])
+    expect(field(t.fields.key_last7)).toHaveTextContent('abc1234')
+  })
+
   it('shows the reason of an entry in its detail only when it has one', async () => {
     const withReason = { ...edit, id: 5, action: 'staff.deactivate', reason: 'Cuenta sin uso por un año' }
     await openScreen({ [LOG]: () => json(page({ total: 2, entries: [withReason, signIn] })) })
