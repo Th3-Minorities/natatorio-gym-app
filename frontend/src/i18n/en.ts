@@ -1293,6 +1293,8 @@ export const en: Messages = {
       'store_sync.failed': 'Store sync failed',
       'store_sync.revoke': 'Access revoked by store sync',
       'store_key.replace': 'Store key replaced',
+      'facility_information.create': 'Add topic',
+      'facility_information.delete': 'Delete topic',
       registration_lookup_slow_mode: 'Lookup alert',
     },
     lookupAlerts: 'Lookup alerts',
