@@ -803,21 +803,14 @@
 }
 
 /* Confirmation notification (SavedCard): at the bottom center of the content area, clear of the floating sidebar
-   (16 + 256 + 8px, or 16 + 124 + 8px collapsed). The region is a manual popover, so it sits in the top layer above
-   an open dialog; the UA popover box is reset. It stays until closed or the screen changes. */
+   (16 + 256 + 8px, or 16 + 124 + 8px collapsed). While a dialog is open the region sits inside it (Modal), so it shows
+   above the dialog. It stays until closed or the screen changes. */
 .toast-region {
   position: fixed;
   inset: auto var(--spacing-32) var(--spacing-24) calc(280px + var(--spacing-32));
   z-index: 20;
   display: flex;
   justify-content: center;
-  width: auto;
-  height: auto;
-  margin: 0;
-  padding: 0;
-  overflow: visible;
-  border: 0;
-  background: transparent;
   pointer-events: none;
 }
 

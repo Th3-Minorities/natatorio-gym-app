@@ -236,8 +236,10 @@ describe('adding and editing athletes', () => {
     ])
     await waitFor(() => expect(callsTo(fetchMock, ROSTER_PATH).length).toBeGreaterThan(1))
 
-    fireEvent.click(within(dialog).getByRole('button', { name: t.close }))
+    // The toast's own close button is also "Cerrar" while it sits in the dialog, after the dialog's own.
+    fireEvent.click(within(dialog).getAllByRole('button', { name: t.close })[0])
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(toast).toHaveTextContent(t.saved('Zarela Vélez Matos'))
   })
 
   it('names the athlete who already has the student number', async () => {

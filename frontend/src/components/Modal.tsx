@@ -21,11 +21,15 @@ export function Modal({ labelledBy, onClose, children }: ModalProps) {
   useLayoutEffect(() => {
     const element = dialog.current
     element?.showModal()
-    // The confirmation popover (SavedCard) goes back on top of the top layer, so it shows above this dialog.
-    document.querySelectorAll<HTMLElement>('.toast-region[popover]').forEach((region) => {
-      try { region.hidePopover(); region.showPopover() } catch { /* no popover support: the region stays in the page */ }
-    })
-    return () => element?.close()
+    // The confirmation region (SavedCard) moves into the dialog while it is open: the rest of the page is inert, so
+    // outside it a confirmation would sit under the backdrop, unread by screen readers and with a Cerrar that does nothing.
+    const region = document.querySelector<HTMLElement>('.toast-region')
+    const home = region?.parentElement
+    if (element && region) element.append(region)
+    return () => {
+      if (region && home?.isConnected) home.append(region)
+      element?.close()
+    }
   }, [])
 
   return (
