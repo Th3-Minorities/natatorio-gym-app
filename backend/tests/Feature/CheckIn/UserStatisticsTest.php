@@ -174,6 +174,22 @@ class UserStatisticsTest extends TestCase
         $this->assertSame([0.0], array_values(array_unique(array_map('floatval', array_column($response->json('pattern.days.6.hours'), 'average')))));
     }
 
+    public function test_a_day_the_gym_never_opens_has_no_averages_even_with_visits_that_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10T12:00:00-04:00'));
+        ScheduleSlot::factory()->create(['weekday' => 1, 'start_time' => '06:00', 'end_time' => '22:00']);
+        // Five weeks back, so the window has 4 whole weeks; then a visit on each of the four Sundays in it.
+        $this->visit('2026-11-01 10:00', 60);
+        foreach (['2026-11-15', '2026-11-22', '2026-11-29', '2026-12-06'] as $sunday) {
+            $this->visit("{$sunday} 10:00", 60);
+        }
+
+        $response = $this->signIn()->getJson('/api/user/statistics')->assertOk()
+            ->assertJsonPath('pattern.days.6.weekday', 7)
+            ->assertJsonPath('pattern.days.6.open', false);
+        $this->assertSame([0.0], array_values(array_unique(array_map('floatval', array_column($response->json('pattern.days.6.hours'), 'average')))));
+    }
+
     public function test_a_new_gym_averages_only_the_dates_it_has_data_for(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-10T12:00:00-04:00'));

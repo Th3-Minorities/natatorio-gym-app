@@ -530,11 +530,11 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
     <Button className="user-action" disabled={offline} onClick={() => setWaiverFailed(false)}>{u.retry}</Button>
   </>)
   if (waiverPage) return step('registration--status', '/register/contact', <>
-    <h1 tabIndex={-1}>{t.waiverFull}</h1><p>{t.waiverDraft(waiver.version)}</p>
-    <p className="registration-caption">{t.waiverProvisional}</p>
-    {/* Scrolls inside the page; tabIndex lets the keyboard scroll it too (WCAG 2.1.1). */}
+    <h1 tabIndex={-1}>{t.waiverFull}</h1><p>{t.waiverVersion(waiver.version)}</p>
+    {/* Scrolls inside the page; tabIndex lets the keyboard scroll it too (WCAG 2.1.1). The official text is only in
+        Spanish until the Department approves a translation (E-195), so screen readers read it as Spanish (WCAG 3.1.2). */}
     {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-    <div className="registration-document" tabIndex={0}>
+    <div className="registration-document" tabIndex={0} lang="es">
       {waiver.text.split('\n\n').slice(1).map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
     </div>
     <p className="registration-caption">{t.waiverScroll}</p>
@@ -544,7 +544,7 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
     <div className="registration-intro"><h1 tabIndex={-1}>{t.contactTitle}</h1><p>{t.contactIntro}</p></div>
     <form ref={contactForm} className="registration-form" noValidate onSubmit={(event) => { event.preventDefault(); submitContact() }}>
       <p className="registration-label">{t.waiver}</p>
-      {waiver && <div className="registration-version"><p>{t.waiverDraft(waiver.version)}</p><p>{t.waiverPending}</p></div>}
+      {waiver && <div className="registration-version"><p>{t.waiverVersion(waiver.version)}</p></div>}
       <Button className="user-action" variant="secondary" disabled={!waiver} onClick={() => navigate('/register/waiver')}>{t.readWaiver}</Button>
       <label className="registration-check"><input type="checkbox" checked={waiverAccepted}
         aria-invalid={acceptError || undefined} aria-describedby={acceptError ? 'registration-accept-error' : undefined}

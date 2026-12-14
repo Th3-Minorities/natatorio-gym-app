@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { UserApp } from './UserApp'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
-const WAIVER = { version: 'borrador-2026-11-08', text: 'Relevo de responsabilidad\n\nPrimer párrafo.' }
+const WAIVER = { version: 'oficial-2026-12-12', text: 'Relevo de responsabilidad\n\nPrimer párrafo.' }
 let lookup: () => Response
 let validate: () => Response | Promise<Response>
 let complete: () => Response
@@ -164,7 +164,8 @@ it('sends the link token, not a number, when the athlete creates the account', a
   await screen.findByRole('heading', { name: 'Tu foto de identificación' })
   fireEvent.change(screen.getByTestId('upload-input'), { target: { files: [new File(['x'], 'me.jpg', { type: 'image/jpeg' })] } })
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-  await screen.findByText('BORRADOR · Versión borrador-2026-11-08')
+  await screen.findByText('Versión oficial-2026-12-12')
+  expect(screen.queryByText(/Pendiente del texto oficial/)).not.toBeInTheDocument()
   fireEvent.click(screen.getByLabelText('He leído y acepto el relevo de responsabilidad.'))
   fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Ana Rodríguez' } })
   fireEvent.change(screen.getByLabelText('Teléfono'), { target: { value: '787 555 0100' } })
