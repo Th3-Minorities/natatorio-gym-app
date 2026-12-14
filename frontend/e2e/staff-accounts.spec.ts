@@ -7,7 +7,7 @@ import { lastEmailTo, linkIn } from './mail.ts'
 
 test.setTimeout(240_000)
 
-const ADMIN = { email: 'admin@example.com', name: 'Administradora de prueba' }
+const ADMIN = { email: 'admin@example.com', name: 'Carmen Ortiz Rivera' }
 
 async function signIn(page: Page, email: string, password: string) {
   await page.goto('/staff')

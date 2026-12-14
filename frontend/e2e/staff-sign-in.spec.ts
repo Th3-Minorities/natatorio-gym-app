@@ -7,8 +7,8 @@ import { expectNoViolations } from './axe.ts'
 // On Windows each API request can take seconds (README, "Slow on Windows"), and this flow makes several.
 test.setTimeout(180_000)
 
-const ADMIN = { email: 'admin@example.com', name: 'Administradora de prueba' }
-const STAFF = { email: 'staff@example.com', name: 'Recepción de prueba' }
+const ADMIN = { email: 'admin@example.com', name: 'Carmen Ortiz Rivera' }
+const STAFF = { email: 'staff@example.com', name: 'Luis Maldonado Vélez' }
 
 async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel('Correo electrónico').fill(email)

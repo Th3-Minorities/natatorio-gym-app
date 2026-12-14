@@ -36,9 +36,9 @@ export function createOrder(prefix: string, options: OrderOptions = {}) {
   if (options.status) extra.push(`'order_status'=>'${options.status}'`)
   if (options.paidAt === 'term-start') extra.push(`'paid_at'=>$t->starts_on->copy()->startOfDay()`)
   if (options.paidAt === 'before-term-start') extra.push(`'paid_at'=>$t->starts_on->copy()->startOfDay()->subSecond()`)
-  if (options.term === 'next') extra.push(`'academic_term_id'=>${Term}::where('name','Próximo término')->value('id')`)
+  if (options.term === 'next') extra.push(`'academic_term_id'=>${Term}::where('name','Segundo semestre 2026-2027')->value('id')`)
   tinker(
-    `$t=${Term}::where('name','Término actual')->first(); ${Membership}::factory()->create(['import_id'=>${Import}::value('id'),'academic_term_id'=>$t->id,'authorization_number'=>'${number}','email'=>'${email}','name'=>'${name}',${extra.join(',')}]);`,
+    `$t=${Term}::where('name','Primer semestre 2026-2027')->first(); ${Membership}::factory()->create(['import_id'=>${Import}::value('id'),'academic_term_id'=>$t->id,'authorization_number'=>'${number}','email'=>'${email}','name'=>'${name}',${extra.join(',')}]);`,
   )
   return { number, email, name }
 }

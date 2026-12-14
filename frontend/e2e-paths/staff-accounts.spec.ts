@@ -26,7 +26,7 @@ test.afterEach(({}, info) => {
 })
 test.afterAll(() => flushCache())
 
-const SEEDED_STAFF = { email: STAFF.email, password: STAFF.password, name: 'Recepción de prueba' }
+const SEEDED_STAFF = { email: STAFF.email, password: STAFF.password, name: 'Luis Maldonado Vélez' }
 
 // ------------------------------------------------------------------------------------------------------- helpers
 

@@ -136,12 +136,12 @@ async function openAccount(page: Page) {
 }
 
 const noAccess = (page: Page) => page.getByText('Sin autorización activa', { exact: true })
-const access = (page: Page) => page.getByText('Acceso vigente · Término actual', { exact: true })
+const access = (page: Page) => page.getByText('Acceso vigente · Primer semestre 2026-2027', { exact: true })
 /** The phone refetches its profile when the tab gets focus back (or every 60 seconds). */
 const refocus = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')))
 
 const LOOKUP_FIELD = (page: Page) => page.getByLabel(/Número de (estudiante o autorización|estudiante|autorización)/)
-const NOT_ON_ROSTER = 'No apareces en la lista de atletas. Consulta al Departamento de Actividades Atléticas: 265-3866.'
+const NOT_ON_ROSTER = 'No apareces en la lista de atletas. Consulta al Departamento de Actividades Atléticas: 787-265-3866.'
 
 async function lookup(page: Page, number: string) {
   await page.goto('/register')

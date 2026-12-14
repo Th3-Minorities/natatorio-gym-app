@@ -10,7 +10,7 @@ test.setTimeout(240_000)
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 const photo = (name: string) => ({ name, mimeType: 'image/png', buffer: PNG })
 // Expired, already used and unknown numbers get the same answer, so a number cannot be probed (registration_number_unavailable).
-const UNAVAILABLE = /No pudimos validar este número\. Revisa tu recibo o llama al 265-3866\./
+const UNAVAILABLE = /No pudimos validar este número\. Revisa tu recibo o llama al 787-265-3866\./
 
 test('a paid member registers from Welcome and reaches Check In', async ({ page }, testInfo) => {
   const number = tinkerAvailable() ? createOrder('FLW').number : testInfo.project.name === 'msedge' ? 'PRUEBA2' : 'PRUEBA1'
@@ -36,7 +36,7 @@ test('a paid member registers from Welcome and reaches Check In', async ({ page 
   await next.click()
   const field = page.getByLabel('Número de autorización')
   await expect(field).toHaveAccessibleDescription(UNAVAILABLE)
-  await expect(page.getByRole('link', { name: 'Ayuda: 265-3866' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ayuda: 787-265-3866' })).toBeVisible()
   await field.fill('USADO01')
   await next.click()
   await expect(field).toHaveAccessibleDescription(UNAVAILABLE)

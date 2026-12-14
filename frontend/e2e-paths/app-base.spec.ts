@@ -326,7 +326,7 @@ test.describe('offline', () => {
     await goOffline(context, page)
     try {
       await expect(page.locator('.user-offline')).toContainText('Sin conexión')
-      await expect(page.getByText('Acceso guardado · Término actual', { exact: true })).toBeVisible()
+      await expect(page.getByText('Acceso guardado · Primer semestre 2026-2027', { exact: true })).toBeVisible()
       await expect(page.getByText(/^No actualizado · Actualizado a las .+/)).toBeVisible()
       await page.getByRole('link', { name: /Ajustes/ }).click()
       await expect(page).toHaveURL(/\/account\/settings$/)

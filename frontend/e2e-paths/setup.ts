@@ -69,7 +69,7 @@ export function createMember(options: MemberOptions = {}): Member {
   const token = unique()
   const email = `p152-${token}@example.com`
   const name = `Prueba ${token}`
-  const termName = { current: 'Término actual', ended: 'Término pasado', future: 'Próximo término', revoked: 'Término actual', none: '' }[authorization]
+  const termName = { current: 'Primer semestre 2026-2027', ended: 'Segundo semestre 2025-2026', future: 'Segundo semestre 2026-2027', revoked: 'Primer semestre 2026-2027', none: '' }[authorization]
   const php = `
 $email = '${email}'; $name = '${name}';
 $user = \\App\\Models\\User::factory()->create(['email' => $email, 'locale' => '${locale}']);

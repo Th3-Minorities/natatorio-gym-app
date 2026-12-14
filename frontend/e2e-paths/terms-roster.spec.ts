@@ -256,7 +256,7 @@ test('TR-15 an athlete withdrawn while signed in loses the access caption within
   only('A')
   const athlete = await fresh(page, baseURL, { kind: 'athlete' })
   await openAccount(page)
-  await expect(page.getByText('Acceso vigente · Término actual', { exact: true })).toBeVisible()
+  await expect(page.getByText('Acceso vigente · Primer semestre 2026-2027', { exact: true })).toBeVisible()
   withdraw(athlete)
   await refocus(page)
   await expect(noAccess(page)).toBeVisible()
