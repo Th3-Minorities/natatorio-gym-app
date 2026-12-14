@@ -133,7 +133,8 @@
 /* Figma 4568:3019 "Cabecera sin datos": a 100 px header, with the wave starting 9 px above it. */
 .user-profile--empty { min-height: 100px; padding-bottom: 0; }
 .user-profile--empty .user-profile__waves { top: -45px; }
-.user-avatar { position: relative; display: grid; place-items: center; width: var(--user-avatar-size); height: var(--user-avatar-size); margin-top: var(--user-space-3); border-radius: 50%; background: var(--sage); color: var(--hero); flex: none; }
+.user-avatar { position: relative; display: grid; place-items: center; width: var(--user-avatar-size); height: var(--user-avatar-size); margin-top: var(--user-space-3); border-radius: 50%; background: var(--sage); color: var(--hero); flex: none; overflow: hidden; }
+.user-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .user-profile__details { position: relative; min-width: 0; }
 .user-profile__identity { min-height: 104px; }
 .user-profile h2 { font-size: var(--user-title-size); line-height: var(--user-title-line); font-weight: var(--user-weight-semibold); }
@@ -171,6 +172,12 @@
 .user-delete-dialog__intro { display: flex; flex-direction: column; gap: var(--spacing-8); }
 .user-delete-dialog__intro h2 { font-size: var(--user-title-size); line-height: var(--user-title-line); font-weight: var(--user-weight-semibold); }
 .user-delete-dialog__intro p { font-size: var(--user-label-size); line-height: var(--spacing-20); }
+/* A confirmation (UserToast): above the navigation, so it never covers the three destinations. */
+.user-toast-region { position: fixed; z-index: 5; left: 50%; bottom: calc(var(--user-navigation-height) + var(--spacing-32) + env(safe-area-inset-bottom)); width: min(var(--user-width), 100%); padding: 0 var(--spacing-24); box-sizing: border-box; transform: translateX(-50%); pointer-events: none; }
+.user-toast { display: flex; align-items: center; gap: var(--spacing-12); padding: var(--spacing-12); border: 1px solid var(--border); border-left: 5px solid var(--primary); border-radius: 10px; background: var(--surface); box-shadow: 0 10px 28px rgba(37, 41, 30, 0.22); pointer-events: auto; }
+.user-toast__icon { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); }
+.user-toast p { flex: 1; min-width: 0; margin: 0; font-size: 16px; line-height: 24px; font-weight: var(--user-weight-semibold); color: var(--foreground); }
+.user-toast button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted-foreground); }
 .user-navigation { position: sticky; bottom: 0; padding: var(--spacing-8) var(--spacing-24) var(--spacing-16); background: var(--background); flex: none; }
 .user-navigation nav { height: var(--user-navigation-height); padding-top: var(--spacing-24); position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .user-navigation nav::before { position: absolute; content: ''; top: var(--spacing-24); bottom: 0; left: 0; right: 0; border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-20); background: var(--surface); }

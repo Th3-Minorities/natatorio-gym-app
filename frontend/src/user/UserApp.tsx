@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
-import { ArrowRight, ArrowUp, ChevronDown, ChevronRight, Download, Heart, History, Settings, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
+import { ArrowRight, ArrowUp, ChevronDown, ChevronRight, Download, Heart, History, Settings, ShieldCheck, type LucideIcon } from 'lucide-react'
 import { ApiError, apiRequest } from '../api/client'
 import { Button, LoadingState } from '../components'
 import { useDateFormat } from '../format/dateTime'
@@ -18,7 +18,7 @@ import { forgetGuide, GymMachine, GymMachines } from './Machines'
 import { Schedule } from './Schedule'
 import { UserAccess } from './UserAccess'
 import { Registration } from './Registration'
-import { AccountHeading, OfflineBanner, UserLoading, UserNotice, UserPage } from './ui'
+import { AccountHeading, OfflineBanner, UserLoading, UserNotice, UserPage, UserPhoto } from './ui'
 import { PrivacyNoticeCard, PrivacyNoticeError } from './PrivacyNoticeCard'
 import { storedPrivacy, storePrivacy, type Privacy } from './privacyNotice'
 import { useConnection } from './useConnection'
@@ -434,7 +434,7 @@ function AccountOverview({ profile, offline }: { profile: UserProfile; offline: 
     <h1 className="user-account-title" tabIndex={-1}>{t.account}</h1>
     <div className="user-profile">
       <ProfileWaves />
-      <span className="user-avatar"><UserRound size={36} absoluteStrokeWidth aria-hidden="true" /></span>
+      <UserPhoto iconSize={36} />
       <div className="user-profile__details">
         <div className="user-profile__identity">
           {profile.name && <h2>{profile.name}</h2>}
