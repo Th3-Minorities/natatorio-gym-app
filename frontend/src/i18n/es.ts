@@ -1251,6 +1251,33 @@ export const es = {
     restoreConfirm: 'Restaurar y reemplazar',
   },
 
+  // A-07 "Sincronización de la tienda", Figma 4869:3446 (variant 6) and the modal 4864:4867 (#25).
+  storeSync: {
+    title: 'Sincronización de la tienda',
+    syncNow: 'Sincronizar ahora',
+    omitted: 'Omitidos',
+    lastSync: 'Última sincronización ·',
+    details: 'Detalles',
+    term: 'Término vigente',
+    termRange: (from: string, to: string) => `${from} a ${to}`,
+    storeKey: 'Llave de la tienda ·',
+    replace: 'Reemplazar',
+    skippedTitle: 'Pedidos omitidos',
+    columns: { order: 'Pedido', reason: 'Motivo' },
+    reasons: { outside_terms: 'Fecha de pago fuera de todos los términos.' } as Record<string, string>,
+    detailsText: (created: number, updated: number, revoked: number) =>
+      `Última ejecución: ${created} creados, ${updated} actualizados y ${revoked} revocados. La tienda se sincroniza automáticamente al menos tres veces al día.`,
+    // Reemplazar llave de la tienda, Figma 4864:4870.
+    replaceTitle: 'Reemplazar llave de la tienda',
+    replaceText: 'Pega una llave de solo lectura de WooCommerce. La probamos con la tienda antes de guardarla.',
+    consumerKey: 'Clave del consumidor',
+    consumerSecret: 'Secreto del consumidor',
+    password: 'Tu contraseña',
+    passwordHint: 'Pedimos tu contraseña porque la llave da acceso a los pedidos de la tienda.',
+    cancel: 'Cancelar',
+    save: 'Probar y guardar',
+  },
+
   // A-13 "Registro de auditoría", Figma 115:2088 and its states in section 170:2222 (#69).
   // A-17 "Entradas manuales" (#87): visits from the paper log after an outage (REQ-F-95, E-119, E-132, E-146).
   manualEntries: {

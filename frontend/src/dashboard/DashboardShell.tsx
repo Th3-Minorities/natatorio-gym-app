@@ -51,6 +51,8 @@ export type DashboardNavigation = {
   roster: string
   /** A-16 (#86). */
   backups: string
+  /** A-07 (#25). */
+  storeSync?: string
   /** A-17, for both roles (#87, E-218). */
   manualEntries?: string
   statistics: string
@@ -233,7 +235,7 @@ export function DashboardShell({
               items={[
                 { label: admin.terms, icon: Calendar, href: navigation?.terms },
                 { label: admin.manageAthletes, icon: ClipboardList, href: navigation?.roster },
-                { label: admin.storeSync, icon: RefreshCw },
+                { label: admin.storeSync, icon: RefreshCw, href: navigation?.storeSync },
                 { label: admin.accounts, icon: UserCog, href: navigation?.accounts },
                 { label: admin.staffAccounts, icon: ShieldCheck, strokeWidth: 2, href: navigation?.staffAccounts },
                 { label: admin.backups, icon: Database, href: navigation?.backups },

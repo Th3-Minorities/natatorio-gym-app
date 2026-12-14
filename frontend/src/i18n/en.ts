@@ -1222,6 +1222,32 @@ export const en: Messages = {
     reason: 'Reason',
     confirmVoid: 'Void entry',
   },
+  // A-07 "Store sync", Figma 4869:3446 (variant 6) and the modal 4864:4867 (#25).
+  storeSync: {
+    title: 'Store sync',
+    syncNow: 'Sync now',
+    omitted: 'Skipped',
+    lastSync: 'Last sync ·',
+    details: 'Details',
+    term: 'Current term',
+    termRange: (from: string, to: string) => `${from} to ${to}`,
+    storeKey: 'Store key ·',
+    replace: 'Replace',
+    skippedTitle: 'Skipped orders',
+    columns: { order: 'Order', reason: 'Reason' },
+    reasons: { outside_terms: 'Payment date outside every term.' } as Record<string, string>,
+    detailsText: (created: number, updated: number, revoked: number) =>
+      `Last run: ${created} created, ${updated} updated and ${revoked} revoked. The store syncs automatically at least three times a day.`,
+    replaceTitle: 'Replace store key',
+    replaceText: 'Paste a read-only WooCommerce key. We test it with the store before saving it.',
+    consumerKey: 'Consumer key',
+    consumerSecret: 'Consumer secret',
+    password: 'Your password',
+    passwordHint: 'We ask for your password because the key gives access to the store orders.',
+    cancel: 'Cancel',
+    save: 'Test and save',
+  },
+
   auditLog: {
     title: 'Audit log',
     export: 'Export',
