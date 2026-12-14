@@ -24,19 +24,24 @@
   left: var(--spacing-8);
 }
 
-/* Sidebar: a floating card 16px from the window edges, 8px from the page (Figma 4837:3830). */
+/* Sidebar: a floating card 16px from the window edges, 8px from the page (Figma 4837:3830).
+   It fills the window height without scrolling: from a 720px window to a 1000px one the padding, item heights
+   and item gaps grow to their Figma sizes, and the space left over goes evenly between the menu groups (.nav). */
 .sidebar {
+  /* The window height the sizes below follow (the Staff menu overrides it). */
+  --fit-h: 100vh;
   position: sticky;
   top: var(--spacing-16);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: var(--spacing-16);
+  gap: var(--spacing-8);
   width: 256px;
   height: calc(100vh - 2 * var(--spacing-16));
   margin: var(--spacing-16) var(--spacing-8) var(--spacing-16) var(--spacing-16);
+  /* Only scrolls on windows shorter than about 700px. */
   overflow-y: auto;
-  padding: var(--spacing-20);
+  padding: clamp(16px, calc(16px + (var(--fit-h) - 720px) / 70), 20px) var(--spacing-20);
   border-radius: 20px;
   background: var(--hero);
   color: var(--primary-foreground);
@@ -119,14 +124,27 @@
 
 .nav {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
+  justify-content: space-evenly;
+  gap: var(--spacing-8);
+}
+
+/* The Staff menu has 9 items instead of 16: it keeps the Figma sizes at any height, and its two groups stay together
+   (spread evenly they float far apart), so the spare space goes above the person card as before. */
+.sidebar:has(.nav):not(:has(.nav__section--admin)) {
+  --fit-h: calc(100vh + 340px);
+}
+
+.nav:not(:has(.nav__section--admin)) {
+  justify-content: flex-start;
   gap: var(--spacing-16);
 }
 
 .nav__section {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-4);
+  gap: clamp(0px, calc((var(--fit-h) - 720px) / 70), var(--spacing-4));
 }
 
 .nav__section--admin {
@@ -163,7 +181,7 @@
 .nav__list {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-4);
+  gap: clamp(0px, calc((var(--fit-h) - 720px) / 70), var(--spacing-4));
   margin: 0;
   padding: 0;
   list-style: none;
@@ -174,7 +192,7 @@
   align-items: center;
   gap: var(--spacing-12);
   /* 32px per item in Figma, 44px when the text wraps to two lines ("Sincronización de la tienda"). */
-  min-height: 32px;
+  min-height: clamp(24px, calc(24px + (var(--fit-h) - 720px) / 35), 32px);
   padding: 1px var(--spacing-8);
   border-radius: 8px;
   font-size: 14px;
@@ -607,12 +625,15 @@
   white-space: nowrap;
 }
 
-/* Collapsed menu: an icon rail (Figma "Riel", 4837:4545). */
+/* Collapsed menu: an icon rail (Figma "Riel", 4837:4545). It fits the window height without scrolling: the item
+   squares and the spaces between groups shrink with the window, from their Figma sizes on a window about 1060px tall
+   (where all 16 admin items fit at 44px) down to 28px squares on a 700px one. Icons keep their 18px. */
 .shell--collapsed .sidebar {
+  --rail-item: clamp(28px, calc(28px + (var(--fit-h) - 700px) * 0.0445), 44px);
   align-items: center;
   gap: var(--spacing-4);
   width: 124px;
-  padding: var(--spacing-16) var(--spacing-12);
+  padding: clamp(12px, calc(12px + (var(--fit-h) - 700px) / 90), 16px) var(--spacing-12);
 }
 
 .shell--collapsed .brand {
@@ -654,8 +675,8 @@
 
 /* 18px between groups, where the expanded menu has its group names. */
 .shell--collapsed .nav {
-  gap: 18px;
-  margin-top: 14px;
+  gap: clamp(6px, calc(6px + (var(--fit-h) - 700px) / 30), 18px);
+  margin-top: clamp(4px, calc(4px + (var(--fit-h) - 700px) / 36), 14px);
 }
 
 .shell--collapsed .nav,
@@ -669,7 +690,7 @@
 }
 
 .shell--collapsed .nav__section--admin {
-  padding: 6px var(--spacing-4);
+  padding: clamp(2px, calc(2px + (var(--fit-h) - 700px) / 90), 6px) var(--spacing-4);
   border-left: 2px solid #d8cd94;
   border-radius: 10px;
 }
@@ -685,8 +706,9 @@
 .shell--collapsed .nav__item {
   position: relative;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: var(--rail-item);
+  min-height: 0;
+  height: var(--rail-item);
   padding: 0;
   border-radius: 10px;
 }
@@ -751,8 +773,8 @@
 }
 
 .shell--collapsed .person__initials {
-  width: 40px;
-  height: 40px;
+  width: clamp(28px, calc(var(--rail-item) - 4px), 40px);
+  height: clamp(28px, calc(var(--rail-item) - 4px), 40px);
   font-size: 13px;
 }
 
@@ -766,8 +788,8 @@
 
 /* Sign out stays one click away on the rail (team decision, 2026-12-11; not drawn in 4837:4317). */
 .shell--collapsed .person__sign-out {
-  width: 44px;
-  height: 44px;
+  width: var(--rail-item);
+  height: var(--rail-item);
   border-radius: 10px;
 }
 
