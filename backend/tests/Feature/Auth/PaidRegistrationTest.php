@@ -14,7 +14,6 @@ use App\Models\User;
 use App\Models\WaiverAcceptance;
 use App\Services\MembershipStore;
 use App\Services\RegistrationPhoto;
-use App\Support\IpKey;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -248,8 +247,10 @@ class PaidRegistrationTest extends TestCase
                 ]]);
         }
         $this->assertSame([], $queries);
-        $this->assertSame(0, RateLimiter::attempts('registration:ip:'.IpKey::for('127.0.0.1')));
         $this->assertSame(0, RateLimiter::attempts('registration:global'));
+        // With a limit of 1, the same IP still gets its one lookup: none of the three rejections used it up.
+        $this->membership();
+        $this->postJson('/api/user/registration/lookup', ['authorization_number' => 'A'])->assertOk();
     }
 
     private function rosterRecord(array $attributes = []): RosterRecord
