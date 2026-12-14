@@ -351,7 +351,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
         [texts.roster.columns.studentNumber, person.student_number],
       ],
       [
-        [texts.roster.columns.sport, person.sport],
+        [texts.roster.columns.sport, person.type === 'athlete' ? (person.sport ?? texts.roster.noSport) : person.sport],
         [texts.activeSessions.columns.authorization, person.authorization.current && texts.userAccounts.status.active],
         [texts.userAccounts.columns.term, person.authorization.term],
       ],

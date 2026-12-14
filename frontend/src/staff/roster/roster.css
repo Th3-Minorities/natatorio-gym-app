@@ -167,15 +167,13 @@
 }
 
 /* "Formato" with Word and PDF side by side, then "Roster completo" (4039:2032). */
-.roster-format,
-.roster-whole {
+.roster-format {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-8);
 }
 
 .roster-format .field__label,
-.roster-whole__title,
 .roster-whole__text {
   margin: 0;
 }
@@ -184,13 +182,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-12);
-}
-
-.roster-whole__title {
-  color: var(--foreground);
-  font-size: var(--dash-text);
-  font-weight: var(--weight-medium);
-  line-height: var(--dash-line);
 }
 
 .roster-whole__text {
@@ -291,4 +282,220 @@
 
 .staff-roster-card .button {
   width: 100%;
+}
+
+/* Deportes (#346, design option A). */
+
+/* The sport filter next to the search on A-05 and S-05. */
+.roster-sport {
+  flex: 0 1 240px;
+  min-width: 200px;
+}
+
+.roster-sport-filter {
+  height: var(--dash-control);
+}
+
+.roster-sport.field .roster-sport-filter {
+  height: 52px;
+}
+
+/* A null sport in a table: "Sin deporte", muted. */
+.roster-no-sport {
+  color: var(--muted-foreground);
+}
+
+/* "N atletas sin deporte necesitan que les asignes uno." above the table, in the warning colors. */
+.roster-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-12);
+  margin-bottom: var(--spacing-16);
+  padding: var(--spacing-12) var(--spacing-16);
+  border-radius: 12px;
+  background: var(--chip-invited);
+  color: var(--chip-invited-foreground);
+}
+
+.roster-notice__text {
+  margin: 0;
+  font-size: var(--dash-text);
+  font-weight: var(--weight-medium);
+  line-height: var(--dash-line);
+}
+
+/* The Deportes window, with the sizes of Figma F1, F3 and F4: 24px title, actions on the right. */
+.roster-sports-dialog .modal__title {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 32px;
+}
+
+.roster-sports-dialog .modal__actions {
+  justify-content: flex-end;
+  gap: var(--spacing-8);
+  padding-top: var(--spacing-8);
+}
+
+/* T1: a table needs more room than the other modals. */
+.modal:has(.roster-sports-dialog--table) {
+  width: min(640px, calc(100vw - 2 * var(--spacing-16)));
+}
+
+.roster-sports-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-12);
+}
+
+.roster-sports-head__count {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.roster-sport-warning {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: var(--spacing-4) 0 0;
+  padding: var(--spacing-12) 14px;
+  border-radius: 8px;
+  background: var(--chip-invited);
+  color: var(--chip-invited-foreground);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.roster-sport-warning svg {
+  flex-shrink: 0;
+}
+
+/* How many athletes lose the sport (F3). */
+.roster-sports-loss {
+  margin: 0;
+  padding: var(--spacing-12) 14px;
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.roster-sports-scroll {
+  max-height: min(440px, calc(100vh - 290px));
+  min-height: 160px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.roster-sports-scroll:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.roster-sports {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.roster-sports th,
+.roster-sports td {
+  height: 48px;
+  padding: 0 var(--spacing-16);
+  border-top: 1px solid var(--border);
+  font-weight: 400;
+  text-align: left;
+}
+
+.roster-sports tbody th[scope='row'] {
+  font-weight: var(--weight-medium);
+}
+
+/* Stays in view while the sports scroll under it. */
+.roster-sports thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 40px;
+  border-top: 0;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.roster-sports .roster-sports__number,
+.roster-sports .roster-sports__action {
+  text-align: right;
+}
+
+/* The separator between the added sports and the RUM's. */
+.roster-sports .roster-sports__group th {
+  height: 34px;
+  background: var(--chip-off);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.roster-sports__group .roster-sports__total {
+  float: right;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
+.roster-sports__fixed {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+/* The row that opens under the header to add a sport. */
+.roster-sports .roster-sports__new td {
+  height: auto;
+  padding: 10px var(--spacing-16);
+  background: color-mix(in srgb, var(--primary) 14%, var(--surface));
+}
+
+.roster-sports__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-8);
+}
+
+.roster-sports__fields .field__input {
+  flex: 1 1 200px;
+  width: auto;
+  min-width: 0;
+  height: 44px;
+}
+
+.field__input.roster-sports__taken {
+  border: 2px solid var(--chip-invited-foreground);
+}
+
+.button.roster-sports__remove {
+  height: 40px;
+  padding: 0;
+  color: var(--danger-text);
+}
+
+.button.roster-button--danger {
+  background: var(--danger-text);
+  color: var(--primary-foreground);
+}
+
+.roster-sports__remove:focus-visible,
+.roster-button--danger:focus-visible {
+  outline: 2px solid var(--danger-text);
+  outline-offset: 2px;
 }

@@ -914,15 +914,48 @@ export const es = {
     wholeTitle: 'Roster completo',
     wholeText:
       'Todos los atletas, activos y retirados, sin aplicar los filtros de la tabla. Incluye nombre, deporte, número de estudiante y correo institucional.',
+    downloadWhich: 'Atletas',
+    filteredTitle: 'Con los filtros de la tabla',
+    downloadCount: (count: number) => (count === 1 ? '1 atleta' : `${count} atletas`),
     downloadConfirm: 'Descargar',
     preparingTitle: 'Preparando archivo',
-    preparingText: (format: string) =>
-      `Estamos preparando el roster completo en ${format}. La descarga comenzará cuando el archivo esté listo.`,
+    preparingText: (format: string, whole = true) =>
+      `Estamos preparando el roster ${whole ? 'completo' : 'filtrado'} en ${format}. La descarga comenzará cuando el archivo esté listo.`,
     wordName: 'Word',
     pdfName: 'PDF',
     preparing: 'Preparando archivo…',
     // Shown in the confirmation card above the list and announced (Figma 4745:2125).
     downloaded: 'Se descargó el roster.',
+    // Deportes (#346, design option A). A null sport shows as "Sin deporte" everywhere.
+    noSport: 'Sin deporte',
+    sportsButton: 'Deportes',
+    sportsTitle: 'Deportes',
+    sportName: 'Nombre del deporte',
+    sportAdd: 'Añadir deporte',
+    sportsAdded: 'Deportes añadidos',
+    sportsPreset: 'Deportes del RUM',
+    sportsCount: (count: number) => `${count} deportes`,
+    sportAthletes: 'Atletas activos',
+    sportFixed: 'Fijo',
+    sportSave: 'Guardar',
+    removeSport: 'Quitar',
+    sportAdded: (name: string) => `${name} se añadió.`,
+    sportRemoved: (name: string) => `${name} se quitó.`,
+    sportTaken: (name: string) => `${name} ya está en la lista.`,
+    removeSportTitle: (name: string) => `¿Quitar ${name}?`,
+    removeSportText: (count: number) =>
+      count === 1 ? '1 atleta quedará sin deporte.' : `${count} atletas quedarán sin deporte.`,
+    removeSportConfirm: 'Quitar deporte',
+    sportFilter: 'Deporte',
+    allSports: 'Todos los deportes',
+    chooseSport: 'Elige un deporte',
+    sportsLoading: 'Cargando deportes…',
+    sportsError: 'No pudimos cargar la lista de deportes. Inténtalo de nuevo.',
+    noSportNotice: (count: number) =>
+      count === 1
+        ? '1 atleta sin deporte necesita que le asignes uno.'
+        : `${count} atletas sin deporte necesitan que les asignes uno.`,
+    viewAthletes: 'Ver atletas',
   },
 
   // A-08 "Cuentas", Figma 107:1560 and the states in section 170:459 (#27).
@@ -1315,6 +1348,8 @@ export const es = {
       'staff.password_invalidate': 'Contraseña invalidada',
       'roster.reinstate': 'Atleta restituido',
       'roster.download': 'Lista descargada',
+      'sport.add': 'Deporte añadido',
+      'sport.remove': 'Deporte quitado',
       'term.create': 'Término creado',
       'term.update': 'Término editado',
       'session.end_early': 'Visita terminada antes',
@@ -1527,6 +1562,9 @@ export const es = {
     roster_paste_too_many_rows: 'Pega como máximo 500 filas a la vez.',
     roster_paste_nothing_new: 'Ninguna fila es un atleta nuevo. No se guardó nada.',
     roster_paste_changed: 'El roster cambió mientras revisabas la lista. Revisa las filas otra vez.',
+    // Deportes (#346).
+    sport_taken: 'Ese deporte ya está en la lista.',
+    sport_preset: 'Este deporte viene con la aplicación y no se puede quitar.',
     // A-05 "Restitución rechazada" (101:1383).
     roster_reinstate_active_authorization: 'Ya tiene una autorización activa.',
   },

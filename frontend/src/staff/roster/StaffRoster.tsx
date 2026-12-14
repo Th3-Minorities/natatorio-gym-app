@@ -9,6 +9,8 @@ import { StaffLink } from '../people/StaffParts'
 import { findState, STAFF_FIND_PATH } from '../staffPath'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
+import { SportCell, SportFilterSelect } from './SportParts'
+import { ALL_SPORTS, sportBody, useSports, type SportFilter } from './sports'
 import { useStaffSession } from '../useStaffSession'
 import '../team/staffTeam.css'
 import '../sessions/activeSessions.css'
@@ -20,7 +22,8 @@ import './roster.css'
 type StaffAthlete = {
   id: number
   name: string
-  sport: string
+  /** Null when the athlete's sport was removed from the list (#346). */
+  sport: string | null
   student_number: string
   /** When the open visit started, or null when the athlete is not inside. */
   active_session: { started_at: string } | null
@@ -33,7 +36,7 @@ type Load =
   | { status: 'error' }
   | { status: 'offline' }
   // stale: the last request found no connection, so the rows are the ones from loadedAt.
-  | { status: 'ready'; roster: Roster; search: string; loadedAt: number; stale: boolean }
+  | { status: 'ready'; roster: Roster; search: string; filtered: boolean; loadedAt: number; stale: boolean }
 
 /** Waits this long after the last key before it searches, so typing a number sends one request. */
 const SEARCH_DELAY = 300
@@ -51,7 +54,10 @@ export function StaffRoster({ shell }: { shell: ShellProps }) {
   const [attempt, setAttempt] = useState(0)
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
+  const [sportFilter, setSportFilter] = useState<SportFilter>(ALL_SPORTS)
   const searchId = useId()
+  const sportFilterId = useId()
+  const sports = useSports((error) => session.reportError(error))
   const wasOffline = useRef(false)
   const result = useRef<HTMLDivElement>(null)
   // The first answer is not a change of result: only later ones (Reintentar, a search, coming back online) move focus.
@@ -68,9 +74,13 @@ export function StaffRoster({ shell }: { shell: ShellProps }) {
   useEffect(() => {
     let current = true
     // A POST with the search in the body: it can be a student number, which must stay out of the address.
-    apiRequest<Roster>('/staff/roster/search', { method: 'POST', body: search ? { search } : {} }).then(
+    const filtered = sportFilter.kind !== 'all'
+    apiRequest<Roster>('/staff/roster/search', {
+      method: 'POST',
+      body: { ...(search ? { search } : {}), ...sportBody(sportFilter) },
+    }).then(
       (roster) => {
-        if (current) setLoad({ status: 'ready', roster, search, loadedAt: Date.now(), stale: false })
+        if (current) setLoad({ status: 'ready', roster, search, filtered, loadedAt: Date.now(), stale: false })
       },
       (error: unknown) => {
         if (!current) return
@@ -86,7 +96,7 @@ export function StaffRoster({ shell }: { shell: ShellProps }) {
     return () => {
       current = false
     }
-  }, [search, attempt])
+  }, [search, sportFilter, attempt])
 
   // Back online: the rows from before are replaced by a fresh answer.
   useEffect(() => {
@@ -173,7 +183,7 @@ export function StaffRoster({ shell }: { shell: ShellProps }) {
 
     if (stale) return offlinePanel(athletes, load.loadedAt)
 
-    if (athletes.length === 0 && !load.search) {
+    if (athletes.length === 0 && !load.search && !load.filtered) {
       return (
         <section className="state" role="status">
           <h2 className="state__title">{t.emptyTitle}</h2>
@@ -202,13 +212,27 @@ export function StaffRoster({ shell }: { shell: ShellProps }) {
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
+          <div className="field roster-sport">
+            <label className="field__label" htmlFor={sportFilterId}>
+              {texts.roster.sportFilter}
+            </label>
+            <SportFilterSelect id={sportFilterId} load={sports.load} value={sportFilter} onChange={setSportFilter} />
+          </div>
           <div className="roster-readonly">
             {readOnly}
             <span className="roster-readonly__count">{t.count(activeCount)}</span>
           </div>
         </div>
 
-        {athletes.length === 0 ? <EmptyState lead={texts.roster.noMatch(load.search)} detail={texts.roster.noMatchText} /> : table(athletes)}
+        {athletes.length === 0 ? (
+          load.search ? (
+            <EmptyState lead={texts.roster.noMatch(load.search)} detail={texts.roster.noMatchText} />
+          ) : (
+            <EmptyState />
+          )
+        ) : (
+          table(athletes)
+        )}
 
       </div>
     )
@@ -240,7 +264,7 @@ export function StaffRoster({ shell }: { shell: ShellProps }) {
           {athletes.map((athlete) => (
             <li key={athlete.id} className="staff-roster-card">
               <strong className="staff-roster-card__name">{athlete.name}</strong>
-              <span className="staff-roster-card__meta">{`${athlete.student_number} · ${athlete.sport}`}</span>
+              <span className="staff-roster-card__meta">{`${athlete.student_number} · ${athlete.sport ?? texts.roster.noSport}`}</span>
               {action(athlete)}
             </li>
           ))}
@@ -268,7 +292,9 @@ export function StaffRoster({ shell }: { shell: ShellProps }) {
               <tr key={athlete.id}>
                 <td>{athlete.name}</td>
                 <td>{athlete.student_number}</td>
-                <td>{athlete.sport}</td>
+                <td>
+                  <SportCell sport={athlete.sport} />
+                </td>
                 <td>{action(athlete)}</td>
               </tr>
             ))}

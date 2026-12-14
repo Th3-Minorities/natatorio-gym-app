@@ -46,6 +46,7 @@ async function openScreen(routes: Parameters<typeof fakeApi>[0] = {}) {
   let list: object[] = [alina, darel]
   const fetchMock = fakeApi({
     '/api/staff/me': () => json(lorena),
+    '/api/staff/sports': () => json({ sports: [], no_sport_count: 0 }),
     [`POST ${ROSTER_PATH}`]: bySearch({
       active: () => json({ athletes: [alina], active_count: 1 }),
       // The fake answers Retirados with both athletes, so the actions of both show in one list.
