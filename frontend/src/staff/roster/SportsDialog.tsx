@@ -179,12 +179,12 @@ export function SportsDialog({ load, onRetry, onClose, onChanged, onError }: Spo
           {count > 0 && <p className="roster-sports-loss">{t.removeSportText(count)}</p>}
           <ProblemNotice problem={problem} tone="error" />
           <div className="modal__actions">
-            <Button variant="secondary" onClick={cancelRemove}>
-              {t.cancel}
-            </Button>
-            <Button className="roster-button--danger" aria-disabled={sending || !online || undefined} onClick={() => void remove()}>
+            <Button className="button--danger" aria-disabled={sending || !online || undefined} onClick={() => void remove()}>
               <X size={16} strokeWidth={2} aria-hidden="true" />
               {t.removeSportConfirm}
+            </Button>
+            <Button variant="secondary" onClick={cancelRemove}>
+              {t.cancel}
             </Button>
           </div>
         </div>

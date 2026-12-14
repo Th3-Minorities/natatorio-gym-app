@@ -294,7 +294,7 @@ test('TR-X05 (android) an athlete added on A-05 is found by the phone lookup, wh
     await dialog.getByLabel('Número de estudiante').fill(number)
     await dialog.getByLabel('Correo institucional').fill(`p152-x05-${number}@upr.edu`)
     await dialog.getByRole('button', { name: 'Guardar y añadir otro' }).click()
-    await expect(dialog.getByText(`${name} se guardó. Añade el próximo atleta.`, { exact: true })).toBeVisible()
+    await expect(savedCard(desk.page, `${name} se guardó.`)).toBeVisible()
 
     await lookup(phone.page, number)
     await expect(phone.page.getByRole('heading', { level: 1, name: 'Revisa tu correo' })).toBeVisible()

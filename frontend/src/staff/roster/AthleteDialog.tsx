@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
-import { Button, Modal, TextField } from '../../components'
+import { Button, Modal, Notice, TextField } from '../../components'
 import { fieldErrorText, useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
@@ -49,7 +49,6 @@ export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded
   const [view, setView] = useState<View>({ kind: 'form' })
   const [errors, setErrors] = useState<FieldErrors>({})
   const [problem, setProblem] = useState<ApiError | null>(null)
-  const [lastSaved, setLastSaved] = useState('')
   const [sending, setSending] = useState(false)
   const [focus, setFocus] = useState<{ to: FocusTarget; count: number } | null>(null)
 
@@ -106,8 +105,7 @@ export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded
       }
       // The next athlete: same sports, the rest empty, and the name first (Figma 101:1150).
       setErrors({})
-      setLastSaved(saved.name)
-      setValues({ sports: values.sports, name: '', student_number: '', institutional_email: '' })
+      setValues((current) => ({ ...current, name: '', student_number: '', institutional_email: '' }))
       moveFocus('name')
       onAdded(saved)
     } catch (error) {
@@ -121,7 +119,6 @@ export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded
 
   function refused(error: unknown) {
     const apiError = error instanceof ApiError ? error : new ApiError('server_error', 500)
-    setLastSaved('')
     // Its details name the athlete who has the number, not field rules (api-conventions). Without them the
     // taken view would read "pertenece a ." so the plain error shows instead, as TermDialog does for term_overlap.
     const other = apiError.details?.athlete as unknown as { name?: string } | undefined
@@ -153,17 +150,21 @@ export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded
     moveFocus('student_number')
   }
 
+  const title = athlete ? t.editTitle : values.sports.length > 0 ? t.addingTitle(joinSports(values.sports)) : t.addTitle
+
   if (view.kind === 'taken') {
     return (
       <Modal labelledBy={titleId} onClose={close}>
         <div className="modal__body">
+          {/* The title stays the form's; the refusal is the error under it (D3). */}
           <h2 className="modal__title" id={titleId} ref={titleRef} tabIndex={-1}>
-            {t.takenTitle}
+            {title}
           </h2>
-          <p className="modal__text">{t.takenText(view.number, view.name)}</p>
+          <Notice tone="error" title={t.takenTitle}>{t.takenText(view.number, view.name)}</Notice>
           <div className="modal__actions">
-            <Button variant="secondary" onClick={fixNumber}>
-              {t.fixNumber}
+            <Button onClick={fixNumber}>{t.fixNumber}</Button>
+            <Button variant="secondary" onClick={close}>
+              {athlete ? t.cancel : t.close}
             </Button>
           </div>
         </div>
@@ -196,7 +197,6 @@ export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded
       onChange={(event) => set('name', event.target.value)}
     />
   )
-  const title = athlete ? t.editTitle : values.sports.length > 0 ? t.addingTitle(joinSports(values.sports)) : t.addTitle
 
   return (
     <Modal labelledBy={titleId} onClose={close}>
@@ -204,19 +204,10 @@ export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded
         <h2 className="modal__title" id={titleId}>
           {title}
         </h2>
-        {/* Says that the athlete was saved, inside the dialog, where focus stays (WCAG 4.1.3). */}
-        <div role="status" className="roster-dialog-status">
-          {(athlete || lastSaved) && <p className="modal__text">{athlete ? athlete.name : t.savedNext(lastSaved!)}</p>}
-          {lastSaved && <span className="team-chip team-chip--invited-outline roster-modal-chip">{t.savedChip}</span>}
-        </div>
-        {!online && (
-          <section className="state">
-            <h3 className="state__title">{texts.states.offlineTitle}</h3>
-            <p className="state__detail">{t.offlineText}</p>
-          </section>
-        )}
+        {!online && <Notice tone="error" title={texts.states.offlineTitle}>{t.offlineText}</Notice>}
         <ProblemNotice problem={problem} tone="error" />
-        {/* Adding starts with the sports, which stay for the next athlete (101:1084); editing starts with the name. */}
+        {athlete && <p className="modal__text">{athlete.name}</p>}
+        {/* Adding starts with the sports, which stays for the next athlete (101:1084); editing starts with the name. */}
         {athlete ? nameField : sportField}
         {athlete ? sportField : nameField}
         <TextField

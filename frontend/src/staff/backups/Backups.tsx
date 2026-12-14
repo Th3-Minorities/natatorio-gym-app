@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
 import { Button, ErrorState, LoadingState } from '../../components'
 import { DashboardShell } from '../../dashboard/DashboardShell'
@@ -67,12 +67,22 @@ export function Backups({ shell }: { shell: ShellProps }) {
   const [restoring, setRestoring] = useState<{ backup: Backup; started: boolean } | null>(null)
   // The `at` of the restore whose result the Admin closed.
   const [dismissed, setDismissed] = useState<string | null>(null)
+  // The confirmation after Respaldar ahora ends well or a copy is downloaded (D1).
+  const [saved, setSaved] = useState('')
+  // The newest copy when Respaldar ahora was pressed (null: none yet); undefined while no backup of this screen runs.
+  const backingUp = useRef<string | null | undefined>(undefined)
   const listId = useId()
 
   const report = useEffectEvent((error: unknown) => session.reportError(error))
   // When a restore this screen started has ended, "Restaurando" gives way to the result of the restore (see content()).
   const restoreEnded = useEffectEvent((data: Status) => {
     if (restoring?.started && !data.running) setRestoring(null)
+  })
+  // A newer copy once it stops running means the backup worked; a failure shows its own card instead.
+  const backupEnded = useEffectEvent((data: Status) => {
+    if (backingUp.current === undefined || data.running) return
+    if ((data.backups[0]?.name ?? null) !== backingUp.current) setSaved(messages.auditLog.actions['backup.create'])
+    backingUp.current = undefined
   })
 
   useEffect(() => {
@@ -83,6 +93,7 @@ export function Backups({ shell }: { shell: ShellProps }) {
         setLoad({ status: 'ready', data })
         setSettled(attempt.n)
         restoreEnded(data)
+        backupEnded(data)
       },
       (error: unknown) => {
         if (!current) return
@@ -119,6 +130,7 @@ export function Backups({ shell }: { shell: ShellProps }) {
   async function backUpNow() {
     if (!online || running) return
     setProblem(null)
+    setSaved('')
     try {
       await apiRequest('/staff/backups', { method: 'POST' })
     } catch (error) {
@@ -129,6 +141,7 @@ export function Backups({ shell }: { shell: ShellProps }) {
         return
       }
     }
+    backingUp.current = data?.backups[0]?.name ?? null
     setLoad((shown) => (shown.status === 'ready' ? { status: 'ready', data: { ...shown.data, running: true } } : shown))
     setAttempt(({ n }) => ({ n: n + 1, auto: false }))
   }
@@ -161,7 +174,14 @@ export function Backups({ shell }: { shell: ShellProps }) {
   return (
     <DashboardShell {...shellProps} title={t.title} summary={summary || undefined} action={action}>
       {notice}
-      {downloading && <DownloadDialog backup={downloading} onClose={() => setDownloading(null)} onError={(error) => session.reportError(error)} />}
+      {downloading && (
+        <DownloadDialog backup={downloading} onClose={() => setDownloading(null)} onError={(error) => session.reportError(error)}
+          onDone={() => {
+            setDownloading(null)
+            setSaved(messages.statistics.downloaded)
+          }} />
+      )}
+      {saved && <SavedCard text={saved} onClose={() => setSaved('')} />}
       {restoring && !restoring.started && (
         <RestoreDialog
           backup={restoring.backup}

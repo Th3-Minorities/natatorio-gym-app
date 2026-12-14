@@ -212,7 +212,11 @@ describe('Deportes on the Administrator roster', () => {
     await waitFor(() => expect(title).toHaveFocus())
     // Of the 3 athletes who have it, one has another sport.
     expect(within(dialog).getByText('2 atletas quedarán sin deporte.')).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: t.removeSportConfirm }))
+    // Like the other destructive confirmations: the red confirm first, Cancelar after.
+    const confirm = within(dialog).getByRole('button', { name: t.removeSportConfirm })
+    expect(confirm).toHaveClass('button--danger')
+    expect([...confirm.parentElement!.querySelectorAll('button')].map((button) => button.textContent)).toEqual([t.removeSportConfirm, t.cancel])
+    fireEvent.click(confirm)
 
     expect(await within(dialog).findByText(t.sportRemoved('Voleibol de cancha'))).toBeInTheDocument()
     expect(within(dialog).getByRole('heading', { name: t.sportsTitle })).toBeInTheDocument()

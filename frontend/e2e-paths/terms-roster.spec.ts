@@ -400,14 +400,15 @@ test('TR-N10 the quick form keeps the sport and empties the rest after each save
       const name = `Atleta N10 ${index}`
       await typeAthlete(page, { name, number, email: `p152-n10-${number}@upr.edu` })
       await saveAndNext(page)
-      await expect(dialog.getByText(`${name} se guardó. Añade el próximo atleta.`, { exact: true })).toBeVisible()
-      await expect(dialog.getByText('Atleta guardado', { exact: true })).toBeVisible()
+      await expect(savedCard(page, `${name} se guardó.`)).toBeVisible()
+      await expect(dialog.getByText('Atleta guardado', { exact: true })).toHaveCount(0)
       await expect(dialog.getByRole('button', { name: `Deporte ${sport}`, exact: true })).toBeVisible()
       for (const label of ['Nombre completo', 'Número de estudiante', 'Correo institucional']) await expect(dialog.getByLabel(label)).toHaveValue('')
       await expect(dialog.getByLabel('Nombre completo')).toBeFocused()
       await expect(dialog.getByRole('heading', { name: `Añadiendo atletas de: ${sport}` })).toBeVisible()
     }
-    await dialog.getByRole('button', { name: 'Cerrar' }).click()
+    // The toast's own close button is also "Cerrar" while it sits in the dialog, after the dialog's own.
+    await dialog.getByRole('button', { name: 'Cerrar' }).first().click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     for (const [index, number] of [first, second].entries()) {
       const record = rosterByNumber(number)!
@@ -571,11 +572,11 @@ test('TR-N33 A-05 and S-05 with no athletes say so, and a filter that hides ever
 async function downloadRoster(page: Page, format: 'docx' | 'pdf') {
   await page.getByRole('button', { name: 'Descargar roster' }).click()
   const dialog = page.getByRole('dialog', { name: 'Descargar roster' })
-  await expect(dialog.getByRole('button', { name: 'Word (.docx)' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(dialog.getByRole('radio', { name: 'Word (.docx)' })).toBeChecked()
   await expect(dialog.getByText('Todos los atletas, activos y retirados, sin aplicar los filtros de la tabla.', { exact: false })).toBeVisible()
   if (format === 'pdf') {
-    await dialog.getByRole('button', { name: 'PDF (.pdf)' }).click()
-    await expect(dialog.getByRole('button', { name: 'PDF (.pdf)' })).toHaveAttribute('aria-pressed', 'true')
+    await dialog.getByRole('radio', { name: 'PDF (.pdf)' }).click()
+    await expect(dialog.getByRole('radio', { name: 'PDF (.pdf)' })).toBeChecked()
   }
   const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Descargar', exact: true }).click()])
   await expect(savedCard(page, 'Se descargó el roster.')).toBeVisible()
