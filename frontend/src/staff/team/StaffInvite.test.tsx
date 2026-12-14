@@ -65,7 +65,9 @@ describe('inviting a person', () => {
     await waitFor(() => expect(live).toHaveTextContent(t.invitedTitle))
     expect(live).toHaveTextContent(t.invitedText('Yariel'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(await screen.findByText('yariel@example.com')).toBeInTheDocument()
+    // The Invitado chip moved from the old banner to the new person's row; check it there so it is still covered.
+    const row = (await screen.findByText('yariel@example.com')).closest('tr') as HTMLElement
+    expect(within(row).getByText(t.status.invited)).toBeInTheDocument()
     expect(callsTo(fetchMock, '/api/staff/accounts')).toContainEqual([
       'POST',
       { name: 'Yariel Nieves León', email: 'yariel@example.com', role: 'admin' },
