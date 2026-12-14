@@ -197,11 +197,11 @@ test.describe('paid member registration paths', () => {
     await expect(page).toHaveURL(/\/sign-in$/)
   })
 
-  test('PR-04 the privacy gate leads to the number step and shows the draft badge', async ({ page }, info) => {
+  test('PR-04 the privacy gate shows the approved notice and leads to the number step', async ({ page }, info) => {
     onlyOn(info, A, I)
     await openPrivacy(page)
-    // Figma N-08 (4078:334) draws only the BORRADOR badge in the notice card; the longer draft line is for the compact view.
-    await expect(page.getByText('BORRADOR', { exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Aviso de privacidad del Gimnasio de Pesas' })).toBeVisible()
+    await expect(page.getByText('BORRADOR', { exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: 'Continuar con el registro' }).click()
     await expect(page).toHaveURL(/\/register\/identify$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Registro', exact: true })).toBeVisible()

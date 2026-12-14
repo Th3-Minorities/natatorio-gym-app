@@ -481,7 +481,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | PR-01 | a paid member registers from Welcome and reaches Check In | browser main |
 | PR-02 | the Welcome sheet opens with a tap or a swipe of 30 px, not with a short drag | browser full |
 | PR-03 | the sign in and Welcome entry points lead to registration and sign in | browser full |
-| PR-04 | the privacy gate leads to the number step and shows the draft badge | browser full |
+| PR-04 | the privacy gate shows the approved notice and leads to the number step | browser full |
 | PR-05 | the privacy notice that fails to load can be retried | browser full |
 | PR-06 | the privacy notice is available offline and reloads when the connection returns | browser full |
 | PR-07 | a direct URL to a later step shows the privacy notice | browser full |
