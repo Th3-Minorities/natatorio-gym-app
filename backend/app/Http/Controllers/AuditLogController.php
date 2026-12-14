@@ -141,13 +141,15 @@ class AuditLogController extends Controller
         $family = explode('.', $action)[0];
         $parts = [];
         foreach ($values ?? [] as $field => $value) {
-            if ($value === null || $value === '' || $field === 'staff_account_id') {
+            if ($value === null || $value === '' || $value === [] || $field === 'staff_account_id') {
                 continue;
             }
             $label = $texts['family_fields'][$family][$field] ?? $texts['fields'][$field] ?? $field;
             $words = $field === 'user_id' ? $people : ($texts['family_values'][$family][$field] ?? $texts['values'][$field] ?? []);
             if ($field === 'authorizations' && is_array($value)) {
                 $text = implode(', ', array_map(fn ($status) => $texts['values']['status'][$status] ?? $status, array_unique(array_values($value))));
+            } elseif (is_array($value) && array_is_list($value) && $value === array_filter($value, is_string(...))) {
+                $text = implode(', ', $value);
             } else {
                 $text = is_string($value) ? $value : json_encode($value, JSON_UNESCAPED_UNICODE);
                 $text = $words[$text] ?? $text;
