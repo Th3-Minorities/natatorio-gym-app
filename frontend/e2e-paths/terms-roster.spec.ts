@@ -10,6 +10,7 @@ import {
   addDays, chipLabel, CURRENT, dropRoster, dropSport, dropTermsNamed, NEXT, restoreTerms, setTerms, snapshotTerms, todayPR, withdraw, type TermRow,
 } from './setup-terms.ts'
 import { only, onlyDesktop } from './devices.ts'
+import { setSports } from './sports-picker.ts'
 
 // #152 path tests for flow 9, Terms and athlete roster. One test per path: TR-01 to TR-21 from the seed and
 // the phone, TR-Nxx for the Administrator and Staff screens A-04, A-05 and S-05. Phone and mixed rows live in
@@ -367,7 +368,7 @@ async function startAthlete(page: Page) {
 
 async function typeAthlete(page: Page, values: { sport?: string; name?: string; number?: string; email?: string }) {
   const dialog = page.getByRole('dialog')
-  if (values.sport !== undefined) await dialog.getByLabel('Deporte').selectOption(values.sport)
+  if (values.sport !== undefined) await setSports(dialog, values.sport)
   if (values.name !== undefined) await dialog.getByLabel('Nombre completo').fill(values.name)
   if (values.number !== undefined) await dialog.getByLabel('Número de estudiante').fill(values.number)
   if (values.email !== undefined) await dialog.getByLabel('Correo institucional').fill(values.email)
@@ -401,7 +402,7 @@ test('TR-N10 the quick form keeps the sport and empties the rest after each save
       await saveAndNext(page)
       await expect(dialog.getByText(`${name} se guardó. Añade el próximo atleta.`, { exact: true })).toBeVisible()
       await expect(dialog.getByText('Atleta guardado', { exact: true })).toBeVisible()
-      await expect(dialog.getByLabel('Deporte')).toHaveValue(sport)
+      await expect(dialog.getByRole('button', { name: `Deporte ${sport}`, exact: true })).toBeVisible()
       for (const label of ['Nombre completo', 'Número de estudiante', 'Correo institucional']) await expect(dialog.getByLabel(label)).toHaveValue('')
       await expect(dialog.getByLabel('Nombre completo')).toBeFocused()
       await expect(dialog.getByRole('heading', { name: `Añadiendo atletas de: ${sport}` })).toBeVisible()
@@ -410,7 +411,7 @@ test('TR-N10 the quick form keeps the sport and empties the rest after each save
     await expect(page.getByRole('dialog')).toHaveCount(0)
     for (const [index, number] of [first, second].entries()) {
       const record = rosterByNumber(number)!
-      expect(rosterAudit(record.id)).toEqual([{ action: 'roster.add', before: null, after: { name: `Atleta N10 ${index}`, sport, student_number: number, institutional_email: `p152-n10-${number}@upr.edu` }, reason: null }])
+      expect(rosterAudit(record.id)).toEqual([{ action: 'roster.add', before: null, after: { name: `Atleta N10 ${index}`, sports: [sport], student_number: number, institutional_email: `p152-n10-${number}@upr.edu` }, reason: null }])
     }
   } finally { dropByNumber(first, second) }
 })
@@ -424,7 +425,7 @@ test('TR-N37 an Administrator adds a sport, gives it to an athlete and removes i
     const dialog = page.getByRole('dialog')
     const pickSport = async (name: string) => {
       await athleteRow(page, athlete.name).getByRole('button', { name: `Editar, ${athlete.name}` }).click()
-      await dialog.getByLabel('Deporte').selectOption(name)
+      await setSports(dialog, name)
       await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
       await expect(dialog).toHaveCount(0)
     }
@@ -450,13 +451,13 @@ test('TR-N37 an Administrator adds a sport, gives it to an athlete and removes i
     await expect(dialog.getByText(`${sport} se quitó.`, { exact: true })).toBeVisible()
     await dialog.getByRole('button', { name: 'Cerrar' }).click()
 
-    expect(rosterById(athlete.id).sport).toBeNull()
+    expect(rosterById(athlete.id).sports).toEqual([])
     await page.getByRole('button', { name: 'Ver atletas' }).click()
     await expect(page.getByRole('combobox', { name: 'Deporte' })).toHaveValue('none')
     await expect(athleteRow(page, athlete.name)).toContainText('Sin deporte')
 
     await pickSport('Natación')
-    expect(rosterById(athlete.id).sport).toBe('Natación')
+    expect(rosterById(athlete.id).sports).toEqual(['Natación'])
     await expect(athleteRow(page, athlete.name)).toHaveCount(0)
   } finally {
     dropRoster(athlete.id)
@@ -492,8 +493,8 @@ test('TR-N14 Staff see the roster read only on S-05: search by name and number, 
   await expect(menu.getByText('Gestionar atletas', { exact: true })).toHaveCount(0)
 
   const writes = [
-    ['post', '/api/staff/roster', { name: 'p152n14', sport: 'Voleibol de cancha', student_number: freeNumber(), institutional_email: 'p152-n14@upr.edu' }],
-    ['patch', `/api/staff/roster/${record.id}`, { name: 'p152n14', sport: 'Voleibol de cancha', student_number: record.student_number, institutional_email: record.institutional_email }],
+    ['post', '/api/staff/roster', { name: 'p152n14', sports: ['Voleibol de cancha'], student_number: freeNumber(), institutional_email: 'p152-n14@upr.edu' }],
+    ['patch', `/api/staff/roster/${record.id}`, { name: 'p152n14', sports: ['Voleibol de cancha'], student_number: record.student_number, institutional_email: record.institutional_email }],
     ['post', `/api/staff/roster/${record.id}/withdraw`, undefined],
     ['post', `/api/staff/roster/${withdrawnSeed.id}/reinstate`, { reason: 'Prueba de permisos 1' }],
     ['get', '/api/staff/roster/download?format=docx', undefined],
@@ -524,7 +525,7 @@ test('TR-N16 withdrawing a record with no account: confirm text, confirmation ca
     await athleteRow(page, athlete.name).getByRole('button', { name: `Retirar, ${athlete.name}` }).click()
     const dialog = page.getByRole('dialog', { name: `¿Retirar a ${athlete.name}?` })
     await expect(dialog.getByText('El Gym ID deja de valer de inmediato. No podrá hacer nuevos Check In. Su sesión activa, si existe, permanece abierta hasta su cierre.', { exact: true })).toBeVisible()
-    await expect(dialog.getByText(`${athlete.number} · ${rosterById(athlete.id).sport}`, { exact: true })).toBeVisible()
+    await expect(dialog.getByText(`${athlete.number} · ${rosterById(athlete.id).sports.join(', ')}`, { exact: true })).toBeVisible()
     await dialog.getByRole('button', { name: 'Retirar atleta' }).click()
     await expect(savedCard(page, `${athlete.name} se retiró del roster.`)).toBeVisible()
     await expect(athleteRow(page, athlete.name)).toHaveCount(0)
@@ -587,7 +588,7 @@ function expectWordRows(texts: string[], rows: ReturnType<typeof allRoster>) {
   const status = (row: { removed: boolean }) => (row.removed ? 'Retirado' : 'Activo')
   const found = new Set<string>()
   for (let i = 0; i + 4 < texts.length; i++) found.add(texts.slice(i, i + 5).join('|'))
-  const missing = rows.filter((row) => !found.has([row.name, row.sport, row.student_number, row.institutional_email, status(row)].join('|')))
+  const missing = rows.filter((row) => !found.has([row.name, row.sports.join(', ') || 'Sin deporte', row.student_number, row.institutional_email, status(row)].join('|')))
   expect(missing.map((row) => row.student_number), 'roster rows missing from the Word file').toEqual([])
 }
 
