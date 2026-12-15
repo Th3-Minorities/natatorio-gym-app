@@ -21,7 +21,7 @@ If an authorized user is at the gym without a smartphone, Staff check the curren
 
 \subsection{Operations and Facility Information}
 
-\final{\lastround{Users see schedules, closures, notices, facility information, and a machine guide with equipment-use instructions. The Gimnasio tab shows how many people are inside now and per hour, today next to a usual day, with the peak hour. Staff and Administrators see the full statistics in counts without names, with a PDF download. The system stores only a liability-waiver acceptance, with the version of the text accepted, and an emergency contact (name and phone). The Technical Approach lists the Staff and Administrator tasks.}}
+\final{\lastround{Users see schedules, closures, notices, facility information, and a machine guide with equipment-use instructions. The Gimnasio tab shows how many people are inside now and per hour, today next to a usual day, with the peak hour. Staff and Administrators see the full statistics in counts without names, with a PDF download\greenround{; their other tasks are listed in the Technical Approach}. The system stores only a liability-waiver acceptance, with the version of the text accepted, and an emergency contact (name and phone).}}
 
 \subsection{Gap with Existing Solutions}
 
@@ -97,7 +97,7 @@ The platform connects UPRM's existing WooCommerce process and athlete authorizat
 
 \subsection{Scope Prioritization}
 
-\final{\lastround{The MVP and most Secondary features in the table are built and tested, and registration reads paid orders from the live store. Stretch features were left out of the delivered scope.}}
+\final{\lastround{\greenround{The MVP and Secondary features} in the table are built and tested, and registration reads paid orders from the live store. \greenround{The system also copies the store's orders four times a day, and an Administrator can run the same sync from the dashboard.} Stretch features were left out of the delivered scope.}}
 
 \begin{center}
 \small
@@ -128,11 +128,11 @@ Stretch / Future & Equipment QR shortcuts; capacity-based admission after UPRM s
 
 \final{\textbf{Production server.} A CTI virtual machine with Rocky Linux 10.3: 4 virtual CPUs, 7.7 GB of memory, and one 50 GB disk. It has the subdomain \texttt{gimnasiopesas.uprm.edu} with a trusted HTTPS certificate, VPN access for off-campus work, and permission to send mail through \texttt{mail.uprm.edu}. \lastround{Five years of photos and visits take about 28 GB, which fits on the disk with the two backups it keeps.}}
 
-\final{\textbf{Development.} Each member runs the same \texttt{docker-compose} stack on Docker Engine with fake data on their own computer (Section \roundthree{V}). Location and accessibility tests need representative iPhone and Android phones, and the acceptance test needs the Staff's devices.}
+\final{\textbf{Development.} Each member runs the same \texttt{docker-compose} stack on Docker Engine with fake data on their own computer (Section \roundthree{V}). Location and accessibility tests \greenround{ran on} representative iPhone and Android phones\greenround{, and the dashboard on Chrome, Edge, Firefox, and Safari's engine}.}
 
 \subsection{Intellectual Property Used and Generated}
 
-\textbf{Existing materials.} The project uses UPRM's existing WordPress/WooCommerce environment, open-source dependencies (for example Laravel and its official packages, under the MIT license), and UPRM-approved facility rules, schedules, waiver language, equipment information, and branding, which keep their existing ownership and licenses. Operational data, including membership records, athlete records, photographs, emergency contacts, and Check In records, are not project-generated intellectual property.
+\textbf{Existing materials.} The project uses UPRM's existing WordPress/WooCommerce environment, open-source dependencies (for example Laravel and its official packages, under the MIT license), and UPRM-approved facility rules, schedules, waiver language, equipment information, and branding, which keep their existing ownership and licenses. \greenround{The machine guide uses the exercise animations of ExerciseDB by AscendAPI, which are free for educational use.} Operational data, including membership records, athlete records, photographs, emergency contacts, and Check In records, are not project-generated intellectual property.
 
 \textbf{Project-generated work.} This is the team's source code, interface design, visual assets, documentation, and instructional material. \lastround{Ownership and licensing follow UPRM and Capstone policies.}
 

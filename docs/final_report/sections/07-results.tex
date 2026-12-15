@@ -66,7 +66,7 @@ The seeded test data covers every authorization case of Objective 1: valid paid,
 \input{sections/07b-screenshots}
 
 \subsection{Testing Plan Execution}
-\final{Table~\ref{tab:test-exec} splits the tests into two groups: (a) predictable automated tests that run in CI on every change, and (b) tests that need a real phone, the real server, or real users. \lastround{The CI numbers come from the runs on \texttt{main}.}}
+\final{Table~\ref{tab:test-exec} splits the tests into two groups: (a) predictable automated tests that run in CI on every change, and (b) tests that need a real phone \greenround{or} the real server. \lastround{The CI numbers come from the runs on \texttt{main}.}}
 
 {
 \footnotesize
@@ -84,7 +84,7 @@ The seeded test data covers every authorization case of Objective 1: valid paid,
 \endfoot
 \multicolumn{4}{l}{\final{\textbf{(a) Predictable, in CI}}} \\
 \addlinespace
-\final{Backend and database} & \final{PHPUnit on PostgreSQL, 90 files, including concurrency, occupancy, roles, statistics, and retention} & \final{1244 tests, 1 skipped, 11528 assertions} & \final{O1 to O5} \\
+\final{Backend and database} & \final{PHPUnit on PostgreSQL, 90 files, including concurrency, occupancy, roles, statistics, and retention} & \final{1244 tests\greenround{: 1243 passed, and 1 runs only on hosts without an image decoder;} 11528 assertions} & \final{O1 to O5} \\
 \addlinespace
 \final{Unit, frontend} & \final{Vitest, 59 files} & \final{1071 passed} & \final{O1 to O5} \\
 \addlinespace
@@ -98,7 +98,7 @@ The seeded test data covers every authorization case of Objective 1: valid paid,
 \addlinespace
 \final{Security} & \final{ZAP baseline on production; ZAP full and API scans, sqlmap, and 270 access checks on a local copy; testssl.sh; package audits (in CI)} & \final{2 High and 4 Medium findings, all fixed} & \final{O4} \\
 \addlinespace
-\multicolumn{4}{l}{\final{\textbf{(b) Needs a real phone, the real server, or real users}}} \\
+\multicolumn{4}{l}{\final{\textbf{(b) Needs a real phone \greenround{or} the real server}}} \\
 \addlinespace
 \final{Load} & \final{\lastround{k6 peak, stress, burst, and race on the CTI server} (Table~\ref{tab:load})} & \final{Met every target} & \final{O1 to O3} \\
 \addlinespace

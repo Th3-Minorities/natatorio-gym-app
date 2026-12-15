@@ -3,7 +3,7 @@
 
 \subsection{Activities and Process}
 
-The team works in one-week Scrum sprints. At planning, we pick backlog tasks tied to an objective and split any task that is too big. Members report progress, plans, and blockers at several standups each week. We handle a blocker that affects the sprint the same day; other blockers go back to the backlog. Each sprint ends with a review against the acceptance criteria and a retrospective, and both can change the backlog and the test plan. We take the five objectives mostly in dependency order and pull an independent later task forward when we can. All three members work by layer.
+The team works in one-week Scrum sprints. At planning, we pick backlog tasks tied to an objective and split any task that is too big. Members report progress, plans, and blockers at several standups each week. We handle a blocker that affects the sprint the same day; other blockers go back to the backlog. Each sprint ends with a review against the acceptance criteria and a retrospective, and both can change the backlog and the test plan. We take the five objectives mostly in dependency order and pull an independent later task forward when we can\greenround{, and all} three members work by layer.
 
 \subsection{Timetable, Milestones, and Deliverables}
 
@@ -63,7 +63,7 @@ Each test maps to an objective, and every case uses a controlled dataset. One se
 
 \final{\textbf{Automated tests.} Backend tests (PHPUnit), unit tests (Vitest), and browser tests (Playwright) run in CI on every pull request, and a pull request cannot merge while one fails. Each test sets up a known case, such as an expired membership or two Check Ins sent at once, and checks the expected result.}
 
-\textbf{Accessibility.} An axe-core scan [11] with the WCAG 2.0, 2.1, and 2.2 A and AA rules runs on each screen inside the browser tests [12] and fails the build on a violation, and the linter's accessibility rules are on. A manual checklist covers what a scan cannot: keyboard only, visible focus never covered by the bottom bar, NVDA on Windows, VoiceOver on iPhone, 200\% zoom, a 320 pixel wide screen, and status messages read aloud. The results claim no violations that a scan can detect, and that the manual checks pass. They do not claim full WCAG conformance.
+\textbf{Accessibility.} An axe-core scan [11] with the WCAG 2.0, 2.1, and 2.2 A and AA rules runs on each screen inside the browser tests [12] and fails the build on a violation, and the linter's accessibility rules are on. A manual checklist covers what a scan cannot: keyboard only, visible focus never covered by the bottom bar, NVDA on Windows, VoiceOver on iPhone, 200\% zoom, a 320 pixel wide screen, and status messages read aloud. The results claim no violations that a scan can detect, and that the manual checks pass.
 
 \textbf{Stress testing with k6.} k6 scripts [13] sign in the fake users before the timed part and then run the profiles. Sizes come from the estimate of about 150 visits a day\final{; Results gives each profile and where it ran}. A run passes with a Check In p95 under 2 seconds in every profile, errors under 1\%, and every check passing; after the run, the test counts sessions per user.
 

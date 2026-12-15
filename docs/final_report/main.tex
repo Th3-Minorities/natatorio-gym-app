@@ -48,13 +48,14 @@
 \fi
 % Text added or rewritten in the last review round, in orange.
 \ifshowchanges \DeclareRobustCommand{\lastround}[1]{{\color{orange!85!black}#1}} \else \DeclareRobustCommand{\lastround}[1]{#1} \fi
+\ifshowchanges \DeclareRobustCommand{\greenround}[1]{{\color{green!50!black}#1}} \else \DeclareRobustCommand{\greenround}[1]{#1} \fi
 \usepackage{caption}
 
 %---------------------------- Links ---------------------------------
 \usepackage[hidelinks]{hyperref}
 \usepackage{url}
 \urlstyle{same}
-\pdfstringdefDisableCommands{\renewcommand{\revised}[1]{#1}\renewcommand{\roundthree}[1]{#1}\renewcommand{\final}[1]{#1}\renewcommand{\lastround}[1]{#1}} % keep bookmarks plain
+\pdfstringdefDisableCommands{\renewcommand{\revised}[1]{#1}\renewcommand{\roundthree}[1]{#1}\renewcommand{\final}[1]{#1}\renewcommand{\lastround}[1]{#1}\renewcommand{\greenround}[1]{#1}} % keep bookmarks plain
 \IfFileExists{xurl.sty}{\usepackage{xurl}}{} % break long URLs anywhere
 
 %------------------- Global formatting choices ----------------------
