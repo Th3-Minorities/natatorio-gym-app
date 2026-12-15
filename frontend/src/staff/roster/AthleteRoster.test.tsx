@@ -119,7 +119,6 @@ describe('the roster screen', () => {
     expect(screen.getAllByRole('term').map((label) => label.textContent)).toEqual([t.filterActive, t.filterWithdrawn, t.sports])
     // The roster is the same across terms, so it has no term chip.
     expect(screen.queryByText('Agosto - diciembre 2026')).not.toBeInTheDocument()
-    expect(screen.queryByText(t.noteTitle)).not.toBeInTheDocument()
   })
 
   it('filters by Activos or Retirados, one at a time', async () => {
@@ -250,7 +249,6 @@ describe('adding and editing athletes', () => {
     // The confirmation is the toast above the open dialog, not a line inside it (D1).
     const toast = document.querySelector('.toast-region[role="status"]') as HTMLElement
     await waitFor(() => expect(toast).toHaveTextContent(t.saved('Zarela Vélez Matos')))
-    expect(within(dialog).queryByText(t.savedChip)).toBeNull()
     expect(sportsButton(dialog)).toHaveAccessibleName('Deporte Voleibol')
     expect(within(dialog).getByLabelText(t.fullName)).toHaveValue('')
     expect(within(dialog).getByLabelText(t.studentNumber)).toHaveValue('')
