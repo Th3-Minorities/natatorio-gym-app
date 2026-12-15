@@ -18,7 +18,7 @@ class BoundaryStartupTest extends TestCase
     public function test_a_center_within_50_meters_starts_when_center_plus_radius_fits(): void
     {
         // About 44 m north, with a radius that ends just inside 50 m.
-        config(['check_in.center_latitude' => GymBoundary::GYM_LATITUDE_PLACEHOLDER + 0.0004]);
+        config(['check_in.center_latitude' => GymBoundary::GYM_LATITUDE + 0.0004]);
         config(['check_in.radius_meters' => 50 - $this->centerDistance() - 0.01]);
         GymBoundary::assertNearTheGym();
         $this->addToAssertionCount(1);
@@ -26,7 +26,7 @@ class BoundaryStartupTest extends TestCase
 
     public function test_center_plus_radius_just_over_50_meters_stops_the_app(): void
     {
-        config(['check_in.center_latitude' => GymBoundary::GYM_LATITUDE_PLACEHOLDER + 0.0004]);
+        config(['check_in.center_latitude' => GymBoundary::GYM_LATITUDE + 0.0004]);
         config(['check_in.radius_meters' => 50 - $this->centerDistance() + 0.01]);
         $this->expectException(RuntimeException::class);
         GymBoundary::assertNearTheGym();
@@ -35,7 +35,7 @@ class BoundaryStartupTest extends TestCase
     public function test_a_center_44_meters_off_with_a_50_meter_radius_stops_the_app(): void
     {
         // The boundary would reach about 94 m from the gym.
-        config(['check_in.center_latitude' => GymBoundary::GYM_LATITUDE_PLACEHOLDER + 0.0004]);
+        config(['check_in.center_latitude' => GymBoundary::GYM_LATITUDE + 0.0004]);
         config(['check_in.radius_meters' => 50]);
         $this->expectException(RuntimeException::class);
         GymBoundary::assertNearTheGym();
@@ -44,7 +44,7 @@ class BoundaryStartupTest extends TestCase
     public function test_a_center_farther_than_50_meters_stops_the_app(): void
     {
         // About 56 m north.
-        config(['check_in.center_latitude' => GymBoundary::GYM_LATITUDE_PLACEHOLDER + 0.0005, 'check_in.radius_meters' => 1]);
+        config(['check_in.center_latitude' => GymBoundary::GYM_LATITUDE + 0.0005, 'check_in.radius_meters' => 1]);
         $this->expectException(RuntimeException::class);
         GymBoundary::assertNearTheGym();
     }
@@ -83,7 +83,7 @@ class BoundaryStartupTest extends TestCase
     public function test_production_refuses_a_center_off_the_gym_with_a_50_meter_radius(): void
     {
         $this->app['env'] = 'production';
-        config(['check_in.center_latitude' => GymBoundary::GYM_LATITUDE_PLACEHOLDER + 0.0004, 'check_in.radius_meters' => 50]);
+        config(['check_in.center_latitude' => GymBoundary::GYM_LATITUDE + 0.0004, 'check_in.radius_meters' => 50]);
         $this->expectException(RuntimeException::class);
         GymBoundary::assertNearTheGym();
     }
@@ -98,7 +98,7 @@ class BoundaryStartupTest extends TestCase
     private function centerDistance(): float
     {
         return GymBoundary::distanceMeters(
-            GymBoundary::GYM_LATITUDE_PLACEHOLDER, GymBoundary::GYM_LONGITUDE_PLACEHOLDER,
+            GymBoundary::GYM_LATITUDE, GymBoundary::GYM_LONGITUDE,
             config('check_in.center_latitude'), config('check_in.center_longitude'),
         );
     }

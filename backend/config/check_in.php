@@ -7,8 +7,8 @@ return [
     // C-01 level scale: people inside at one time. 30 is the gym's published limit of 30 people per hour, with
     // 1-hour sessions (UPRM Actividades Atléticas, 2025-08-13).
     'occupancy_max' => max(1, (int) (env('GYM_OCCUPANCY_MAX') ?: 30)),
-    'center_latitude' => (float) (env('CHECK_IN_CENTER_LATITUDE') ?: GymBoundary::GYM_LATITUDE_PLACEHOLDER),
-    'center_longitude' => (float) (env('CHECK_IN_CENTER_LONGITUDE') ?: GymBoundary::GYM_LONGITUDE_PLACEHOLDER),
+    'center_latitude' => (float) (env('CHECK_IN_CENTER_LATITUDE') ?: GymBoundary::GYM_LATITUDE),
+    'center_longitude' => (float) (env('CHECK_IN_CENTER_LONGITUDE') ?: GymBoundary::GYM_LONGITUDE),
     'radius_meters' => (float) env('CHECK_IN_RADIUS_METERS', 50),
     'max_accuracy_meters' => (float) env('CHECK_IN_MAX_ACCURACY_METERS', 50),
     // An athletes-only period shows as upcoming this many minutes before it starts (E-161).

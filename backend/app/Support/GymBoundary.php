@@ -7,10 +7,10 @@ use RuntimeException;
 /** Where Check In is allowed (REQ-NF-28, REQ-NF-29). */
 class GymBoundary
 {
-    /** PLACEHOLDER: the gym has not been measured yet (REQ-NF-28). Replace with the measured coordinates. */
-    public const GYM_LATITUDE_PLACEHOLDER = 18.2110;
+    /** Center of the Natatorio de la RUM Carlos J. Berrocal (OpenStreetMap way 221073606); to be confirmed inside the gym (REQ-NF-28). */
+    public const GYM_LATITUDE = 18.2163759;
 
-    public const GYM_LONGITUDE_PLACEHOLDER = -67.1410;
+    public const GYM_LONGITUDE = -67.1437808;
 
     private const MAX_BOUNDARY_REACH_METERS = 50;
 
@@ -37,7 +37,7 @@ class GymBoundary
             return;
         }
         $distance = self::distanceMeters(
-            self::GYM_LATITUDE_PLACEHOLDER, self::GYM_LONGITUDE_PLACEHOLDER,
+            self::GYM_LATITUDE, self::GYM_LONGITUDE,
             config('check_in.center_latitude'), config('check_in.center_longitude'),
         );
         // The farthest point of the boundary is the center distance plus the radius (REQ-NF-29).

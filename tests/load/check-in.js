@@ -47,8 +47,8 @@ const RUN_SECONDS = Number(__ENV.RUN_SECONDS || 300)
 const REPEAT_AFTER = Number(__ENV.REPEAT_AFTER || 60)
 const BASE = __ENV.BASE_URL
 const LOCATION = {
-  latitude: Number(__ENV.LATITUDE || 18.211),
-  longitude: Number(__ENV.LONGITUDE || -67.141),
+  latitude: Number(__ENV.LATITUDE || 18.2163759),
+  longitude: Number(__ENV.LONGITUDE || -67.1437808),
   accuracy: 10,
 }
 // Sanctum starts a cookie session only for a request from a listed front-end address.
