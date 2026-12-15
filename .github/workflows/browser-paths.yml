@@ -150,6 +150,9 @@ jobs:
           docker compose -p "$TEST_PROJECT" exec -T app composer install --no-interaction --no-progress
           docker compose -p "$TEST_PROJECT" exec -T app sh -c 'cp .env.example .env && php artisan key:generate'
           docker compose -p "$TEST_PROJECT" exec -T app php artisan migrate:fresh --seed --force
+          # The seed loads the semester hours with weekly athletes-only periods, which win over the open special-hours row the
+          # setup adds, so a member's Check In fails when a run lands in one. Same cleanup as frontend.yml; dated periods stay.
+          docker compose -p "$TEST_PROJECT" exec -T app php artisan tinker --execute="App\Models\ScheduleSlot::query()->where('type', 'athletes_only')->whereNotNull('weekday')->delete();"
 
       - run: npm ci
       # Each project installs only what it runs on. The rows that open a second phone from a desktop or Android project
