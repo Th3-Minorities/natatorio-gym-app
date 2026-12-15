@@ -168,7 +168,7 @@ The figure shows how the User PWA and Staff/Administrator interface connect to t
 \addlinespace
 \textbf{WooCommerce source.} Membership data remains in an external system. & Keep WooCommerce authoritative, copy only needed fields, and read orders through the REST API with a read-only key. & Against the live store: reading an order twice creates no duplicate, and a cancelled order loses access. \final{Passes on test orders in the automated tests. The app reads the live store with the read-only key set on the server.} \\
 \addlinespace
-\textbf{Sensitive data.} Photos, waivers, emergency contacts, and the audit log need protection. & Laravel policies check every role-restricted action; photos sit on a private volume; Staff see only Check In essentials. \final{A daily task deletes data after 5 years, with tests.} & Each Staff and Administrator account opens only the records its role allows. \final{Partly met: 270 scripted access checks matched, on a local copy with seeded accounts.} \\
+\textbf{Sensitive data.} Photos, waivers, emergency contacts, and the audit log need protection. & Laravel policies check every role-restricted action; photos sit on a private volume; Staff see only Check In essentials. \final{A daily task deletes data after 5 years, with tests.} & Each Staff and Administrator account opens only the records its role allows. \final{Partly met: the access checks in Results matched.} \\
 \end{longtable}
 \end{center}
 
