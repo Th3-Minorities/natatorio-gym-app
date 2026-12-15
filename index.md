@@ -30,25 +30,9 @@ An installable web app for the Weight Gym at the UPRM Natatorio Complex, built a
 
 ## Demo
 
-Three recordings of the app running on test data, with no editing and no sound.
+The demo shown at the final Capstone presentation.
 
-### Dashboard (desktop)
-
-Staff check a person out, find a member and check them in after comparing the photo, and look up an athlete on the roster. An Administrator then goes through terms, the athlete roster, Staff accounts, hours and closures, notices, statistics, User accounts, backups and the audit log.
-
-<video controls preload="none" width="100%" poster="assets/poster-1.png" src="assets/demo-1.webm"></video>
-
-### Paid member (phone)
-
-A member registers with the Authorization Number from their payment, adds a photo, accepts the waiver and adds an emergency contact. They check in from inside the gym and show their Gym ID, and occupancy goes up by one.
-
-<video controls preload="none" width="320" poster="assets/poster-2.png" src="assets/demo-2.webm"></video>
-
-### Athlete (phone)
-
-An athlete enters their student number, gets a link at their university email and finishes registration. They check in, and the Gym ID shows that they are an athlete and their sport.
-
-<video controls preload="none" width="320" poster="assets/poster-3.png" src="assets/demo-3.webm"></video>
+<video controls preload="metadata" width="100%" src="assets/final-demo.mp4"></video>
 
 ## Next semester
 
