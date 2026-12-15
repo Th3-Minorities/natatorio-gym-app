@@ -4,13 +4,13 @@
 
 \final{The project set out to replace the paper records and manual checks at the Gimnasio de Pesas with one system that decides who may enter, records each visit, and counts who is inside. That system is built and running on the CTI server at \texttt{gimnasiopesas.uprm.edu}. Paid members and athletes register once and keep their account across semesters, Check In opens a visit from inside the gym, Staff see who is inside and verify each person by photo, and Administrators manage terms, the athlete roster, hours, notices, accounts, and backups without touching the server. All five objectives meet their acceptance criteria in automated tests on controlled data, and the load tests show the server has room well beyond the gym's estimated 150 visits a day.}
 
-\final{The Department of Athletic Activities now has a record it did not have before. Every visit is counted the same way on every screen, so the Department can see when the gym is busy, who uses it, and how use changes over a term, which the Director named as important for administrative decisions. Students gain a Gym ID on their phone and can check occupancy before they walk over. The system keeps only what it needs: the result of the location check, never the location itself, and personal data for no more than 5 years.}
+\final{The Department of Athletic Activities now has a record it did not have before. Every visit is counted the same way on every screen, so the Department can see when the gym is busy, who uses it, and how use changes over a term. Students gain a Gym ID on their phone and can check occupancy before they walk over. The system keeps only what it needs: the result of the location check, never the location itself, and personal data for no more than 5 years.}
 
-\final{The team built software for a real client with real constraints: a university IT office that controls the server, the store, and the mail; a department that owns the rules and the official texts; and a gym that closed for renovations in the middle of the semester. We learned to design around answers that had not arrived yet, to back each requirement with a test, and to hold the work to the same standards the University would expect in production: NIST for passwords, WCAG for accessibility, and OWASP for security.}
+\final{The team built software for a real client with real constraints: a university IT office that controls the server, the store, and the mail; a department that owns the rules and the official texts; and a gym closed for renovations. We learned to design around answers that had not arrived yet, to back each requirement with a test, and to hold the work to published standards for security and accessibility.}
 
 \subsection{Limitations and Next Steps}
 
 \begin{itemize}
-\item \final{\textbf{Gym closed for renovations.} The gym boundary was not measured on site, and the acceptance test with gym staff and real users did not run. Both move to next semester; until then, the gym center in the settings is a placeholder.}
-\item \final{\textbf{Security and accessibility records.} A checklist of each ASVS level 1 and 2 requirement, accessibility rows for the newer screens, and an alert on many failed sign-ins.}
+\item \final{\textbf{On-site checks.} The boundary check at the gym and the acceptance test did not run (gym closed, see Section~\ref{sec:testplan}); both move to next semester.}
+\item \final{\textbf{Security and accessibility records.} The ASVS checklist, accessibility rows for the newer screens, and an alert on many failed sign-ins.}
 \end{itemize}

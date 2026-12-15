@@ -20,7 +20,7 @@
 \endhead
 \bottomrule
 \endfoot
-\final{O1 One correct access decision} & \final{Met} & \final{Every defined case returns the expected decision: valid and expired paid, valid and removed athlete, missing authorization, unmatched record, cancelled order, and a double claim; simultaneous claims of one number create one account. Paid lookups use test orders until the store connection merges and gets its key.} \pending{(close before submitting: store connection merged and the gym staff key set up)} \\
+\final{O1 One correct access decision} & \final{Met} & \final{Every defined case returns the expected decision: valid and expired paid, valid and removed athlete, missing authorization, unmatched record, cancelled order, and a double claim; simultaneous claims of one number create one account. The app reads paid orders from the live store; the tests use test orders.} \\
 \addlinespace
 \final{O2 Check In and sessions through the 2-hour close} & \final{Met in tests} & \final{Inside and outside the boundary, denied permission, poor accuracy, duplicate Check In, Staff check-out, the 2-hour close, closures, and simultaneous Check Ins each reach the expected state, through the real API from sign in to occupancy. Limit: the boundary is not measured at the gym.} \\
 \addlinespace
@@ -34,7 +34,7 @@
 
 \subsection{Performance Results and Documentation}
 
-\final{The load test supports the acceptance criteria of Objective 2 (each valid Check In creates exactly one session, and a duplicate returns the same session) and Objective 3 (the occupancy matches the number of open visits). Every profile must keep the Check In p95 under 2 seconds with under 1\% of requests failing; 2 seconds is about the longest wait people accept for a common task [14]. The peak, stress, and burst profiles ran on the CTI server. The session and race checks ran on a desktop with an Intel Core i5-8400 limited to the VM's resources (4 virtual CPUs, 7.7 GB of memory, a static pool of 8 PHP-FPM workers, the app in production mode), with k6 on separate CPUs. Table~\ref{tab:load} gives each result next to its target.}
+\final{The load test supports the acceptance criteria of Objective 2 (each valid Check In creates exactly one session, and a duplicate returns the same session) and Objective 3 (the occupancy matches the number of open visits). Every profile must keep the Check In p95 under 2 seconds with under 1\% of requests failing; 2 seconds is about the longest wait people accept for a common task [14]. All four profiles ran on the CTI server on December 13 (4 virtual CPUs, 7.7 GB of memory, 8 PHP-FPM workers, the app in production mode), with k6 on a separate machine over the internet, so the times include the network round trip. Table~\ref{tab:load} gives each result next to its target.}
 
 \begin{table}[!htbp]
 \centering
@@ -45,54 +45,30 @@
 \toprule
 \textbf{Run} & \textbf{Target} & \textbf{Result} & \textbf{Objective} \\
 \midrule
-\final{CTI server: peak, 50 Check Ins over 5 min} & \final{Check In p95 under 2 s; errors under 1\%} & \final{p95 0.19 s} & \final{O2} \\
+\final{CTI server: peak, 50 Check Ins over 5 min} & \final{Check In p95 under 2 s; errors under 1\%} & \final{p95 0.19 s; 0 errors} & \final{O2} \\
 \addlinespace
-\final{CTI server: stress, 100 Check Ins over 5 min} & \final{Check In p95 under 2 s; errors under 1\%} & \final{p95 0.19 s} & \final{O2} \\
+\final{CTI server: stress, 100 Check Ins over 5 min} & \final{Check In p95 under 2 s; errors under 1\%} & \final{p95 0.19 s; 0 errors} & \final{O2} \\
 \addlinespace
-\final{CTI server: burst, all at once} & \final{Check In p95 under 2 s; errors under 1\%} & \final{p95 1.11 s} & \final{O2} \\
+\final{CTI server: burst, all at once} & \final{Check In p95 under 2 s; errors under 1\%} & \final{p95 1.11 s; 0 errors} & \final{O2} \\
 \addlinespace
-\final{VM's limits: stress, 100 Check Ins over 5 min} & \final{Check In p95 under 2 s; errors under 1\%} & \final{p95 89 ms, p99 98 ms; 0\% errors} & \final{O2} \\
+\final{CTI server: stress, 100 sessions} & \final{One session per user; repeat returns the same session} & \final{402 of 402 checks; 100 users, 100 sessions} & \final{O2, O3} \\
 \addlinespace
-& \final{One session per user; repeat returns the same session} & \final{402 of 402 checks; no user with more than one session} & \final{O2} \\
-\addlinespace
-& \final{Occupancy equals open visits} & \final{3 to 103 (3 seeded plus 100 users)} & \final{O3} \\
-\addlinespace
-\final{Race: 10 identical Check Ins at once for each of 20 users, and 10 claims of one number} & \final{Every check passes: one session per user, one account per number} & \final{43 of 43 checks in each of 3 runs; p95 of all requests 2.34 s, 1.39 s, and 2.37 s (no time target)} & \final{O1, O2} \\
+\final{CTI server: race, 10 identical Check Ins at once for each of 20 users, and 10 claims of one number} & \final{Every check passes: one session per user, one account per number} & \final{43 of 43 checks; 20 sessions for 20 users and one account; p95 of all requests 1.98 s (no time target); the only errors are the 9 expected refusals of the repeated claim} & \final{O1, O2} \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\final{The burst has the highest p95 because every request arrives at once and most of the wait is the queue for a PHP-FPM worker. On the desktop, more than 8 workers did not help, because the CPU limits the work. Repeating Check In for the same user returns the same session. On the last fully green CI run on \texttt{main}, the backend workflow took 3 min 14 s, the frontend 3 min 35 s, and the browser paths 9 min 47 s, in parallel.}
+\final{The burst has the highest p95 because every request arrives at once and most of the wait is the queue for a PHP-FPM worker. Repeating Check In for the same user returns the same session.}
 
 \subsection{Operational Demonstration}
-The seeded test data covers every authorization case of Objective 1: valid paid, expired paid, valid athlete, removed athlete, no authorization, unmatched record, and cancelled order. \final{The demo runs on a separate copy with fake data; production holds real data only.}
+The seeded test data covers every authorization case of Objective 1: valid paid, expired paid, valid athlete, removed athlete, no authorization, unmatched record, and cancelled order. \final{The demo runs on a separate copy with fake data; production holds real data only. The production app is at \url{https://gimnasiopesas.uprm.edu}, and demo videos of the main flows are on the project website at \url{https://th3-minorities.github.io/natatorio-gym-app/\#demo}.}
 
 \input{sections/07b-screenshots}
 
 \subsection{Testing Plan Execution}
-\final{Table~\ref{tab:test-exec} splits the tests into three groups, as the review asked: (a) predictable automated tests that run in CI on every change, (b) tests that passed only on a retry, and (c) tests that need a real phone, the real server, or real users. The CI numbers come from the last run on \texttt{main} where every workflow passed.}
+\final{Table~\ref{tab:test-exec} splits the tests into three groups, as the review asked: (a) predictable automated tests that run in CI on every change, (b) tests that passed only on a retry, and (c) tests that need a real phone, the real server, or real users. The CI numbers come from the runs on \texttt{main} at commit \texttt{20df70a} on December 14.}
 
-\final{Table~\ref{tab:test-groups} sums up the automated tests by group. The test plan at \url{https://github.com/Th3-Minorities/natatorio-gym-app/blob/main/docs/testing/test-plan.md} gives each case, the requirements it covers, and the test that passes it.}
-
-\begin{table}[!htbp]
-\centering
-\caption{\final{Automated tests by group}}
-\label{tab:test-groups}
-\small
-\begin{tabularx}{\textwidth}{L{2.4cm} L{4.2cm} X}
-\toprule
-\textbf{Group} & \textbf{Tests} & \textbf{What it covers} \\
-\midrule
-\final{Backend} & \final{1175 PHPUnit tests in 85 files} & \final{The API and the database: Check In, occupancy, roles, accounts, statistics, retention, and the concurrency rules} \\
-\addlinespace
-\final{Frontend} & \final{976 Vitest tests in 54 files} & \final{Each screen and its states, texts in both languages, focus, and form errors} \\
-\addlinespace
-\final{Browser} & \final{347 path tests, 135 mocked API tests, and 13 to 22 full-stack flows per browser profile} & \final{Each path of each flow from start to end, on desktop and phone profiles, with the axe accessibility scan} \\
-\addlinespace
-\final{Load} & \final{5 k6 runs (Table~\ref{tab:load})} & \final{Check In time under peak, stress, and burst; one session per user; occupancy against open visits} \\
-\bottomrule
-\end{tabularx}
-\end{table}
+\final{The test plan at \url{https://github.com/Th3-Minorities/natatorio-gym-app/blob/main/docs/testing/test-plan.md} gives each case, the requirements it covers, and the test that passes it.}
 
 {
 \footnotesize
@@ -110,11 +86,11 @@ The seeded test data covers every authorization case of Objective 1: valid paid,
 \endfoot
 \multicolumn{4}{l}{\final{\textbf{(a) Predictable, in CI}}} \\
 \addlinespace
-\final{Backend and database} & \final{PHPUnit on PostgreSQL, 85 files, including concurrency, occupancy, roles, statistics, and retention} & \final{1175 tests (1107 parallel, 68 serial), 1 skipped, 11045 assertions} & \final{O1 to O5} \\
+\final{Backend and database} & \final{PHPUnit on PostgreSQL, 90 files, including concurrency, occupancy, roles, statistics, and retention} & \final{1244 tests, 1 skipped, 11528 assertions} & \final{O1 to O5} \\
 \addlinespace
-\final{Unit, frontend} & \final{Vitest, 54 files} & \final{976 passed} & \final{O1 to O5} \\
+\final{Unit, frontend} & \final{Vitest, 59 files} & \final{1071 passed} & \final{O1 to O5} \\
 \addlinespace
-\final{Browser, full stack} & \final{Playwright: Chromium, Android, and iPhone profiles on each pull request; Firefox, WebKit, and Edge on \texttt{main} and nightly} & \final{Chromium 13, Edge 16, Firefox 16, WebKit 16, Android 22, iPhone 18 passed; 3 Android-only tests skipped on iPhone} & \final{O1 to O4} \\
+\final{Browser, full stack} & \final{Playwright: Chromium, Android, and iPhone profiles on each pull request; WebKit and Edge on \texttt{main} and nightly} & \final{Chromium 10, Edge 16, WebKit 15, iPhone 18, Android 22 passed on the first try; 5 more passed on a retry (group b)} & \final{O1 to O4} \\
 \addlinespace
 \final{Browser, mocked API} & \final{Screens and states with a fake API} & \final{135 passed} & \final{O1 to O5} \\
 \addlinespace
@@ -126,9 +102,7 @@ The seeded test data covers every authorization case of Objective 1: valid paid,
 \addlinespace
 \multicolumn{4}{l}{\final{\textbf{(b) Passed only on a retry (flaky)}}} \\
 \addlinespace
-\final{Browser flow} & \final{Paid member registration flow on the iPhone profile} & \final{Passed on its one retry; listed in the run summary} & \final{O1} \\
-\addlinespace
-\final{Unit, frontend} & \final{A focus check in the paper log screen test} & \final{Failed once on the latest \texttt{main} (946 of 947) and passed before; under review} & \final{O4} \\
+\final{Browser, full stack} & \final{Roster download on WebKit; three Staff tests on Chromium; one step of paid member registration on iPhone} & \final{Each passed on its one retry; listed in the run summary} & \final{O1, O4} \\
 \addlinespace
 \multicolumn{4}{l}{\final{\textbf{(c) Needs a real phone, the real server, or real users}}} \\
 \addlinespace
@@ -136,17 +110,17 @@ The seeded test data covers every authorization case of Objective 1: valid paid,
 \addlinespace
 \final{Accessibility, manual} & \final{Checklist: keyboard, 200\% zoom, 320 px, NVDA, VoiceOver} & \final{56 screens and states: 40 fully pass, 16 have checks still to do, no failures} & \final{O1 to O5} \\
 \addlinespace
-\final{Real phones} & \final{Check In time on mobile data, GPS, camera, permissions, install, and offline on an iPhone and an Android phone} & \final{Emergency contact and My visits passed on an iPhone with Safari and on Android 14 with Chrome, in every drawn state, including no connection. The full flow with GPS at the gym moves to next semester.} & \final{O2, O3} \\
+\final{Real phones} & \final{iPhone with Safari and Android with Chrome: install, camera, GPS allowed and denied, and offline} & \final{Passed on December 14, 2026. Check In time on mobile data not measured (Section~\ref{sec:testplan})} & \final{O1, O2} \\
 \addlinespace
-\final{Location at the gym} & \final{Check In inside and outside the weight room} & \final{Moved to next semester: gym closed for renovations} & \final{O2} \\
+\final{Location at the gym} & \final{Check In inside and outside the weight room} & \final{Not run (gym closed, see Section~\ref{sec:testplan})} & \final{O2} \\
 \addlinespace
 \final{Integration} & \final{Sign in to Check In to occupancy through the real API; simultaneous Check Ins and claims through the server} & \final{Passed; analytics not in the same chain} & \final{O1 to O3} \\
 \addlinespace
-\final{Acceptance} & \final{Main flows run by gym staff and real users} & \final{Moved to next semester: gym closed for renovations} & \final{O1 to O5} \\
+\final{Acceptance} & \final{Main flows run by gym staff and real users} & \final{Not run (gym closed, see Section~\ref{sec:testplan})} & \final{O1 to O5} \\
 \end{longtable}
 }
 
-\final{CI lists every test that passes only on its retry as flaky in the job summary, and each night Chromium runs every browser test twice and fails on any flaky test. Of the 650 browser path rows, 288 stay in the browser, 77 moved to backend or unit tests, and 285 were removed because a lower test checks the same rule.}
+\final{CI lists every test that passes only on its retry as flaky in the job summary, and each night Chromium runs every browser test twice and fails on any flaky test.}
 
 Table~\ref{tab:test-trace} groups the test files on \texttt{main} by area and objective.
 
