@@ -9,9 +9,9 @@ export const STAFF = { email: 'staff@example.com', password: 'password' }
 export const ADMIN = { email: 'admin@example.com', name: 'Carmen Ortiz Rivera', password: 'password' }
 
 // GymBoundary placeholder center (CHECK_IN_CENTER_* empty), about 1 km north of it, and a fix worse than the 50 m maximum.
-export const INSIDE = { latitude: 18.211, longitude: -67.141, accuracy: 12 }
+export const INSIDE = { latitude: 18.2163759, longitude: -67.1437808, accuracy: 12 }
 export const OUTSIDE = { latitude: 18.22, longitude: -67.141, accuracy: 12 }
-export const COARSE = { latitude: 18.211, longitude: -67.141, accuracy: 500 }
+export const COARSE = { latitude: 18.2163759, longitude: -67.1437808, accuracy: 500 }
 export const DENIED = 1
 
 /**

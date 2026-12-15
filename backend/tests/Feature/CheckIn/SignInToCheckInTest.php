@@ -40,7 +40,7 @@ class SignInToCheckInTest extends TestCase
             'type' => 'regular_hours', 'weekday' => null, 'start_time' => null, 'end_time' => null,
             'starts_at' => now()->subHour(), 'ends_at' => now()->addHours(4),
         ]);
-        $inside = ['latitude' => GymBoundary::GYM_LATITUDE_PLACEHOLDER, 'longitude' => GymBoundary::GYM_LONGITUDE_PLACEHOLDER, 'accuracy' => 5];
+        $inside = ['latitude' => GymBoundary::GYM_LATITUDE, 'longitude' => GymBoundary::GYM_LONGITUDE, 'accuracy' => 5];
 
         $this->fromThePwa()->getJson('/api/user/check-in')->assertUnauthorized();
 

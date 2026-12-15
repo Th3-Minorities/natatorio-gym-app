@@ -58,7 +58,7 @@ class CheckInConcurrencyTest extends TestCase
 
         $response = $this->actingAs($user, 'web')->withSession(['user_session_id' => 'current-device'])->fromThePwa()
             ->postJson('/api/user/check-in', [
-                'latitude' => GymBoundary::GYM_LATITUDE_PLACEHOLDER, 'longitude' => GymBoundary::GYM_LONGITUDE_PLACEHOLDER, 'accuracy' => 5,
+                'latitude' => GymBoundary::GYM_LATITUDE, 'longitude' => GymBoundary::GYM_LONGITUDE, 'accuracy' => 5,
             ]);
 
         $holder = trim(stream_get_contents($pipes[1]));

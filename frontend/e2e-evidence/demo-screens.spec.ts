@@ -10,7 +10,7 @@ const OUT = fileURLToPath(new URL('../../docs/testing/evidence/screenshots/', im
 const PHONE = { width: 390, height: 844 }
 const DESK = { width: 1440, height: 1024 }
 // The gym's coordinates, the default Check In boundary (backend/app/Support/GymBoundary.php).
-const GYM = { latitude: 18.211, longitude: -67.141 }
+const GYM = { latitude: 18.2163759, longitude: -67.1437808 }
 
 test.setTimeout(120_000)
 
