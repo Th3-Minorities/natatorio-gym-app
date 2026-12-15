@@ -37,7 +37,12 @@ El menú de la izquierda tiene cuatro pantallas para el personal:
 - **Roster de atletas:** la lista de atletas, solo para consultar.
 - **Entradas manuales:** para pasar a la app la hoja de papel después de una caída.
 
-Las opciones de **General** (Horarios, Avisos, Información, Estadísticas) todavía no abren.
+Las opciones de **General** son solo para consultar:
+
+- **Horarios:** las horas del gimnasio, los cierres y los horarios especiales.
+- **Avisos** e **Información:** lo que leen los socios en la app, con el contacto del gimnasio.
+- **Máquinas:** las máquinas de la guía.
+- **Estadísticas:** visitas y ocupación de un semestre, un año o fechas personalizadas.
 
 ## Sesiones activas
 
@@ -88,7 +93,7 @@ Para un atleta también puedes abrir **Roster de atletas**, buscar por nombre o 
 | La pantalla dice | Qué significa |
 |---|---|
 | Sin autorización vigente | La cuenta no tiene acceso activo. Envía a la persona a Administración |
-| Falta la foto del término | La app todavía no deja a la persona subir la foto del término. Envía a la persona a Administración. El personal no toma fotos |
+| Falta la foto del término | La persona debe subir la foto del término desde su teléfono (**Actualizar foto** en el Check-in). El personal no toma fotos |
 | Foto pendiente de actualizar | La foto está marcada como pendiente |
 | Gimnasio cerrado | No se puede registrar la entrada mientras el gimnasio está cerrado |
 | Horario exclusivo para atletas | Un socio debe esperar al horario general |
