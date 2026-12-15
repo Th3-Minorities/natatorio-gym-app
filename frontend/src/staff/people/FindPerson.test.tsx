@@ -342,7 +342,7 @@ describe('S-03 assisted Check In', () => {
     const fetchMock = await search('802612345')
 
     fireEvent.click(await screen.findByRole('button', { name: t.photoMatches }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: t.cancel }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: es.sessionDetail.cancel }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(callsTo(fetchMock, '/api/staff/check-in')).toEqual([])
