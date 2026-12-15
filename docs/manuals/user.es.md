@@ -101,17 +101,63 @@ Al terminar, la app dice **Tu visita ha terminado**. Toca **Continuar** para vol
 | Acércate al gimnasio | Entra al gimnasio y toca **Intentar de nuevo** |
 | Necesitamos mayor precisión / No pudimos obtener tu ubicación | Espera un momento y toca **Intentar de nuevo** |
 | Necesitas conexión | Conéctate a internet y toca **Reintentar conexión** |
-| Tu acceso no está vigente | Tu membresía no está activa. Pregunta en la recepción |
+| Tu acceso no está vigente | Tu membresía no está activa. Toca **Revisar mi acceso** (mira Renovar tu acceso) |
 | Tu acceso de atleta no está vigente | Pregunta al personal del gimnasio |
 | El gimnasio está cerrado | Vuelve en horario de servicio |
 | Ahora entrenan los atletas | Es horario solo para atletas. La pantalla dice a qué hora podrás entrar |
-| Tu foto necesita actualizarse | El personal marcó tu foto como pendiente. Habla con la recepción |
+| Necesitamos una foto nueva / Tu foto necesita actualizarse | Toca **Actualizar foto** (mira Actualizar tu foto) |
 
 Si no tienes el teléfono contigo, el personal puede hacer tu Check-in desde la recepción después de comparar tu foto.
+
+## Renovar tu acceso
+
+Hazlo cuando empiece un término nuevo y el Check-in no te deje entrar.
+
+### Socio
+
+1. En el Check-in, toca **Revisar mi acceso**. La pantalla dice **Check In no disponible**.
+2. Escribe el número de autorización de tu recibo nuevo y toca **Continuar**.
+3. La app muestra **Autorización encontrada**, con el término.
+4. En **Foto para este término**, toca **Tomar foto** o **Subir foto**.
+5. Toca **Confirmar renovación**. La app te lleva al Check-in.
+
+### Atleta
+
+1. En la misma pantalla, toca **Soy atleta**. Si no tienes una autorización activa, el botón también está en **Mi cuenta**.
+2. Escribe tu número de estudiante (9 dígitos) y toca **Enviar enlace**.
+3. Abre el enlace en tu correo institucional y guarda tu foto.
+4. Toca **Vincular registro**.
+
+La autorización nueva se añade a tu cuenta actual. No te registras otra vez.
+
+## Actualizar tu foto
+
+Hazlo cuando el Check-in diga **Necesitamos una foto nueva** (término nuevo) o **Tu foto necesita actualizarse** (el personal marcó tu foto como pendiente).
+
+1. Toca **Actualizar foto**.
+2. Toca **Tomar foto** o **Subir foto**. La foto puede ser JPEG, PNG o HEIC, de hasta 10 MB.
+3. Toca **Guardar foto**.
+
+Con un término nuevo, la app te lleva de vuelta al Check-in. Si el personal marcó tu foto como pendiente, la app dice **Pendiente de aprobación**: el personal debe aprobar la foto nueva antes de que puedas hacer Check In. Para enviar otra, toca **Elegir otra foto**.
 
 ## Cuánta gente hay
 
 Toca **Gimnasio**. La parte de **Ocupación estimada** dice cuántas personas hay dentro, si la ocupación es Baja, Moderada o Alta, y a qué hora se actualizó.
+
+## Horarios, avisos, información y máquinas
+
+Debajo de la ocupación, **Gimnasio** tiene cuatro accesos:
+
+- **Horarios:** dice si el gimnasio está **Abierto ahora**, **Solo atletas ahora** o **Cerrado ahora**, el **Horario semanal** y los **Próximos cambios** (cierres y horarios especiales).
+- **Avisos:** los avisos vigentes del gimnasio, con sus fechas.
+- **Información:** la información del gimnasio y su teléfono y correo de contacto.
+- **Máquinas:** la guía de máquinas. La tarjeta **Guía de máquinas** también la abre.
+
+En la guía de máquinas:
+
+1. Escribe en **Buscar máquina**, o toca una zona del cuerpo (**Todas**, **Piernas**, **Espalda**, **Pecho**, **Hombros**, **Brazos**, **Abdomen**, **Cardio**).
+2. Toca una máquina.
+3. Lee **Cómo usarla** y **Músculos trabajados**.
 
 ## Mi cuenta
 
@@ -143,11 +189,3 @@ Solo puedes eliminarla cuando no tienes una autorización activa. Si la tienes, 
 3. Toca **Eliminar mi cuenta** y luego **Sí, eliminar mi cuenta**.
 
 Se borran tus datos personales, tus fotos, la aceptación del relevo, tu contacto de emergencia y tus sesiones. Se guardan conteos sin nombre y el registro de auditoría durante su tiempo de retención. Las copias de respaldo pueden guardar tus datos hasta 4 semanas.
-
-## Lo que todavía no está en la app
-
-Estas partes llegan en una próxima versión:
-
-- Renovar tu acceso para un término nuevo desde tu cuenta. Por ahora, pregunta en la recepción.
-- Subir una foto nueva cuando el personal marca la tuya como pendiente, o al empezar un término nuevo.
-- Los horarios, los avisos y la guía de máquinas. En **Gimnasio** ya aparecen sus nombres, pero todavía no abren.
