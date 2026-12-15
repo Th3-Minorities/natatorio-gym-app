@@ -47,7 +47,7 @@ const REPEATS = Number(__ENV.REPEATS || 10)
 const CLAIMS = Number(__ENV.CLAIMS || 10)
 const NUMBER = __ENV.AUTHORIZATION_NUMBER || 'PRUEBA1'
 const BASE = __ENV.BASE_URL
-const LOCATION = { latitude: 18.211, longitude: -67.141, accuracy: 10 }
+const LOCATION = { latitude: 18.2163759, longitude: -67.1437808, accuracy: 10 }
 // Sanctum starts a cookie session only for a request from a listed front-end address.
 const HEADERS = { Accept: 'application/json', Origin: __ENV.ORIGIN || 'http://localhost' }
 const JSON_HEADERS = { ...HEADERS, 'Content-Type': 'application/json' }

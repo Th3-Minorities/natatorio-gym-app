@@ -87,8 +87,8 @@ class CheckOutConcurrencyTest extends TestCase
         $this->actingAs($user, 'web')->withSession(['user_session_id' => 'current-device']);
 
         $response = $this->postJson('/api/user/check-in', [
-            'latitude' => GymBoundary::GYM_LATITUDE_PLACEHOLDER,
-            'longitude' => GymBoundary::GYM_LONGITUDE_PLACEHOLDER, 'accuracy' => 5,
+            'latitude' => GymBoundary::GYM_LATITUDE,
+            'longitude' => GymBoundary::GYM_LONGITUDE, 'accuracy' => 5,
         ])->assertCreated()->assertJsonPath('session.status', 'active')
             ->assertJsonPath('session.end_reason', null)->assertJsonPath('session.ended_at', null);
 

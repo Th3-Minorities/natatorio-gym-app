@@ -242,7 +242,7 @@ test('SS-X-11 after an assisted Check In the phone own Check In opens the same v
       await expect(rowOf(page, member.name)).toBeVisible()
       await phone.page.reload()
       await expect(activeCard(phone.page)).toHaveText('Sesión activa')
-      const answer = await rawApi(phone.page.request, 'post', '/api/user/check-in', baseURL!, { latitude: 18.211, longitude: -67.141, accuracy: 12 })
+      const answer = await rawApi(phone.page.request, 'post', '/api/user/check-in', baseURL!, { latitude: 18.2163759, longitude: -67.1437808, accuracy: 12 })
       expect(answer.status).toBe(200)
       expect(visitsOf(member)).toHaveLength(1)
       await expect(staffCount(page)).toHaveText('2', { timeout: POLL_WAIT })
