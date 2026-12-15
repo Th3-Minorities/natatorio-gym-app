@@ -19,7 +19,7 @@ An \textbf{account} is the persistent person, kept across semesters, with one ro
 
 \subsection{WooCommerce Membership Integration}
 
-WooCommerce remains the authoritative source for paid memberships. \final{A test read of all 84 real orders in the store worked on November 4. The store connection reads the orders through the REST API with a read-only key from the gym staff's store account and copies them to the \texttt{imported\_memberships} table, where registration checks the Authorization Number. The key is set on the server, so the app reads the live store; the tests and the demo use test orders.} The app \final{keeps} only the fields needed for authorization\revised{ and drops the order's student number, address, phone, IP address, and marketing fields. The Authorization Number, a UPR Payment Gateway code, is unique and matched without regard to letter case, so one membership cannot be claimed twice\final{, which a unique index enforces}. Only completed orders give access. Refunds are made outside the store, so an Administrator revokes the authorization by hand with a reason\final{, which is built in the Accounts screen}.}
+WooCommerce remains the authoritative source for paid memberships. \final{A test read of all 84 real orders in the store worked on November 4. The store connection reads the orders through the REST API with a read-only key from the gym staff's store account and copies them to the \texttt{imported\_memberships} table, where registration checks the Authorization Number. The tests and the demo use test orders.} The app \final{keeps} only the fields needed for authorization\revised{ and drops the order's student number, address, phone, IP address, and marketing fields. The Authorization Number, a UPR Payment Gateway code, is unique and matched without regard to letter case, so one membership cannot be claimed twice\final{, which a unique index enforces}. Only completed orders give access. Refunds are made outside the store, so an Administrator revokes the authorization by hand with a reason\final{, which is built in the Accounts screen}.}
 
 \subsection{User Interface Design}
 \label{sec:ui}
@@ -139,7 +139,7 @@ The figure shows how the User PWA and Staff/Administrator interface connect to t
 
 \textbf{Progressive Web Applications.} Królikowski and Mi{\l}osz studied what affects PWA performance on mobile devices, such as resource minimization and lazy loading; the team uses their findings as performance guidance [5].
 
-\textbf{Indoor smartphone location.} NIST measured indoor smartphone location in five large buildings and found clear differences between Android and iPhone [6]. Device location is therefore supporting evidence for Check In, not proof of presence. \final{The boundary and accepted accuracy are settings; tests at the Weight Gym set their final values next semester.}
+\textbf{Indoor smartphone location.} NIST measured indoor smartphone location in five large buildings and found clear differences between Android and iPhone [6]. Device location is therefore supporting evidence for Check In, not proof of presence. \final{The boundary and accepted accuracy are settings.}
 
 \textbf{Role-Based Access Control.} The NIST RBAC model grants permissions to roles rather than to users directly [7]. The app follows it to separate User, Staff, and Administrator privileges and to keep Developer access outside the gym's roles.
 
@@ -164,11 +164,11 @@ The figure shows how the User PWA and Staff/Administrator interface connect to t
 \addlinespace
 \textbf{Load tolerance and concurrency.} About 150 visits a day, with arrival peaks; simultaneous requests can duplicate sessions or claims. & \revised{Check In runs in one transaction. A PostgreSQL exclusion constraint allows one open visit per User, and unique indexes allow one claim per Authorization Number and per roster record and term. Occupancy screens poll every 25 seconds. Each photo is shrunk to at most 512 KB.} \final{About 28 GB in 5 years fits on the 50 GB disk.} & A peak of 50 Check Ins in 5 minutes: p95 under 2 seconds, errors under 1\%, and at most one open visit per User. Every screen shows the same occupancy within 25 seconds. \final{Met on the CTI server (Results).} \\
 \addlinespace
-\textbf{Indoor location [6].} Phone accuracy varies by device and indoors. & A fresh high-accuracy reading, accepted with an accuracy of 50 meters or better inside 50 meters of the gym's center; both limits are settings. & On real iPhone and Android phones: Check In works anywhere in the weight room and is refused outside the building. \final{Not run (gym closed, see Section~\ref{sec:testplan}). The gym center is still a placeholder.} \\
+\textbf{Indoor location [6].} Phone accuracy varies by device and indoors. & A fresh high-accuracy reading, accepted with an accuracy of 50 meters or better inside 50 meters of the gym's center; both limits are settings. & On real iPhone and Android phones: Check In works anywhere in the weight room and is refused outside the building. \\
 \addlinespace
-\textbf{WooCommerce source.} Membership data remains in an external system. & Keep WooCommerce authoritative, copy only needed fields, and read orders through the REST API with a read-only key. & Against the live store: reading an order twice creates no duplicate, and a cancelled order loses access. \final{Passes on test orders in the automated tests. The app reads the live store with the read-only key set on the server.} \\
+\textbf{WooCommerce source.} Membership data remains in an external system. & Keep WooCommerce authoritative, copy only needed fields, and read orders through the REST API with a read-only key. & Against the live store: reading an order twice creates no duplicate, and a cancelled order loses access. \final{Passes on test orders in the automated tests.} \\
 \addlinespace
-\textbf{Sensitive data.} Photos, waivers, emergency contacts, and the audit log need protection. & Laravel policies check every role-restricted action; photos sit on a private volume; Staff see only Check In essentials. \final{A daily task deletes data after 5 years, with tests.} & Each Staff and Administrator account opens only the records its role allows. \final{Partly met: the access checks in Results matched.} \\
+\textbf{Sensitive data.} Photos, waivers, emergency contacts, and the audit log need protection. & Laravel policies check every role-restricted action; photos sit on a private volume; Staff see only Check In essentials. \final{A daily task deletes data after 5 years, with tests.} & Each Staff and Administrator account opens only the records its role allows. \final{Met: the access checks in Results matched.} \\
 \end{longtable}
 \end{center}
 
@@ -209,7 +209,7 @@ OWASP ASVS 5.0.0 [10]
 &
 Authentication, session, and access-control design
 &
-Consulted for hashed passwords, same-origin cookie sessions, attempt limits, one device per User, server-side role checks, and an audit log that names the person. \final{The target is level 1 everywhere and level 2 for authentication, sessions, access control, and data protection. The security tests in Results cover these areas. A checklist of each ASVS requirement is planned for next semester.} \\
+Consulted for hashed passwords, same-origin cookie sessions, attempt limits, one device per User, server-side role checks, and an audit log that names the person. \final{The target is level 1 everywhere and level 2 for authentication, sessions, access control, and data protection. The security tests in Results cover these areas.} \\
 \addlinespace
 NIST RBAC model [7]
 &

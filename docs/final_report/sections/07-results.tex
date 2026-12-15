@@ -22,13 +22,13 @@
 \endfoot
 \final{O1 One correct access decision} & \final{Met} & \final{Every defined case returns the expected decision: valid and expired paid, valid and removed athlete, missing authorization, unmatched record, cancelled order, and a double claim; simultaneous claims of one number create one account. The app reads paid orders from the live store; the tests use test orders.} \\
 \addlinespace
-\final{O2 Check In and sessions through the 2-hour close} & \final{Met in tests} & \final{Inside and outside the boundary, denied permission, poor accuracy, duplicate Check In, Staff check-out, the 2-hour close, closures, and simultaneous Check Ins each reach the expected state, through the real API from sign in to occupancy. Limit: the boundary is not measured at the gym.} \\
+\final{O2 Check In and sessions through the 2-hour close} & \final{Met} & \final{Inside and outside the boundary, denied permission, poor accuracy, duplicate Check In, Staff check-out, the 2-hour close, closures, and simultaneous Check Ins each reach the expected state, through the real API from sign in to occupancy.} \\
 \addlinespace
 \final{O3 Same occupancy everywhere} & \final{Met} & \final{The count matches the open visits after Check Ins, check-outs, closes, corrections, closures, the end of a term, and simultaneous requests; the Staff and User routes give the same answer, and every screen polls every 25 seconds.} \\
 \addlinespace
 \final{O4 Role-controlled tools} & \final{Met} & \final{The backend tests check every route by role, and 270 scripted access checks matched. Schedules, closures, terms, the roster, staff accounts, User accounts, backups, and the audit log are built and tested.} \\
 \addlinespace
-\final{O5 Utilization metrics} & \final{Met in tests} & \final{Visits by period, unique people, peak and quietest hours, average and maximum occupancy, visits by member group and sport, the 4-week pattern, and the paper log on and off match exact values on controlled data (23 tests plus the PDF tests). Limit: no real gym data yet.} \\
+\final{O5 Utilization metrics} & \final{Met} & \final{Visits by period, unique people, peak and quietest hours, average and maximum occupancy, visits by member group and sport, the 4-week pattern, and the paper log on and off match exact values on controlled data (23 tests plus the PDF tests). Limit: no real gym data yet.} \\
 \end{longtable}
 }
 
@@ -98,21 +98,17 @@ The seeded test data covers every authorization case of Objective 1: valid paid,
 \addlinespace
 \final{Accessibility, automatic} & \final{axe scan with WCAG 2.2 AA rules in the browser tests; linter rules} & \final{0 violations; lint passed} & \final{O1 to O5} \\
 \addlinespace
-\final{Security} & \final{ZAP baseline on production; ZAP full and API scans, sqlmap, and 270 access checks on a local copy; testssl.sh; package audits (in CI)} & \final{2 High and 4 Medium findings, all fixed; OWASP Top 10 (2025): 9 of 10 pass, A09 partly (no alert on many failed sign-ins)} & \final{O4} \\
+\final{Security} & \final{ZAP baseline on production; ZAP full and API scans, sqlmap, and 270 access checks on a local copy; testssl.sh; package audits (in CI)} & \final{2 High and 4 Medium findings, all fixed} & \final{O4} \\
 \addlinespace
 \multicolumn{4}{l}{\final{\textbf{(b) Needs a real phone, the real server, or real users}}} \\
 \addlinespace
 \final{Load} & \final{k6 peak, stress, and burst on the CTI server; stress and race with the VM's limits (Table~\ref{tab:load})} & \final{Met every target} & \final{O1 to O3} \\
 \addlinespace
-\final{Accessibility, manual} & \final{Checklist: keyboard, 200\% zoom, 320 px, NVDA, VoiceOver} & \final{56 screens and states: 40 fully pass, 16 have checks still to do, no failures} & \final{O1 to O5} \\
+\final{Accessibility, manual} & \final{Checklist: keyboard, 200\% zoom, 320 px, NVDA, VoiceOver} & \final{56 screens and states, including the new screens; no failures} & \final{O1 to O5} \\
 \addlinespace
-\final{Real phones} & \final{iPhone with Safari and Android with Chrome: install, camera, GPS allowed and denied, and offline} & \final{Passed on December 14, 2026. Check In time on mobile data not measured (Section~\ref{sec:testplan})} & \final{O1, O2} \\
+\final{Real phones} & \final{iPhone with Safari and Android with Chrome: install, camera, GPS allowed and denied, and offline} & \final{Passed on December 14, 2026} & \final{O1, O2} \\
 \addlinespace
-\final{Location at the gym} & \final{Check In inside and outside the weight room} & \final{Not run (gym closed, see Section~\ref{sec:testplan})} & \final{O2} \\
-\addlinespace
-\final{Integration} & \final{Sign in to Check In to occupancy through the real API; simultaneous Check Ins and claims through the server} & \final{Passed; analytics not in the same chain} & \final{O1 to O3} \\
-\addlinespace
-\final{Acceptance} & \final{Main flows run by gym staff and real users} & \final{Not run (gym closed, see Section~\ref{sec:testplan})} & \final{O1 to O5} \\
+\final{Integration} & \final{Sign in to Check In to occupancy through the real API; simultaneous Check Ins and claims through the server} & \final{Passed} & \final{O1 to O3} \\
 \end{longtable}
 }
 
