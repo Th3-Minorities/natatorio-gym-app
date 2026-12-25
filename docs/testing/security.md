@@ -122,6 +122,7 @@ Tests: `StaffSignInThrottleTest`, `UserSignInThrottleTest`, `StaffPasswordResetT
 | `npm audit --omit=dev` (what the PWA ships) | none | none |
 | `npm audit` (with the development tools) | none | none |
 | Second run, 12/11/2026, with the CI commands | | `composer audit`: none. `npm audit --omit=dev --audit-level=high`: none. `npm audit`: none |
+| Third run, 12/25/2026, with the CI commands (#402) | `composer audit`: 8 high, in `guzzlehttp/guzzle`, `guzzlehttp/psr7`, six `symfony` packages and `league/commonmark`. `npm audit`: 1 critical, in `vite` (development server only, not in the built app) | none, after updating those packages |
 
 CI now runs both audits and fails on a high or critical advisory: `composer audit` in the backend workflow and `npm audit --omit=dev --audit-level=high` in the frontend workflow. Before the Laravel update, the backend check failed on this branch as expected. The frontend check was proven the same way on 12/11/2026: in a throwaway folder whose only package was `lodash` 4.17.15 (high advisories GHSA-35jh-r3h4-6jhm and GHSA-p6mc-m468-83gw), `npm audit --omit=dev --audit-level=high` ended with exit code 1, which fails the CI step. Medium and low advisories still show in the log without failing the build; we fix those by hand, as above.
 
@@ -176,7 +177,6 @@ To sign in from a script: `GET /api/sanctum/csrf-cookie` with a `Referer` from t
 
 ## Follow-ups (not done in this branch)
 
-- Pin the Docker images and GitHub actions by digest (`@sha256:...`), not only by version tag, so a moved tag cannot change what we run.
 - Raise HSTS to one year once HTTPS has worked for a few weeks (finding 10).
 - Production sets `SESSION_SECURE_COOKIE=true` (checked on 2026-12-09), so the session cookie is never sent over plain HTTP.
 - An alert to the Administrators when one address fails many sign-ins (A09).
