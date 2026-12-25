@@ -4,11 +4,13 @@ use App\Exceptions\ApiErrorRenderer;
 use App\Exceptions\ApiException;
 use App\Http\Middleware\EnsureStaffRole;
 use App\Http\Middleware\EnsureStaffSessionIsActive;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -43,6 +45,17 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         // Expected errors with a stable code are part of the API, not bugs.
         $exceptions->dontReport(ApiException::class);
+
+        // A query error's message carries PostgreSQL's DETAIL line (Key (email)=(...), Failing row contains (...)), and the
+        // previous exception repeats it, so the log gets the SQLSTATE, the SQL with its placeholders and the call sites only.
+        $exceptions->reportable(function (QueryException $e) {
+            Log::error('Database error', [
+                'sqlstate' => $e->getCode(),
+                'sql' => $e->getSql(),
+                'exception' => $e::class,
+                'at' => collect($e->getTrace())->take(15)->map(fn (array $frame) => ($frame['file'] ?? '[internal]').':'.($frame['line'] ?? 0))->all(),
+            ]);
+        })->stop();
 
         // The store key and secret never go into the session after a validation error (#25).
         $exceptions->dontFlash(['consumer_key', 'consumer_secret']);
