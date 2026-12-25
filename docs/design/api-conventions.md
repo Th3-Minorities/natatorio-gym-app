@@ -353,7 +353,7 @@ The four fields: `name` up to 255 characters, `sports` one or more names from `G
 | 422 | `validation_failed` | A field breaks the rules above, for example `student_number: ["digits"]`, or `reason: ["min"]` |
 | 422 | `roster_student_number_taken` | Another athlete has the number, withdrawn ones included. `details.athlete` is `{"id", "name"}` |
 | 409 | `roster_status_changed` | Withdrawing an athlete already withdrawn, or reinstating one who is active: someone else changed it. The PWA reloads the list |
-| 409 | `roster_reinstate_active_authorization` | The person already has another active authorization in the same term. `details.term` is `{"name"}` |
+| 409 | `roster_reinstate_active_authorization` | The person already has another active authorization in the same term. `details.term` is `{"name"}`. From a pasted list, `details.athlete` is also sent, as `{"id", "name"}` |
 
 The audit log gets `roster.add`, `roster.update`, `roster.withdraw` and `roster.reinstate`. The reinstate entry keeps the reason; one from a pasted list has none. The withdraw and reinstate entries list the authorizations they revoke or restore as `{id: status}`, before and after.
 
@@ -396,6 +396,7 @@ The save reads `rows` again inside a lock on the roster table and counts them ag
 | 422 | `roster_paste_too_many_rows` | More than 500 rows. `details.max` is `500` |
 | 422 | `roster_paste_nothing_new` | The save has no `new` row and no line in `update` |
 | 409 | `roster_paste_changed` | The counts at save time differ from the `counts` sent, a line in `update` is not a `different` row, or another save took one of the student numbers at the same moment |
+| 409 | `roster_reinstate_active_authorization` | A withdrawn athlete in `update` already has another active authorization in the same term. `details.term` is `{"name"}` and `details.athlete` is `{"id", "name"}`. Nothing is saved. If that authorization appears at the same moment, the answer is `roster_paste_changed` |
 
 ### Roster download
 

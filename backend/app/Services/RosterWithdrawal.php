@@ -38,14 +38,15 @@ class RosterWithdrawal
      * Reinstates a withdrawn athlete (A-05 "Restituir", E-95, and a pasted list, E-233): the authorizations the
      * withdrawal revoked become active again, unless the person already has an active one in that term (E-94). The
      * caller holds the transaction and the row lock; $audit receives the roster.reinstate entry's before and after.
+     * A pasted list sets $nameAthlete, so a refusal says which of its athletes stopped the save.
      *
      * @param  Closure(array, array): mixed  $audit
      */
-    public function reinstate(RosterRecord $athlete, Closure $audit): void
+    public function reinstate(RosterRecord $athlete, Closure $audit, bool $nameAthlete = false): void
     {
         $revoked = $this->revoked($athlete);
         foreach ($revoked as $authorization) {
-            $this->refuseSecondActive($authorization);
+            $this->refuseSecondActive($authorization, $nameAthlete ? $athlete : null);
             $authorization->forceFill(['status' => 'active', 'reason' => null])->save();
         }
         $athlete->forceFill(['removed_at' => null])->save();
@@ -63,12 +64,16 @@ class RosterWithdrawal
             ->where('authorizations.reason', self::REMOVED)->with('academicTerm')->get();
     }
 
-    public function refuseSecondActive(Authorization $authorization): void
+    public function refuseSecondActive(Authorization $authorization, ?RosterRecord $named = null): void
     {
         $other = Authorization::query()->where('user_id', $authorization->user_id)
             ->where('academic_term_id', $authorization->academic_term_id)->where('status', 'active')->exists();
         if ($other) {
-            throw new ApiException('roster_reinstate_active_authorization', 409, ['term' => ['name' => $authorization->academicTerm->name]]);
+            $details = ['term' => ['name' => $authorization->academicTerm->name]];
+            if ($named !== null) {
+                $details['athlete'] = ['id' => $named->id, 'name' => $named->name];
+            }
+            throw new ApiException('roster_reinstate_active_authorization', 409, $details);
         }
     }
 

@@ -342,6 +342,7 @@ class RosterPasteTest extends TestCase
         $entry = AuditLogEntry::query()->where('action', 'roster.reinstate')->sole();
         $this->assertSame($athlete->id, $entry->subject_id);
         $this->assertSame($this->admin->id, $entry->staff_account_id);
+        $this->assertNull($entry->reason);
         $this->assertSame(['status' => 'withdrawn', 'authorizations' => [$authorization->id => 'revoked']], $entry->before_values);
         $this->assertSame(['status' => 'active', 'authorizations' => [$authorization->id => 'active']], $entry->after_values);
         $this->assertSame(0, AuditLogEntry::query()->where('action', 'roster.update')->count());
@@ -367,7 +368,8 @@ class RosterPasteTest extends TestCase
         Authorization::factory()->manual()->create(['user_id' => $authorization->user_id, 'academic_term_id' => $authorization->academic_term_id]);
 
         $this->save("Atleta Ejemplo Uno\t802000101\tatleta.uno@upr.edu\nAtleta Ejemplo Dos\t802000202\tatleta.dos@upr.edu", update: [1])
-            ->assertConflict()->assertJsonPath('error.code', 'roster_reinstate_active_authorization');
+            ->assertConflict()->assertJsonPath('error.code', 'roster_reinstate_active_authorization')
+            ->assertJsonPath('error.details.athlete.name', 'Atleta Ejemplo Uno');
 
         $this->assertNotNull($athlete->fresh()->removed_at);
         $this->assertSame('revoked', $authorization->fresh()->status);
@@ -380,7 +382,7 @@ class RosterPasteTest extends TestCase
         [$athlete, $authorization] = $this->withdrawnWithAuthorization(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Uno', 'sports' => ['Natación'], 'institutional_email' => 'atleta.uno@upr.edu']);
 
         $this->save("Atleta Ejemplo Uno\t802000101\tatleta.uno@upr.edu\nAtleta Ejemplo Dos\t802000202\tatleta.dos@upr.edu")
-            ->assertCreated()->assertJsonPath('updated', []);
+            ->assertCreated()->assertJsonPath('updated', [])->assertJsonPath('counts.different', 1);
 
         $this->assertNotNull($athlete->fresh()->removed_at);
         $this->assertSame('revoked', $authorization->fresh()->status);

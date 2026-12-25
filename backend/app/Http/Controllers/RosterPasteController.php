@@ -73,7 +73,7 @@ class RosterPasteController extends Controller
                     $athlete = RosterRecord::query()->findOrFail($row['athlete_id']);
                     if ($row['status'] === 'withdrawn') {
                         // The same reinstatement as "Restituir", logged the same way, without its typed reason.
-                        $withdrawal->reinstate($athlete, fn (array $before, array $after) => $log->record('roster.reinstate', $athlete, $before, $after));
+                        $withdrawal->reinstate($athlete, fn (array $before, array $after) => $log->record('roster.reinstate', $athlete, $before, $after), nameAthlete: true);
                     }
                     $values = array_map(fn (array $difference) => $difference['list'], $row['differences']) + RosterFields::values($athlete);
                     if (isset($values['sport'])) {

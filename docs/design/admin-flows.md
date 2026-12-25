@@ -296,7 +296,7 @@ flowchart TD
 
 **About this diagram:** the backend answer changes at once; the athlete's phone shows it at its next refresh of the Gym ID. The authorization is revoked, not deleted, so REQ-F-49 holds and the history keeps its source (E-93). There is no cascade delete from the roster record to the authorization.
 
-The revoked authorization keeps its roster record claimed, so the athlete cannot claim the record again. An athlete removed by mistake is brought back with Reinstate on A-05, which returns the revoked authorization to active (E-95). Each reinstate writes an audit entry with its reason. The reason is required and has at least 10 characters, as for a manual grant (E-86). Reinstate is refused with a message when the person already has an active authorization in that term; the database rejects it too, because only one active authorization per term is allowed (E-94). Saving a pasted list also reinstates each withdrawn athlete marked on it, without a typed reason (E-233).
+The revoked authorization keeps its roster record claimed, so the athlete cannot claim the record again. An athlete removed by mistake is brought back with Reinstate on A-05, which returns the revoked authorization to active (E-95). Each reinstate from A-05 writes an audit entry with its reason. The reason is required and has at least 10 characters, as for a manual grant (E-86). Reinstate is refused with a message when the person already has an active authorization in that term; the database rejects it too, because only one active authorization per term is allowed (E-94). Saving a pasted list also reinstates each withdrawn athlete marked on it, without a typed reason (E-233).
 
 ### 12. Manual grant and revoke of an authorization
 

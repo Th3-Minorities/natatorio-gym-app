@@ -1,9 +1,9 @@
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { ApiError, apiRequest } from '../../api/client'
-import { Button } from '../../components'
+import { Button, Notice } from '../../components'
 import { DashboardShell } from '../../dashboard/DashboardShell'
-import { useMessages, type Messages } from '../../i18n'
+import { errorText, useMessages, type Messages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
 import { useDocumentTitle } from '../useDocumentTitle'
@@ -146,6 +146,9 @@ export function RosterPaste({ shell, onBack, onSaved, onError, sports, onRetrySp
       window.clearTimeout(timer)
     }
   }, [ready, sport, text, attempt])
+
+  // A refused save names the athlete on the list that stopped it (E-233).
+  const refused = saveProblem?.code === 'roster_reinstate_active_authorization' ? (saveProblem.details?.athlete as unknown as { name?: string } | undefined)?.name : undefined
 
   const shown = ready ? review : null
   const rows = shown?.rows ?? []
@@ -307,7 +310,11 @@ export function RosterPaste({ shell, onBack, onSaved, onError, sports, onRetrySp
                   .map(([title, count]) => `${title} ${count}`)
                   .join(', ')}
             </p>
-            <ProblemNotice problem={saveProblem ?? (ready ? problem : null)} tone="error" />
+            {refused ? (
+              <Notice tone="error" title={errorText(texts, saveProblem!.code, saveProblem!.status)}>{refused}</Notice>
+            ) : (
+              <ProblemNotice problem={saveProblem ?? (ready ? problem : null)} tone="error" />
+            )}
             {group(t.pasteNew, groups.new.length, groups.new.map((row) => (
               <li key={row.line} className="paste__row">
                 <span className="paste__name">{row.name}</span>

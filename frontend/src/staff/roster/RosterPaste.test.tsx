@@ -173,6 +173,18 @@ describe('pasting a roster', () => {
     expect(within(different).getByRole('checkbox', { name: `${t.pasteUpdate}, Atleta Ejemplo Uno` })).toBeChecked()
   })
 
+  it('names the athlete whose other active authorization stops the save', async () => {
+    const details = { term: { name: 'Agosto - diciembre 2026' }, athlete: { id: 9, name: 'Atleta Ejemplo Cuatro' } }
+    await openPaste({ [SAVE]: () => json({ error: { code: 'roster_reinstate_active_authorization', details } }, 409) })
+    paste()
+    await group(t.pasteNew)
+
+    fireEvent.click(screen.getByRole('button', { name: t.saveChanges }))
+
+    const notice = (await screen.findByText(es.errors.roster_reinstate_active_authorization)).closest('.notice') as HTMLElement
+    expect(within(notice).getByText('Atleta Ejemplo Cuatro')).toBeInTheDocument()
+  })
+
   it('reviews the rows again when a line is fixed, and the groups follow', async () => {
     const fetchMock = await openPaste({
       [REVIEW]: (body) => {
