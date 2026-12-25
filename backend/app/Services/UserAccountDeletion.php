@@ -51,7 +51,14 @@ class UserAccountDeletion
             if ($photos !== []) {
                 DB::table('pending_photo_deletions')->insert(array_map(fn ($path) => ['path' => $path], $photos));
             }
-            Authorization::query()->where('user_id', $user->id)->delete();
+            // A refund stays final (E-207): a revoked paid authorization keeps its order, so the number cannot be claimed
+            // again and the refund still lists. Its photos go and its free-text reason, which may name the person, is dropped.
+            $refunds = $authorizations->filter(fn (Authorization $row) => $row->type === 'paid' && $row->status === 'revoked');
+            Authorization::query()->where('user_id', $user->id)->whereNotIn('id', $refunds->modelKeys())->delete();
+            Authorization::query()->whereKey($refunds->modelKeys())->update([
+                'photo_path' => null, 'new_photo_path' => null, 'photo_pending_at' => null,
+                'reason' => DB::raw("CASE WHEN reason IN ('order refunded', 'order cancelled') THEN reason END"),
+            ]);
             WaiverAcceptance::query()->where('user_id', $user->id)->delete();
             EmailLink::query()->where('user_id', $user->id)->delete();
             DB::table('password_reset_tokens')->whereRaw('lower(email) = lower(?)', [$user->email])->delete();

@@ -8,6 +8,8 @@ use App\Models\Authorization;
 use App\Models\DailyVisitTotal;
 use App\Models\EmailLink;
 use App\Models\FacilitySession;
+use App\Models\ImportedMembership;
+use App\Models\StaffAccount;
 use App\Models\User;
 use App\Models\WaiverAcceptance;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -194,6 +196,62 @@ class UserAccountTest extends TestCase
         $user = $this->signedInUser();
         Authorization::factory()->manual()->create(['user_id' => $user->id, 'status' => 'revoked', 'photo_path' => null]);
         $this->deleteJson('/api/user/account')->assertNoContent();
+    }
+
+    public function test_a_refunded_number_stays_unavailable_after_the_account_is_deleted(): void
+    {
+        Storage::fake('local');
+        $user = $this->signedInUser();
+        $term = AcademicTerm::factory()->create(['starts_on' => today()->subDay(), 'ends_on' => today()->addDay()]);
+        $order = ImportedMembership::factory()->create(['academic_term_id' => $term->id, 'authorization_number' => 'REFUND1', 'paid_at' => today()]);
+        $refund = Authorization::factory()->paid($order)->create([
+            'user_id' => $user->id, 'academic_term_id' => $term->id, 'status' => 'revoked', 'reason' => 'order refunded',
+            'photo_path' => 'photos/refund.jpg', 'new_photo_path' => 'photos/refund-new.jpg', 'photo_pending_at' => now(),
+        ]);
+        $pastTerm = AcademicTerm::factory()->create(['starts_on' => today()->subDays(30), 'ends_on' => today()->subDays(10)]);
+        $typed = Authorization::factory()->paid()->create([
+            'user_id' => $user->id, 'academic_term_id' => $pastTerm->id, 'status' => 'revoked', 'reason' => 'Told us by email: juana@example.com', 'photo_path' => null,
+        ]);
+        $expired = Authorization::factory()->paid()->create(['user_id' => $user->id, 'academic_term_id' => $pastTerm->id, 'photo_path' => 'photos/old.jpg']);
+        foreach (['refund', 'refund-new', 'old'] as $name) {
+            Storage::disk('local')->put("photos/{$name}.jpg", 'photo');
+        }
+
+        $this->deleteJson('/api/user/account')->assertNoContent();
+
+        $this->assertNotNull($user->fresh()->deleted_at);
+        $kept = $refund->fresh();
+        $this->assertSame([$order->id, 'revoked', 'order refunded'], [$kept->imported_membership_id, $kept->status, $kept->reason]);
+        $this->assertSame([null, null, null], [$kept->photo_path, $kept->new_photo_path, $kept->photo_pending_at]);
+        $this->assertNull($typed->fresh()->reason);
+        $this->assertModelMissing($expired);
+        foreach (['refund', 'refund-new', 'old'] as $name) {
+            Storage::disk('local')->assertMissing("photos/{$name}.jpg");
+        }
+        $this->assertDatabaseCount('pending_photo_deletions', 0);
+
+        $notice = $this->getJson('/api/user/registration/privacy')->assertOk();
+        $this->postJson('/api/user/registration/privacy', ['version' => $notice->json('version')])->assertNoContent();
+        $this->postJson('/api/user/registration/lookup', ['authorization_number' => 'REFUND1'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'registration_number_unavailable');
+
+        $this->app['auth']->forgetGuards();
+        config(['services.woocommerce.url' => 'https://store.test']);
+        $this->actingAs(StaffAccount::factory()->admin()->create(), 'staff')->fromThePwa()->getJson('/api/staff/store-sync')->assertOk()
+            ->assertJsonPath('memberships.revoked', 1)->assertJsonPath('memberships.rows.0.authorization_number', 'REFUND1')
+            ->assertJsonPath('memberships.rows.0.refunded', true);
+    }
+
+    public function test_an_account_with_no_refund_loses_every_paid_authorization(): void
+    {
+        $user = $this->signedInUser();
+        $term = AcademicTerm::factory()->create(['starts_on' => today()->subDays(10), 'ends_on' => today()->subDay()]);
+        $paid = Authorization::factory()->paid()->create(['user_id' => $user->id, 'academic_term_id' => $term->id, 'photo_path' => null]);
+
+        $this->deleteJson('/api/user/account')->assertNoContent();
+
+        $this->assertModelMissing($paid);
+        $this->assertDatabaseMissing('authorizations', ['user_id' => $user->id]);
     }
 
     public function test_failed_photo_cleanup_returns_success_and_the_scheduler_retries_without_a_queue(): void
