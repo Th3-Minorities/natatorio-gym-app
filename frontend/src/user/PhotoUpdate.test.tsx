@@ -69,6 +69,36 @@ describe('Actualizar foto', () => {
     expect(sent[0].get('photo')).toBe(file)
   })
 
+  it('shows the saved photo in My account, and the icon when it does not load', async () => {
+    window.history.replaceState({}, '', '/account')
+    render(<UserApp />)
+    await screen.findByRole('heading', { level: 2, name: 'Valeria Ramos' })
+    const image = document.querySelector('.user-profile .user-avatar img')!
+    expect(image).toHaveAttribute('src', '/api/user/photo')
+    expect(image).toHaveAttribute('alt', '')
+    fireEvent.error(image)
+    expect(document.querySelector('.user-profile .user-avatar img')).toBeNull()
+    expect(document.querySelector('.user-profile .user-avatar svg')).toBeInTheDocument()
+  })
+
+  it('shows the new term photo in Check In and My account without a reload', async () => {
+    profile = { ...profile, photo_id: 'old' }
+    answer = async () => {
+      profile = { ...base, authorization: { type: 'athlete', term: 'Enero - mayo 2027' }, photo_update: null, new_photo_waiting: false, photo_id: 'new' }
+      return new Response(JSON.stringify(profile))
+    }
+    await open()
+    await screen.findByText(t.intro)
+    pick()
+    fireEvent.click(screen.getByRole('button', { name: t.save }))
+    await waitFor(() => expect(window.location.pathname).toBe('/check-in'))
+    // The same address would let the browser keep the last term's photo (#346).
+    await waitFor(() => expect(document.querySelector('img[src^="/api/user/photo"]')).toHaveAttribute('src', '/api/user/photo?v=new'))
+    fireEvent.click(document.querySelector('a[href="/account"]')!)
+    await screen.findByRole('heading', { level: 2, name: 'Valeria Ramos' })
+    expect(document.querySelector('.user-profile .user-avatar img')).toHaveAttribute('src', '/api/user/photo?v=new')
+  })
+
   it('waits for the staff after a new photo following a pending mark, and sends another only on Elegir otra foto', async () => {
     profile = { ...base, authorization: { type: 'paid', term: 'Enero - mayo 2027' }, photo_update: 'pending', new_photo_waiting: false }
     answer = async () => {

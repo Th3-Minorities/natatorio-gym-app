@@ -8,6 +8,7 @@ import { Access } from './Access'
 import { AthleteLink } from './AthleteLink'
 import { InstallHelp } from './InstallHelp'
 import { CheckIn } from './CheckIn'
+import { userPhotoUrl } from './userPhoto'
 import { EmergencyContact } from './EmergencyContact'
 import { Gym } from './Gym'
 import { MyVisits } from './MyVisits'
@@ -35,8 +36,11 @@ export type UserProfile = {
   new_photo_waiting?: boolean
   /** The term of a new term photo, which has no authorization yet (U-02). */
   photo_update_term?: string | null
+  /** Changes with each saved photo, so Check In and My account load the new one (#346). */
+  photo_id?: string | null
   updated_at: string
 }
+
 
 type AccountType = 'paid' | 'athlete' | 'manual'
 
@@ -434,7 +438,7 @@ function AccountOverview({ profile, offline }: { profile: UserProfile; offline: 
     <h1 className="user-account-title" tabIndex={-1}>{t.account}</h1>
     <div className="user-profile">
       <ProfileWaves />
-      <AccountPhoto />
+      <AccountPhoto profile={profile} />
       <div className="user-profile__details">
         <div className="user-profile__identity">
           {profile.name && <h2>{profile.name}</h2>}
@@ -541,9 +545,9 @@ function Welcome({ locale, chooseLocale }: { locale: Locale; chooseLocale: (loca
 }
 
 /** The same photo Check In shows (#24), or the person icon when there is none or it fails to load. */
-function AccountPhoto() {
+function AccountPhoto({ profile }: { profile: UserProfile | null }) {
   const [failed, setFailed] = useState(false)
   return <span className="user-avatar">
-    {failed ? <UserRound size={36} absoluteStrokeWidth aria-hidden="true" /> : <img src="/api/user/photo" alt="" onError={() => setFailed(true)} />}
+    {failed ? <UserRound size={36} absoluteStrokeWidth aria-hidden="true" /> : <img src={userPhotoUrl(profile)} alt="" onError={() => setFailed(true)} />}
   </span>
 }
