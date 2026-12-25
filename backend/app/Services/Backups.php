@@ -479,6 +479,24 @@ class Backups
         return $done;
     }
 
+    /**
+     * @param  array<int, string|null>  $revoked  id => reason
+     * @param  array{users_deleted: list<int>, authorizations_revoked: list<int>, athletes_withdrawn: list<int>, authorizations_released: list<int>}  $done
+     */
+    private function revokeAgain(array $revoked, bool $paid, AuditLog $log, string $reason, array &$done): void
+    {
+        foreach ($revoked as $id => $why) {
+            $authorization = Authorization::query()->whereKey($id)->where('status', 'active')->where('type', $paid ? '=' : '<>', 'paid')->first();
+            if ($authorization === null) {
+                continue;
+            }
+            $before = ['status' => 'active', 'reason' => $authorization->reason];
+            $authorization->forceFill(['status' => 'revoked', 'reason' => $why])->save();
+            $log->recordSystem('authorization.revoke', $authorization, $before, ['status' => 'revoked', 'reason' => $why], $reason);
+            $done['authorizations_revoked'][] = (int) $id;
+        }
+    }
+
     /** Whether an Administrator other than this account is active and has a password. */
     private function otherActiveAdministrator(int $id): bool
     {
@@ -539,6 +557,8 @@ class Backups
         $log = app(AuditLog::class);
         $reason = "Restored from {$name}";
         $done = ['users_deleted' => [], 'authorizations_revoked' => [], 'athletes_withdrawn' => [], 'authorizations_released' => []];
+        // A revoked paid authorization survives its account's deletion (E-207), so it is revoked before the deletions.
+        $this->revokeAgain($changes['authorizations_revoked'], true, $log, $reason, $done);
         foreach ($changes['users_deleted'] as $id) {
             $user = User::query()->whereKey($id)->whereNull('deleted_at')->first();
             if ($user === null) {
@@ -547,16 +567,7 @@ class Backups
             app(UserAccountDeletion::class)->anonymize($user, whileLocked: fn () => $log->recordSystem('user.delete', $user, reason: $reason), ignoreActiveAccess: true);
             $done['users_deleted'][] = $id;
         }
-        foreach ($changes['authorizations_revoked'] as $id => $why) {
-            $authorization = Authorization::query()->whereKey($id)->where('status', 'active')->first();
-            if ($authorization === null) {
-                continue;
-            }
-            $before = ['status' => 'active', 'reason' => $authorization->reason];
-            $authorization->forceFill(['status' => 'revoked', 'reason' => $why])->save();
-            $log->recordSystem('authorization.revoke', $authorization, $before, ['status' => 'revoked', 'reason' => $why], $reason);
-            $done['authorizations_revoked'][] = (int) $id;
-        }
+        $this->revokeAgain($changes['authorizations_revoked'], false, $log, $reason, $done);
         foreach ($changes['athletes_withdrawn'] as $id) {
             $athlete = RosterRecord::query()->whereKey($id)->whereNull('removed_at')->first();
             if ($athlete === null) {
