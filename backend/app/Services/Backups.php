@@ -505,7 +505,7 @@ class Backups
     }
 
     /**
-     * The User accounts deleted, the authorizations an Administrator revoked, the athletes withdrawn from the roster (and
+     * The User accounts deleted, the authorizations an Administrator or the store sync revoked, the athletes withdrawn from the roster (and
      * not reinstated since) and the authorization numbers released after the copy, read from the audit log before the
      * restore replaces it (#246). Both the person's own deletion and an Administrator's are logged, with no data in the
      * entry.

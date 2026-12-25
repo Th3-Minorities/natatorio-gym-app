@@ -94,8 +94,8 @@ class StoreSyncController extends Controller
     }
 
     /**
-     * The paid memberships of the current term that have an account (an order nobody has registered with has no
-     * authorization yet). One query; the name is the buyer's, as the store gave it. A refund is a revoke whose reason
+     * The paid memberships of the current term that have an authorization (an order nobody has registered with has
+     * none yet; a refund stays listed after its account is deleted). One query; the name is the buyer's, as the store gave it. A refund is a revoke whose reason
      * is `order refunded`, whether the sync wrote it or "Marcar reembolso" did (UserAccessController::revoke).
      *
      * @return array{active: int, revoked: int, rows: list<array<string, mixed>>}

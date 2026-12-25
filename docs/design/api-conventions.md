@@ -241,7 +241,7 @@ A restore also keeps what was removed from User accounts after the copy (#246). 
 
 - Redone, from the entries after the copy:
   - `user.delete`: the account is deleted again with the code of a normal deletion (`UserAccountDeletion::anonymize`), even when the copy still has active access for it, because the person asked for the deletion after the copy. The photo files go once the copy's photos folder is in place.
-  - `authorization.revoke`: the authorization is revoked again with the same reason, unless the account's deletion took it.
+  - `authorization.revoke` and `store_sync.revoke`: the authorization is revoked again with the same reason and its original date. Paid ones are revoked before the account deletions, which keep them. Any other type is skipped if the account's deletion took it.
   - `roster.withdraw`: the athlete is withdrawn again with the code of a withdrawal (`RosterWithdrawal`), which revokes the athlete's active authorizations of the current and later terms with the reason `removed from roster`. An athlete reinstated after the withdrawal (a later `roster.reinstate` entry) is not withdrawn again.
   - `authorization.release`: the authorization is released again with the code of a release (`AuthorizationRelease`). It is deleted, its photo files go with the others once the copy's photos folder is in place, and its number is free again.
   - The five-year cleanup (`data:prune`) runs again at the end, so data deleted for its age after the copy does not come back. The accounts it deletes get a `user.delete` entry too.
