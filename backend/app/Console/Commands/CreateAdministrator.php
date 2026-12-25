@@ -82,6 +82,13 @@ class CreateAdministrator extends Command
     /** Same password and one-time printing as a new account. Role, status and email never change. */
     private function resetPassword(): int
     {
+        // The account already has its name and language: refuse what would be ignored, before any change.
+        if ($this->option('name') !== null || $this->input->hasParameterOption('--locale')) {
+            $this->error('--reset takes only --email. Nothing was changed.');
+
+            return self::FAILURE;
+        }
+
         $email = trim((string) ($this->option('email') ?? $this->askIfInteractive('Email')));
         $password = Str::password(20, symbols: false);
 

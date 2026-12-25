@@ -115,6 +115,31 @@ class ResetAdministratorPasswordCommandTest extends TestCase
         $this->assertSame(0, AuditLogEntry::query()->count());
     }
 
+    public function test_it_refuses_a_name_or_a_language_before_changing_anything(): void
+    {
+        $before = DB::table('staff_accounts')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all();
+
+        foreach ([['--name' => 'Other Name'], ['--locale' => 'en'], ['--locale' => 'es']] as $extra) {
+            $this->assertSame(1, Artisan::call('staff:create-admin', ['--reset' => true, '--email' => $this->admin->email, ...$extra]));
+            $this->assertStringContainsString('--reset takes only --email', Artisan::output());
+            $this->assertStringNotContainsString('Password:', Artisan::output());
+        }
+
+        $this->assertSame($before, DB::table('staff_accounts')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all());
+        $this->assertSame(0, AuditLogEntry::query()->count());
+    }
+
+    public function test_it_fails_without_an_email_when_it_cannot_ask(): void
+    {
+        $before = DB::table('staff_accounts')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all();
+
+        $this->assertSame(1, Artisan::call('staff:create-admin', ['--reset' => true, '--no-interaction' => true]));
+
+        $this->assertStringNotContainsString('Password:', Artisan::output());
+        $this->assertSame($before, DB::table('staff_accounts')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all());
+        $this->assertSame(0, AuditLogEntry::query()->count());
+    }
+
     public function test_without_the_option_an_active_administrator_still_blocks_creating_another(): void
     {
         $this->assertSame(1, Artisan::call('staff:create-admin', ['--name' => 'Luis', '--email' => 'luis@example.com']));

@@ -213,6 +213,14 @@ Before you start you need:
 
 3. Create the first Administrator with the command the script prints at the end. It shows the password once. To do it in step 2 instead, set `ADMIN_NAME` and `ADMIN_EMAIL` before the command (`ADMIN_NAME="Full name" ADMIN_EMAIL=name@upr.edu bash install.sh app ...`): the script creates the Administrator and prints the password once on your terminal. If an active Administrator already exists, it says so and goes on.
 
+   If no Administrator can sign in, give an existing active Administrator a new password. It is shown once, and it ends that account's open sign-ins:
+
+   ```bash
+   cd ~/app && docker compose -f docker-compose.yml -f ~/deploy/prod.yml exec app php artisan staff:create-admin --reset --email "name@upr.edu"
+   ```
+
+   A sign-in lockout by IP address is not cleared. It ends on its own within 15 minutes.
+
 4. Fill in the store address: with `sudo`, edit `~/app/backend/.env` and set `WOOCOMMERCE_URL` (https only). The store's read-only key does not go in this file. Then apply the address. The app reads its settings from a cache that the script builds, so build it again and start a new app container:
 
    ```bash

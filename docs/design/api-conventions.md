@@ -122,6 +122,7 @@ Run them from the repository root while the containers are up:
 | Lint (code style) | `docker compose exec app composer lint` |
 | Fix code style | `docker compose exec app vendor/bin/pint` |
 | Create the first Administrator | `docker compose exec app php artisan staff:create-admin --name="Ana Rivera" --email="ana@example.com"` |
+| Give an Administrator a new password | `docker compose exec app php artisan staff:create-admin --reset --email="ana@example.com"` |
 | Clear a sign-in lockout | `docker compose exec app php artisan cache:clear` |
 
 `DatabaseSeeder` calls `FakeDataSeeder`, which creates the development accounts (`admin@example.com` and a test User). Each feature adds its own seeder with fake data only, never real student or payment data (context.md, team rules).
@@ -205,7 +206,7 @@ nginx passes requests straight to PHP, so Laravel sees the address that connecte
 
 ### First Administrator
 
-`php artisan staff:create-admin --name="..." --email="..."` creates the first Administrator and prints its password once (REQ-F-88). The account is in Spanish unless you add `--locale=en`. The command refuses when an active Administrator already exists or when another staff account uses the email. Without `--name` or `--email` it asks for them, except with `--no-interaction`. The install script (#66) runs it. The development seeder already creates `admin@example.com`, so on a seeded database the command refuses.
+`php artisan staff:create-admin --name="..." --email="..."` creates the first Administrator and prints its password once (REQ-F-88). The account is in Spanish unless you add `--locale=en`. The command refuses when an active Administrator already exists or when another staff account uses the email. Without `--name` or `--email` it asks for them, except with `--no-interaction`. The install script (#66) runs it. The development seeder already creates `admin@example.com`, so on a seeded database the command refuses. With `--reset --email="..."` it gives a new password to that existing active Administrator and prints it once, for when no Administrator can sign in. It takes only `--email`: with `--name` or `--locale` it refuses before changing anything. It refuses an email that is not an active Administrator with a password, and it never changes a role or reactivates an account. The old password stops working, every open sign-in of the account ends, its pending reset links stop working, and its sign-in lockout by email is cleared. A lockout by IP address is not cleared; it ends on its own within 15 minutes. Without `--reset` the command works as before.
 
 ## 7. Staff accounts, invitations and password reset
 
@@ -273,7 +274,7 @@ An unknown, used or expired link, or a link for a deactivated account, gets `422
 - The server sends the email after it answers, so neither the answer nor its timing says whether the email has an account.
 - Only active accounts with a password get an email. Invited people use their invitation. Deactivated people ask an Administrator.
 - A wrong, used or expired link gets `422 staff_reset_link_invalid`. A link from the User reset (#15) gets the same answer, because the two keep their tokens in different tables.
-- A reset writes `staff.password_reset`, and ends every sign-in of that account, on every device. Each staff sign-in keeps a fingerprint (an HMAC, with the app key, of the password hash and the account's `session_epoch`). When the password changes, or the account is deactivated and then reactivated, the next request from an old sign-in gets `401 unauthenticated`.
+- A reset writes `staff.password_reset`, and ends every sign-in of that account, on every device. The `--reset` option of `staff:create-admin` writes the same action with no actor, because nobody is signed in. Each staff sign-in keeps a fingerprint (an HMAC, with the app key, of the password hash and the account's `session_epoch`). When the password changes, or the account is deactivated and then reactivated, the next request from an old sign-in gets `401 unauthenticated`.
 
 ### Password rules
 
