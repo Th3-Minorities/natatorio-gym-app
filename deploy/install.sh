@@ -6,7 +6,8 @@
 #   bash install.sh restore <package> <backup-....tar.enc> <domain> [dir]   New server only: app, then load a copy from Backups.
 # Safe to run again: each step skips what is already done.
 # <package> is a natatorio-<commit>.tar.gz made by deploy/package.sh and copied to the server: the server never
-# downloads the code, the PHP packages or anything to build the app images. PACKAGE=<file> works too.
+# downloads the code, the PHP packages or any container image. Only system needs the internet (Rocky Linux and Docker
+# packages). PACKAGE=<file> works too.
 #
 # Variables that change the defaults, set before the command (for example REF=<commit> bash install.sh update <package>):
 #   PROJECT         Docker Compose project name, default natatorio-gym-app. An existing install keeps the one in its .env.
@@ -46,6 +47,8 @@ MAIL_MAILER=${MAIL_MAILER:-smtp}
 MAIL_HOST=${MAIL_HOST:-mail.uprm.edu}
 MAIL_PORT=${MAIL_PORT:-25}
 DOCKER_VERSION=${DOCKER_VERSION:-29.10.1}
+# The HTTPS front's image. deploy/package.sh reads this line and puts the image in the package.
+CADDY_IMAGE=caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 STAMP=$(date +%Y%m%d-%H%M%S)
 # This script as it was when it started: update compares it with the new code's copy.
 SELF_SUM=$(sha256sum < "$0" 2>/dev/null) || SELF_SUM=
@@ -61,13 +64,15 @@ read_env() {
 dc() { docker compose -f docker-compose.yml -f "$DEPLOY_DIR/prod.yml" "$@"; }
 
 # Opens the package once into a folder of its own: code.bundle (git), vendor.tar.gz (PHP packages), images.tar.gz
-# (the app images), media/.
+# (the app, database and Caddy images), media/.
 package_open() {
     [ -z "$PKG" ] || return 0
     { [ -n "${PACKAGE:-}" ] && [ -f "$PACKAGE" ]; } || die "name the package made by deploy/package.sh: bash install.sh $1 natatorio-<commit>.tar.gz ..."
     PKG=$(mktemp -d "$HOME/.package-XXXXXX")
     tar -xzf "$PACKAGE" -C "$PKG" || die "could not open $PACKAGE"
     { [ -f "$PKG/code.bundle" ] && [ -f "$PKG/vendor.tar.gz" ] && [ -f "$PKG/images.tar.gz" ]; } || die "$PACKAGE is not a package made by deploy/package.sh"
+    # The PHP packages are opened only after the app is stopped, so a damaged file has to be found here.
+    tar -tzf "$PKG/vendor.tar.gz" >/dev/null || die "the PHP packages in $PACKAGE are damaged: copy or make the package again"
     PKG_COMMIT=$(git bundle list-heads "$PKG/code.bundle" refs/heads/package | cut -d' ' -f1)
     [ -n "$PKG_COMMIT" ] || die "$PACKAGE has no code in it"
 }
@@ -85,7 +90,7 @@ package_keep() {
     head=$(git rev-parse -q --verify HEAD || true)
     for sha in $(git for-each-ref --format='%(refname:lstrip=2)' refs/packages); do
         case " $keep$head $PKG_COMMIT " in *" $sha "*) continue ;; esac
-        docker rmi "natatorio-package-php:$sha" "natatorio-package-proxy:$sha" >/dev/null 2>&1 || true
+        docker rmi natatorio-package-{php,proxy,db,caddy}:"$sha" >/dev/null 2>&1 || true
         rm -f "$DEPLOY_DIR/vendor-$sha.tar.gz"
         git update-ref -d "refs/packages/$sha"
     done
@@ -233,6 +238,9 @@ services:
       - $BACKUP_DIR:/var/www/backups:z
   proxy:
     image: $PROJECT-proxy:local
+  # The Postgres image of docker-compose.yml, from the package.
+  db:
+    image: $PROJECT-db:local
 EOF
 }
 
@@ -282,11 +290,12 @@ caddy_log_ip_mask() {
 }
 
 edge_compose() {
-    cat <<'EOF'
+    cat <<EOF
 name: edge
 services:
   caddy:
-    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    # From the package. ${CADDY_IMAGE%%@*} when this file was written.
+    image: $PROJECT-caddy:local
     restart: always
     network_mode: host
     volumes:
@@ -313,11 +322,13 @@ code_setup() {
         && chown www-data:www-data .env && chmod 600 .env" < "$DEPLOY_DIR/vendor-$(git rev-parse HEAD).tar.gz"
 }
 
-# The app images of the code's commit, built by deploy/package.sh: building them here would download packages, and the
-# PHP extension build fetches a tool from GitHub. Only the database and Caddy images come from Docker Hub.
+# The images of the code's commit, all from the package: the app's, built by deploy/package.sh (building them here would
+# download packages, and the PHP extension build fetches a tool from GitHub), and the database and Caddy ones.
 images() {
-    docker tag "natatorio-package-php:$(git rev-parse HEAD)" "$PROJECT-php:local"
-    docker tag "natatorio-package-proxy:$(git rev-parse HEAD)" "$PROJECT-proxy:local"
+    local image
+    for image in php proxy db caddy; do
+        docker tag "natatorio-package-$image:$(git rev-parse HEAD)" "$PROJECT-$image:local"
+    done
 }
 
 # Laravel's config, route, event and view caches, built from the code and .env of now. After a hand edit of backend/.env,
@@ -374,9 +385,9 @@ EOF
         echo "Wrote $DEPLOY_DIR/prod.yml."
     fi
 
-    # After .env and prod.yml: its chown runs in a container of this stack.
-    media_update
     images
+    # After .env, prod.yml and the images: its chown runs in a container of this stack.
+    media_update
 
     if [ ! -f backend/.env ]; then
         # Docker's address on the stack network: the proxy sees Caddy's requests coming from it.
@@ -470,6 +481,12 @@ config_update() {
         [ -f "$prod.bak-$STAMP" ] || cp -p "$prod" "$prod.bak-$STAMP"
         sed -i -E 's#^([[:space:]]*- [^:]+:/var/www/backups)[[:space:]]*$#\1:z#' "$prod"
         echo "Changed $prod: backup folder shared with the SELinux label (:z)."
+    fi
+    # A prod.yml from before the package held the database image: without this line a newer Postgres would come from Docker Hub.
+    if ! grep -qE '^  db:' "$prod"; then
+        [ -f "$prod.bak-$STAMP" ] || cp -p "$prod" "$prod.bak-$STAMP"
+        sed -i "s/^services:.*/&\n  db:\n    image: $PROJECT-db:local/" "$prod"
+        echo "Changed $prod: the database image comes from the package."
     fi
     # Not grep -q: with pipefail, grep -q quitting early can fail the first grep with SIGPIPE.
     if grep ':/var/www/backups' "$prod" | grep -vE '[:,]z([,[:space:]#]|$)' >/dev/null; then
@@ -602,7 +619,7 @@ update() {
     if [ "$ref" = "$PKG_COMMIT" ]; then package_keep; fi
     # Only a commit whose package this server installed has its images and PHP packages here. That also refuses a commit
     # from before packages (December 12, 2026), which would download its code and packages.
-    { docker image inspect "natatorio-package-php:$ref" "natatorio-package-proxy:$ref" >/dev/null 2>&1 && [ -f "$DEPLOY_DIR/vendor-$ref.tar.gz" ]; } \
+    { docker image inspect natatorio-package-{php,proxy,db,caddy}:"$ref" >/dev/null 2>&1 && [ -f "$DEPLOY_DIR/vendor-$ref.tar.gz" ]; } \
         || die "no package of $ref was installed on this server: update with its package instead. The app was not touched."
     # A server first installed with "git clone": from now on its code comes only from packages.
     local remote
@@ -638,8 +655,8 @@ update() {
 
 update_rest() {
     config_update
-    media_update
     images
+    media_update
     code_setup
     optimize
     dc run --rm app php artisan migrate --force </dev/null

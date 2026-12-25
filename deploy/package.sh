@@ -4,7 +4,8 @@
 # Run it on a computer with git and Docker (Linux, macOS or WSL). The package holds:
 #   install.sh       that commit's deploy/install.sh, to start with on the server
 #   code.bundle      that commit and its history (git bundle, ref refs/heads/package)
-#   images.tar.gz    the app images (PHP and proxy) built from that commit, tagged natatorio-package-<php|proxy>:<commit>
+#   images.tar.gz    the app images (PHP and proxy) built from that commit, and the Postgres and Caddy images it uses,
+#                    tagged natatorio-package-<php|proxy|db|caddy>:<commit>
 #   vendor.tar.gz    backend/vendor, installed by Composer in that PHP image from that commit's composer.lock
 #   media/           a copy of this repository's media/ folder (the machine guide set), when there is one
 set -Eeuo pipefail
@@ -30,7 +31,18 @@ rm -rf "$tmp/repo"
 php=natatorio-package-php:$sha proxy=natatorio-package-proxy:$sha
 git archive "$sha:docker/php" | docker build -q --pull --platform linux/amd64 -t "$php" - >/dev/null
 git archive "$sha:frontend" | docker build -q --pull --platform linux/amd64 -t "$proxy" - >/dev/null
-docker save "$php" "$proxy" | gzip > "$tmp/images.tar.gz"
+
+# The two ready-made images, at the exact version that commit names. They get names of our own, because a pinned digest
+# (@sha256:...) is not always found again after docker load.
+db=natatorio-package-db:$sha caddy=natatorio-package-caddy:$sha
+db_from=$(git show "$sha:docker-compose.yml" | sed -n 's/^ *image: *\(postgres:.*\)/\1/p')
+caddy_from=$(sed -n 's/^CADDY_IMAGE=//p' "$tmp/install.sh")
+{ [ -n "$db_from" ] && [ -n "$caddy_from" ]; } || { echo "package.sh: no Postgres or Caddy image found in $sha" >&2; exit 1; }
+docker pull -q --platform linux/amd64 "$db_from" >/dev/null
+docker pull -q --platform linux/amd64 "$caddy_from" >/dev/null
+docker tag "$db_from" "$db"
+docker tag "$caddy_from" "$caddy"
+docker save --platform linux/amd64 "$php" "$proxy" "$db" "$caddy" | gzip > "$tmp/images.tar.gz"
 
 # Composer in that PHP image, with that commit's backend. Files go in and out through tar, so nothing of this computer
 # is mounted into the container.
