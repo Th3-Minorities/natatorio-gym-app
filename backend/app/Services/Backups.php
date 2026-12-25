@@ -753,7 +753,9 @@ class Backups
         $db = config('database.connections.'.config('database.default'));
         $result = Process::env(['PGPASSWORD' => (string) $db['password']])->forever()->run($command);
         if ($result->failed()) {
-            throw new RuntimeException("{$command[0]} failed: ".$result->errorOutput());
+            // The controller reports this message. PostgreSQL's DETAIL and CONTEXT lines quote the row (Key (email)=(...), COPY users, line 5: "..."), so their text goes.
+            $output = preg_replace('/^(DETAIL|CONTEXT):.*$/m', '$1: [removed]', $result->errorOutput());
+            throw new RuntimeException("{$command[0]} failed: ".$output);
         }
 
         return $result->output();

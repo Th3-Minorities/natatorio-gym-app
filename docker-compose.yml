@@ -137,6 +137,9 @@ services:
     # Postgres writes only to its data volume, its socket folder and temporary files.
     read_only: true
     tmpfs: [/var/run/postgresql, /tmp]
+    # PostgreSQL's own log repeats the row of a failed statement in its DETAIL line (Failing row contains (...)), so
+    # docker compose logs would show emails and password hashes. Terse keeps the ERROR line without DETAIL and STATEMENT.
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-natatorio_gym}
       POSTGRES_USER: ${POSTGRES_USER:-natatorio}
