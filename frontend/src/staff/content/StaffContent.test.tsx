@@ -151,6 +151,15 @@ describe('notices on the dashboard', () => {
     expect(callsTo(fetchMock, '/api/staff/notices/2')).toEqual([['DELETE', undefined]])
   })
 
+  it('opens the delete dialog with Cancelar focused, since the other button deletes', async () => {
+    await openAt(STAFF_NOTICES_PATH, { '/api/staff/notices/manage': () => json({ notices: [current] }) })
+
+    fireEvent.click(await screen.findByRole('button', { name: `${t.delete}, La máquina de remo está en reparación.` }))
+    const dialog = await screen.findByRole('dialog', { name: t.deleteTitle })
+
+    expect(within(dialog).getByRole('button', { name: t.cancel })).toHaveFocus()
+  })
+
   it('shows the no connection state when the list cannot load', async () => {
     await openAt(STAFF_NOTICES_PATH, { '/api/staff/notices/manage': offline })
 
@@ -245,6 +254,18 @@ describe('facility information on the dashboard', () => {
     expect(await screen.findByText(t.topicDeleted('Calzado'))).toBeInTheDocument()
     expect(callsTo(fetchMock, '/api/staff/facility-information/3')).toEqual([['DELETE', undefined]])
     await waitFor(() => expect(screen.queryByText('Tenis cerrados.')).not.toBeInTheDocument())
+  })
+
+  it('opens the topic delete dialog with Cancelar focused, since the other button deletes', async () => {
+    await openAt(STAFF_INFORMATION_PATH, {
+      '/api/staff/facility-information': () => json(information),
+      '/api/staff/gym-settings': () => json(settings),
+    }, lorena, t.informationTitle)
+
+    fireEvent.click(await screen.findByRole('button', { name: `${t.delete}, Calzado` }))
+    const dialog = await screen.findByRole('dialog', { name: t.deleteTopicTitle })
+
+    expect(within(dialog).getByRole('button', { name: t.cancel })).toHaveFocus()
   })
 
   it('shows the Administrator the add button when there are no topics', async () => {

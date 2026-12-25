@@ -342,6 +342,17 @@ describe('releasing a number (A-09)', () => {
     expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([])
   })
 
+  it('opens Confirmar liberación with Cancelar focused, since the other button releases the number', async () => {
+    window.history.pushState(releaseState('AX7K2P'), '', STAFF_RELEASE_PATH)
+    fakeApi({ '/api/staff/me': () => json(lorena), [lookup]: () => json({ claim }) })
+    render(<StaffApp />)
+
+    fireEvent.click(await screen.findByRole('button', { name: r.confirm }))
+    const dialog = await screen.findByRole('dialog', { name: r.confirmTitle })
+
+    expect(within(dialog).getByRole('button', { name: r.cancel })).toHaveFocus()
+  })
+
   it('keeps Liberar autorización disabled with no connection and opens no dialog', async () => {
     window.history.pushState(releaseState('AX7K2P'), '', STAFF_RELEASE_PATH)
     fakeApi({ '/api/staff/me': () => json(lorena), [lookup]: () => json({ claim }) })
