@@ -355,7 +355,7 @@ The four fields: `name` up to 255 characters, `sports` one or more names from `G
 | 409 | `roster_status_changed` | Withdrawing an athlete already withdrawn, or reinstating one who is active: someone else changed it. The PWA reloads the list |
 | 409 | `roster_reinstate_active_authorization` | The person already has another active authorization in the same term. `details.term` is `{"name"}` |
 
-The audit log gets `roster.add`, `roster.update`, `roster.withdraw` and `roster.reinstate`. The reinstate entry keeps the reason. The withdraw and reinstate entries list the authorizations they revoke or restore as `{id: status}`, before and after.
+The audit log gets `roster.add`, `roster.update`, `roster.withdraw` and `roster.reinstate`. The reinstate entry keeps the reason; one from a pasted list has none. The withdraw and reinstate entries list the authorizations they revoke or restore as `{id: status}`, before and after.
 
 ### Roster paste
 
@@ -369,9 +369,9 @@ An Administrator pastes one sport's list (E-196). Each line with text is a row. 
 Each row is `{"line", "name", "student_number", "institutional_email", "result", "errors"}`. `result` is one of:
 
 - `new`: the row passes the field rules and is not on the roster. Only these rows are saved.
-- `different`: an athlete has the number, or has the email under another number, and at least one field differs (the request's `sport` differs when the athlete does not have it, and updating adds it to the ones they have). The row adds `athlete_id` and `differences`: `{field: {"list", "app"}}` for each field that differs.
+- `different`: an athlete has the number, or has the email under another number, and at least one field differs or the athlete is withdrawn (the request's `sport` differs when the athlete does not have it, and updating adds it to the ones they have). The row adds `athlete_id` and `differences`: `{field: {"list", "app"}}` for each field that differs, empty for a withdrawn athlete with the same data. It also adds the athlete's `status`, `active` or `withdrawn`.
 
-A row whose athlete has the same four fields is left out of `rows` and of `counts`: the summary reports only what saving would change.
+A row whose athlete is active and has the same four fields is left out of `rows` and of `counts`: the summary reports only what saving would change.
 - `repeated`: an earlier row has the same number or email. The row adds `same_as`, that row's line.
 - `error`: `errors` lists the codes below, at most one per field.
 
@@ -388,7 +388,7 @@ A row whose athlete has the same four fields is left out of `rows` and of `count
 | `email_not_institutional` | The email does not end in `@` plus the institutional domain |
 | `email_invalid` | The email is not valid, or is longer than 255 characters |
 
-The save reads `rows` again inside a lock on the roster table and counts them again. If the counts differ from the `counts` sent, or a line in `update` is not a `different` row, it saves nothing (`roster_paste_changed`). Otherwise, in one transaction, it updates the `different` rows listed in `update` and saves the `new` rows, with the request's `sport`. An update follows the `PATCH /api/staff/roster/{id}` rules and errors, cancels unused links the same way and writes the same `roster.update` entry; any error there saves nothing. Each new athlete gets a `roster.add` entry. Rows not listed in `update` are never changed.
+The save reads `rows` again inside a lock on the roster table and counts them again. If the counts differ from the `counts` sent, or a line in `update` is not a `different` row, it saves nothing (`roster_paste_changed`). Otherwise, in one transaction, it updates the `different` rows listed in `update` and saves the `new` rows, with the request's `sport`. An update follows the `PATCH /api/staff/roster/{id}` rules and errors, cancels unused links the same way and writes the same `roster.update` entry. A withdrawn athlete in `update` is first reinstated as `POST /api/staff/roster/{id}/reinstate` does, with its errors and its `roster.reinstate` entry but no reason (E-233). Any error there saves nothing. Each new athlete gets a `roster.add` entry. Rows not listed in `update` are never changed.
 
 | Status | Code | When |
 |---|---|---|

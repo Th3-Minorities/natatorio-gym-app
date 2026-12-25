@@ -30,6 +30,8 @@ export type PastedRow = {
   same_as?: number
   athlete_id?: number
   differences?: Partial<Record<Field, { list: string; app: string | null }>>
+  /** A row with different data: a withdrawn athlete is reinstated on save. */
+  status?: 'active' | 'withdrawn'
 }
 
 type Counts = { new: number; different: number; repeated: number; error: number }
@@ -327,6 +329,13 @@ export function RosterPaste({ shell, onBack, onSaved, onError, sports, onRetrySp
                       <span className="paste__muted">{t.pasteApp(difference.app ?? t.noSport)}</span>
                     </span>
                   ))}
+                  {/* A withdrawn athlete on the list is reinstated on save, shown as one more difference (E-233). */}
+                  {row.status === 'withdrawn' && (
+                    <span className="paste__difference">
+                      <span className="paste__name">{t.pasteList(t.status.active)}</span>
+                      <span className="paste__muted">{t.pasteApp(t.status.withdrawn)}</span>
+                    </span>
+                  )}
                 </span>
                 <label className="paste__update">
                   <input
