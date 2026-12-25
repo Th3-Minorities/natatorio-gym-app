@@ -82,7 +82,7 @@ package_open() {
 # Only the 3 newest packages (by commit date) stay, besides the one the code folder is on and this one.
 package_keep() {
     git fetch -q "$PKG/code.bundle" "refs/heads/package:refs/packages/$PKG_COMMIT"
-    docker load -q -i "$PKG/images.tar.gz" >/dev/null
+    docker load -q -i "$PKG/images.tar.gz" >/dev/null || die "the images in $PACKAGE are damaged: copy or make the package again"
     mkdir -p "$DEPLOY_DIR"
     cp "$PKG/vendor.tar.gz" "$DEPLOY_DIR/vendor-$PKG_COMMIT.tar.gz"
     local keep head sha
