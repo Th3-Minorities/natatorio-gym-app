@@ -98,11 +98,22 @@ class RegistrationPhotoTest extends TestCase
     // Was path PR-45.
     public function test_a_jpeg_rotated_by_its_exif_orientation_is_stored_upright(): void
     {
+        $this->assertSame([200, 400], $this->savedSizeOfRotated(400, 200));
+    }
+
+    /** The size of an iPhone photo (24 MP): it is made smaller before it is turned, and still ends upright. */
+    public function test_a_large_rotated_phone_photo_is_made_smaller_and_stored_upright(): void
+    {
+        $this->assertSame([900, 1200], $this->savedSizeOfRotated(5712, 4284));
+    }
+
+    /** @return array{int, int} the width and height saved for a photo whose tag says to turn it a quarter to the right */
+    private function savedSizeOfRotated(int $width, int $height): array
+    {
         $this->decoder();
         Storage::fake('local');
-        // A phone photo stored 400 wide and 200 high, with the tag that says to turn it a quarter to the right.
         $image = new \Imagick;
-        $image->newImage(400, 200, 'white', 'jpeg');
+        $image->newImage($width, $height, 'white', 'jpeg');
         $jpeg = $image->getImageBlob();
         $image->clear();
         // Imagick does not write the tag, so add an EXIF block by hand: one entry, Orientation (0x0112) = 6.
@@ -114,9 +125,9 @@ class RegistrationPhotoTest extends TestCase
 
         $converted = new \Imagick;
         $converted->readImageBlob(Storage::disk('local')->get($path));
-        $this->assertSame(200, $converted->getImageWidth());
-        $this->assertSame(400, $converted->getImageHeight());
         $this->assertSame([], $converted->getImageProfiles('*', true));
+
+        return [$converted->getImageWidth(), $converted->getImageHeight()];
     }
 
     public function test_imagemagick_refuses_every_format_but_jpeg_png_and_heic(): void

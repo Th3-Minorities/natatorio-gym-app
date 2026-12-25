@@ -15,6 +15,14 @@ use Illuminate\Support\Facades\DB;
 trait InsertsAtTheSameTime
 {
     /**
+     * Tables whose rows come from the migrations and that every test expects, so DatabaseTruncation and
+     * emptyEveryTable() leave them alone: the preset sports (#346).
+     *
+     * @var list<string>
+     */
+    protected array $exceptTables = ['sports'];
+
+    /**
      * @param  array<string, mixed>  $first
      * @param  array<string, mixed>  $second
      */
@@ -60,7 +68,7 @@ trait InsertsAtTheSameTime
     protected function emptyEveryTable(): void
     {
         $tables = collect(DB::select("select tablename from pg_tables where schemaname = 'public' and tablename <> 'migrations'"))
-            ->pluck('tablename')
+            ->pluck('tablename')->diff($this->exceptTables)
             ->implode(', ');
 
         if ($tables !== '') {

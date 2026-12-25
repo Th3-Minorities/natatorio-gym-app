@@ -222,7 +222,7 @@ class VisitStatistics
         // Include visits already in progress when the period starts for occupancy, but not as new entries.
         // Pass explicit offsets to PostgreSQL, rather than relying on its session timezone.
         $sessions = $liveTime >= $throughTime ? [] : FacilitySession::query()
-            ->select(['user_id', 'authorization_type', 'member_group', 'sport', 'started_at', 'ended_at', 'ends_at'])
+            ->select(['user_id', 'authorization_type', 'member_group', 'sports', 'started_at', 'ended_at', 'ends_at'])
             ->where('status', '!=', 'void')
             ->when(! $paper, fn ($query) => $query->whereNull('entered_by_staff_account_id'))
             ->where('started_at', '<', $through->toIso8601String())
@@ -247,8 +247,8 @@ class VisitStatistics
 
                 if ($session->authorization_type === 'athlete') {
                     $groups['athlete']++;
-                    if (filled($session->sport)) {
-                        $sport = $session->sport;
+                    // Once in each of the athlete's sports, so the sports can add up to more than the visits (#346).
+                    foreach ($session->sports ?? [] as $sport) {
                         $sports[$sport] = ($sports[$sport] ?? 0) + 1;
                     }
                 } else {

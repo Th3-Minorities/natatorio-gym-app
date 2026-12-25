@@ -118,7 +118,7 @@ test('SI-01 a User signs in with the right password and reaches Check In with on
 test('SI-02 Mi cuenta shows the badge and access line of each account type', async ({ page }) => {
   only('AI')
   const athlete = tinkerJson<string>(`echo json_encode(\\App\\Models\\RosterRecord::where('student_number', '802000002')->value('institutional_email'));`)
-  const current = 'Acceso vigente · Término actual'
+  const current = 'Acceso vigente · Primer semestre 2026-2027'
   const none = 'Sin autorización activa'
   const rows: { email: string; password: string; badge: string | null; access: string; athleteRow: boolean }[] = [
     { email: 'pago-activo@example.com', password: 'password', badge: 'Miembro', access: current, athleteRow: false },
@@ -297,8 +297,8 @@ test('SI-29 an English account opens in English and the language switch is saved
   await expect(page).toHaveURL(/\/account$/)
   await expect(heading(page, 'My account')).toBeVisible()
   await page.getByRole('link', { name: /^Settings/ }).click()
-  await page.getByRole('button', { name: 'Español', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Español', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('radio', { name: 'Español', exact: true }).click()
+  await expect(page.getByRole('radio', { name: 'Español', exact: true })).toBeChecked()
   await expect(heading(page, 'Ajustes')).toBeVisible()
   const second = await secondPhone(browser, baseURL)
   try {

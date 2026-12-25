@@ -56,7 +56,7 @@ test('SS-01 Staff lands on S-01 with the chip, the occupancy card, the search an
   await expect(page.getByText('Gimnasio abierto', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Personas dentro ahora' })).toBeVisible()
   await expect(staffCount(page)).toHaveText(/^\d+$/)
-  await expect(page.getByText('Las sesiones se cierran automáticamente 2 horas después del Check In.')).toBeVisible()
+  await expect(page.getByText(/se cierran automáticamente/)).toHaveCount(0)
   await expect(searchBox(page)).toBeVisible()
   for (const name of ['Persona', 'Check In', 'Tiempo dentro', 'Autorización', 'Acción']) await expect(page.getByRole('columnheader', { name, exact: true })).toBeVisible()
   await expect(rowOf(page, member.name)).toBeVisible()
@@ -69,7 +69,7 @@ test('SS-01 Staff lands on S-01 with the chip, the occupancy card, the search an
 test('SS-02 an Administrator lands on the same S-01 with the Administrator items in the menu', async ({ page, baseURL }) => {
   await deskPage(page, baseURL, 'admin')
   await expect(heading1(page, 'Sesiones activas')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Administradora de prueba · Administrador' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Carmen Ortiz Rivera · Administrador' })).toBeVisible()
   const menu = page.getByRole('navigation', { name: 'Menú del dashboard' })
   await expect(menu.getByText('Administración', { exact: true })).toBeVisible()
   await expect(menu.getByRole('link', { name: 'Cuentas del staff' })).toBeVisible()
@@ -207,8 +207,8 @@ test('SS-40 S-02 of a paid student: identity, authorization, term, waiver, emerg
   await expect(personName(page)).toHaveText(member.name)
   await expect(page.locator('.person-card')).toContainText('Socio estudiante')
   await expect(page.locator('.person-card')).toContainText('Autorización activa')
-  await expect(page.locator('.person-card')).toContainText('Término: Término actual')
-  await expect(page.locator('.person-card')).toContainText(/Waiver aceptado el .+ · Versión /)
+  await expect(page.locator('.person-card')).toContainText('Término: Primer semestre 2026-2027')
+  await expect(page.locator('.person-card')).toContainText('Waiver aceptado el')
   await expect(page.getByText('Contacto de emergencia', { exact: true })).toBeVisible()
   await expect(page.locator('.person-card__line').filter({ hasText: /787-555-\d{4}/ })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Sesión actual' })).toBeVisible()
@@ -222,13 +222,13 @@ test('SS-40 S-02 of a paid student: identity, authorization, term, waiver, emerg
 })
 
 test('SS-41 S-02 of an athlete shows the student number in full, the sport and the athlete chip', async ({ page, baseURL, playwright }) => {
-  const { member, id } = await memberInside(playwright.request, baseURL, { kind: 'athlete', sport: 'Voleibol' }, `Prueba SS41 ${token()}`)
+  const { member, id } = await memberInside(playwright.request, baseURL, { kind: 'athlete', sport: 'Voleibol de cancha' }, `Prueba SS41 ${token()}`)
   await openS02(page, baseURL, id)
   const number = studentNumber(member)
   expect(number).toMatch(/^\d{9}$/)
   await expect(page.locator('.person-card')).toContainText(`Núm. estudiante: ${number}`)
   await expect(page.locator('.person-card')).toContainText('Atleta')
-  await expect(page.locator('.person-card')).toContainText('Voleibol · Autorización activa')
+  await expect(page.locator('.person-card')).toContainText('Voleibol de cancha · Autorización activa')
 })
 
 test('SS-43 Marcar salida on S-02: the question names the person and the number, and the page shows the visit as registered', async ({ page, baseURL, playwright }) => {

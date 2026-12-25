@@ -1,0 +1,96 @@
+/* A-07 "Sincronización de la tienda", Figma 4869:3446. The table comes from staffTeam.css. */
+
+/* One strip under the title: each number or fact with a 2 pixel rule on its left. */
+.sync-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-12) 28px;
+  margin: var(--spacing-8) 0 0;
+}
+
+.sync-strip__item {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding-left: var(--spacing-12);
+  border-left: 2px solid var(--border);
+}
+
+.sync-strip__count,
+.sync-strip__value {
+  margin: 0;
+  color: var(--foreground);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sync-strip__count {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.sync-strip__value {
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.sync-strip__label {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.sync-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* "Marcar reembolso" starts at the column's left edge, like the text in the other cells. */
+.sync-action {
+  height: 32px;
+  padding: 0;
+}
+
+.sync-title {
+  margin: 0 0 var(--spacing-12);
+  color: var(--foreground);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.sync-note {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--dash-text);
+  line-height: var(--dash-line);
+}
+
+/* Cancelar and "Probar y guardar" on the right, as 4864:4877 draws them. */
+.sync-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-8);
+}
+
+.sync-hint {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* 20 pixel title, as 4864:4871 draws it. */
+.sync-modal .modal__title {
+  font-size: 20px;
+  line-height: 28px;
+}
+

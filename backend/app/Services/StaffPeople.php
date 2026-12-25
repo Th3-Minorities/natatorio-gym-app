@@ -11,8 +11,8 @@ use Illuminate\Support\Collection;
 
 /**
  * The person as Staff see them on S-02 and S-03 (#26): photo, authorization, waiver acceptance and, on S-02 only, the
- * emergency contact, and no other sensitive data (REQ-NF-19). The student number shows in full. The search adds the
- * email, in full, to tell two people with the same name apart (E-219).
+ * emergency contact and the waiver's observations (E-195), and no other sensitive data (REQ-NF-19). The student number
+ * shows in full. The search adds the email, in full, to tell two people with the same name apart (E-219).
  */
 class StaffPeople
 {
@@ -70,7 +70,7 @@ class StaffPeople
     {
         $ids = $users->pluck('id');
         $today = today()->toDateString();
-        $relations = ['academicTerm', 'rosterRecord', 'importedMembership'];
+        $relations = ['academicTerm', 'rosterRecord.sports', 'importedMembership'];
 
         // Both lists are newest term first, so the first row of each person is the one person() would pick.
         $current = Authorization::query()->select('authorizations.*')
@@ -99,7 +99,7 @@ class StaffPeople
             'name' => $waiver?->full_name,
             'student_number' => $authorization?->type === 'athlete' ? $authorization->rosterRecord?->student_number : null,
             'type' => $authorization ? self::type($authorization->type, CheckIns::memberGroup($authorization)) : null,
-            'sport' => $authorization?->type === 'athlete' ? $authorization->rosterRecord?->sport : null,
+            'sports' => $authorization?->type === 'athlete' ? ($authorization->rosterRecord?->sportNames() ?? []) : [],
             'authorization' => [
                 'current' => $current !== null,
                 'term' => $authorization?->academicTerm?->name,
@@ -107,12 +107,14 @@ class StaffPeople
             'waiver' => $waiver ? ['accepted_at' => $waiver->accepted_at->toISOString(), 'version' => $waiver->waiver_version] : null,
             ...($emergencyContact ? ['emergency_contact' => $waiver
                 ? ['name' => $waiver->emergency_contact_name, 'phone' => $waiver->emergency_contact_phone]
-                : null] : []),
+                : null, 'observations' => $waiver?->observations] : []),
             'photo_pending' => $current?->photo_pending_at !== null,
             // The person uploaded a new photo after the mark; Staff approve it on S-02 (#178). The id names that photo,
             // so an approval never applies to a newer upload Staff did not see.
             'new_photo_id' => self::newPhotoId($current),
             'has_photo' => $current?->photo_path !== null,
+            // Changes with the saved photo, so the dashboard asks for the new image after an approval.
+            'photo_id' => $current?->photo_path !== null ? hash('sha256', $current->photo_path) : null,
             'active_session' => $active ? ['id' => $active->id, 'started_at' => $active->started_at->toISOString()] : null,
         ];
     }

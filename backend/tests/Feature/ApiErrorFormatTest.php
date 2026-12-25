@@ -24,7 +24,7 @@ class ApiErrorFormatTest extends TestCase
                 'name' => ['required', 'starts_with:A'],
             ]));
             Route::post('/password-rule', fn (Request $request) => $request->validate([
-                'password' => [Password::min(10)],
+                'password' => [Password::min(15)],
             ]));
             Route::get('/api-exception', fn () => throw new ApiException('number_invalid', 422, ['field' => 'number']));
             Route::get('/crash', fn () => throw new \LogicException('secret internal detail'));

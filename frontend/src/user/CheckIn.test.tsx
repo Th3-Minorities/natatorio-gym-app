@@ -789,15 +789,19 @@ describe('U-01 Check In', () => {
 
   it.each([
     [{ account_type: 'member', member_group: 'student' }, 'Estudiante'],
-    [{ account_type: 'athlete', sport: 'Voleibol' }, 'Voleibol'],
+    [{ account_type: 'athlete', sports: ['Voleibol'] }, 'Voleibol'],
+    [{ account_type: 'athlete', sports: ['Judo', 'Natación'] }, 'Judo, Natación'],
   ])('shows the group or sport under the category on the confirmation', async (extra, line) => {
     status = { ...idle, ...extra, session }
     await open()
     expect(await screen.findByText(line)).toBeInTheDocument()
   })
 
-  it('shows no group line for employees, which no frame draws', async () => {
-    status = { ...idle, member_group: 'employee', session }
+  it.each([
+    { member_group: 'employee' },
+    { account_type: 'athlete', sports: [] },
+  ])('shows no line for employees, which no frame draws, or for an athlete with no sport', async (extra) => {
+    status = { ...idle, ...extra, session }
     await open()
     await screen.findByText('Sesión activa')
     expect(document.querySelectorAll('.check-in-id__small')).toHaveLength(2)
@@ -815,9 +819,9 @@ describe('U-01 Check In', () => {
 describe('U-01 Check In motion', () => {
   const reduced = styles.split('@media (prefers-reduced-motion: reduce)').slice(1).join(' ')
 
-  it('drifts the card waves with transform only and stops every animation under reduced motion', () => {
-    expect(styles).toMatch(/\.check-in-id__waves \{[^}]*animation: check-in-drift 24s linear infinite/)
-    expect(styles).toMatch(/@keyframes check-in-drift \{[^@]*transform: translateX\(-16px\)[^@]*translateX\(16px\)/)
+  it('flows the card waves one way with transform only and stops every animation under reduced motion', () => {
+    expect(styles).toMatch(/\.check-in-id__waves \{[^}]*width: 200%[^}]*animation: check-in-flow 6s linear infinite, check-in-swell/)
+    expect(styles).toMatch(/@keyframes check-in-flow \{ to \{ translate: -50% 0; \} \}/)
     expect(reduced).toMatch(/\.check-in-id__waves \{[^}]*animation: none/)
     expect(reduced).toMatch(/\.check-in-hold__progress \{[^}]*animation: none/)
   })

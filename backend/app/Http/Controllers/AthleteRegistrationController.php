@@ -53,9 +53,7 @@ class AthleteRegistrationController extends PaidRegistrationController
                 }
                 $user = User::query()->create(['email' => $record->institutional_email, 'password' => $input['password'], 'locale' => $input['locale']]);
                 WaiverAcceptance::query()->create([
-                    'user_id' => $user->id, 'full_name' => $record->name, 'email' => $record->institutional_email,
-                    'emergency_contact_name' => $input['emergency_contact_name'], 'emergency_contact_phone' => $input['emergency_contact_phone'],
-                    'waiver_version' => $input['waiver_version'], 'accepted_at' => now(),
+                    'user_id' => $user->id, 'full_name' => $record->name, 'email' => $record->institutional_email, ...$this->waiverFields($input),
                 ]);
                 Authorization::query()->create([
                     'user_id' => $user->id, 'academic_term_id' => $term->id, 'type' => 'athlete', 'status' => 'active',

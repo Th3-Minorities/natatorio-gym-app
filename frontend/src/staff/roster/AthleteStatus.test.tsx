@@ -11,7 +11,7 @@ const t = es.roster
 const alina = {
   id: 1,
   name: 'Alina Mercado Cruz',
-  sport: 'Voleibol',
+  sports: ['Voleibol', 'Natación'],
   student_number: '802612346',
   institutional_email: 'alina.mercado@upr.edu',
   status: 'active',
@@ -19,7 +19,7 @@ const alina = {
 const darel = {
   id: 3,
   name: 'Darel Colón Vega',
-  sport: 'Baloncesto',
+  sports: ['Baloncesto'],
   student_number: '802398412',
   institutional_email: 'darel.colon@upr.edu',
   status: 'withdrawn',
@@ -46,6 +46,7 @@ async function openScreen(routes: Parameters<typeof fakeApi>[0] = {}) {
   let list: object[] = [alina, darel]
   const fetchMock = fakeApi({
     '/api/staff/me': () => json(lorena),
+    '/api/staff/sports': () => json({ sports: [], no_sport_count: 0 }),
     [`POST ${ROSTER_PATH}`]: bySearch({
       active: () => json({ athletes: [alina], active_count: 1 }),
       // The fake answers Retirados with both athletes, so the actions of both show in one list.
@@ -74,7 +75,7 @@ describe('withdrawing an athlete', () => {
     fireEvent.click(screen.getByRole('button', { name: `${t.withdraw}, ${alina.name}` }))
     const dialog = screen.getByRole('dialog', { name: t.withdrawTitle(alina.name) })
     expect(within(dialog).getByText(t.withdrawText)).toBeInTheDocument()
-    expect(within(dialog).getByText(t.withdrawMeta(alina.student_number, alina.sport))).toBeInTheDocument()
+    expect(within(dialog).getByText(t.withdrawMeta(alina.student_number, 'Voleibol, Natación'))).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: t.withdrawConfirm }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -134,8 +135,8 @@ describe('reinstating an athlete', () => {
     fireEvent.change(reason, { target: { value: 'Error' } })
     fireEvent.click(within(dialog).getByRole('button', { name: t.reinstateConfirm }))
 
-    expect(within(dialog).getByRole('heading', { name: t.shortTitle })).toBeInTheDocument()
-    expect(within(dialog).getByText(t.shortText)).toBeInTheDocument()
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t.shortTitle)
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t.shortText)
     expect(reason).toHaveAccessibleDescription(t.reasonCount(5))
     expect(reason).toHaveAttribute('aria-invalid', 'true')
     expect(callsTo(fetchMock, '/api/staff/roster/3/reinstate')).toEqual([])
@@ -164,8 +165,9 @@ describe('reinstating an athlete', () => {
     fireEvent.change(within(dialog).getByLabelText(t.reason), { target: { value: 'Retiro por error del administrador' } })
     fireEvent.click(within(dialog).getByRole('button', { name: t.reinstateConfirm }))
 
-    expect(await within(dialog).findByRole('heading', { name: t.refusedTitle })).toBeInTheDocument()
-    expect(within(dialog).getByText(t.refusedText(darel.name, 'Agosto - diciembre 2026'))).toBeInTheDocument()
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(t.refusedTitle)
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t.refusedText(darel.name, 'Agosto - diciembre 2026'))
+    expect(within(dialog).getByRole('heading', { name: t.reinstateTitle(darel.name) })).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: t.close }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -184,21 +186,21 @@ describe('reinstating an athlete', () => {
     expect(within(dialog).queryByText(/activa en \./)).not.toBeInTheDocument()
   })
 
-  it('puts the short-reason title and text in live regions, since focus stays in the field', async () => {
+  it('keeps the title when the reason is short and says why in an alert under it, since focus stays in the field', async () => {
     await openScreen()
 
     fireEvent.click(screen.getByRole('button', { name: `${t.reinstate}, ${darel.name}` }))
     const dialog = screen.getByRole('dialog')
-    const title = within(dialog).getByRole('heading', { name: t.reinstateTitle(darel.name) })
-    const text = within(dialog).getByText(t.reinstateText)
-    expect(title).toHaveAttribute('aria-live', 'polite')
-    expect(text).toHaveAttribute('aria-live', 'polite')
+    expect(within(dialog).queryByRole('alert')).toBeNull()
 
     fireEvent.change(within(dialog).getByLabelText(t.reason), { target: { value: 'Error' } })
     fireEvent.submit(within(dialog).getByLabelText(t.reason).closest('form')!)
 
-    // The same elements change their text, which is what a live region announces.
-    expect(title).toHaveTextContent(t.shortTitle)
-    expect(text).toHaveTextContent(t.shortText)
+    // An alert is read out on its own; the title never changes (D3).
+    const alert = within(dialog).getByRole('alert')
+    expect(alert).toHaveTextContent(t.shortTitle)
+    expect(alert.compareDocumentPosition(within(dialog).getByText(t.reinstateText)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(dialog).getByRole('heading', { name: t.reinstateTitle(darel.name) })).toBeInTheDocument()
+    expect(within(dialog).getByLabelText(t.reason)).toHaveFocus()
   })
 })

@@ -59,7 +59,7 @@ class StaffAssistedCheckInTest extends TestCase
 
     private function athlete(string $number = '802612345'): User
     {
-        $record = RosterRecord::factory()->create(['student_number' => $number, 'sport' => 'Voleibol']);
+        $record = RosterRecord::factory()->create(['student_number' => $number, 'sports' => ['Voleibol']]);
 
         return $this->person('Camila Rivera Santiago', Authorization::factory()->athlete($record)->create(), 'camila@example.com');
     }
@@ -77,6 +77,7 @@ class StaffAssistedCheckInTest extends TestCase
             ->assertJsonPath('people.0.email', 'camila@example.com');
 
         $this->assertArrayNotHasKey('emergency_contact', $response->json('people.0'), 'Only S-02 shows it.');
+        $this->assertArrayNotHasKey('observations', $response->json('people.0'), 'Only S-02 shows it.');
     }
 
     public function test_a_paid_member_is_found_by_part_of_the_name(): void
@@ -216,7 +217,7 @@ class StaffAssistedCheckInTest extends TestCase
         $session = FacilitySession::query()->sole();
         $this->assertTrue($session->assisted);
         $this->assertSame('athlete', $session->authorization_type);
-        $this->assertSame('Voleibol', $session->sport);
+        $this->assertSame(['Voleibol'], $session->sports);
         $entry = AuditLogEntry::query()->where('action', 'check_in.assisted')->sole();
         $this->assertSame($this->staff->id, $entry->staff_account_id);
         // started_at is stored to the second, rounded, so the count is read a second later.

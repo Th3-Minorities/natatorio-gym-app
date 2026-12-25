@@ -51,6 +51,8 @@ export type DashboardNavigation = {
   roster: string
   /** A-16 (#86). */
   backups: string
+  /** A-07 (#25). */
+  storeSync?: string
   /** A-17, for both roles (#87, E-218). */
   manualEntries?: string
   statistics: string
@@ -155,6 +157,8 @@ type DashboardShellProps = {
   summary?: ReactNode
   /** The page's main button, top right. */
   action?: ReactNode
+  /** A link back to the screen this page opened from, above the title. */
+  back?: ReactNode
   children: ReactNode
 }
 
@@ -166,6 +170,7 @@ export function DashboardShell({
   description,
   summary,
   action,
+  back,
   children,
 }: DashboardShellProps) {
   const texts = useMessages().dashboard
@@ -180,7 +185,14 @@ export function DashboardShell({
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose
   const navId = useId()
   const [viewingAccount, setViewingAccount] = useState(false)
-  const [confirmations, setConfirmations] = useState<HTMLElement | null>(null)
+  // Made outside React so Modal can move it into an open dialog: there it shows above the dialog and is not inert
+  // (a modal dialog makes the rest of the page inert, which would hide the text from screen readers and block Cerrar).
+  const [confirmations] = useState(() => {
+    const region = document.createElement('div')
+    region.className = 'toast-region'
+    region.setAttribute('role', 'status')
+    return region
+  })
 
   return (
     <div className={collapsed ? 'shell shell--collapsed' : 'shell'}>
@@ -198,7 +210,10 @@ export function DashboardShell({
           <ToggleIcon size={18} strokeWidth={1.5} aria-hidden="true" />
         </button>
 
-        <nav className="nav" id={navId} aria-label={texts.menu}>
+        {/* The rail's fixed labels do not follow this scroll by themselves; dashboard.css moves them back by it. */}
+        <nav className="nav" id={navId} aria-label={texts.menu}
+          onScroll={(event) => event.currentTarget.style.setProperty('--nav-scroll', `${event.currentTarget.scrollTop}px`)}
+        >
           <NavSection
             label={texts.staffSection}
             navigation={navigation}
@@ -230,7 +245,7 @@ export function DashboardShell({
               items={[
                 { label: admin.terms, icon: Calendar, href: navigation?.terms },
                 { label: admin.manageAthletes, icon: ClipboardList, href: navigation?.roster },
-                { label: admin.storeSync, icon: RefreshCw },
+                { label: admin.storeSync, icon: RefreshCw, href: navigation?.storeSync },
                 { label: admin.accounts, icon: UserCog, href: navigation?.accounts },
                 { label: admin.staffAccounts, icon: ShieldCheck, strokeWidth: 2, href: navigation?.staffAccounts },
                 { label: admin.backups, icon: Database, href: navigation?.backups },
@@ -276,10 +291,11 @@ export function DashboardShell({
 
       <main className="page" id="dashboard-content" tabIndex={-1}>
         {/* Confirmations float here (SavedCard). On the page before any text, so the text is announced (WCAG 4.1.3). */}
-        <div className="toast-region" role="status" ref={setConfirmations} />
+        <div className="toast-home" ref={(home) => { if (home && !confirmations.isConnected) home.append(confirmations) }} />
         {title ? (
           <div className={summary ? 'page__top page__top--summary' : 'page__top'}>
             <div className="page__heading">
+              {back}
               <h1 className="page__title" tabIndex={-1}>
                 {title}
               </h1>

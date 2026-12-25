@@ -29,7 +29,7 @@ beforeEach(() => {
   connection(true)
   visibility(false)
   status = { session, athletes_period: null, account_type: 'member', member_group: 'student' }
-  occupancy = { count: 18, max: 40, updated_at: '2026-11-07T17:07:24Z' }
+  occupancy = { count: 18, max: 30, updated_at: '2026-11-07T17:07:24Z' }
   failOccupancy = null
   ended.mockClear()
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
@@ -39,7 +39,7 @@ beforeEach(() => {
       if (failOccupancy === 'server') return new Response(JSON.stringify({ error: { code: 'server_error' } }), { status: 500 })
       return json(occupancy)
     }
-    if (path.endsWith('/statistics')) return json({ max: 40, updated_at: '2026-11-07T17:07:24Z', today: { date: '2026-11-07', hour: 13, closed: false, hours: [] }, pattern: { weeks: 0, days: [] } })
+    if (path.endsWith('/statistics')) return json({ max: 30, updated_at: '2026-11-07T17:07:24Z', today: { date: '2026-11-07', hour: 13, closed: false, hours: [] }, pattern: { weeks: 0, days: [] } })
     return json(status)
   }))
 })
@@ -118,11 +118,12 @@ describe('Gym ID and ended visits', () => {
   })
 
   it.each(['checked_out', 'expired', 'closed'] as const)('shows a fixed summary for %s and Continue checks current access without posting', async (reason) => {
-    status = { session: null, last_session: { id: 1, started_at: session.started_at, ended_at: '2026-11-07T18:10:00Z', end_reason: reason }, account_type: 'athlete', sport: 'Voleibol', athletes_period: null }
+    status = { session: null, last_session: { id: 1, started_at: session.started_at, ended_at: '2026-11-07T18:10:00Z', end_reason: reason }, account_type: 'athlete', sports: ['Voleibol', 'Natación'], athletes_period: null }
     render(<CheckIn profile={profile} reloadProfile={reloadProfile} ended={ended} />)
     await flush()
     expect(screen.getByText('Tu visita ha terminado')).toBeInTheDocument()
     expect(screen.getByText('Sesión finalizada')).toBeInTheDocument()
+    expect(screen.getByText('Voleibol, Natación')).toBeInTheDocument()
     expect(screen.getByText('01:28:00')).toBeInTheDocument()
     expect(screen.getByText({ checked_out: 'Tu salida fue registrada por el personal.', expired: 'La sesión se cerró automáticamente.', closed: 'La sesión terminó por cierre del gimnasio.' }[reason])).toBeInTheDocument()
     await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
@@ -267,7 +268,7 @@ describe('Gimnasio occupancy', () => {
     expect(screen.queryByText('18')).not.toBeInTheDocument()
   })
 
-  it('links each destination: Horarios, Avisos and the machine guide', async () => {
+  it('links each destination: Horarios, Avisos, Información and the machine guide', async () => {
     render(<Gym ended={ended} />)
     await flush()
     expect(screen.getByRole('link', { name: 'Horarios' })).toHaveAttribute('href', '/schedule')
@@ -275,9 +276,10 @@ describe('Gimnasio occupancy', () => {
     const guide = screen.getByRole('link', { name: /^Guía de máquinas\s*Aprende a usar el equipo$/ })
     expect(guide).toHaveAttribute('href', '/gym/machines')
     expect(guide.querySelector('img')).toHaveAttribute('alt', '')
-    // C-03 exists now (#200); no frame draws an Información shortcut.
     expect(screen.getByRole('link', { name: 'Avisos' })).toHaveAttribute('href', '/gym/notices')
-    expect(screen.queryByText('Información')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Información' })).toHaveAttribute('href', '/gym/information')
+    // Horarios, Avisos, Información: the same order as the team's menu.
+    expect(screen.getAllByRole('link').slice(0, 3).map((link) => link.getAttribute('href'))).toEqual(['/schedule', '/gym/notices', '/gym/information'])
   })
 
   async function openGym() {
@@ -289,7 +291,7 @@ describe('Gimnasio occupancy', () => {
     await openGym()
     expect(screen.getByText('18')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Gimnasio' })).toHaveAttribute('aria-current', 'page')
-    occupancy = { count: 0, max: 40, updated_at: '2026-11-07T17:07:49Z' }
+    occupancy = { count: 0, max: 30, updated_at: '2026-11-07T17:07:49Z' }
     await act(async () => { await vi.advanceTimersByTimeAsync(25000) })
     expect(screen.getByText('0')).toBeInTheDocument()
     expect(screen.getByText('Baja')).toBeInTheDocument()
@@ -373,12 +375,12 @@ describe('Gimnasio occupancy', () => {
     await flush()
     expect(screen.getByText('18')).toBeInTheDocument()
   })
-  // Was paths GI-32, GI-33, GI-34, GI-35 and GI-36: the edges of each level with the real maximum of 40.
+  // Was paths GI-32, GI-33, GI-34, GI-35 and GI-36: the edges of each level with the real maximum of 30.
   it.each([
-    [13, 'Baja', 13 / 40 * 100], [14, 'Moderada', 14 / 40 * 100], [26, 'Moderada', 26 / 40 * 100],
-    [27, 'Alta', 27 / 40 * 100], [40, 'Alta', 100], [41, 'Alta', 100],
-  ])('shows %i of 40 as %s with the bar at the right width', async (count, level, percent) => {
-    occupancy = { count, max: 40, updated_at: '2026-11-07T17:07:24Z' }
+    [9, 'Baja', 9 / 30 * 100], [10, 'Moderada', 10 / 30 * 100], [20, 'Moderada', 20 / 30 * 100],
+    [21, 'Alta', 21 / 30 * 100], [30, 'Alta', 100], [31, 'Alta', 100],
+  ])('shows %i of 30 as %s with the bar at the right width', async (count, level, percent) => {
+    occupancy = { count, max: 30, updated_at: '2026-11-07T17:07:24Z' }
     render(<Gym ended={ended} />)
     await flush()
     expect(document.querySelector('.gym-occupancy__count strong')).toHaveTextContent(String(count))

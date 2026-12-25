@@ -46,7 +46,7 @@ class StaffSessionDetailTest extends TestCase
             'emergency_contact_name' => 'Marisol Santiago', 'emergency_contact_phone' => '787-555-0146',
             'accepted_at' => now()->subDays(10),
         ]);
-        $record = RosterRecord::factory()->create(['student_number' => '802612345', 'sport' => 'Baloncesto femenino']);
+        $record = RosterRecord::factory()->create(['student_number' => '802612345', 'sports' => ['Baloncesto femenino']]);
         $this->authorization = Authorization::factory()->athlete($record)->create(['user_id' => $this->user->id]);
         $this->session = FacilitySession::factory()->athlete('Baloncesto femenino')->startedMinutesAgo(74)
             ->create(['user_id' => $this->user->id, 'authorization_id' => $this->authorization->id]);
@@ -67,7 +67,7 @@ class StaffSessionDetailTest extends TestCase
             ->assertJsonPath('person.name', 'Camila Rivera Santiago')
             ->assertJsonPath('person.student_number', '802612345')
             ->assertJsonPath('person.type', 'athlete')
-            ->assertJsonPath('person.sport', 'Baloncesto femenino')
+            ->assertJsonPath('person.sports', ['Baloncesto femenino'])
             ->assertJsonPath('person.authorization.current', true)
             ->assertJsonPath('person.waiver.version', '3')
             ->assertJsonPath('person.waiver.accepted_at', now()->subDays(10)->toISOString())
@@ -198,5 +198,15 @@ class StaffSessionDetailTest extends TestCase
     {
         $this->send('POST', "/api/staff/sessions/{$this->session->id}/end-early", StaffAccount::factory()->admin()->create())
             ->assertOk();
+    }
+
+    // E-195: Staff and Administrators see the waiver's observations on the person's detail, as the person wrote them.
+    public function test_staff_and_administrators_see_the_observations_as_plain_text(): void
+    {
+        WaiverAcceptance::query()->where('user_id', $this->user->id)->update(['observations' => '<script>alert(1)</script> Prefiere el carril 3']);
+        foreach ([$this->staff, StaffAccount::factory()->admin()->create()] as $account) {
+            $this->send('GET', "/api/staff/sessions/{$this->session->id}", $account)->assertOk()
+                ->assertJsonPath('person.observations', '<script>alert(1)</script> Prefiere el carril 3');
+        }
     }
 }

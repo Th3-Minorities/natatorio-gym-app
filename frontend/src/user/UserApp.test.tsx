@@ -377,7 +377,7 @@ describe('U-03 and U-05', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Eliminar mi cuenta' }))
       fireEvent.click(screen.getByRole('button', { name: 'Sí, eliminar mi cuenta' }))
     } else {
-      fireEvent.click(await screen.findByRole('button', { name: endpoint === 'locale' ? 'English' : 'Cerrar sesión' }))
+      fireEvent.click(await screen.findByRole(endpoint === 'locale' ? 'radio' : 'button', { name: endpoint === 'locale' ? 'English' : 'Cerrar sesión' }))
     }
     expect(await screen.findByRole('alert')).toHaveTextContent('Algo salió mal de nuestro lado. Intenta más tarde.')
     expect(window.location.pathname).toBe(endpoint === 'account' ? '/account/delete' : '/account/settings')
@@ -507,8 +507,11 @@ describe('U-03 and U-05', () => {
 
   it('identifies each settings language to assistive technology', async () => {
     open('/account/settings')
-    expect(await screen.findByRole('button', { name: 'Español' })).toHaveAttribute('lang', 'es')
-    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('lang', 'en')
+    // One choice of two, as a radio group with the chosen language checked (D2).
+    expect(await screen.findByRole('radio', { name: 'Español' })).toBeChecked()
+    expect(screen.getByRole('radiogroup', { name: 'Idioma' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Español' }).closest('label')).toHaveAttribute('lang', 'es')
+    expect(screen.getByRole('radio', { name: 'English' }).closest('label')).toHaveAttribute('lang', 'en')
   })
 
   it('shows loading and account load failures with retry', async () => {
@@ -605,16 +608,37 @@ describe('User destinations', () => {
   it('sends the bare address to the welcome screen without a history entry', () => {
     window.history.replaceState({}, '', '/')
     const historyLength = window.history.length
-    render(<UserEntry><p>Health page</p></UserEntry>)
+    render(<UserEntry />)
     expect(window.location.pathname).toBe('/welcome')
     expect(window.history.length).toBe(historyLength)
     expect(screen.getByRole('heading', { name: 'Bienvenido' })).toBeInTheDocument()
-    expect(screen.queryByText('Health page')).toBeNull()
+    expect(screen.queryByRole('heading', { name: es.notFound.title })).toBeNull()
+  })
+
+  it('shows N-00 for an address the app does not have, with no back arrow and a button to the start', () => {
+    window.history.replaceState({}, '', '/holaaa')
+    render(<UserEntry />)
+    const heading = screen.getByRole('heading', { level: 1, name: 'Página no encontrada' })
+    expect(heading).toHaveAttribute('tabindex', '-1')
+    expect(screen.getByText('Esta dirección no existe en la app.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir al inicio' })).toHaveAttribute('href', '/account')
+    expect(screen.queryByRole('link', { name: es.user.back })).toBeNull()
+    expect(screen.getByText(es.user.brand)).toBeInTheDocument()
+    expect(screen.queryByText('API: conectada')).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('shows N-00 in the language chosen on this device', () => {
+    localStorage.setItem('user-locale', 'en')
+    window.history.replaceState({}, '', '/holaaa')
+    render(<UserEntry />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to start' })).toHaveAttribute('href', '/account')
   })
 
   it('opens the welcome screen collapsed, then expands it with the Figma copy and its links', () => {
     window.history.replaceState({}, '', '/welcome')
-    render(<UserEntry><p>Health page</p></UserEntry>)
+    render(<UserEntry />)
     expect(screen.getByRole('heading', { name: 'Bienvenido' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Comenzar' })).toBeNull()
     expandWelcome()
@@ -624,7 +648,7 @@ describe('User destinations', () => {
     expect(screen.getByRole('link', { name: 'Comenzar' })).toHaveAttribute('href', '/register')
     expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/sign-in')
     expect(screen.getByRole('button', { name: 'Español' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByText('Health page')).toBeNull()
+    expect(screen.queryByRole('heading', { name: es.notFound.title })).toBeNull()
     expect(screen.queryByText('Instalar app')).toBeNull()
     expect(screen.queryByText(/Ayuda para instalar/)).toBeNull()
   })
@@ -726,7 +750,7 @@ describe('N-08 from My account', () => {
     fireEvent.click(await screen.findByRole('link', { name: /Privacidad/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Aviso de privacidad' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/account/privacy')
-    expect(screen.getByText('Se muestra en el idioma de tu cuenta.')).toBeInTheDocument()
+    expect(screen.queryByText('Se muestra en el idioma de tu cuenta.')).toBeNull()
     const card = await screen.findByRole('region', { name: 'Aviso de privacidad' })
     expect(card).toHaveTextContent('BORRADOR')
     expect(card).toHaveTextContent('Texto provisional para el diseño.')
@@ -742,6 +766,8 @@ describe('N-08 from My account', () => {
     open('/account/privacy')
     await screen.findByRole('region', { name: 'Aviso de privacidad' })
     expect(screen.queryByText('BORRADOR')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Finalidad y uso' })).toBeInTheDocument()
+    expect(screen.getByText(/actividadesatleticas@uprm\.edu/)).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('privacy-notice') ?? 'null')).toMatchObject({ version: '2026-12-01', draft: false })
   })
 

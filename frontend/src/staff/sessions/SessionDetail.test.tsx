@@ -39,11 +39,11 @@ describe('S-02 detail', () => {
     expect(await screen.findByRole('heading', { name })).toBeInTheDocument()
     expect(screen.getByText(t.studentNumber('802612345'))).toBeInTheDocument()
     expect(screen.getByText(es.activeSessions.types.athlete)).toBeInTheDocument()
-    expect(screen.getByText(`Baloncesto femenino · ${t.authorizationActive}`)).toBeInTheDocument()
+    expect(screen.getByText(`Baloncesto femenino, Natación · ${t.authorizationActive}`)).toBeInTheDocument()
     expect(screen.getByText(t.term('Agosto - diciembre 2026'))).toBeInTheDocument()
-    expect(screen.getByText(t.waiver('12 ago 2026', '3'))).toBeInTheDocument()
+    expect(screen.getByText(t.waiver('12 ago 2026'))).toBeInTheDocument()
     expect(screen.getByText('Marisol Santiago · 787-555-0146')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: t.photo })).toHaveAttribute('src', '/api/staff/sessions/11/photo')
+    expect(screen.getByRole('img', { name: t.photo })).toHaveAttribute('src', '/api/staff/sessions/11/photo?v=p1')
     const session = screen.getByRole('region', { name: t.currentSession })
     expect(within(session).getByText(t.activeChip)).toBeInTheDocument()
     expect(within(session).getByText('1 h 14 min')).toBeInTheDocument()
@@ -55,6 +55,16 @@ describe('S-02 detail', () => {
     expect(within(screen.getByRole('region', { name })).getByRole('button', { name: t.markPending })).toBe(flag)
     expect(flag.closest('.person-card__photo-column')).toContainElement(screen.getByRole('img', { name: t.photo }))
     expect(within(session).queryByRole('button', { name: t.markPending })).not.toBeInTheDocument()
+    expect(screen.queryByText(t.observations)).not.toBeInTheDocument()
+  })
+
+  it('shows the waiver observations as plain text (E-195)', async () => {
+    const observations = '<img src=x onerror=alert(1)> Prefiere el carril 3'
+    openDetail({}, { ...camilaDetail, person: { ...camilaDetail.person, observations } })
+
+    expect(await screen.findByText(t.observations)).toBeInTheDocument()
+    expect(screen.getByText(observations)).toBeInTheDocument()
+    expect(document.querySelector('img[src="x"]')).toBeNull()
   })
 
   it.each([
@@ -82,6 +92,12 @@ describe('S-02 detail', () => {
     expect(within(session).queryByRole('button')).not.toBeInTheDocument()
     expect(screen.getByText(t.done[status as keyof typeof t.done])).toBeInTheDocument()
     expect(callsTo(fetchMock, `${DETAIL}/${path}`)).toEqual([['POST', undefined]])
+  })
+
+  it('shows "Sin deporte" for an athlete with no sport', async () => {
+    openDetail({}, { ...camilaDetail, person: { ...camilaDetail.person, sports: [] } })
+
+    expect(await screen.findByText(`${es.roster.noSport} · ${t.authorizationActive}`)).toBeInTheDocument()
   })
 
   it('says the session changed elsewhere and reloads it', async () => {
@@ -133,12 +149,12 @@ describe('S-02 detail', () => {
       const fetchMock = openDetail({
         [DETAIL]: () => json(detail),
         [`POST ${APPROVE}`]: () => {
-          detail = camilaDetail
+          detail = { ...camilaDetail, person: { ...camilaDetail.person, photo_id: 'p2' } }
           return json({ person: camilaDetail.person })
         },
       })
 
-      expect(await screen.findByRole('img', { name: t.savedPhoto })).toHaveAttribute('src', '/api/staff/sessions/11/photo')
+      expect(await screen.findByRole('img', { name: t.savedPhoto })).toHaveAttribute('src', '/api/staff/sessions/11/photo?v=p1')
       expect(screen.getByRole('img', { name: t.newPhoto })).toHaveAttribute('src', '/api/staff/people/7/new-photo?id=abc')
       // The labels show under both photos even once they load (Carlos, 2026-12-09).
       for (const img of screen.getAllByRole('img')) fireEvent.load(img)
@@ -159,6 +175,8 @@ describe('S-02 detail', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: t.newPhotoTitle })).not.toBeInTheDocument()
       expect(callsTo(fetchMock, APPROVE)).toEqual([['POST', { new_photo_id: 'abc' }]])
+      // The approved photo shows at once: its address changes, so the browser does not reuse the old image.
+      expect(screen.getByRole('img', { name: t.photo })).toHaveAttribute('src', '/api/staff/sessions/11/photo?v=p2')
     })
 
     it('cancels without approving', async () => {

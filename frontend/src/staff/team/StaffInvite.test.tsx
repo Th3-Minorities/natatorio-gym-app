@@ -55,19 +55,19 @@ describe('inviting a person', () => {
     render(<StaffApp />)
 
     const dialog = await openInvite()
-    // One live region is on the page before the banner, so screen readers speak what appears in it.
-    const live = document.querySelector('.team-live')
-    expect(live).toHaveAttribute('role', 'status')
+    // The shell's live region is on the page before the confirmation, so screen readers speak what appears in it.
+    const live = document.querySelector('.toast-region[role="status"]') as HTMLElement
+    expect(live).toBeEmptyDOMElement()
     fill(dialog, 'Yariel Nieves León', 'yariel@example.com')
     fireEvent.click(within(dialog).getByRole('radio', { name: es.dashboard.roles.admin }))
     fireEvent.click(within(dialog).getByRole('button', { name: t.sendInvite }))
 
-    const banner = await screen.findByRole('region', { name: t.invitedTitle })
-    expect(banner).toHaveTextContent(t.invitedText('Yariel'))
-    expect(live).toContainElement(banner)
-    expect(within(banner).getByText(t.status.invited)).toBeInTheDocument()
+    await waitFor(() => expect(live).toHaveTextContent(t.invitedTitle))
+    expect(live).toHaveTextContent(t.invitedText('Yariel'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(await screen.findByText('yariel@example.com')).toBeInTheDocument()
+    // The Invitado chip moved from the old banner to the new person's row; check it there so it is still covered.
+    const row = (await screen.findByText('yariel@example.com')).closest('tr') as HTMLElement
+    expect(within(row).getByText(t.status.invited)).toBeInTheDocument()
     expect(callsTo(fetchMock, '/api/staff/accounts')).toContainEqual([
       'POST',
       { name: 'Yariel Nieves León', email: 'yariel@example.com', role: 'admin' },
@@ -112,9 +112,13 @@ describe('inviting a person', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: t.sendInvite }))
 
     // Focus moves in an effect right after the view changes, so wait for it instead of checking at once.
-    const heading = await within(dialog).findByRole('heading', { name: t.emailInUseTitle })
+    // The title stays; the refusal is the pink error under it and the email field is marked invalid (D3).
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent(t.emailInUseTitle)
+    expect(alert).toHaveTextContent(t.emailInUseText('mariel@example.com'))
+    const heading = within(dialog).getByRole('heading', { name: t.inviteTitle })
     await waitFor(() => expect(heading).toHaveFocus())
-    expect(within(dialog).getByText(t.emailInUseText('mariel@example.com'))).toBeInTheDocument()
+    expect(within(dialog).getByLabelText(t.email)).toHaveAttribute('aria-invalid', 'true')
     fireEvent.click(within(dialog).getByRole('button', { name: t.fixEmail }))
 
     expect(within(dialog).getByLabelText(t.email)).toHaveFocus()
@@ -194,7 +198,8 @@ describe('inviting a person', () => {
     const alert = await within(dialog).findByRole('alert')
     expect(alert).toHaveTextContent(es.signIn.offlineTitle)
     expect(alert).toHaveTextContent(es.states.offlineRetryText)
-    expect(alert).not.toHaveClass('notice--error')
+    // Inside a dialog no connection is the pink error too (D3).
+    expect(alert).toHaveClass('notice--error')
   })
 
   it('shows a refused invitation in the pink error notice', async () => {
@@ -254,10 +259,9 @@ describe('resending an invitation', () => {
     const row = (await screen.findByText('Nayeli Lugo Paz')).closest('tr') as HTMLElement
     fireEvent.click(within(row).getByRole('button', { name: `${t.resend}, Nayeli Lugo Paz` }))
 
-    const banner = await screen.findByRole('region', { name: t.resentTitle })
-    expect(banner).toHaveTextContent(t.resentText('nayeli@example.com', 'Nayeli'))
-    expect(document.querySelector('.team-live')).toHaveAttribute('role', 'status')
-    expect(document.querySelector('.team-live')).toContainElement(banner)
+    const toast = document.querySelector('.toast-region[role="status"]') as HTMLElement
+    await waitFor(() => expect(toast).toHaveTextContent(t.resentTitle))
+    expect(toast).toHaveTextContent(t.resentText('nayeli@example.com', 'Nayeli'))
     expect(callsTo(fetchMock, '/api/staff/accounts/3/invitation')).toEqual([['POST', undefined]])
   })
 

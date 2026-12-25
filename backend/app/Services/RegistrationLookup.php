@@ -3,12 +3,14 @@
 namespace App\Services;
 
 use App\Exceptions\ApiException;
+use App\Exceptions\StoreSyncFailed;
 use App\Models\Authorization;
 use App\Models\ImportedMembership;
 use App\Models\RosterRecord;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\IpKey;
+use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -17,6 +19,10 @@ use Illuminate\Support\Str;
 
 class RegistrationLookup
 {
+    private const MAX_LOOKUPS = 3;
+
+    private const SLOT_KEY = 'registration:lookup-slot:';
+
     public function __construct(private MembershipStore $store, private AuditLog $audit) {}
 
     private function ipKey(?string $ip): string
@@ -81,11 +87,61 @@ class RegistrationLookup
 
     public function find(string $number, Request $request): ImportedMembership
     {
-        $number = Str::upper($number);
-        $this->ensureAllowed($request);
+        $slot = $this->takeSlot();
+        try {
+            $this->ensureAllowed($request);
+            $started = hrtime(true);
+            try {
+                return $this->findAllowed(Str::upper($number), $request, $started);
+            } finally {
+                // Only unknown numbers ask the store (REQ-F-97), so every answer waits the same floor and its time does
+                // not tell which numbers exist (#25). The store ask has its own budget below the floor.
+                $left = $this->floorMicroseconds() - intdiv(hrtime(true) - $started, 1000);
+                if ($left > 0) {
+                    usleep($left);
+                }
+            }
+        } finally {
+            $slot->release();
+        }
+    }
+
+    private function floorMicroseconds(): int
+    {
+        return (int) config('registration.lookup_floor_milliseconds') * 1000;
+    }
+
+    /**
+     * Each lookup holds a PHP worker for at least the floor, and the pool has 8 (docker/php/pool.conf): at most
+     * MAX_LOOKUPS run at once, so the rest of the app keeps its workers. The refusal is the same whatever the number is.
+     * Each place is a lock the lookup owns, so a counter that expires cannot drift above the cap while lookups run;
+     * the 30 s expiry only frees a place that a killed worker never gave back.
+     */
+    private function takeSlot(): Lock
+    {
+        $cache = Cache::driver(config('cache.limiter'));
+        for ($i = 1; $i <= self::MAX_LOOKUPS; $i++) {
+            $lock = $cache->lock(self::SLOT_KEY.$i, 30);
+            if ($lock->get()) {
+                return $lock;
+            }
+        }
+
+        throw new ThrottleRequestsException('Too many attempts.', null, ['Retry-After' => '5']);
+    }
+
+    private function findAllowed(string $number, Request $request, int $started): ImportedMembership
+    {
         $membership = ImportedMembership::query()->whereRaw('upper(authorization_number) = ?', [$number])->first();
         if ($membership === null) {
-            $membership = $this->store->find($number);
+            try {
+                // The store ends 300 ms before the floor, which leaves time to save what it sent and still answer on time.
+                $budget = max(0.2, $this->floorMicroseconds() / 1e6 - (hrtime(true) - $started) / 1e9 - 0.3);
+                $membership = $this->store->find($number, $budget);
+            } catch (StoreSyncFailed) {
+                // The store did not answer: try again later, or call the gym (REQ-F-97, REQ-F-73).
+                throw new ApiException('registration_store_unavailable', 503, ['contact_number' => [$this->contactNumber()]]);
+            }
         }
         if ($membership === null || ! $membership->exists || Str::upper($membership->authorization_number) !== $number || ! $this->available($membership)) {
             throw $this->failed($request);

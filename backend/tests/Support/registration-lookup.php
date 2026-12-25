@@ -32,7 +32,7 @@ $cache = (new ReflectionProperty($limiter, 'cache'))->getValue($limiter);
 echo get_class($cache->getStore())."\n";
 $app->instance(MembershipStore::class, new class implements MembershipStore
 {
-    public function find(string $authorizationNumber): ?ImportedMembership
+    public function find(string $authorizationNumber, float $seconds): ?ImportedMembership
     {
         // Keep every admitted lookup open until all processes have tried to enter.
         echo "lookup\n";

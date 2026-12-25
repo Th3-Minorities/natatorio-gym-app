@@ -12,7 +12,7 @@ This document turns the logical data model in `design-notes.md` into PostgreSQL 
 
 ## Conventions
 
-- Table names are the snake_case plurals of the logical entities, plus `imports` for the WooCommerce store sync runs (D19).
+- Table names are the snake_case plurals of the logical entities, plus `imports` for the WooCommerce store sync runs and `store_connections` for the store key (D19).
 - Every table has a `bigint` identity `id` unless the diagram says otherwise, and Laravel `created_at` and `updated_at`. The timestamps are not drawn.
 - Times are `timestamptz`. Term dates are `date` in the `America/Puerto_Rico` time zone (REQ-NF-37).
 - `PK` primary key, `FK` foreign key, `UK` unique. A composite unique key is written in the field comment.
@@ -47,6 +47,7 @@ erDiagram
   staff_accounts |o--o{ audit_log_entries : "records"
   staff_accounts |o--o{ facility_sessions : "checks out or enters"
   staff_accounts |o--o{ manual_visit_counts : "enters"
+  staff_accounts |o--o{ store_connections : "saved"
   daily_visit_totals {
     date day PK
   }
@@ -75,7 +76,7 @@ erDiagram
 
 ### 2. Accounts and access tables
 
-**Type:** Entity-relationship diagram. **Use it to:** write the migrations and constraints for accounts, staff accounts, sign-in sessions, terms, imports, the roster, emailed links and authorizations.
+**Type:** Entity-relationship diagram. **Use it to:** write the migrations and constraints for accounts, staff accounts, sign-in sessions, terms, imports, the store key, the roster, emailed links and authorizations.
 
 ```mermaid
 erDiagram
@@ -92,6 +93,9 @@ erDiagram
   users |o--o{ email_links : "asked for by"
   staff_accounts |o--o{ email_links : "invited by"
   staff_accounts |o..o{ staff_password_reset_tokens : "resets by email, no FK column"
+  staff_accounts |o--o{ store_connections : "saved"
+  roster_records ||--o{ athlete_sports : "plays"
+  sports ||--o{ athlete_sports : "played by"
 
   users {
     bigint id PK
@@ -144,6 +148,9 @@ erDiagram
     varchar(255) emergency_contact_name "the User can edit it"
     varchar(30) emergency_contact_phone "the User can edit it"
     varchar(20) waiver_version "which text the person accepted (E-134)"
+    text signature_png "the drawn signature as a base64 PNG, at most 100 KB decoded, NULL when the name was typed"
+    varchar(255) signature_name "the full name typed as the signature, NULL when the signature was drawn"
+    varchar(1000) observations "optional note from the person, shown to Staff on S-02 only"
     timestamptz accepted_at
   }
   academic_terms {
@@ -160,6 +167,16 @@ erDiagram
     integer revoked_count
     integer skipped_count
     jsonb result "the order reference and reason of each skipped order, no names or emails (E-149); the counts are the four columns above"
+  }
+  store_connections {
+    bigint id PK "one row only, a unique index on (true)"
+    text consumer_key "encrypted, never sent back"
+    text consumer_secret "encrypted, never sent back"
+    varchar(7) key_last7 "last 7 characters of the consumer key, as WooCommerce lists it"
+    bigint saved_by FK "staff account that saved the key, NULL if that account is deleted or the key was saved from the server"
+    timestamptz saved_at
+    varchar(40) last_error "error code of the last failed sync, NULL after a good one"
+    timestamptz last_error_at
   }
   imported_memberships {
     bigint id PK
@@ -180,8 +197,17 @@ erDiagram
     varchar(20) student_number UK "one roster, not one per term (D16)"
     varchar(255) name
     varchar(255) institutional_email UK "the gym adds it to the list (#62, question 15), unique on lower(institutional_email)"
-    varchar(50) sport "from the coach's team list (#62, question 15)"
     timestamptz removed_at "NULL while the athlete is on the roster (D16)"
+  }
+  athlete_sports {
+    bigint roster_record_id PK, FK "CASCADE with the roster record"
+    bigint sport_id PK, FK "CASCADE: a sport removed from the list leaves its athletes"
+  }
+  sports {
+    bigint id PK
+    varchar(50) name UK "as the roster and the screens show it"
+    varchar(150) key UK "the name without case, accents or extra spaces, so a sport is never added twice"
+    boolean preset "true for the sports that come with the app, never removed"
   }
   authorizations {
     bigint id PK
@@ -221,8 +247,8 @@ Notes:
 - **Last sign-in (E-131).** `users.last_signed_in_at` is set on each sign-in. With the last Check In it says when the User was last active, which starts the 5 years before the account is deleted.
 - **One roster (D16, E-116).** The roster is one list. Administrators add, edit and remove records by hand; there is no roster import. An athlete keeps one roster record across terms and gets one authorization per term, created at the first app open of the term in the same step that saves the new photo. The waiver is not asked again.
 - **Refunds (E-120).** Refunds are made in the payment gateway, outside the store, so the store does not show them. An Administrator revokes the authorization by hand with `reason` set to the refund (REQ-F-87). If an order ever arrives as `refunded` or `cancelled` after it was `completed`, the sync revokes its authorization with `reason = 'order refunded'` or `'order cancelled'`.
-- **Store sync (D19, E-127).** Orders come from the store's API, not from a file. Each sync run is a row in `imports` (the name stays): its counts and its `result`. `file_name` holds the sync kind (`registration lookup`, `scheduled` or `sync now`). There is no undo, so the table has no `undone_at`. Only `completed` orders create rows that can be claimed.
-- **Roster sport (#62 question 15).** Each coach's list gives the sport, so every roster record stores it. Employees pay through the store and say in the order that they are employees (#62 question 18). They have the same access as paid students, so they keep the `paid` type; `imported_memberships.member_group` says `student` or `employee`, and statistics show them apart (D15).
+- **Store sync (D19, E-127).** Orders come from the store's API, not from a file. Each sync run is a row in `imports` (the name stays): its counts and its `result`. `file_name` holds the sync kind (`lookup`, `scheduled` or `sync_now`). A registration lookup that creates, updates and revokes nothing leaves no row. There is no undo, so the table has no `undone_at`. Only `completed` orders create rows that can be claimed.
+- **Roster sport (#62 question 15).** Each coach's list gives the sport. An athlete can have more than one, so they are rows of `athlete_sports` that point at the list in `sports`; no rows is "Sin deporte", which happens only when the athlete's sports were removed from the list (#346). Employees pay through the store and say in the order that they are employees (#62 question 18). They have the same access as paid students, so they keep the `paid` type; `imported_memberships.member_group` says `student` or `employee`, and statistics show them apart (D15).
 
 ### Sign-in sessions
 
@@ -255,7 +281,7 @@ erDiagram
     bigint authorization_id FK "SET NULL if the authorization is deleted"
     varchar(10) authorization_type "copy at Check In: paid, athlete or manual"
     varchar(10) member_group "copy at Check In for paid and manual: student or employee (D15, E-148)"
-    varchar(50) sport "copy at Check In for athletes, from the roster record (E-147)"
+    jsonb sports "copy at Check In for athletes: the names of their sports on the roster (E-147)"
     timestamptz started_at "database now(), or the paper time for a manual entry"
     timestamptz ends_at "started_at plus 2 hours"
     timestamptz ended_at "set on check-out, end early, closure or void"
@@ -340,9 +366,11 @@ erDiagram
   }
   facility_information {
     bigint id PK
-    varchar(30) topic UK "rules, towel, footwear, machines or equipment"
-    text text_es
+    varchar(100) title_es
+    varchar(100) title_en "NULL shows the Spanish title"
+    text text_es "NULL only for a topic never written before #349"
     text text_en "NULL shows the Spanish text"
+    integer position "creation order; the screens sort by it"
   }
   gym_machines {
     bigint id PK
@@ -358,7 +386,8 @@ erDiagram
 
 Notes:
 
-- The gym contact number is a row in `settings`. The Administrator edits it in A-12, Facility information editor (E-66).
+- The gym contact number is a row in `settings`. The Administrator edits it in A-12, Facility information editor (E-66). The optional contact email is the `contact_email` row, edited next to it (#349).
+- Facility information topics are rows the Administrator adds and deletes in A-12, with no fixed list (#349). Rules, towel and footwear became the first three rows.
 - Schedule slots: one table, weekly or dated (E-90). The regular schedule is written once, and exceptions are separate rows.
 - The audit log has no `pin_active` column (E-93), and with personal accounts there is no PIN to record (D13).
 - The affected record is `subject_table` plus `subject_id`, with no foreign key. Deleting a User or an order never removes or changes an audit entry, which stays until the retention rule removes it (E-131, REQ-NF-05, REQ-NF-39, REQ-F-09).
@@ -382,12 +411,12 @@ Rules written as SQL in the migrations. Laravel's schema builder cannot express 
 | Session status values, and check-outs and corrections record when they happened | `facility_sessions` | `CHECK (status IN ('active','expired','checked_out','ended_early','closed','void'))` and `CHECK ((status IN ('checked_out','ended_early','closed','void')) = (ended_at IS NOT NULL))` | REQ-F-48 (D14) |
 | Terms never overlap; gaps are allowed | `academic_terms` | `CHECK (starts_on <= ends_on)` and `EXCLUDE USING gist (daterange(starts_on, ends_on, '[]') WITH &&)`. Ranges need no extension | REQ-F-21 |
 | A student number appears once in the roster | `roster_records` | `UNIQUE (student_number)` (D16) | REQ-F-51 |
-| Every roster record has a sport | `roster_records` | `sport NOT NULL` | REQ-F-51 (#62 question 15) |
+| An athlete has each sport once, and only sports on the list | `athlete_sports` | `PRIMARY KEY (roster_record_id, sport_id)` and foreign keys with `ON DELETE CASCADE`. The backend asks for at least one sport on each save (#346) | REQ-F-51 (#62 question 15) |
 | Processing the same order twice gives no duplicate | `imported_memberships` | `UNIQUE (order_reference)`. The import runs `INSERT ... ON CONFLICT (order_reference) DO UPDATE` and does not overwrite `import_id` | REQ-F-30 |
 | An order outside every term gives no record | `imported_memberships` | `academic_term_id NOT NULL`. The import finds the term from `paid_at` and rejects the row if none is found | REQ-F-22 |
 | Every order says if the buyer is a student or an employee | `imported_memberships` | `member_group NOT NULL`, `CHECK (member_group IN ('student','employee'))` | REQ-F-61 (D15) |
 | Paid and manual sessions keep the group for statistics | `facility_sessions` | `CHECK (member_group IN ('student','employee'))` and `CHECK ((authorization_type IN ('paid','manual')) = (member_group IS NOT NULL))` | REQ-F-61 (D15, E-148) |
-| Athlete sessions keep the sport for statistics | `facility_sessions` | `CHECK ((authorization_type = 'athlete') = (sport IS NOT NULL))` | REQ-F-61 (E-147) |
+| Athlete sessions keep the sports for statistics | `facility_sessions` | `CHECK ((authorization_type = 'athlete') = (sports IS NOT NULL))` | REQ-F-61 (E-147) |
 | A manual grant says student or employee | `authorizations` | `CHECK (member_group IN ('student','employee'))` and `CHECK ((type = 'manual') = (member_group IS NOT NULL))` | REQ-F-87 (E-148) |
 | One account per email | `users` | `CREATE UNIQUE INDEX ON users (lower(email))`. Deleted accounts have NULL email, which never collides | REQ-F-01, REQ-F-11, REQ-F-78 |
 | An authorization has the source its type says | `authorizations` | `CHECK ((type = 'paid' AND imported_membership_id IS NOT NULL AND roster_record_id IS NULL) OR (type = 'athlete' AND roster_record_id IS NOT NULL AND imported_membership_id IS NULL) OR (type = 'manual' AND imported_membership_id IS NULL AND roster_record_id IS NULL))` | REQ-F-19, REQ-F-87 |
@@ -415,12 +444,13 @@ There is no import undo any more (E-127, REQ-F-31 Removed), so its old column is
 | `users` | Row kept with no personal data: `email`, `password`, `locale`, `current_session_id`, `remember_token` set to NULL, `deleted_at` set (decision D2). The email is free again | Kept in every release case: also when the claim created the account (E-87) and when the released authorization was the account's only one (E-106) |
 | `authorizations` | Deleted. Only expired or revoked ones can exist, because deletion needs no active authorization | Only the released one is deleted. Other authorizations of the same account stay (E-87) |
 | Photo files | Deleted with their authorizations | Deleted with the released authorization, rows and files, including a new photo waiting for approval (E-57, E-87), also when the number was added to an existing account |
-| `waiver_acceptances` | Deleted | Kept |
+| `waiver_acceptances` | Deleted, with the signature and the observations | Kept |
 | `sign_in_sessions` | All of the User's rows deleted | Kept |
 | `facility_sessions` | Kept and still linked to the anonymous `users` row, so Check In counts, paid versus athlete and distinct people do not change (REQ-F-61) | Kept; `authorization_id` set to NULL |
 | `imported_memberships` | Kept: it is a copy of the WooCommerce order, not account data. It becomes unclaimed (gap 5) | Kept and unclaimed again |
 | `roster_records` | Kept: it is the department's list. It becomes unclaimed | Not affected |
 | `imports` | Not affected | Not affected |
+| `store_connections` | Not affected | Not affected |
 | `audit_log_entries` | Kept unchanged for 5 years (E-125, REQ-NF-05) | Kept; a release entry is added (REQ-NF-39) |
 | `password_reset_tokens` | Rows for the old email deleted | Not affected |
 | `email_links` | The User's rows deleted | Not affected |
@@ -437,6 +467,7 @@ Foreign key on-delete behavior that follows from this table:
 | `waiver_acceptances.user_id` | CASCADE | Same as above |
 | `authorizations.academic_term_id`, `imported_memberships.academic_term_id` | RESTRICT | Terms are never deleted (E-107); RESTRICT stops a term with data from being removed by mistake |
 | `imported_memberships.import_id` | RESTRICT | A sync record with orders cannot be deleted by mistake |
+| `store_connections.saved_by` | SET NULL | A staff account is deleted 5 years after its last deactivation (E-145). The stored key stays and only who saved it is lost |
 | `audit_log_entries.staff_account_id` | RESTRICT | A staff account is deleted 5 years after its last deactivation, after its entries are gone; RESTRICT guards the order (D13, E-145) |
 | `sign_in_sessions.user_id` | No SQL foreign key (Laravel default) | The backend deletes the rows in (a) |
 | `email_links.roster_record_id` | CASCADE | A link for a deleted roster record must stop working |
@@ -453,11 +484,12 @@ Foreign key on-delete behavior that follows from this table:
 | `staff_accounts`: `name`, `email`, `password`, `locale` | REQ-NF-21 (name, email, password and language of staff accounts). Needed so the audit log names who did what (D13) |
 | `staff_password_reset_tokens.email` | The staff account's email, already allowed above |
 | `imported_memberships`: `name`, `email`, `member_group`, `membership_details`, `authorization_number`, `order_reference`, `order_status`, `paid_at`, term, `synced_at` | REQ-F-29. No billing, address, phone, IP or marketing fields, and no student number (E-127). `member_group` comes from the product variation (D15) |
-| `roster_records`: `student_number`, `name`, `institutional_email`, `sport` | REQ-F-51 (sport: #62 question 15) |
+| `roster_records`: `student_number`, `name`, `institutional_email`; `athlete_sports` | REQ-F-51 (sports: #62 question 15) |
 | `authorizations.photo_path` and the file | Term photo |
-| `waiver_acceptances`: all fields | REQ-F-60 |
+| `waiver_acceptances`: all fields, including the signature and the observations | REQ-F-60 |
 | `audit_log_entries`: `ip_address`, `user_agent`, `before_values`, `after_values` | REQ-NF-39 |
-| `imports.result` | Rows of the result hold a name and an email (REQ-F-28, REQ-F-29). Each sync record is deleted 5 years after it was created (E-131) |
+| `store_connections`: `consumer_key`, `consumer_secret`, `key_last7`, `saved_by`, `saved_at` | Not personal data of a User or an athlete: it is the store's read-only key, kept encrypted (E-221). `saved_by` points at a staff account, already allowed above |
+| `imports.result` | Rows of the result hold only the order reference and the reason of each skipped order, no name or email (REQ-F-28, REQ-F-29, E-149). Each sync record is deleted 5 years after it was created (E-131) |
 | `sign_in_sessions.ip_address`, `sign_in_sessions.user_agent` | Always NULL, so nothing is stored (decision D4, E-91) |
 | `cache` attempt counters | Temporary counters, discarded when the wait ends: sign-in counters by IP and email, link requests by student number. REQ-NF-21 now says so (SRS v0.7, E-91) |
 | `email_links` | No new personal data: a token hash, times, and links to a roster record and an account. The email goes to `roster_records.institutional_email`, already allowed (REQ-F-51) |
@@ -468,7 +500,7 @@ Every table was checked against third normal form: each column depends on the ta
 
 | Table and columns | What is stored twice | Why the copy is kept | What keeps it right |
 |---|---|---|---|
-| `facility_sessions.authorization_type`, `member_group`, `sport` | The authorization's type, the group of its order or manual grant, and the roster sport | An authorization can be deleted (release, cancelled order) and a roster sport can be edited. Past visits must keep counting the same in statistics (E-147, E-148) | Copied once at Check In and never updated. CHECKs tie `member_group` to paid and manual, and `sport` to athletes (section 5) |
+| `facility_sessions.authorization_type`, `member_group`, `sports` | The authorization's type, the group of its order or manual grant, and the athlete's sports | An authorization can be deleted (release, cancelled order) and an athlete's sports can be edited. Past visits must keep counting the same in statistics (E-147, E-148) | Copied once at Check In and never updated. CHECKs tie `member_group` to paid and manual, and `sports` to athletes (section 5) |
 | `waiver_acceptances.full_name`, `email` | The person's name and email at registration; `users.email` holds the account email | The waiver is the record of what the person accepted, as they typed it then. A later change to the account email must not change it. `full_name` is also the only place the name lives (D7) | Written once at registration. The User edits only the emergency contact |
 | `daily_visit_totals.totals` | Counts that could be computed from `facility_sessions` | Visits are deleted after 5 years, but daily totals are kept forever with no personal data (E-133), so they cannot be counted again later. One row per day also keeps statistics fast | Saved by the 5-year cleanup just before it deletes a day's first visits, with no personal data (E-133, D20). By then every late paper log entry and void (E-146) is in the count |
 | `facility_sessions.ends_at` | Always `started_at` plus 2 hours | The exclusion constraint needs a plain column: `now()` and `timestamptz + interval` cannot go in an index (section 3) | `CHECK (ends_at = started_at + interval '2 hours')` |
@@ -538,7 +570,7 @@ Decided by the team on 2026-10-17 and 2026-10-19; D10 to D12 on 2026-10-20; D13 
 **D18. Manual entries from the paper log (G-07, E-119).** Decided (team, 2026-11-04; changed 2026-12-11): a manual entry is a `facility_sessions` row with `entered_by_staff_account_id` set, the paper times and `status = 'checked_out'`. Staff and Administrators create them (E-218), and each writes an audit log entry. A wrong one is voided, never deleted (E-146): a session gets `status = 'void'` and a count gets `manual_visit_counts.voided_at`. The void's audit log entry keeps who voided it and the reason.
 - Why: the same table keeps statistics in one place, and the column lets reports filter manual entries out. `manual_visit_counts` holds people without an account as counts only (E-132), so no personal data of people outside the app is stored.
 
-**D19. Store sync instead of a file import (E-127).** Decided (team, 2026-11-04): the `imports` table records each sync run from the WooCommerce API. No new table.
+**D19. Store sync instead of a file import (E-127).** Decided (team, 2026-11-04; changed 2026-12-11): the `imports` table records each sync run from the WooCommerce API. E-221 adds one table, `store_connections`, with a single row: the key and secret encrypted with Laravel's `encrypted` cast, `key_last7`, `saved_by`, `saved_at`, `last_error` and `last_error_at`.
 - Why: the run counts and the rejected rows still need a home, and the columns already fit. Renaming the table is optional and left to the migration author.
 
 **D20. Daily totals for statistics (E-133).** Decided (team, 2026-11-05; changed 2026-12-10): the 5-year cleanup writes one `daily_visit_totals` row per day, with counts only, in the same transaction and just before it deletes that day's first visits. It never rewrites or deletes a saved row. Each row keeps the counts with and without the paper log, so reports can leave the paper log out (E-216). Because a saved row is never rewritten, the app refuses a manual entry or a void on a day whose totals are already saved (`manual_entry_day_saved`, #87).
@@ -635,6 +667,6 @@ Diagram titles: 1. All tables and links; 2. Accounts and access tables; 3. Sessi
 | E-84 | Diagram 2 (`imports.result`); section 2 notes (sync result); 7. Personal data check; Gaps 14 |
 | E-93 | Conventions (`cache`); Diagram 2 (`authorizations.reason`); section 2 notes (removing an athlete); section 4 notes; 6. Deletion, FK table; Gaps 13 |
 | E-95 | Section 2 notes (Reinstate); 6. Deletion, FK table; Gaps 13 |
-| #62 gym meeting (2026-11-04) | D13 (staff accounts); D14 (check-out, 2-hour close, closure); D15 (employees); D16 (one roster); D17 (photo pending); D18 (manual entries); Diagram 2 (`staff_accounts`, `roster_records.sport`, `imported_memberships.member_group`); Diagram 3 (`facility_sessions.member_group`); section 2 notes (staff accounts, roster sport); section 3 notes (check-out); section 4 notes; 5. Database rules; Gaps 16 to 19 |
+| #62 gym meeting (2026-11-04) | D13 (staff accounts); D14 (check-out, 2-hour close, closure); D15 (employees); D16 (one roster); D17 (photo pending); D18 (manual entries); Diagram 2 (`staff_accounts`, `athlete_sports`, `imported_memberships.member_group`); Diagram 3 (`facility_sessions.member_group`); section 2 notes (staff accounts, roster sport); section 3 notes (check-out); section 4 notes; 5. Database rules; Gaps 16 to 19 |
 
 </details>

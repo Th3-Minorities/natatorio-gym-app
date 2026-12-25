@@ -9,6 +9,7 @@ import {
   rosterById, rosterByNumber, rosterOf, setTerms, snapshotTerms, termIdOf, todayPR, withdraw, type PhoneKind, type TermRow,
 } from './setup-terms.ts'
 import { onlyDesktopWithPhone } from './devices.ts'
+import { setSports } from './sports-picker.ts'
 
 // #152 cross-device rows of flow 9 (ids TR-Xnn): the Administrator works on the dashboard (desktop Chrome, A-04 and A-05, or S-05 for Staff)
 // while a User has the phone app open (Pixel 7 in Chromium, iPhone 13 in WebKit, location at the gym). The expected results come from
@@ -135,12 +136,12 @@ async function openAccount(page: Page) {
 }
 
 const noAccess = (page: Page) => page.getByText('Sin autorización activa', { exact: true })
-const access = (page: Page) => page.getByText('Acceso vigente · Término actual', { exact: true })
+const access = (page: Page) => page.getByText('Acceso vigente · Primer semestre 2026-2027', { exact: true })
 /** The phone refetches its profile when the tab gets focus back (or every 60 seconds). */
 const refocus = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')))
 
 const LOOKUP_FIELD = (page: Page) => page.getByLabel(/Número de (estudiante o autorización|estudiante|autorización)/)
-const NOT_ON_ROSTER = 'No apareces en la lista de atletas. Consulta al Departamento de Actividades Atléticas: 265-3866.'
+const NOT_ON_ROSTER = 'No apareces en la lista de atletas. Consulta al Departamento de Actividades Atléticas: 787-265-3866.'
 
 async function lookup(page: Page, number: string) {
   await page.goto('/register')
@@ -288,12 +289,12 @@ test('TR-X05 (android) an athlete added on A-05 is found by the phone lookup, wh
     await openRoster(desk.page)
     await desk.page.getByRole('button', { name: 'Añadir atleta' }).first().click()
     const dialog = desk.page.getByRole('dialog')
-    await dialog.getByLabel('Deporte').fill('Voleibol')
+    await setSports(dialog, 'Voleibol de cancha')
     await dialog.getByLabel('Nombre completo').fill(name)
     await dialog.getByLabel('Número de estudiante').fill(number)
     await dialog.getByLabel('Correo institucional').fill(`p152-x05-${number}@upr.edu`)
     await dialog.getByRole('button', { name: 'Guardar y añadir otro' }).click()
-    await expect(dialog.getByText(`${name} se guardó. Añade el próximo atleta.`, { exact: true })).toBeVisible()
+    await expect(savedCard(desk.page, `${name} se guardó.`)).toBeVisible()
 
     await lookup(phone.page, number)
     await expect(phone.page.getByRole('heading', { level: 1, name: 'Revisa tu correo' })).toBeVisible()

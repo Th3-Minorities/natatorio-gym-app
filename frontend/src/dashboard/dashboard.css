@@ -1,27 +1,9 @@
 /* Dashboard shell, measured from Figma MOCKUPS-GYM "Dashboard / Shell" (98:5): 256px sidebar, 32px page padding. */
 
 .shell {
-  position: relative;
   display: flex;
   min-height: 100vh;
   background: var(--background);
-}
-
-/* The sidebar card sticks to the window; this green band under it runs the full page height, so a long page
-   (or a full-page capture) never shows an empty strip below the card. Same place, width and radius as the card. */
-.shell::before {
-  content: '';
-  position: absolute;
-  top: var(--spacing-16);
-  bottom: var(--spacing-16);
-  left: var(--spacing-16);
-  width: 256px;
-  border-radius: 20px;
-  background: var(--hero);
-}
-
-.shell--collapsed::before {
-  width: 124px;
 }
 
 /* Only visible while it has keyboard focus (WCAG 2.4.1). */
@@ -42,7 +24,8 @@
   left: var(--spacing-8);
 }
 
-/* Sidebar: a floating card 16px from the window edges, 8px from the page (Figma 4837:3830). */
+/* Sidebar: a floating card 16px from the window edges, 8px from the page (Figma 4837:3830). On a short window only
+   the menu scrolls (.nav), so the person's card is always in view at the bottom. */
 .sidebar {
   position: sticky;
   top: var(--spacing-16);
@@ -53,7 +36,6 @@
   width: 256px;
   height: calc(100vh - 2 * var(--spacing-16));
   margin: var(--spacing-16) var(--spacing-8) var(--spacing-16) var(--spacing-16);
-  overflow-y: auto;
   padding: var(--spacing-20);
   border-radius: 20px;
   background: var(--hero);
@@ -61,8 +43,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .sidebar,
-  .shell::before {
+  .sidebar {
     transition: width 150ms ease;
   }
 }
@@ -140,10 +121,18 @@
   display: flex;
   flex-direction: column;
   gap: var(--spacing-16);
+  min-height: 0;
+  /* The padding keeps the focus outlines inside the scroll box; the margin puts the items back in place. */
+  margin: calc(-1 * var(--spacing-4)) calc(-1 * var(--spacing-8));
+  padding: var(--spacing-4) var(--spacing-8);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sage) transparent;
 }
 
 .nav__section {
   display: flex;
+  flex-shrink: 0;
   flex-direction: column;
   gap: var(--spacing-4);
 }
@@ -499,6 +488,7 @@
 
 .page__action {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--spacing-12);
 }
 
@@ -534,8 +524,7 @@
 }
 
 /* The shared buttons, fields, notices and modals at the dashboard's size; the User app keeps its own. */
-.page .button,
-.page .choice__option {
+.page .button {
   min-height: var(--dash-control);
   font-size: var(--dash-text);
   line-height: var(--dash-line);
@@ -545,6 +534,18 @@
   height: var(--dash-control);
   font-size: var(--dash-text);
   line-height: var(--dash-line);
+}
+
+/* Every dashboard select draws the Figma chevron (lucide ChevronDown, 16px, --muted-foreground #616653, 16px from the
+   right edge) instead of the browser's arrow; the right padding keeps long options clear of it. main raises it above
+   page rules such as the statistics filters. */
+main.page select {
+  appearance: none;
+  padding-right: 48px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23616653' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  background-size: 16px;
 }
 
 .page .field__input--area {
@@ -578,16 +579,15 @@
     flex-direction: column;
   }
 
-  .shell::before {
-    content: none;
-  }
-
   .sidebar,
   .shell.shell--collapsed .sidebar {
     position: static;
     width: 100%;
     height: auto;
     margin: 0;
+  }
+
+  .nav {
     overflow-y: visible;
   }
 
@@ -598,6 +598,11 @@
   .page__top {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  /* Three header buttons (Roster de atletas) wrap instead of widening the page at 320 px (WCAG 1.4.10). */
+  .page__action {
+    flex-wrap: wrap;
   }
 }
 
@@ -678,7 +683,7 @@
 /* 18px between groups, where the expanded menu has its group names. */
 .shell--collapsed .nav {
   gap: 18px;
-  margin-top: 14px;
+  margin-top: 10px;
 }
 
 .shell--collapsed .nav,
@@ -748,6 +753,11 @@
   clip-path: none;
 }
 
+.shell--collapsed .nav__item:hover .nav__text,
+.shell--collapsed .nav__item:focus-visible .nav__text {
+  transform: translateY(calc(-1 * var(--nav-scroll, 0px)));
+}
+
 .shell--collapsed .person:has(.person__account:hover, .person__account:focus-visible) {
   box-shadow: none;
 }
@@ -798,17 +808,15 @@
   background: #285a2c;
 }
 
-/* Confirmation notification (SavedCard): fixed at the top right of the page, below the header actions (they end
-   about 72px down) so it never covers them, and clear of the floating sidebar (16 + 256 + 8px, or 16 + 124 + 8px
-   collapsed). It stays until closed or the screen changes. */
+/* Confirmation notification (SavedCard): at the bottom center of the content area, clear of the floating sidebar
+   (16 + 256 + 8px, or 16 + 124 + 8px collapsed). While a dialog is open the region sits inside it (Modal), so it shows
+   above the dialog. It stays until closed or the screen changes. */
 .toast-region {
   position: fixed;
-  top: 88px;
-  right: var(--spacing-32);
-  left: calc(280px + var(--spacing-32));
+  inset: auto var(--spacing-32) var(--spacing-24) calc(280px + var(--spacing-32));
   z-index: 20;
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
   pointer-events: none;
 }
 
@@ -821,8 +829,8 @@
   align-items: center;
   gap: var(--spacing-12);
   width: 100%;
-  max-width: 400px;
-  padding: var(--spacing-12) var(--spacing-12) var(--spacing-12) var(--spacing-16);
+  max-width: 520px;
+  padding: var(--spacing-16) var(--spacing-16) var(--spacing-16) var(--spacing-20);
   border: 1px solid var(--border);
   border-left: 5px solid var(--primary);
   border-radius: 10px;
@@ -836,8 +844,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: var(--primary);
   color: var(--primary-foreground);
@@ -855,9 +863,17 @@
 .toast__text {
   margin: 0;
   color: var(--foreground);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 24px;
+}
+
+.toast__detail {
+  margin: 0;
+  margin-top: calc(var(--spacing-4) * -1);
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 21px;
 }
 
 .toast__close {

@@ -4,6 +4,8 @@ on:
   pull_request:
   # A merge queue tests each pull request on top of main before it merges.
   merge_group:
+  # Lets a person run the checks on main by hand, for example after merges made with the checks off.
+  workflow_dispatch:
   push:
     branches: [main]
   # Nightly: every browser project, and chromium twice per test to find flaky tests.

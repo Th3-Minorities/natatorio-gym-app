@@ -4,12 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\ApiException;
 use App\Models\Authorization;
-use App\Models\EmailLink;
 use App\Models\RosterRecord;
 use App\Services\AuditLog;
 use App\Services\FacilitySessions;
+use App\Services\RosterEdit;
 use App\Services\RosterWithdrawal;
 use App\Support\RosterFields;
+use App\Support\RosterFilters;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -18,7 +19,6 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -27,32 +27,25 @@ use Illuminate\Validation\ValidationException;
  */
 class RosterController extends Controller
 {
-    private const FIELDS = ['name', 'sport', 'student_number', 'institutional_email'];
-
     /** The reason a withdrawal writes on the authorizations it revokes (E-93). */
     private const REMOVED = RosterWithdrawal::REMOVED;
 
     public function index(Request $request, FacilitySessions $sessions): JsonResponse
     {
-        $input = $request->validate([
-            'status' => ['sometimes', 'string', Rule::in(['active', 'withdrawn', 'all'])],
-            'search' => ['sometimes', 'nullable', 'string', 'max:255'],
-        ]);
+        $input = $request->validate(RosterFilters::rules());
         // Staff never see withdrawn athletes, whatever they ask for.
         $admin = $request->user('staff')->role === 'admin';
         $status = $admin ? ($input['status'] ?? 'active') : 'active';
 
-        $athletes = RosterRecord::query()
-            ->when($status === 'active', fn (Builder $query) => $query->whereNull('removed_at'))
-            ->when($status === 'withdrawn', fn (Builder $query) => $query->whereNotNull('removed_at'))
-            ->when(trim((string) ($input['search'] ?? '')) !== '', fn (Builder $query) => $this->search($query, trim($input['search'])))
-            ->orderBy('name')->orderBy('id')->get();
+        $athletes = RosterFilters::query([...$input, 'status' => $status])->get();
 
         $open = $this->openVisits($athletes, $sessions);
         // The whole roster's counts, whatever the filter, in one query. Sports count the active athletes only.
         $counts = RosterRecord::query()->toBase()->selectRaw('count(*) filter (where removed_at is null) as active,'
             .' count(*) filter (where removed_at is not null) as withdrawn,'
-            .' count(distinct lower(sport)) filter (where removed_at is null) as sports')->first();
+            .' count(*) filter (where removed_at is null and not exists (select 1 from athlete_sports where roster_record_id = roster_records.id)) as no_sport,'
+            .' (select count(distinct sport_id) from athlete_sports join roster_records as active on active.id = roster_record_id'
+            .' where active.removed_at is null) as sports')->first();
         [$active, $withdrawn] = [(int) $counts->active, (int) $counts->withdrawn];
 
         return response()->json([
@@ -65,8 +58,8 @@ class RosterController extends Controller
             'active_count' => $active,
             // Lets A-05 tell a roster with no athletes from a filter that hides them all. Staff never learn how many are withdrawn.
             'total_count' => $admin ? $active + $withdrawn : $active,
-            // The numbers under the A-05 title.
-            ...($admin ? ['withdrawn_count' => $withdrawn, 'sport_count' => (int) $counts->sports] : []),
+            // The numbers under the A-05 title, and the active athletes left with no sport when theirs was removed from the list.
+            ...($admin ? ['withdrawn_count' => $withdrawn, 'sport_count' => (int) $counts->sports, 'no_sport_count' => (int) $counts->no_sport] : []),
         ]);
     }
 
@@ -95,8 +88,10 @@ class RosterController extends Controller
         $input = $this->validated($request);
 
         $athlete = $this->saving($input, function () use ($input, $log) {
-            $athlete = RosterRecord::query()->create($input);
-            $log->record('roster.add', $athlete, null, $this->values($athlete));
+            $sports = RosterFields::holdSports($input['sports']);
+            $athlete = RosterRecord::query()->create(Arr::except($input, 'sports'));
+            $athlete->sports()->sync($sports);
+            $log->record('roster.add', $athlete, null, RosterFields::values($athlete));
 
             return $athlete;
         });
@@ -104,27 +99,11 @@ class RosterController extends Controller
         return response()->json(['athlete' => $this->show($athlete)], 201);
     }
 
-    public function update(Request $request, RosterRecord $athlete, AuditLog $log): JsonResponse
+    public function update(Request $request, RosterRecord $athlete, RosterEdit $edit): JsonResponse
     {
         $input = $this->validated($request, $athlete);
 
-        $athlete = $this->saving($input, function () use ($input, $athlete, $log) {
-            $before = $this->values($athlete);
-            $athlete->fill($input)->save();
-            $changed = array_flip(array_keys(array_diff_assoc($this->values($athlete), $before)));
-            // Links sent to the old email, maybe a wrong one, must not create the account; a new one goes to
-            // the new email (post-merge review of #157). Used links are history and stay.
-            if (isset($changed['institutional_email'])) {
-                EmailLink::query()->where('roster_record_id', $athlete->id)->whereNull('used_at')
-                    ->whereIn('purpose', ['athlete_registration', 'athlete_link'])->delete();
-            }
-            if ($changed !== []) {
-                $log->record('roster.update', $athlete, array_intersect_key($before, $changed),
-                    array_intersect_key($this->values($athlete), $changed));
-            }
-
-            return $athlete;
-        }, $athlete);
+        $athlete = $this->saving($input, fn () => $edit->update($athlete, $input), $athlete);
 
         return response()->json(['athlete' => $this->show($athlete)]);
     }
@@ -215,7 +194,7 @@ class RosterController extends Controller
      * The rules are the paste's too (RosterFields). An email another record has, in any case, is refused here and by
      * the paste review, so one email never belongs to two athletes.
      *
-     * @return array{name: string, sport: string, student_number: string, institutional_email: string}
+     * @return array{name: string, sports: list<string>, student_number: string, institutional_email: string}
      */
     private function validated(Request $request, ?RosterRecord $athlete = null): array
     {
@@ -225,6 +204,7 @@ class RosterController extends Controller
         }
         $validator = Validator::make($request->all(), RosterFields::rules());
         $validator->after(function ($validator) use ($athlete) {
+            RosterFields::checkSports($validator);
             // The unique index ignores case, so this check does too.
             if (! $validator->errors()->has('institutional_email') && $this->emailTaken((string) $validator->getData()['institutional_email'], $athlete)) {
                 $validator->addFailure('institutional_email', 'unique');
@@ -238,13 +218,6 @@ class RosterController extends Controller
     {
         return RosterRecord::query()->whereRaw('lower(institutional_email) = ?', [mb_strtolower($email)])
             ->when($athlete, fn (Builder $query) => $query->whereKeyNot($athlete->id))->exists();
-    }
-
-    /** Name in any case, or part of the student number. % and _ are searched as plain text. */
-    private function search(Builder $query, string $text): void
-    {
-        $like = '%'.addcslashes($text, '\\%_').'%';
-        $query->where(fn (Builder $query) => $query->where('name', 'ilike', $like)->orWhere('student_number', 'like', $like));
     }
 
     /**
@@ -282,15 +255,9 @@ class RosterController extends Controller
         return new ApiException('roster_student_number_taken', 422, ['athlete' => ['id' => $other->id, 'name' => $other->name]]);
     }
 
-    /** @return array{name: string, sport: string, student_number: string, institutional_email: string} */
-    private function values(RosterRecord $athlete): array
-    {
-        return $athlete->only(self::FIELDS);
-    }
-
-    /** @return array{id: int, name: string, sport: string, student_number: string, institutional_email: string, status: string} */
+    /** @return array{id: int, name: string, sports: list<string>, student_number: string, institutional_email: string, status: string} */
     private function show(RosterRecord $athlete): array
     {
-        return ['id' => $athlete->id, ...$this->values($athlete), 'status' => $athlete->removed_at === null ? 'active' : 'withdrawn'];
+        return ['id' => $athlete->id, ...RosterFields::values($athlete), 'status' => $athlete->removed_at === null ? 'active' : 'withdrawn'];
     }
 }

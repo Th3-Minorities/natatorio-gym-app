@@ -7,9 +7,10 @@ import { createAthlete } from './setup-athlete.ts'
 import { unique } from './setup-sign-in.ts'
 import {
   addBulkRoster, allRoster, auditOf, call, docxTexts, dropBulkRoster, freeNumber, pdfPages, rosterById, rosterByNumber, rosterCounts, rosterOf, termIdOf,
-  addDays, chipLabel, CURRENT, dropRoster, dropTermsNamed, NEXT, restoreTerms, setTerms, snapshotTerms, todayPR, withdraw, type TermRow,
+  addDays, chipLabel, CURRENT, dropRoster, dropSport, dropTermsNamed, NEXT, restoreTerms, setTerms, snapshotTerms, todayPR, withdraw, type TermRow,
 } from './setup-terms.ts'
 import { only, onlyDesktop } from './devices.ts'
+import { setSports } from './sports-picker.ts'
 
 // #152 path tests for flow 9, Terms and athlete roster. One test per path: TR-01 to TR-21 from the seed and
 // the phone, TR-Nxx for the Administrator and Staff screens A-04, A-05 and S-05. Phone and mixed rows live in
@@ -255,7 +256,7 @@ test('TR-15 an athlete withdrawn while signed in loses the access caption within
   only('A')
   const athlete = await fresh(page, baseURL, { kind: 'athlete' })
   await openAccount(page)
-  await expect(page.getByText('Acceso vigente · Término actual', { exact: true })).toBeVisible()
+  await expect(page.getByText('Acceso vigente · Primer semestre 2026-2027', { exact: true })).toBeVisible()
   withdraw(athlete)
   await refocus(page)
   await expect(noAccess(page)).toBeVisible()
@@ -367,7 +368,7 @@ async function startAthlete(page: Page) {
 
 async function typeAthlete(page: Page, values: { sport?: string; name?: string; number?: string; email?: string }) {
   const dialog = page.getByRole('dialog')
-  if (values.sport !== undefined) await dialog.getByLabel('Deporte').fill(values.sport)
+  if (values.sport !== undefined) await setSports(dialog, values.sport)
   if (values.name !== undefined) await dialog.getByLabel('Nombre completo').fill(values.name)
   if (values.number !== undefined) await dialog.getByLabel('Número de estudiante').fill(values.number)
   if (values.email !== undefined) await dialog.getByLabel('Correo institucional').fill(values.email)
@@ -387,7 +388,7 @@ function dropByNumber(...numbers: string[]) {
 
 test('TR-N10 the quick form keeps the sport and empties the rest after each save, shows the sport large, and writes one audit entry per athlete', { tag: '@main' }, async ({ page, baseURL }) => {
   onlyDesktop()
-  const sport = `Voleibol ${unique()}`.slice(0, 50)
+  const sport = 'Voleibol de cancha'
   const [first, second] = [freeNumber(), freeNumber()]
   try {
     await openRoster(page, baseURL)
@@ -399,20 +400,70 @@ test('TR-N10 the quick form keeps the sport and empties the rest after each save
       const name = `Atleta N10 ${index}`
       await typeAthlete(page, { name, number, email: `p152-n10-${number}@upr.edu` })
       await saveAndNext(page)
-      await expect(dialog.getByText(`${name} se guardó. Añade el próximo atleta.`, { exact: true })).toBeVisible()
-      await expect(dialog.getByText('Atleta guardado', { exact: true })).toBeVisible()
-      await expect(dialog.getByLabel('Deporte')).toHaveValue(sport)
+      await expect(savedCard(page, `${name} se guardó.`)).toBeVisible()
+      await expect(dialog.getByText('Atleta guardado', { exact: true })).toHaveCount(0)
+      await expect(dialog.getByRole('button', { name: `Deporte ${sport}`, exact: true })).toBeVisible()
       for (const label of ['Nombre completo', 'Número de estudiante', 'Correo institucional']) await expect(dialog.getByLabel(label)).toHaveValue('')
       await expect(dialog.getByLabel('Nombre completo')).toBeFocused()
       await expect(dialog.getByRole('heading', { name: `Añadiendo atletas de: ${sport}` })).toBeVisible()
     }
-    await dialog.getByRole('button', { name: 'Cerrar' }).click()
+    // The toast's own close button is also "Cerrar" while it sits in the dialog, after the dialog's own.
+    await dialog.getByRole('button', { name: 'Cerrar' }).first().click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     for (const [index, number] of [first, second].entries()) {
       const record = rosterByNumber(number)!
-      expect(rosterAudit(record.id)).toEqual([{ action: 'roster.add', before: null, after: { name: `Atleta N10 ${index}`, sport, student_number: number, institutional_email: `p152-n10-${number}@upr.edu` }, reason: null }])
+      expect(rosterAudit(record.id)).toEqual([{ action: 'roster.add', before: null, after: { name: `Atleta N10 ${index}`, sports: [sport], student_number: number, institutional_email: `p152-n10-${number}@upr.edu` }, reason: null }])
     }
   } finally { dropByNumber(first, second) }
+})
+
+test('TR-N37 an Administrator adds a sport, gives it to an athlete and removes it: the athlete shows under Sin deporte until someone picks another', { tag: '@main' }, async ({ page, baseURL }) => {
+  onlyDesktop()
+  const sport = `p152 ${unique()}`.slice(0, 50)
+  const athlete = createAthlete()
+  try {
+    await openRoster(page, baseURL)
+    const dialog = page.getByRole('dialog')
+    const pickSport = async (name: string) => {
+      await athleteRow(page, athlete.name).getByRole('button', { name: `Editar, ${athlete.name}` }).click()
+      await setSports(dialog, name)
+      await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
+      await expect(dialog).toHaveCount(0)
+    }
+
+    await page.getByRole('button', { name: 'Deportes', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Añadir deporte' }).click()
+    await dialog.getByLabel('Nombre del deporte').fill(sport)
+    await dialog.getByRole('button', { name: 'Guardar', exact: true }).click()
+    await expect(dialog.getByText(`${sport} se añadió.`, { exact: true })).toBeVisible()
+    // Only the added sport can be removed; the RUM's are fixed.
+    await expect(dialog.getByRole('button', { name: `Quitar, ${sport}` })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Quitar, Natación' })).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Cerrar' }).click()
+
+    await findAthlete(page, athlete.number, athlete.name)
+    await pickSport(sport)
+    await expect(athleteRow(page, athlete.name)).toContainText(sport)
+
+    await page.getByRole('button', { name: 'Deportes', exact: true }).click()
+    await dialog.getByRole('button', { name: `Quitar, ${sport}` }).click()
+    await expect(dialog.getByText('1 atleta quedará sin deporte.', { exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Quitar deporte' }).click()
+    await expect(dialog.getByText(`${sport} se quitó.`, { exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cerrar' }).click()
+
+    expect(rosterById(athlete.id).sports).toEqual([])
+    await page.getByRole('button', { name: 'Ver atletas' }).click()
+    await expect(page.getByRole('combobox', { name: 'Deporte' })).toHaveValue('none')
+    await expect(athleteRow(page, athlete.name)).toContainText('Sin deporte')
+
+    await pickSport('Natación')
+    expect(rosterById(athlete.id).sports).toEqual(['Natación'])
+    await expect(athleteRow(page, athlete.name)).toHaveCount(0)
+  } finally {
+    dropRoster(athlete.id)
+    dropSport(sport)
+  }
 })
 
 test('TR-N14 Staff see the roster read only on S-05: search by name and number, no email, no add, edit, remove or download, and 403 on every write', async ({ page, baseURL }) => {
@@ -443,8 +494,8 @@ test('TR-N14 Staff see the roster read only on S-05: search by name and number, 
   await expect(menu.getByText('Gestionar atletas', { exact: true })).toHaveCount(0)
 
   const writes = [
-    ['post', '/api/staff/roster', { name: 'p152n14', sport: 'Voleibol', student_number: freeNumber(), institutional_email: 'p152-n14@upr.edu' }],
-    ['patch', `/api/staff/roster/${record.id}`, { name: 'p152n14', sport: 'Voleibol', student_number: record.student_number, institutional_email: record.institutional_email }],
+    ['post', '/api/staff/roster', { name: 'p152n14', sports: ['Voleibol de cancha'], student_number: freeNumber(), institutional_email: 'p152-n14@upr.edu' }],
+    ['patch', `/api/staff/roster/${record.id}`, { name: 'p152n14', sports: ['Voleibol de cancha'], student_number: record.student_number, institutional_email: record.institutional_email }],
     ['post', `/api/staff/roster/${record.id}/withdraw`, undefined],
     ['post', `/api/staff/roster/${withdrawnSeed.id}/reinstate`, { reason: 'Prueba de permisos 1' }],
     ['get', '/api/staff/roster/download?format=docx', undefined],
@@ -475,7 +526,7 @@ test('TR-N16 withdrawing a record with no account: confirm text, confirmation ca
     await athleteRow(page, athlete.name).getByRole('button', { name: `Retirar, ${athlete.name}` }).click()
     const dialog = page.getByRole('dialog', { name: `¿Retirar a ${athlete.name}?` })
     await expect(dialog.getByText('El Gym ID deja de valer de inmediato. No podrá hacer nuevos Check In. Su sesión activa, si existe, permanece abierta hasta su cierre.', { exact: true })).toBeVisible()
-    await expect(dialog.getByText(`${athlete.number} · ${rosterById(athlete.id).sport}`, { exact: true })).toBeVisible()
+    await expect(dialog.getByText(`${athlete.number} · ${rosterById(athlete.id).sports.join(', ')}`, { exact: true })).toBeVisible()
     await dialog.getByRole('button', { name: 'Retirar atleta' }).click()
     await expect(savedCard(page, `${athlete.name} se retiró del roster.`)).toBeVisible()
     await expect(athleteRow(page, athlete.name)).toHaveCount(0)
@@ -521,11 +572,11 @@ test('TR-N33 A-05 and S-05 with no athletes say so, and a filter that hides ever
 async function downloadRoster(page: Page, format: 'docx' | 'pdf') {
   await page.getByRole('button', { name: 'Descargar roster' }).click()
   const dialog = page.getByRole('dialog', { name: 'Descargar roster' })
-  await expect(dialog.getByRole('button', { name: 'Word (.docx)' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(dialog.getByRole('radio', { name: 'Word (.docx)' })).toBeChecked()
   await expect(dialog.getByText('Todos los atletas, activos y retirados, sin aplicar los filtros de la tabla.', { exact: false })).toBeVisible()
   if (format === 'pdf') {
-    await dialog.getByRole('button', { name: 'PDF (.pdf)' }).click()
-    await expect(dialog.getByRole('button', { name: 'PDF (.pdf)' })).toHaveAttribute('aria-pressed', 'true')
+    await dialog.getByRole('radio', { name: 'PDF (.pdf)' }).click()
+    await expect(dialog.getByRole('radio', { name: 'PDF (.pdf)' })).toBeChecked()
   }
   const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Descargar', exact: true }).click()])
   await expect(savedCard(page, 'Se descargó el roster.')).toBeVisible()
@@ -538,7 +589,7 @@ function expectWordRows(texts: string[], rows: ReturnType<typeof allRoster>) {
   const status = (row: { removed: boolean }) => (row.removed ? 'Retirado' : 'Activo')
   const found = new Set<string>()
   for (let i = 0; i + 4 < texts.length; i++) found.add(texts.slice(i, i + 5).join('|'))
-  const missing = rows.filter((row) => !found.has([row.name, row.sport, row.student_number, row.institutional_email, status(row)].join('|')))
+  const missing = rows.filter((row) => !found.has([row.name, row.sports.join(', ') || 'Sin deporte', row.student_number, row.institutional_email, status(row)].join('|')))
   expect(missing.map((row) => row.student_number), 'roster rows missing from the Word file').toEqual([])
 }
 
@@ -596,7 +647,7 @@ test('TR-N27 A-04 without connection or on a server error offers Reintentar, and
     await typeTerm(page, { name: 'p152-n27', from: `${y}-12-11`, to: `${y}-12-18` })
     await goOffline(page)
     const dialog = termDialog(page)
-    await expect(dialog.getByRole('heading', { name: 'Sin conexión' })).toBeVisible()
+    await expect(dialog.getByRole('alert').filter({ hasText: 'Sin conexión' })).toBeVisible()
     await expect(dialog.getByText('Tus cambios siguen en el formulario. Podrás guardarlos cuando vuelva la conexión.', { exact: true })).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Guardar término' })).toHaveAttribute('aria-disabled', 'true')
     await expect(dialog.getByLabel('Nombre del término')).toHaveValue('p152-n27')
@@ -605,7 +656,7 @@ test('TR-N27 A-04 without connection or on a server error offers Reintentar, and
     await page.waitForTimeout(500)
     expect(posts).toEqual([])
     await goOnline(page)
-    await expect(dialog.getByRole('heading', { name: 'Sin conexión' })).toHaveCount(0)
+    await expect(dialog.getByRole('alert').filter({ hasText: 'Sin conexión' })).toHaveCount(0)
     await saveNewTerm(page)
     await expect(savedCard(page, 'p152-n27 se guardó.')).toBeVisible()
   } finally { dropTermsNamed('p152-n27') }

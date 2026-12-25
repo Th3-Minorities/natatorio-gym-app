@@ -95,11 +95,44 @@ The proposal names a 60-minute visit. The team replaced it with check-out at the
 | The count goes up after a Check In | the visit counts while it is open | REQ-NF-40 | `OccupancyTest::counts_only_non_void_ranges_containing_now_with_an_exclusive_end`, `StaffAssistedCheckInTest::staff_enter_a_person_without_a_phone_and_the_log_marks_it` | pass |
 | The count goes down after check-out or the 2-hour close | ended visits do not count | REQ-NF-40 | `OccupancyTest::counts_only_non_void_ranges_containing_now_with_an_exclusive_end` | pass |
 | The count goes down after a Staff correction | ending early or voiding removes the visit from the count | REQ-NF-40 | `StaffSessionDetailTest::staff_correct_an_active_visit_and_the_log_names_them` | pass |
+| The count drops on the next read after a desk action | after a check-out, an early end and a void, the next answer has the new count, even though the last answer is kept for 5 seconds | REQ-NF-40 | `OccupancyTest::the_count_drops_at_once_after_a_check_out_and_after_each_staff_correction` | pass |
 | Closures and the term end | the visit stops counting before the scheduled task runs | REQ-NF-40 | `OccupancyTest::a_closure_that_started_drops_out_before_the_scheduler_runs`, `OccupancyTest::a_term_that_ended_drops_out_before_the_scheduler_runs` | pass |
 | An empty gym | 0 is a real count | REQ-NF-40 | `OccupancyTest::empty_gym_has_zero_occupancy` | pass |
 | User, Staff and Administrator see the same number | the staff route answers exactly what the User route answers, and the S-01 list matches the count | REQ-F-42 | `StaffOccupancyTest::staff_and_administrators_see_the_same_answer_as_users`, `StaffSessionsListTest::the_list_and_occupancy_agree` | pass |
 | Concurrent events | two Check Ins at the same moment count once | REQ-NF-42 | `CheckInConcurrencyTest::a_simultaneous_check_in_returns_the_session_that_won` | pass |
 | Every screen updates the number | Gimnasio and S-01 poll every 25 seconds while visible, and S-01 updates at once after a check-out | REQ-F-43 | `GymId.test.tsx`: "shows the count, polls after 25 seconds and links the selected tab"; `SessionsList.test.tsx`: "updates the occupancy card at once after a check-out, without waiting for the next poll" | pass |
+
+### Objective 5: statistics
+
+Acceptance criterion: every finalized metric matches its expected value, by time period, higher and lower use, occupancy and summary values, and by authorization type (Proposal, Project Objectives).
+
+Each test seeds its own visits and paper-log entries with the clock frozen, and the expected value is worked out by hand from that data, never with the code that computes it. The statistics come from the Staff screen (`/api/staff/statistics`), the Administrator download (PDF and Excel), the User statistics (`/api/user/statistics`) and the daily totals saved before visits are deleted at 5 years. The two rows marked new were added in this round and passed in a run of their test classes on 2026-12-13; the next `npm run evidence` run includes them.
+
+| Statistic | Controlled dataset | Expected value | Test | Result |
+|---|---|---|---|---|
+| Visits in the period | Monday 7 December 2026 at noon: 3 visits that day, 1 void, 1 after noon, 1 the Sunday before | 3 | `StatisticsTest::checks_in_the_puerto_rico_week_use_distinct_people_and_session_intervals` | pass |
+| Unique people | the same week: one person with 2 visits, another with 1 | 2 | `StatisticsTest::checks_in_the_puerto_rico_week_use_distinct_people_and_session_intervals` | pass |
+| Average occupancy | the same week: 3 hours inside over the 12 hours so far | 0.25 | `StatisticsTest::checks_in_the_puerto_rico_week_use_distinct_people_and_session_intervals` | pass |
+| Maximum occupancy | the same week: two visits overlap at 10:30 | 2 | `StatisticsTest::checks_in_the_puerto_rico_week_use_distinct_people_and_session_intervals` | pass |
+| Visits by day | the same week | Monday 3 visits with a peak of 2, Tuesday 0 | `StatisticsTest::checks_in_the_puerto_rico_week_use_distinct_people_and_session_intervals` | pass |
+| Visits by hour | the same week, no weekly hours set | 10:00 has 2, 11:00 has 1 | `StatisticsTest::checks_in_the_puerto_rico_week_use_distinct_people_and_session_intervals` | pass |
+| Visits by hour, inside the opening hours | hours 6:00 to 22:00, visits at 6:59, 7:00, 7:59 and 23:10, one void | 6:00 has 1, 7:00 has 2, 21:00 has 0, 23:00 has 1; 18 hours shown | `StatisticsTest::visits_count_in_the_hour_of_their_check_in_within_the_opening_hours` | pass |
+| Visits by authorization type | the same week: 2 student visits and 1 athlete visit | student 2, employee 0, athlete 1, unclassified 0 | `StatisticsTest::checks_in_the_puerto_rico_week_use_distinct_people_and_session_intervals` | pass |
+| Visits by sport, most first (new) | one day: Atletismo 1, Natación 3 and Voleibol 2 athlete visits, saved in that order | Natación 3, Voleibol 2, Atletismo 1; athletes 6 | `StatisticsTest::sports_are_listed_from_the_most_visits_to_the_fewest` | pass |
+| Paper log counts, included and left out | one day: 1 Check In, 1 paper entry for a person with an account, 1 voided paper entry, a count of 5 people without an account from 8:00 | with the paper log: 7 visits, 6 from paper, 8:00 has 5, unclassified 5; without it: 1 visit | `StatisticsTest::paper_log_entries_count_and_can_be_left_out` | pass |
+| Two paper counts in the same hour (new) | one day: 1 Check In at 8:15, a count of 5 from 8:00 and a count of 3 from 8:30 | 9 visits, 8 from paper, 8:00 has 9, unclassified 8 | `StatisticsTest::two_paper_counts_in_the_same_hour_add_up` | pass |
+| Busiest hour and busiest day | the week of 7 December 2026, gym open Monday to Friday: 3 visits Monday (2 at 7:00), 1 on Wednesday | busiest hour 7 a. m., busiest day Monday 7 December | `StatisticsDownloadTest::the_pdf_file_has_the_totals_and_highlights_of_the_period` | pass |
+| Quietest hour and quietest day | the week of 7 December 2026, Tuesday closed: 4 visits Monday, 2 Wednesday, 1 today (Thursday) | quietest day Wednesday 9 December with 2; quietest hour 0 visits, 13 hours tied | `StatisticsTest::the_quietest_hour_and_day_count_only_days_that_ended_with_the_gym_open` | pass |
+| No quietest hour or day yet | today only, with 1 visit | none | `StatisticsTest::a_period_with_no_ended_open_day_has_no_quietest_hour_or_day` | pass |
+| An empty week | no visits | 0 visits, 0 people, 0 occupancy, 7 days and 24 hours at 0 | `StatisticsTest::an_administrator_gets_zeroes_for_an_empty_week` | pass |
+| Day, term, year and custom periods | visits on 2 November and 1 December 2026, term 10 August to 18 December | 1, 2, 2 and 1 visits, each with its own start and end date | `StatisticsTest::extended_periods_use_real_boundaries_and_count_visits` | pass |
+| A month, people counted once across weeks | November 2026: one person on 2 and 23 November, visits just before and after the month | 2 visits, 1 person, 30 days | `StatisticsTest::a_past_month_counts_only_its_visits_and_deduplicates_across_weeks` | pass |
+| The download has the screen's numbers | the week of 7 December 2026 above | 4 visits; Monday 3 visits with a peak of 2; 7:00 has 2; students 2, employees 1, athletes 1 | `StatisticsDownloadTest::the_excel_file_has_the_numbers_of_the_screen_as_numbers` | pass |
+| Totals saved before visits are deleted | 7 December 2026, cleaned up 5 years later: 4 Check Ins (1 void), 2 paper entries for people with an account, a count of 3 and a voided count of 7 | 8 visits, 5 people, peak 2, 9,000 person-seconds, busiest hour 14:00, 5 from paper; without the paper log 3 visits | `DailyVisitTotalsTest::the_cleanup_saves_each_day_before_its_visits_go_with_counts_only` | pass |
+| A report older than 5 years | saved totals for one day: 5 visits at 7:00, 3 students, 2 athletes in Natación | 5 visits, no unique people count, peak 3, average 0.1, Natación 2 | `DailyVisitTotalsTest::a_report_older_than_five_years_reads_the_daily_totals` | pass |
+| A period across the 5-year line | saved totals of 5 visits for one day, 1 kept visit the next day | 6 visits, 7:00 has 6, no unique people count | `DailyVisitTotalsTest::a_period_across_the_five_year_line_adds_the_totals_to_the_kept_visits` | pass |
+| People inside per hour today (User side) | Thursday 10 December 2026 at 9:30, open 6:00 to 22:00, visits from 6:10 on, one paper entry, a count of 4 without names | 6:00 0.5, 7:00 1.2, 8:00 0.3, 9:00 1 | `UserStatisticsTest::today_counts_people_inside_per_hour_from_opening_until_now` | pass |
+| Usual week (User side) | four Mondays with visits at 10:00, one void, a count of 5 without names | 4 weeks; Monday 10:00 0.8, 11:00 0.1 | `UserStatisticsTest::the_pattern_averages_people_inside_per_hour_over_the_last_four_weeks` | pass |
 
 ## Where each browser path case runs
 
@@ -136,7 +169,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | AB-18 | the manifest, the icons and the worker are linked and served | browser main |
 | AB-19 | launched as the installed app and signed in, Mi cuenta shows the profile and the install row that leads to all set | browser full |
 | AB-20 | launched as the installed app with the session ended, Mi cuenta sends to sign in with no error | browser full |
-| AB-21 | a path outside the User routes opens the health page | browser full |
+| AB-21 | a path outside the User routes opens Página no encontrada | browser full |
 | AB-22 | the worker takes control, caches the app once and never the API | browser full |
 | AB-23 | Welcome opens offline in its collapsed state | browser main |
 | AB-24 | Welcome offline disables both actions and enables them back online | browser full |
@@ -436,7 +469,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | GI-52 | a staff session is refused on the occupancy endpoint | removed, covered by backend `OccupancyTest::staff_sign_in_does_not_grant_user_access` |
 | GI-53 | the occupancy endpoint answers count, max and updated_at | removed, covered by backend `OccupancyTest::counts_only_non_void_ranges_containing_now_with_an_exclusive_end` |
 | GI-54 | the tab bar marks the current tab and focuses the h1 from Gimnasio | browser full |
-| GI-55 | an English account sees the English Gimnasio at a count of 14 | browser full |
+| GI-55 | an English account sees the English Gimnasio at a count of 14 | removed, covered by browser GI-23 and unit `GymId.test.tsx`: "shows the level and capped bar for %i of %i" |
 | GI-56 | two Check Ins at the same moment both count | backend `OccupancyTest::two_people_who_start_at_the_same_moment_both_count` |
 | GI-57 | a Check In on one phone raises the count on another phone without a reload | browser full |
 | GI-58 | a desk check-out ends the visit on one phone and lowers the count on the other | browser full |
@@ -448,7 +481,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | PR-01 | a paid member registers from Welcome and reaches Check In | browser main |
 | PR-02 | the Welcome sheet opens with a tap or a swipe of 30 px, not with a short drag | browser full |
 | PR-03 | the sign in and Welcome entry points lead to registration and sign in | browser full |
-| PR-04 | the privacy gate leads to the number step and shows the draft badge | browser full |
+| PR-04 | the privacy gate shows the approved notice and leads to the number step | browser full |
 | PR-05 | the privacy notice that fails to load can be retried | browser full |
 | PR-06 | the privacy notice is available offline and reloads when the connection returns | browser full |
 | PR-07 | a direct URL to a later step shows the privacy notice | browser full |
@@ -489,7 +522,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | PR-44 | a corrupt image is refused and the number is still free for a good photo | removed, covered by backend `PaidRegistrationTest::corrupt_jpeg_content_fails_photo_processing_without_creating_registration_data`; backend `PaidRegistrationTest::photo_failure_leaves_number_free_and_retry_can_succeed` |
 | PR-45 | a large JPEG with EXIF is stored resized, light, upright and without EXIF | backend `RegistrationPhotoTest::a_jpeg_rotated_by_its_exif_orientation_is_stored_upright` |
 | PR-46 | Crear cuenta names each missing field and each error clears when its field is edited | browser full |
-| PR-47 | the full waiver opens, shows its text and version, and Volver keeps the form | browser full |
+| PR-47 | the full waiver opens, shows its text without a version, and Volver keeps the form | browser full |
 | PR-48 | the contact name rejects spaces, stops at 255 characters and accepts accents | backend `PaidRegistrationTest::the_final_step_refuses_values_just_outside_the_rules`; backend `PaidRegistrationTest::the_final_step_accepts_values_just_inside_the_rules` |
 | PR-49 | a phone with 6 digits or no digits is refused by the server, 7 digits is accepted | backend `PaidRegistrationTest::the_final_step_refuses_values_just_outside_the_rules`; backend `PaidRegistrationTest::the_final_step_accepts_values_just_inside_the_rules` |
 | PR-50 | four phone formats are accepted and letters are refused | backend `PaidRegistrationTest::the_final_step_refuses_values_just_outside_the_rules`; backend `PaidRegistrationTest::the_final_step_accepts_values_just_inside_the_rules` |
@@ -563,7 +596,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | SA-39 | a reset link works at 59 minutes and is expired at 61 | backend `StaffPasswordResetTest::the_link_still_works_at_59_minutes` |
 | SA-40 | a new request replaces the old link | backend `StaffPasswordResetTest::a_new_request_makes_the_older_link_invalid` |
 | SA-41 | an account deactivated after the mail cannot use the link | removed, covered by backend `StaffPasswordResetTest::a_deactivated_account_cannot_reset` |
-| SA-42 | a 9 character password is refused under the field, 10 unique characters are saved | backend `StaffPasswordResetTest::the_new_password_is_checked_at_its_length_edges` |
+| SA-42 | a 14 character password is refused under the field, 15 unique characters are saved | backend `StaffPasswordResetTest::the_new_password_is_checked_at_its_length_edges` |
 | SA-43 | a leaked password is refused when the leak service answers | removed, covered by backend `StaffPasswordResetTest::a_leaked_password_is_refused` |
 | SA-44 | a confirmation that differs, and two empty fields, are named under the right field | removed, covered by backend `StaffPasswordResetTest::the_inputs_are_checked_on_the_server` |
 | SA-45 | the password field keeps 255 characters and a 255 character password works | backend `StaffPasswordResetTest::the_new_password_is_checked_at_its_length_edges` |
@@ -587,7 +620,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | SA-63 | an invitation link used twice says it is expired or used | removed, covered by backend `StaffInviteAcceptTest::a_used_link_cannot_be_used_again` |
 | SA-64 | an invitation link works with a minute left and is expired a second after | backend `StaffInviteAcceptTest::a_link_with_a_minute_left_works_and_a_second_after_expiry_does_not` |
 | SA-65 | a missing or tampered invitation token is expired or used | removed, covered by backend `StaffInviteAcceptTest::an_unknown_token_gets_the_same_answer`; backend `StaffInviteAcceptTest::injection_in_the_token_is_only_a_wrong_link` |
-| SA-66 | the invitation page checks the password rules like the reset page | removed, covered by backend `StaffInviteAcceptTest::the_password_rules_are_checked_on_the_server` |
+| SA-66 | the invitation page checks the password rules like the reset page | removed, covered by backend `StaffInviteAcceptTest::the_password_rules_are_checked_on_the_server`; backend `StaffInviteAcceptTest::a_password_of_14_characters_is_refused_and_15_is_saved` |
 | SA-67 | resending replaces the old link | removed, covered by backend `StaffInviteTest::resending_replaces_the_old_link` |
 | SA-68 | resending for an account that already accepted says it is no longer pending and reloads the list | removed, covered by backend `StaffInviteTest::only_invited_accounts_get_a_new_invitation` |
 | SA-69 | each kind of row offers its own actions, named with the person | browser full |
@@ -740,6 +773,13 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | TR-N09 | with no term today A-04, A-05 and A-08 each show the Sin término activo notice with its reason | browser full |
 | TR-N30 | the terms list marks each term Activo, Próximo or Finalizado by today, hides finished ones behind a toggle and names the active one | removed, covered by backend `AcademicTermsTest::the_list_gives_each_term_its_state_newest_first` |
 | TR-N10 | the quick form keeps the sport and empties the rest after each save, shows the sport large, and writes one audit entry per athlete | browser main |
+| TR-N37 | an Administrator adds a sport, gives it to an athlete and removes it: the athlete shows under Sin deporte until someone picks another | browser main |
+| TR-N38 | the sports list: Staff read it and cannot change it, a repeated name in another case or without accents is refused, and the RUM's sports cannot be removed | backend `SportsTest::staff_cannot_add_or_remove_a_sport`; backend `SportsTest::a_sport_already_on_the_list_in_another_case_or_without_accents_is_refused`; backend `SportsTest::a_preset_is_never_removed` |
+| TR-N39 | the roster form and the paste refuse a sport that is not on the list, and an athlete with no sport must get one when edited | backend `SportsTest::the_roster_form_and_the_paste_refuse_a_sport_not_on_the_list`; backend `SportsTest::empty_repeated_and_unknown_sports_are_refused` |
+| TR-N40 | the download with the table filters has only the athletes the table shows and says so in the file, a search never goes in the address or the file name, and Staff cannot use it | backend `RosterDownloadTest::with_the_table_filters_the_file_has_only_those_athletes_and_says_so`; backend `RosterDownloadTest::a_search_never_goes_in_the_file_name`; backend `RosterDownloadTest::staff_cannot_download_it_with_filters_either`; unit `RosterDownload.test.tsx`: "downloads only what the table shows, with the search in the body and not in the address" |
+| TR-N41 | an athlete with two sports keeps the other one when an Administrator removes one from the list | backend `SportsTest::removing_a_sport_leaves_its_athletes_with_their_other_sports_and_the_log_keeps_it` |
+| TR-N42 | a visit of an athlete with two sports counts in both sports and once in the total | backend `StatisticsDownloadTest::a_visit_with_two_sports_is_in_both_rows_and_once_in_the_total` |
+| TR-N43 | pasting a list with an athlete of another sport adds the sport to the ones they have, when marked Actualizar | backend `RosterPasteTest::an_athlete_on_another_sports_list_keeps_theirs_and_gets_the_new_one_when_marked`; unit `RosterPaste.test.tsx`: "says the sport is added to the ones the athlete has" |
 | TR-N11 | roster field boundaries: 9 digits save, 8 or 10 digits, letters, a bad email, empty fields and over-long text are refused | backend `RosterRecordsTest::a_student_number_of_eight_digits_is_refused` |
 | TR-N12 | a repeated student number, even one of a withdrawn athlete, is refused naming the athlete who has it | removed, covered by backend `RosterRecordsTest::a_repeated_student_number_is_refused_and_names_the_athlete` |
 | TR-N13 | two Administrators adding the same student number at once: one is saved, the other is refused | backend `ConcurrentInsertsTest::the_same_student_number_at_the_same_time` |
@@ -805,7 +845,7 @@ A path with a range, such as GI-32..35, was one browser test per value.
 | SI-43 | a used link shows the expired screen | removed, covered by backend `UserPasswordResetTest::password_reset_is_single_use_and_invalidates_existing_sign_ins` |
 | SI-44 | a missing or wrong link shows the expired screen and the email case does not matter | backend `UserPasswordResetTest::the_link_works_whatever_the_letter_case_of_the_email_and_not_for_another_account` |
 | SI-45 | the link is checked first and the button waits for it | browser full |
-| SI-46 | the new password needs 10 characters and a matching confirmation | removed, covered by backend `UserPasswordResetTest::short_mismatched_and_compromised_passwords_are_rejected` |
+| SI-46 | the new password needs 10 characters and a matching confirmation | removed, covered by backend `UserPasswordResetTest::short_mismatched_and_compromised_passwords_are_rejected`; backend `UserPasswordResetTest::a_new_password_of_9_characters_is_refused_and_10_is_saved` |
 | SI-47 | a compromised new password shows the same field error | removed, covered by backend `UserPasswordResetTest::short_mismatched_and_compromised_passwords_are_rejected` |
 | SI-48 | a 255 character new password is saved and signs in | backend `UserPasswordResetTest::a_new_password_of_255_characters_is_saved_and_signs_in` |
 | SI-49 | a reset ends the other session and only the new password works | removed, covered by backend `UserPasswordResetTest::password_reset_is_single_use_and_invalidates_existing_sign_ins` |
@@ -842,4 +882,4 @@ A path with a range, such as GI-32..35, was one browser test per value.
 - Check In on real phones through the tunnel (REQ-NF-43): #174.
 - The load test (REQ-NF-50): #83 and #30. Thresholds are in the header of `tests/load/check-in.js` and the latest results are in `tests/load/results/`. The simultaneous requests through the server are `tests/load/race.js`. Both run with one documented command each, not in CI.
 - Check In usable in under 3 seconds on mobile data on a mid-range phone, and the load test repeated on the CTI server: #30, pending (they need the phone and the server).
-- Objectives 4 and 5 (roles and analytics): later issues.
+- Objective 4 (roles): later issues. Objective 5 (statistics) is in [Objective 5: statistics](#objective-5-statistics).

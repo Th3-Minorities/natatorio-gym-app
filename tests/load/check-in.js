@@ -10,11 +10,7 @@
 // The numbers are team decision E-186 (peak 50 Check Ins in 5 minutes, stress 100), not an SRS target.
 //
 // Thresholds:
-//   peak and stress: Check In p95 under 3000 ms. Pending a team decision; the SRS has no target for it.
-//   burst: Check In p95 under 5000 ms. Pending a team decision. Burst is an extra profile, not one of the E-186 levels. All
-//     100 requests reach the server in the same instant, so most of the wait is the queue for a PHP-FPM worker, not the
-//     work of one request. The limit catches a gross regression like the 8.61 s laptop run, not a return to the old
-//     4-worker pool, which measured 2.58 s on the Dell (docker/php/pool.conf); see results/machine.txt.
+//   all profiles: Check In p95 under 2000 ms (team decision E-227).
 //   all profiles: Check In and occupancy error rate under 1%, and every check passes (rate==1): REQ-NF-42 and REQ-NF-50,
 //     one session per User
 //
@@ -46,14 +42,13 @@ const PROFILES = { peak: 50, stress: 100, burst: 50 }
 const PROFILE = __ENV.PROFILE || 'peak'
 const USERS = PROFILES[PROFILE]
 const BURST = PROFILE === 'burst'
-// Burst is an extra profile with its own limit (see the header). Peak and stress keep the 3 s team threshold.
-const CHECK_IN_P95_MS = BURST ? 5000 : 3000
+const CHECK_IN_P95_MS = 2000
 const RUN_SECONDS = Number(__ENV.RUN_SECONDS || 300)
 const REPEAT_AFTER = Number(__ENV.REPEAT_AFTER || 60)
 const BASE = __ENV.BASE_URL
 const LOCATION = {
-  latitude: Number(__ENV.LATITUDE || 18.211),
-  longitude: Number(__ENV.LONGITUDE || -67.141),
+  latitude: Number(__ENV.LATITUDE || 18.2163759),
+  longitude: Number(__ENV.LONGITUDE || -67.1437808),
   accuracy: 10,
 }
 // Sanctum starts a cookie session only for a request from a listed front-end address.

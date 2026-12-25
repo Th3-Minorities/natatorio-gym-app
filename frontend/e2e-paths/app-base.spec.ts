@@ -177,14 +177,13 @@ test('AB-20 launched as the installed app with the session ended, Mi cuenta send
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
-test('AB-21 a path outside the User routes opens the health page', async ({ page }) => {
+test('AB-21 a path outside the User routes opens Página no encontrada', async ({ page }) => {
   only('A')
   await page.goto('/no-existe')
-  await expect(page.getByText('API: conectada', { exact: true })).toBeVisible()
-  // The bare address is the start for new people, not the health page (3c64962).
-  await page.goto('/')
-  await expect(page).toHaveURL(/\/welcome$/)
-  await expect(heading(page, 'Bienvenido', 1)).toBeVisible()
+  await expect(heading(page, 'Página no encontrada', 1)).toBeVisible()
+  await page.getByRole('link', { name: 'Ir al inicio' }).click()
+  // Ir al inicio opens Mi cuenta, where the installed app starts; signed out, that asks to sign in.
+  await expect(page).toHaveURL(/\/sign-in$/)
 })
 
 // ------------------------------------------------------------------------------------------------------ offline
@@ -327,12 +326,12 @@ test.describe('offline', () => {
     await goOffline(context, page)
     try {
       await expect(page.locator('.user-offline')).toContainText('Sin conexión')
-      await expect(page.getByText('Acceso guardado · Término actual', { exact: true })).toBeVisible()
+      await expect(page.getByText('Acceso guardado · Primer semestre 2026-2027', { exact: true })).toBeVisible()
       await expect(page.getByText(/^No actualizado · Actualizado a las .+/)).toBeVisible()
       await page.getByRole('link', { name: /Ajustes/ }).click()
       await expect(page).toHaveURL(/\/account\/settings$/)
-      await expect(page.getByRole('button', { name: 'Español', exact: true })).toBeDisabled()
-      await expect(page.getByRole('button', { name: 'English', exact: true })).toBeDisabled()
+      await expect(page.getByRole('radio', { name: 'Español', exact: true })).toBeDisabled()
+      await expect(page.getByRole('radio', { name: 'English', exact: true })).toBeDisabled()
       await expect(page.getByRole('button', { name: 'Cerrar sesión', exact: true })).toBeDisabled()
       const remove = page.getByRole('link', { name: 'Eliminar cuenta', exact: true })
       await expect(remove).toHaveAttribute('aria-disabled', 'true')
@@ -340,7 +339,7 @@ test.describe('offline', () => {
       await expect(page.getByText('Conéctate para guardar el idioma.', { exact: true })).toBeVisible()
       await goOnline(context, page)
       await expect(page.getByRole('button', { name: 'Cerrar sesión', exact: true })).toBeEnabled()
-      await expect(page.getByRole('button', { name: 'Español', exact: true })).toBeEnabled()
+      await expect(page.getByRole('radio', { name: 'Español', exact: true })).toBeEnabled()
       await expect(remove).toHaveAttribute('href', '/account/delete')
       await expect(page.getByText('Conéctate para guardar el idioma.', { exact: true })).toHaveCount(0)
     } finally {

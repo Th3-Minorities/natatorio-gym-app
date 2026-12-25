@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
-import { Button, ErrorState, LoadingState, Modal, OfflineState, TextArea, TextField } from '../../components'
+import { Button, ErrorState, LoadingState, Modal, Notice as NoticeBox, OfflineState, TextArea, TextField } from '../../components'
 import { textFor, type ManagedNotice, type Notice } from '../../content/content'
 import { DashboardShell } from '../../dashboard/DashboardShell'
 import { useDateFormat } from '../../format/dateTime'
@@ -131,9 +131,6 @@ export function NoticesScreen({ shell, admin }: { shell: ShellProps; admin: bool
     }
     return (
       <>
-        <section className="team-note">
-          <p className="team-note__text">{t.sensitive}</p>
-        </section>
         {/* Scrolls sideways on a narrow window; tabIndex lets the keyboard scroll it too (WCAG 2.1.1). */}
         {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
         <div className="team-table" role="region" aria-labelledby={tableId} tabIndex={0}>
@@ -250,14 +247,9 @@ function NoticeDialog({ notice, onClose, onSaved, onError }: {
         <h2 className="modal__title" id={titleId}>
           {notice ? t.editTitle : t.createTitle}
         </h2>
-        <p className="modal__text content-warning">{t.sensitive}</p>
-        {!online && (
-          <section className="state">
-            <h3 className="state__title">{texts.states.offlineTitle}</h3>
-            <p className="state__detail">{t.offlineText}</p>
-          </section>
-        )}
+        {!online && <NoticeBox tone="error" title={texts.states.offlineTitle}>{t.offlineText}</NoticeBox>}
         <ProblemNotice problem={problem} tone="error" />
+        <p className="modal__text content-warning">{t.sensitive}</p>
         <TextArea ref={textEsRef} label={t.textEs} required maxLength={1000} value={values.text_es} error={errors.text_es}
           onChange={(event) => set('text_es', event.target.value)} />
         <TextArea ref={textEnRef} label={t.textEn} hint={t.textEnHint} maxLength={1000} value={values.text_en} error={errors.text_en}
@@ -313,11 +305,11 @@ function DeleteDialog({ notice, onClose, onDeleted, onError }: {
         <h2 className="modal__title" id={titleId}>
           {t.deleteTitle}
         </h2>
+        <ProblemNotice problem={problem} tone="error" />
         <p className="modal__text">{t.deleteText}</p>
         <p className="modal__text content-quote">{notice.text_es}</p>
-        <ProblemNotice problem={problem} tone="error" />
         <div className="modal__actions">
-          <Button aria-disabled={sending || !online || undefined} onClick={remove}>
+          <Button className="button--danger" aria-disabled={sending || !online || undefined} onClick={remove}>
             {t.deleteConfirm}
           </Button>
           <Button variant="secondary" onClick={() => !busy.current && onClose()}>

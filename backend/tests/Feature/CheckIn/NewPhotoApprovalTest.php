@@ -82,7 +82,9 @@ class NewPhotoApprovalTest extends TestCase
     {
         $this->approve()->assertOk()
             ->assertJsonPath('person.photo_pending', false)->assertJsonPath('person.new_photo_id', null)
-            ->assertJsonPath('person.has_photo', true);
+            ->assertJsonPath('person.has_photo', true)
+            // A new id, so the dashboard loads the approved photo instead of the one it already shows.
+            ->assertJsonPath('person.photo_id', hash('sha256', 'photos/new.jpg'));
 
         $authorization = $this->authorization->fresh();
         $this->assertSame('photos/new.jpg', $authorization->photo_path);

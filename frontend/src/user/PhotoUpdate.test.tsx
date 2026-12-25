@@ -22,6 +22,7 @@ beforeEach(() => {
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:photo', revokeObjectURL: () => undefined }))
   vi.stubGlobal('fetch', vi.fn((path: string, init?: RequestInit) => {
     if (path.endsWith('/user/me')) return Promise.resolve(new Response(JSON.stringify(profile)))
+    if (path.endsWith('/user/facility-information')) return Promise.resolve(new Response(JSON.stringify({ topics: [], contact_number: '787-265-3866', contact_email: null })))
     if (path.endsWith('/user/photo-update')) {
       sent.push(init?.body as FormData)
       return answer(init?.body as FormData)
@@ -63,23 +64,33 @@ describe('Actualizar foto', () => {
     const file = pick()
     fireEvent.click(screen.getByRole('button', { name: t.save }))
 
-    expect(await screen.findByText(t.saved.term)).toBeInTheDocument()
+    await waitFor(() => expect(window.location.pathname).toBe('/check-in'))
     expect(sent).toHaveLength(1)
     expect(sent[0].get('photo')).toBe(file)
-    expect(await screen.findByRole('link', { name: t.toCheckIn })).toHaveAttribute('href', '/check-in')
   })
 
-  it('says a new photo after a pending mark waits for the staff', async () => {
-    profile = { ...base, authorization: { type: 'paid', term: 'Enero - mayo 2027' }, photo_update: 'pending', new_photo_waiting: true }
-    answer = async () => new Response(JSON.stringify(profile))
+  it('waits for the staff after a new photo following a pending mark, and sends another only on Elegir otra foto', async () => {
+    profile = { ...base, authorization: { type: 'paid', term: 'Enero - mayo 2027' }, photo_update: 'pending', new_photo_waiting: false }
+    answer = async () => {
+      profile = { ...profile, new_photo_waiting: true }
+      return new Response(JSON.stringify(profile))
+    }
     await open()
 
-    expect(await screen.findByText(t.intro)).toBeInTheDocument()
-    expect(screen.getByText(t.waitingTitle)).toBeInTheDocument()
+    await screen.findByText(t.intro)
     pick()
     fireEvent.click(screen.getByRole('button', { name: t.save }))
 
-    expect(await screen.findByText(t.saved.pending)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: t.sentTitle })).toBeInTheDocument()
+    expect(screen.getByText(t.waitingTitle)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: es.access.unavailableTitle })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.queryByRole('button', { name: t.save })).not.toBeInTheDocument()
+    expect(await screen.findByText(es.registration.unavailable.help('787-265-3866'))).toBeInTheDocument()
+    expect(document.querySelector('img[src="/api/user/photo?sent=1"]')).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: t.chooseAnother }))
+    expect(screen.getByRole('button', { name: t.save })).toHaveAttribute('aria-disabled', 'true')
+    expect(sent).toHaveLength(1)
   })
 
   it('refuses a photo over 10 MB before sending it', async () => {
@@ -111,6 +122,20 @@ describe('Actualizar foto', () => {
 
     expect(await screen.findByText(t.nothingTitle)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t.save })).not.toBeInTheDocument()
+  })
+
+  it('reads the profile again on opening, so a pending mark made while the app was open asks for the photo', async () => {
+    profile = { ...base, authorization: { type: 'paid', term: 'Enero - mayo 2027' }, photo_update: null, new_photo_waiting: false }
+    window.history.replaceState({}, '', '/account')
+    render(<UserApp />)
+    await screen.findByText('Valeria Ramos')
+
+    profile = { ...profile, photo_update: 'pending' }
+    window.history.pushState({}, '', '/account/photo')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+
+    expect(await screen.findByText(t.intro)).toBeInTheDocument()
+    expect(screen.queryByText(t.nothingTitle)).not.toBeInTheDocument()
   })
 
   it('cannot save without a connection', async () => {

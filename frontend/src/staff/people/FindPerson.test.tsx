@@ -13,7 +13,7 @@ const name = 'Camila Rivera Santiago'
 const PEOPLE_PATH = '/api/staff/people/search'
 const PEOPLE = `POST ${PEOPLE_PATH}`
 const NUMBER = '802612345'
-const luis = { ...camila, user_id: 8, name: 'Luis Méndez', student_number: null, type: 'student', sport: null, email: 'luis.mendez@upr.edu' }
+const luis = { ...camila, user_id: 8, name: 'Luis Méndez', student_number: null, type: 'student', sports: [], email: 'luis.mendez@upr.edu' }
 const luis2 = { ...luis, user_id: 9, name: 'Luis Méndez Rivera', email: 'luis.mendez4@upr.edu' }
 
 beforeEach(() => {
@@ -30,12 +30,12 @@ async function search(text: string, routes: Parameters<typeof fakeApi>[0] = {}, 
   const fetchMock = fakeApi({
     '/api/staff/me': () => json(lorena),
     [PEOPLE]: () => json({ people: [camila] }),
-    '/api/staff/occupancy': () => json({ count: 1, max: 40, updated_at: new Date().toISOString(), gym: 'open' }),
+    '/api/staff/occupancy': () => json({ count: 1, max: 30, updated_at: new Date().toISOString(), gym: 'open' }),
     '/api/staff/sessions': () => json({ sessions: [] }),
     ...routes,
   })
   render(<StaffApp />)
-  expect(await screen.findByPlaceholderText(t.search)).toBeInTheDocument()
+  expect(await screen.findByLabelText(t.search)).not.toHaveAttribute('placeholder')
   fireEvent.change(screen.getByLabelText(t.search), { target: { value: text } })
   fireEvent.click(screen.getByRole('button', { name: t.submit }))
   await waitFor(() => expect(screen.queryByText(t.searchingTitle)).not.toBeInTheDocument())
@@ -104,7 +104,7 @@ describe('S-03 assisted Check In', () => {
     window.history.pushState(null, '', STAFF_PATH)
     fakeApi({
       '/api/staff/me': () => json(lorena),
-      '/api/staff/occupancy': () => json({ count: 0, max: 40, updated_at: new Date().toISOString(), gym: 'open' }),
+      '/api/staff/occupancy': () => json({ count: 0, max: 30, updated_at: new Date().toISOString(), gym: 'open' }),
       '/api/staff/sessions': () => json({ sessions: [] }),
     })
     render(<StaffApp />)
@@ -126,7 +126,7 @@ describe('S-03 assisted Check In', () => {
     expect(window.location.search).toBe('')
     expect(fetchMock.mock.calls.some(([path]) => String(path).includes(NUMBER))).toBe(false)
     expect(screen.getByText(t.noSession)).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: es.sessionDetail.photo })).toHaveAttribute('src', '/api/staff/people/7/photo')
+    expect(screen.getByRole('img', { name: es.sessionDetail.photo })).toHaveAttribute('src', '/api/staff/people/7/photo?v=p1')
     fireEvent.click(screen.getByRole('button', { name: t.photoMatches }))
     const dialog = screen.getByRole('dialog', { name: t.confirmTitle })
     expect(within(dialog).getByText(t.confirmText(name))).toBeInTheDocument()
@@ -134,6 +134,19 @@ describe('S-03 assisted Check In', () => {
 
     await waitFor(() => expect(window.location.pathname).toBe(STAFF_PATH))
     expect(callsTo(fetchMock, '/api/staff/check-in')).toEqual([['POST', { user_id: 7 }]])
+  })
+
+  it('shows every sport of an athlete in one line', async () => {
+    await search(NUMBER, { [PEOPLE]: () => json({ people: [camila] }) })
+
+    expect(await screen.findByText('Baloncesto femenino, Natación')).toBeInTheDocument()
+  })
+
+  it('shows "Sin deporte" for an athlete whose sport was removed', async () => {
+    await search(NUMBER, { [PEOPLE]: () => json({ people: [{ ...camila, sports: [] }] }) })
+
+    expect(await screen.findByRole('heading', { name })).toBeInTheDocument()
+    expect(screen.getAllByText(new RegExp(es.roster.noSport)).length).toBeGreaterThan(0)
   })
 
   it('lets Staff pick the right account when names repeat, by the masked email', async () => {
@@ -151,11 +164,11 @@ describe('S-03 assisted Check In', () => {
     const fetchMock = fakeApi({
       '/api/staff/me': () => json(lorena),
       [PEOPLE]: () => json({ people: [camila] }),
-      '/api/staff/occupancy': () => json({ count: 1, max: 40, updated_at: new Date().toISOString(), gym: 'open' }),
+      '/api/staff/occupancy': () => json({ count: 1, max: 30, updated_at: new Date().toISOString(), gym: 'open' }),
       '/api/staff/sessions': () => json({ sessions: [] }),
     })
     render(<StaffApp />)
-    expect(await screen.findByPlaceholderText(t.search)).toBeInTheDocument()
+    expect(await screen.findByLabelText(t.search)).not.toHaveAttribute('placeholder')
 
     for (const text of ['', '    ']) {
       fireEvent.change(screen.getByLabelText(t.search), { target: { value: text } })
@@ -209,7 +222,7 @@ describe('S-03 assisted Check In', () => {
         },
       })
 
-      expect(await screen.findByRole('img', { name: d.savedPhoto })).toHaveAttribute('src', '/api/staff/people/7/photo')
+      expect(await screen.findByRole('img', { name: d.savedPhoto })).toHaveAttribute('src', '/api/staff/people/7/photo?v=p1')
       expect(screen.getByRole('img', { name: d.newPhoto })).toHaveAttribute('src', '/api/staff/people/7/new-photo?id=abc')
       // No title or text of its own (team, 2026-12-12): focus lands on the name, and the facts say there is no visit.
       await waitFor(() => expect(screen.getByRole('heading', { name })).toHaveFocus())
@@ -228,7 +241,7 @@ describe('S-03 assisted Check In', () => {
       expect(screen.queryByRole('button', { name: d.approveNewPhoto })).not.toBeInTheDocument()
       // The approved photo is now the saved one: it loads fresh, then the usual identity check comes back.
       const photo = await screen.findByAltText(d.photo)
-      expect(photo.getAttribute('src')).toMatch(/^\/api\/staff\/people\/7\/photo\?retry=\d+$/)
+      expect(photo.getAttribute('src')).toMatch(/^\/api\/staff\/people\/7\/photo\?v=p1&retry=\d+$/)
       fireEvent.load(photo)
       expect(await screen.findByRole('button', { name: t.photoMatches })).toBeInTheDocument()
       await waitFor(() => expect(screen.getByRole('heading', { name: t.verifyTitle })).toHaveFocus())
@@ -278,7 +291,7 @@ describe('S-03 assisted Check In', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       expect(screen.queryByRole('button', { name: d.approveNewPhoto })).not.toBeInTheDocument()
       const photo = await screen.findByAltText(d.photo)
-      expect(photo.getAttribute('src')).toMatch(/^\/api\/staff\/people\/7\/photo\?retry=\d+$/)
+      expect(photo.getAttribute('src')).toMatch(/^\/api\/staff\/people\/7\/photo\?v=p1&retry=\d+$/)
     })
 
     it('offers no approval while the person has not uploaded a new photo', async () => {
@@ -329,7 +342,7 @@ describe('S-03 assisted Check In', () => {
     const fetchMock = await search('802612345')
 
     fireEvent.click(await screen.findByRole('button', { name: t.photoMatches }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: t.cancel }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: es.sessionDetail.cancel }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(callsTo(fetchMock, '/api/staff/check-in')).toEqual([])

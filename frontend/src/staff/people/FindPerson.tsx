@@ -7,6 +7,7 @@ import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
+import { joinSports } from '../roster/sports'
 import { findNumberFromHistory, STAFF_PATH, STAFF_ROSTER_VIEW_PATH, staffSessionPath } from '../staffPath'
 import type { ShellProps } from '../team/StaffTeam'
 import { useDocumentTitle } from '../useDocumentTitle'
@@ -251,16 +252,19 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
       {dialog()}
       <section className="find-panel">
         <form className="find-search" onSubmit={search} noValidate>
-          <input
-            id={searchId}
-            className="field__input find-search__input"
-            aria-label={t.search}
-            placeholder={t.search}
-            autoComplete="off"
-            maxLength={255}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
+          <div className="field find-search__input">
+            <label className="field__label" htmlFor={searchId}>
+              {t.search}
+            </label>
+            <input
+              id={searchId}
+              className="field__input"
+              autoComplete="off"
+              maxLength={255}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+            />
+          </div>
           <Button type="submit" variant="secondary" aria-disabled={view.kind === 'searching' || undefined}>
             {t.submit}
           </Button>
@@ -351,7 +355,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
         [texts.roster.columns.studentNumber, person.student_number],
       ],
       [
-        [texts.roster.columns.sport, person.sport],
+        [texts.roster.columns.sport, person.type === 'athlete' && joinSports(person.sports, texts.roster.noSport)],
         [texts.activeSessions.columns.authorization, person.authorization.current && texts.userAccounts.status.active],
         [texts.userAccounts.columns.term, person.authorization.term],
       ],
@@ -382,7 +386,7 @@ export function FindPerson({ shell }: { shell: ShellProps }) {
     const newPhotoId = person.photo_pending ? person.new_photo_id : null
     const approving = refusal === 'photoPending' && !!newPhotoId
     const blocked = refusal && !approving
-    const photo = person.has_photo && person.authorization.current ? `/api/staff/people/${person.user_id}/photo${photoAttempt ? `?retry=${photoAttempt}` : ''}` : null
+    const photo = person.has_photo && person.authorization.current ? `/api/staff/people/${person.user_id}/photo?v=${person.photo_id ?? ''}${photoAttempt ? `&retry=${photoAttempt}` : ''}` : null
     const idPhoto = (
       <figure className="find-photo">
         <figcaption className="find-photo__label" aria-hidden="true">{d.photo}</figcaption>

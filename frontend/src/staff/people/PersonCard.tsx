@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
+import { joinSports } from '../roster/sports'
 import { PersonPhoto } from './StaffParts'
 
 // The identity block of S-02 and S-03 (Figma 121:3317, 4283:1139): photo, name, student number, type, sport and
@@ -11,13 +12,16 @@ export type Person = {
   name: string | null
   student_number: string | null
   type: 'athlete' | 'student' | 'employee' | 'manual' | null
-  sport: string | null
+  /** Empty when the athlete has none, and for everyone else. */
+  sports: string[]
   authorization: { current: boolean; term: string | null }
   waiver: { accepted_at: string; version: string } | null
   photo_pending: boolean
   /** Names the new photo that waits for Staff approval after the pending mark (#178), or null. */
   new_photo_id?: string | null
   has_photo: boolean
+  /** Changes with the saved photo; the photo address carries it so an approved photo shows at once. */
+  photo_id?: string | null
   active_session: { id: number; started_at: string } | null
   /** Only in a search's matches, in full (E-219). */
   email?: string | null
@@ -65,10 +69,13 @@ export function PersonCard({ person, photo, newPhoto, extra, photoAction, onPhot
         {person.type && <span className="team-chip team-chip--invited-outline">{texts.activeSessions.types[person.type]}</span>}
         {newPhoto && <span className="team-chip person-card__pending">{t.pendingTitle}</span>}
         <p className="person-card__line person-card__line--strong">
-          {person.sport ? `${person.sport} · ${authorization}` : authorization}
+          {/* An athlete with no sport left shows "Sin deporte" (#346); other people have none to show. */}
+          {person.type === 'athlete'
+            ? `${joinSports(person.sports, texts.roster.noSport)} · ${authorization}`
+            : authorization}
         </p>
         {person.authorization.term && <p className="person-card__muted">{t.term(person.authorization.term)}</p>}
-        {person.waiver && <p className="person-card__line">{t.waiver(dates.date(person.waiver.accepted_at), person.waiver.version)}</p>}
+        {person.waiver && <p className="person-card__line">{t.waiver(dates.date(person.waiver.accepted_at))}</p>}
         {extra}
       </div>
     </section>

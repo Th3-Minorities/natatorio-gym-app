@@ -7,8 +7,9 @@ export const camilaVisit = {
   started_at: minutesAgo(74),
   name: 'Camila Rivera Santiago',
   type: 'athlete',
-  sport: 'Baloncesto femenino',
+  sports: ['Baloncesto femenino'],
   has_photo: true,
+  photo_id: 'p1',
 }
 
 export const luisVisit = {
@@ -16,8 +17,9 @@ export const luisVisit = {
   started_at: minutesAgo(38),
   name: 'Luis Méndez',
   type: 'student',
-  sport: null,
+  sports: [],
   has_photo: true,
+  photo_id: 'p1',
 }
 
 export const camila = {
@@ -25,11 +27,12 @@ export const camila = {
   name: 'Camila Rivera Santiago',
   student_number: '802612345',
   type: 'athlete',
-  sport: 'Baloncesto femenino',
+  sports: ['Baloncesto femenino', 'Natación'],
   authorization: { current: true, term: 'Agosto - diciembre 2026' },
   waiver: { accepted_at: '2026-08-12T14:00:00Z', version: '3' },
   photo_pending: false,
   has_photo: true,
+  photo_id: 'p1',
   active_session: null as null | { id: number; started_at: string },
 }
 
@@ -38,11 +41,12 @@ export const camilaDetail = {
   person: {
     ...camila,
     emergency_contact: { name: 'Marisol Santiago', phone: '787-555-0146' },
+    observations: null as null | string,
     active_session: { id: 11, started_at: camilaVisit.started_at },
   },
 }
 
 export function sessions(list: object[]) {
-  const occupancy = { count: list.length, max: 40, updated_at: new Date().toISOString(), gym: 'open' }
+  const occupancy = { count: list.length, max: 30, updated_at: new Date().toISOString(), gym: 'open' }
   return () => new Response(JSON.stringify({ sessions: list, occupancy }), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }

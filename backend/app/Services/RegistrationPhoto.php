@@ -70,10 +70,12 @@ class RegistrationPhoto
             if (! in_array(strtoupper($image->getImageFormat()), ['JPEG', 'PNG', 'HEIC', 'HEIF'], true)) {
                 throw new ApiException('registration_photo_invalid', 422);
             }
-            $image->autoOrient();
+            // A phone photo does not fit in the limits above, so it is read from disk. scaleImage goes row by row and takes
+            // about a second; turning it or thumbnailImage jump around the file and ran past PHP's 30 seconds.
             if (max($image->getImageWidth(), $image->getImageHeight()) > 1200) {
-                $image->thumbnailImage(1200, 1200, true);
+                $image->scaleImage(1200, 1200, true);
             }
+            $image->autoOrient();
             $image->setImagePage(0, 0, 0, 0);
             $image->setImageBackgroundColor('white');
             $flat = $image->mergeImageLayers(\Imagick::LAYERMETHOD_FLATTEN);

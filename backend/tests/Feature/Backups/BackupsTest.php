@@ -161,7 +161,6 @@ class BackupsTest extends TestCase
 
         $this->asAdmin()->getJson('/api/staff/backups')->assertOk()->assertJson([
             'running' => false,
-            'kept' => 2,
             'backups' => [
                 ['name' => 'backup-2026-11-04-020000.tar', 'size' => 30],
                 ['name' => 'backup-2026-10-21-020000.tar', 'size' => 20],

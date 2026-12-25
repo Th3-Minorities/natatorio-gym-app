@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react'
 import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, apiRequest } from '../../api/client'
-import { Button, ErrorState, LoadingState, Modal, OfflineState, TextArea, TextField } from '../../components'
+import { Button, ErrorState, LoadingState, Modal, OfflineState, Segments, TextArea, TextField } from '../../components'
 import { DashboardShell } from '../../dashboard/DashboardShell'
 import { useDateFormat } from '../../format/dateTime'
 import { errorText, useMessages } from '../../i18n'
@@ -127,7 +127,7 @@ export function ManualEntries({ shell }: { shell: ShellProps }) {
   )
 
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description} action={action}>
+    <DashboardShell {...shellProps} title={t.title} action={action}>
       {notice}
       {dialog?.kind === 'new' && (
         <NewEntryDialog onClose={() => setDialog(null)} onSaved={() => {
@@ -388,20 +388,13 @@ function NewEntryDialog({ onClose, onSaved }: { onClose: () => void; onSaved: ()
     <Modal labelledBy={titleId} onClose={() => !busy.current && onClose()}>
       <form ref={form} className="modal__body manual-dialog" noValidate onSubmit={(event) => void save(event)}>
         <h2 className="modal__title" id={titleId}>{t.newTitle}</h2>
-        <p className="modal__text">{t.newText}</p>
         <ProblemNotice problem={problem} tone="error" />
-        <fieldset className="choice manual-kind">
-          <legend className="field__label">{t.kind}</legend>
-          <div className="choice__options">
-            {(['person', 'count'] as const).map((option) => (
-              <label key={option} className="choice__option">
-                <input type="radio" name="kind" value={option} checked={kind === option}
-                  onChange={() => { setKind(option); setErrors({}) }} />
-                <span>{t.kinds[option]}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <p className="modal__text">{t.newText}</p>
+        <div className="field manual-kind">
+          <p className="field__label" id={`${titleId}-kind`}>{t.kind}</p>
+          <Segments labelledBy={`${titleId}-kind`} value={kind} onChange={(option) => { setKind(option); setErrors({}) }}
+            options={(['person', 'count'] as const).map((option) => ({ value: option, label: t.kinds[option] }))} />
+        </div>
 
         {kind === 'person' && (person ? (
           <div className="field" role="group" aria-labelledby={`${titleId}-person`}>
@@ -522,12 +515,12 @@ function VoidDialog({ entry, description, onClose, onVoided }: {
     <Modal labelledBy={titleId} onClose={() => !busy.current && onClose()}>
       <form ref={form} className="modal__body" noValidate onSubmit={(event) => void send(event)}>
         <h2 className="modal__title" id={titleId}>{t.voidTitle}</h2>
-        <p className="modal__text">{t.voidText(description)}</p>
         <ProblemNotice problem={problem} tone="error" />
+        <p className="modal__text">{t.voidText(description)}</p>
         <TextArea label={t.reason} rows={3} maxLength={1000} value={reason} error={error?.text}
           onChange={(event) => setReason(event.target.value)} />
         <div className="modal__actions">
-          <Button type="submit" aria-disabled={sending || !online || undefined}>{t.confirmVoid}</Button>
+          <Button type="submit" className="button--danger" aria-disabled={sending || !online || undefined}>{t.confirmVoid}</Button>
           <Button variant="secondary" onClick={() => !busy.current && onClose()}>{t.cancel}</Button>
         </div>
       </form>

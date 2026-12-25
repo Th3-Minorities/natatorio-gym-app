@@ -1,6 +1,7 @@
 import { expect, test, devices, type BrowserContext, type Page, type TestInfo } from '@playwright/test'
 
 import { flushCache } from './setup.ts'
+import { signWaiver } from './setup-registration.ts'
 
 import {
   athleteLink, createAthlete, createLink, linkRows, linkToken, mailsTo, usersWith, waitForMails, type Athlete, type AthleteOptions, type LinkOptions,
@@ -144,12 +145,13 @@ async function toContact(page: Page, path: string, options: { password?: string;
   await choosePhoto(page, options.file)
   await next(page).click()
   await expect(page).toHaveURL(/\/register\/contact$/)
-  await expect(page.getByText(/^BORRADOR · Versión /)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Leer relevo completo' })).toBeEnabled()
 }
 
 async function fillContact(page: Page, name = 'Contacto de Prueba', phone = '787-555-0100') {
-  await expect(page.getByText(/^BORRADOR · Versión /)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Leer relevo completo' })).toBeEnabled()
   await page.getByLabel('He leído y acepto el relevo de responsabilidad.').check()
+  await signWaiver(page)
   await page.getByLabel('Nombre completo').fill(name)
   await page.getByLabel('Teléfono').fill(phone)
 }
@@ -192,7 +194,7 @@ test.describe('athlete registration paths', () => {
     await expect(page.getByRole('heading', { level: 2, name: athlete.name })).toBeVisible()
     await expect(page.getByText(athlete.email, { exact: true })).toBeVisible()
     await expect(page.getByText('Atleta', { exact: true })).toBeVisible()
-    await expect(page.getByText('Acceso vigente · Término actual')).toBeVisible()
+    await expect(page.getByText('Acceso vigente · Primer semestre 2026-2027')).toBeVisible()
   })
 
   test('AR-04 a number not on the roster asks the person to check it and sends no email', { tag: '@main' }, async ({ page }, info) => {
@@ -202,7 +204,7 @@ test.describe('athlete registration paths', () => {
     await lookup(page, '900000000')
     await expect(heading(page, 'Revisa tu número')).toBeVisible()
     await expect(page.getByLabel('Número de estudiante')).toHaveAccessibleDescription(
-      'No apareces en la lista de atletas. Consulta al Departamento de Actividades Atléticas: 265-3866.')
+      'No apareces en la lista de atletas. Consulta al Departamento de Actividades Atléticas: 787-265-3866.')
     await expect(page.getByText('Si pagaste una membresía, usa el número de autorización de tu recibo.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ver ejemplo del recibo' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Corregir número' })).toBeVisible()

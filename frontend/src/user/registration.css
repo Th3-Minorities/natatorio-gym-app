@@ -7,7 +7,7 @@
 .registration-shield { width: var(--spacing-32); height: var(--spacing-32); color: var(--muted-foreground); }
 .registration--privacy .user-content h1 { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); }
 .registration-notice {
-  display: flex; flex-direction: column; gap: var(--spacing-20); height: 316px;
+  display: flex; flex-direction: column; gap: var(--spacing-20); min-height: 316px;
   border: var(--user-border-width) solid var(--border); border-radius: var(--user-notice-padding); padding: var(--spacing-16);
 }
 .registration-notice-heading { display: flex; align-items: center; gap: var(--spacing-8); padding-bottom: var(--spacing-16); border-bottom: var(--user-border-width) solid var(--border); }
@@ -27,6 +27,7 @@
 .registration--compact .user-content { gap: var(--spacing-16); padding-bottom: var(--spacing-20); }
 .registration--compact .registration-languages { margin-block: calc(-1 * var(--spacing-12)); }
 .registration-sections { display: flex; flex-direction: column; gap: var(--spacing-24); }
+.registration-sections h3 { font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--user-weight-semibold); }
 .registration-existing { display: flex; align-items: center; justify-content: center; min-height: var(--user-touch); font-size: var(--registration-caption-size); line-height: var(--spacing-20); color: var(--muted-foreground); }
 .registration-existing > span { width: 150px; }
 .registration-existing a { display: flex; align-items: center; min-height: var(--user-touch); padding-inline: var(--user-input-padding); color: var(--primary); font-size: var(--user-label-size); font-weight: var(--weight-medium); text-decoration: underline; }
@@ -67,12 +68,12 @@
 .registration--photo .user-app--large .user-content { gap: var(--spacing-32); }
 .registration--contact .user-app--large .user-content { padding-top: var(--spacing-24); gap: var(--spacing-12); }
 .registration--status .user-app--large .user-content { padding-top: var(--spacing-24); gap: var(--spacing-16); }
-.registration--step .user-content > p, .registration-form > p, .registration-version { font-size: var(--user-body-size); line-height: var(--user-body-line); color: var(--muted-foreground); }
+.registration--step .user-content > p, .registration-form > p { font-size: var(--user-body-size); line-height: var(--user-body-line); color: var(--muted-foreground); }
 .registration-form { display: flex; flex-direction: column; gap: var(--spacing-12); }
 .registration--step .registration-caption { font-size: var(--user-label-size); line-height: var(--spacing-20); color: var(--muted-foreground); }
 .registration-photo { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 112px; text-align: center; }
 .registration-photo .user-avatar { margin-top: 0; overflow: hidden; }
-.registration-photo .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.registration-photo .user-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
 .registration-alert { display: flex; flex-direction: column; gap: var(--spacing-8); padding: var(--spacing-12); border: var(--user-border-width) solid var(--user-danger); border-radius: var(--spacing-20); background: var(--check-in-danger-soft); }
 .registration-alert p { font-size: var(--user-body-size); line-height: var(--user-body-line); color: var(--foreground); }
 .registration-alert .registration-alert__title { display: flex; align-items: center; gap: var(--spacing-8); font-size: var(--spacing-16); font-weight: var(--user-weight-semibold); color: var(--user-danger); }
@@ -84,6 +85,9 @@
 .registration-form > .registration-field-error { font-size: var(--user-label-size); line-height: var(--spacing-20); color: var(--user-danger); }
 .registration--contact .user-content .field__input { border-color: var(--border); }
 .registration--contact .user-content .field__input[aria-invalid="true"] { border-color: var(--user-danger); }
+/* #102: the signature box takes the field's border, and touch-action keeps a drag from scrolling the page. */
+.registration-signature { display: block; width: 100%; height: 160px; border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-12); background: var(--background); color: var(--foreground); touch-action: none; }
+.registration-signature[data-invalid] { border-color: var(--user-danger); }
 .registration-document { display: flex; flex-direction: column; gap: var(--spacing-16); height: 360px; overflow-y: auto; padding: var(--spacing-12); font-size: var(--user-body-size); line-height: var(--user-body-line); color: var(--muted-foreground); }
 .registration-saved { margin: 0; font-weight: var(--weight-medium); color: var(--hero); }
 /* U-02 "Actualiza tu foto" (Figma 4668:9228): one 12 px gap, the account and term cards, the two photo actions side by side. */
@@ -114,3 +118,4 @@
 .registration.access .user-content { gap: var(--spacing-12); }
 /* An empty live region stays for screen readers but adds no gap. */
 .photo-update .user-content > [role="status"]:empty, .registration.access .user-content > [role="status"]:empty, .registration-form > [role="status"]:empty { margin-top: calc(-1 * var(--spacing-12)); }
+.photo-update-help { text-align: center; }

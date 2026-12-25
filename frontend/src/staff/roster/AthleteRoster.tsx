@@ -12,6 +12,10 @@ import type { ShellProps } from '../team/StaffTeam'
 import { TermStatus } from '../team/TermStatus'
 import { AthleteDialog } from './AthleteDialog'
 import { DownloadDialog } from './DownloadDialog'
+import { RosterPaste } from './RosterPaste'
+import { SportCell, SportFilterSelect } from './SportParts'
+import { ALL_SPORTS, sportBody, useSports, type SportFilter } from './sports'
+import { SportsDialog } from './SportsDialog'
 import { ReinstateDialog, WithdrawDialog } from './StatusDialogs'
 import '../team/staffTeam.css'
 import './roster.css'
@@ -22,7 +26,8 @@ import './roster.css'
 export type Athlete = {
   id: number
   name: string
-  sport: string
+  /** Empty when every sport the athlete had was removed from the list (#346). */
+  sports: string[]
   student_number: string
   institutional_email: string
   status: 'active' | 'withdrawn'
@@ -34,6 +39,8 @@ type Roster = {
   total_count: number
   withdrawn_count: number
   sport_count: number
+  /** Athletes with no sport, for the notice above the table (#346). */
+  no_sport_count?: number
 }
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'offline' } | { status: 'ready'; roster: Roster; search: string }
@@ -59,15 +66,23 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
   const [status, setStatus] = useState<'active' | 'withdrawn'>('active')
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
+  const [sportFilter, setSportFilter] = useState<SportFilter>(ALL_SPORTS)
+  const [sportsOpen, setSportsOpen] = useState(false)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [statusChange, setStatusChange] = useState<StatusChange | null>(null)
   const [downloading, setDownloading] = useState(false)
   const [saved, setSaved] = useState('')
+  // "Pegar roster" (#207) takes the page until the Administrator saves or goes back.
+  const [pasting, setPasting] = useState(false)
+  const pasted = useRef(false)
   // The row whose first action gets focus once the list reloads, since the button pressed is gone.
   const focusRow = useRef<number | null>(null)
   const tableRef = useRef<HTMLDivElement>(null)
   const emptyId = useId()
   const searchId = useId()
+  const sportFilterId = useId()
+  const sportFilterRef = useRef<HTMLSelectElement>(null)
+  const sports = useSports((error) => session.reportError(error))
 
   useEffect(() => {
     if (load.status !== 'ready' || focusRow.current === null) return
@@ -75,6 +90,12 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
     focusRow.current = null
     ;(target ?? tableRef.current)?.focus()
   }, [load])
+
+  useEffect(() => {
+    // Back from "Pegar roster": the roster's h1 takes focus, as after a menu click.
+    if (pasting) pasted.current = true
+    else if (pasted.current) document.querySelector<HTMLElement>('#dashboard-content h1')?.focus()
+  }, [pasting])
 
   const report = useEffectEvent((error: unknown) => session.reportError(error))
 
@@ -86,7 +107,10 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
   useEffect(() => {
     let current = true
     // A POST with the search in the body: it can be a student number, which must stay out of the address.
-    apiRequest<Roster>('/staff/roster/search', { method: 'POST', body: search ? { status, search } : { status } }).then(
+    apiRequest<Roster>('/staff/roster/search', {
+      method: 'POST',
+      body: { status, ...(search ? { search } : {}), ...sportBody(sportFilter) },
+    }).then(
       (roster) => {
         if (current) setLoad({ status: 'ready', roster, search })
       },
@@ -100,7 +124,7 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
     return () => {
       current = false
     }
-  }, [status, search, attempt])
+  }, [status, search, sportFilter, attempt])
 
   function retry() {
     setLoad({ status: 'loading' })
@@ -132,9 +156,43 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
     setAttempt((n) => n + 1)
   }
 
+  if (pasting) {
+    return (
+      <RosterPaste
+        shell={shell}
+        onBack={() => setPasting(false)}
+        onSaved={(added, updated) => {
+          setPasting(false)
+          setSaved(t.pasteSaved(added, updated))
+          setAttempt((n) => n + 1)
+        }}
+        onError={(error) => session.reportError(error)}
+        sports={sports.load}
+        onRetrySports={sports.retry}
+        onSportAdded={sports.reload}
+      />
+    )
+  }
+
   const addButton = (
     <Button aria-disabled={!online || undefined} onClick={() => open(null)}>
       {t.add}
+    </Button>
+  )
+
+  const sportsButton = (
+    <Button
+      variant="secondary"
+      aria-disabled={!online || undefined}
+      onClick={() => {
+        if (!online) return
+        setSaved('')
+        // An athlete may have changed sport since the list loaded; the window warns with these counts.
+        sports.reload()
+        setSportsOpen(true)
+      }}
+    >
+      {t.sportsButton}
     </Button>
   )
 
@@ -149,6 +207,20 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
       }}
     >
       {t.download}
+    </Button>
+  )
+
+  const pasteButton = (
+    <Button
+      variant="secondary"
+      aria-disabled={!online || undefined}
+      onClick={() => {
+        if (!online) return
+        setSaved('')
+        setPasting(true)
+      }}
+    >
+      {t.paste}
     </Button>
   )
 
@@ -177,7 +249,9 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
       summary={summary || undefined}
       action={
         <>
+          {sportsButton}
           {downloadButton}
+          {pasteButton}
           {addButton}
         </>
       }
@@ -186,8 +260,14 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
       {editing && (
         <AthleteDialog
           athlete={editing.athlete}
+          sports={sports.load}
+          onRetrySports={sports.retry}
           onClose={() => setEditing(null)}
-          onAdded={() => setAttempt((n) => n + 1)}
+          onAdded={(athlete) => {
+            // The confirmation shows above the dialog, which stays open for the next athlete.
+            setSaved(t.saved(athlete.name))
+            setAttempt((n) => n + 1)
+          }}
           onEdited={edited}
           onError={(error) => session.reportError(error)}
         />
@@ -208,8 +288,23 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
             />
           )
         })()}
+      {sportsOpen && (
+        <SportsDialog
+          load={sports.load}
+          onRetry={sports.retry}
+          onClose={() => setSportsOpen(false)}
+          onChanged={({ removed }) => {
+            sports.reload()
+            // The filter on a removed sport would show nobody: it goes back to every sport.
+            if (removed && sportFilter.kind === 'sport' && sportFilter.name === removed) setSportFilter(ALL_SPORTS)
+            setAttempt((n) => n + 1)
+          }}
+          onError={(error) => session.reportError(error)}
+        />
+      )}
       {downloading && (
         <DownloadDialog
+          filters={{ status, search, sport: sportFilter, count: load.status === 'ready' ? load.roster.athletes.length : 0 }}
           onClose={() => setDownloading(false)}
           onDownloaded={() => {
             setDownloading(false)
@@ -244,9 +339,25 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
     }
 
     const { athletes } = load.roster
+    const noSport = load.roster.no_sport_count ?? 0
 
     return (
       <>
+        {noSport > 0 && (
+          <div className="roster-notice">
+            <p className="roster-notice__text">{t.noSportNotice(noSport)}</p>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setSportFilter({ kind: 'none' })
+                // The filter now says "Sin deporte"; a screen reader hears it there.
+                sportFilterRef.current?.focus()
+              }}
+            >
+              {t.viewAthletes}
+            </Button>
+          </div>
+        )}
         {/* Search, filter and table in one panel (layout K). */}
         <div className="roster-panel">
           <div className="roster-panel__tools">
@@ -264,6 +375,18 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
                 placeholder={t.searchHint}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
+              />
+            </div>
+            <div className="roster-sport">
+              <label className="visually-hidden" htmlFor={sportFilterId}>
+                {t.sportFilter}
+              </label>
+              <SportFilterSelect
+                ref={sportFilterRef}
+                id={sportFilterId}
+                load={sports.load}
+                value={sportFilter}
+                onChange={setSportFilter}
               />
             </div>
             <div className="roster-segments" role="group" aria-label={t.columns.status}>
@@ -344,7 +467,9 @@ export function AthleteRoster({ shell }: { shell: ShellProps }) {
             {athletes.map((athlete) => (
               <tr key={athlete.id} data-athlete={athlete.id}>
                 <td>{athlete.name}</td>
-                <td>{athlete.sport}</td>
+                <td>
+                  <SportCell sports={athlete.sports} />
+                </td>
                 <td>{athlete.student_number}</td>
                 <td>{athlete.institutional_email}</td>
                 <td>

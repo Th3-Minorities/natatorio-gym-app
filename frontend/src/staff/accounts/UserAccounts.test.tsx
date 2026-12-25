@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
-import { releaseState, STAFF_ACCOUNTS_PATH, STAFF_RELEASE_PATH } from '../staffPath'
+import { releaseState, STAFF_ACCOUNTS_PATH, STAFF_PATH, STAFF_RELEASE_PATH } from '../staffPath'
 import { apiError, callsTo, fakeApi, goOffline, goOnline, json, lorena } from '../team/fakeTeamApi'
 
 // A-08 "Cuentas" (Figma 107:1560, 107:1761, 107:1791, 107:1813, 107:1833, 107:1845, 107:1863, 107:1851, 107:1897,
@@ -43,8 +43,8 @@ async function find(text: string, routes: Parameters<typeof fakeApi>[0]) {
 
 describe('A-08 accounts', () => {
   it('opens from the Administrator menu', async () => {
-    // An address with no screen yet, so nothing but the session loads.
-    window.history.pushState(null, '', '/staff/nada')
+    // S-01 opens with the menu; its own list has no fake answer and is not needed here.
+    window.history.pushState(null, '', STAFF_PATH)
     fakeApi({ '/api/staff/me': () => json(lorena) })
     render(<StaffApp />)
     fireEvent.click(await screen.findByRole('link', { name: es.dashboard.adminItems.accounts }))
@@ -98,7 +98,9 @@ describe('revoking an authorization', () => {
     const reason = within(dialog).getByLabelText(t.reason)
     fireEvent.change(reason, { target: { value: 'corto' } })
     fireEvent.click(within(dialog).getByRole('button', { name: t.revokeConfirm }))
-    expect(within(dialog).getByRole('heading', { name: t.shortTitle })).toBeInTheDocument()
+    // The title stays; the short reason is the error under it (D3).
+    expect(within(dialog).getByRole('heading', { name: t.revokeTitle })).toBeInTheDocument()
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t.shortTitle)
     expect(within(dialog).getByText(t.shortText(5))).toBeInTheDocument()
     expect(callsTo(fetchMock, '/api/staff/authorizations/11/revoke')).toEqual([])
 
@@ -156,8 +158,9 @@ describe('deleting an account', () => {
     fireEvent.click(within(dialog).getByRole('checkbox', { name: t.confirmCheck }))
     fireEvent.click(within(dialog).getByRole('button', { name: t.deleteAccount }))
 
-    expect(await screen.findByRole('heading', { name: t.blockedTitle })).toBeInTheDocument()
-    expect(screen.getByText(t.blockedText)).toBeInTheDocument()
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(t.blockedTitle)
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t.blockedText)
+    expect(within(dialog).getByRole('heading', { name: t.deleteTitle })).toBeInTheDocument()
   })
 })
 
@@ -230,8 +233,9 @@ describe('giving access by hand', () => {
     fireEvent.change(within(dialog).getByLabelText(t.reason), { target: { value: reason } })
     fireEvent.click(within(dialog).getByRole('button', { name: t.grant }))
 
-    expect(await screen.findByRole('heading', { name: t.endedTitle })).toBeInTheDocument()
-    expect(screen.getByText(t.endedText('Agosto - diciembre 2026', '18 dic 2026'))).toBeInTheDocument()
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(t.endedTitle)
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t.endedText('Agosto - diciembre 2026', '18 dic 2026'))
+    expect(within(dialog).getByRole('heading', { name: t.grant })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: t.changeTerm }))
     expect(await screen.findByLabelText(t.grantTerm)).toBeInTheDocument()
   })
@@ -244,9 +248,10 @@ describe('giving access by hand', () => {
     fireEvent.change(within(dialog).getByLabelText(t.reason), { target: { value: reason } })
     fireEvent.click(within(dialog).getByRole('button', { name: t.grant }))
 
-    expect(await screen.findByRole('heading', { name: t.activeTitle })).toBeInTheDocument()
-    expect(screen.getByText(t.activeLead('Agosto - diciembre 2026'))).toBeInTheDocument()
-    expect(screen.getByText(t.activeText)).toBeInTheDocument()
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent(t.activeTitle)
+    expect(alert).toHaveTextContent(t.activeLead('Agosto - diciembre 2026'))
+    expect(alert).toHaveTextContent(t.activeText)
   })
 })
 
@@ -297,19 +302,23 @@ describe('releasing a number (A-09)', () => {
     expect(within(dialog).getByText(r.confirmText)).toBeInTheDocument()
 
     fireEvent.click(within(dialog).getByRole('button', { name: r.confirmButton }))
-    expect(await screen.findByRole('heading', { name: r.releasedTitle })).toBeInTheDocument()
+    // The toast says the title only; the term and what the release did stay in a card on the page (team, 2026-12-13).
+    const toast = document.querySelector('.toast-region') as HTMLElement
+    await waitFor(() => expect(toast).toHaveTextContent(r.releasedTitle))
+    expect(toast).not.toHaveTextContent(r.releasedLead('AX7K2P'))
     expect(callsTo(fetchMock, '/api/staff/authorizations/11')).toEqual([['DELETE', undefined]])
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('heading', { name: r.claimedTitle })).toBeNull()
-    expect(screen.getByText(r.releasedLead('AX7K2P'))).toBeInTheDocument()
-    expect(screen.getByText(r.releasedText(claim.name))).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: r.releasedTitle })).toHaveFocus()
-    // Focus moves to the title, so the card is not also a live region that would read it twice.
-    expect(screen.getByRole('heading', { name: r.releasedTitle }).closest('[role="status"]')).toBeNull()
+    const card = screen.getByText(r.releasedLead('AX7K2P')).closest('section') as HTMLElement
+    expect(card).not.toBeNull()
+    expect(within(card).getByText(r.releasedText(claim.name))).toBeInTheDocument()
+    await waitFor(() => expect(card).toHaveFocus())
+    // Focus moves to the card, so it is not also a live region that would read it twice.
+    expect(card.closest('[role="status"]')).toBeNull()
 
     // Buscar otro número starts over with the cursor in an empty box.
-    fireEvent.click(screen.getByRole('button', { name: r.findAnother }))
-    expect(screen.queryByRole('heading', { name: r.releasedTitle })).toBeNull()
+    fireEvent.click(within(card).getByRole('button', { name: r.findAnother }))
+    expect(screen.queryByText(r.releasedLead('AX7K2P'))).toBeNull()
     expect(screen.getByLabelText(r.number)).toHaveValue('')
     await waitFor(() => expect(screen.getByLabelText(r.number)).toHaveFocus())
   })
@@ -321,7 +330,7 @@ describe('releasing a number (A-09)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: r.confirm }))
     let dialog = await screen.findByRole('dialog', { name: r.confirmTitle })
-    expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual([r.cancel, r.confirmButton])
+    expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual([r.confirmButton, r.cancel])
     fireEvent(dialog, new Event('cancel', { cancelable: true }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('heading', { name: r.claimedTitle })).toBeInTheDocument()

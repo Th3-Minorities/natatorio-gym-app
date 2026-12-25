@@ -34,7 +34,7 @@ class StatisticsTest extends TestCase
         $this->visit($time('2026-12-07 10:00'), 60, ['user_id' => $person->id]);
         $this->visit($time('2026-12-07 11:30'), 30, ['user_id' => $person->id]);
         $this->visit($time('2026-12-07 10:30'), 60, [
-            'authorization_type' => 'athlete', 'member_group' => null, 'sport' => 'Voleibol',
+            'authorization_type' => 'athlete', 'member_group' => null, 'sports' => ['Judo', 'Voleibol'],
         ]);
         $this->visit($time('2026-12-07 10:30'), 60, ['status' => 'void']);
         $this->visit($time('2026-12-07 13:00'), 60);
@@ -50,7 +50,8 @@ class StatisticsTest extends TestCase
             ->assertJsonPath('days.0', ['date' => '2026-12-07', 'visits' => 3, 'peak_occupancy' => 2])
             ->assertJsonPath('days.1', ['date' => '2026-12-08', 'visits' => 0, 'peak_occupancy' => 0])
             ->assertJsonPath('member_visits', ['student' => 2, 'employee' => 0, 'athlete' => 1, 'unclassified' => 0])
-            ->assertJsonPath('sports', [['sport' => 'Voleibol', 'visits' => 1]])
+            // The visit counts in both of the athlete's sports, and once everywhere else (#346).
+            ->assertJsonPath('sports', [['sport' => 'Judo', 'visits' => 1], ['sport' => 'Voleibol', 'visits' => 1]])
             // With no weekly hours set, the hours with visits are the whole window.
             ->assertJsonPath('hours', [['hour' => 10, 'visits' => 2], ['hour' => 11, 'visits' => 1]])
             ->assertJsonMissingPath('user_id')
@@ -275,6 +276,53 @@ class StatisticsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('quietest_hour', null)
             ->assertJsonPath('quietest_day', null);
+    }
+
+    public function test_sports_are_listed_from_the_most_visits_to_the_fewest(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-07T12:00:00-04:00'));
+        $time = static fn (string $local) => CarbonImmutable::parse($local, 'America/Puerto_Rico');
+        // Saved in alphabetical order with the fewest visits first, so only sorting by visits gives the order below.
+        foreach (['Atletismo' => 1, 'Natación' => 3, 'Voleibol' => 2] as $sport => $visits) {
+            foreach (range(1, $visits) as $ignored) {
+                $this->visit($time('2026-12-07 09:00'), 30, ['authorization_type' => 'athlete', 'member_group' => null, 'sports' => [$sport]]);
+            }
+        }
+
+        $this->actingAs(StaffAccount::factory()->create(), 'staff')->fromThePwa()
+            ->getJson('/api/staff/statistics?period=day')
+            ->assertOk()
+            ->assertJsonPath('member_visits.athlete', 6)
+            ->assertJsonPath('sports', [
+                ['sport' => 'Natación', 'visits' => 3],
+                ['sport' => 'Voleibol', 'visits' => 2],
+                ['sport' => 'Atletismo', 'visits' => 1],
+            ]);
+    }
+
+    public function test_two_paper_counts_in_the_same_hour_add_up(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-07T12:00:00-04:00'));
+        $staff = StaffAccount::factory()->admin()->create();
+        $time = static fn (string $local) => CarbonImmutable::parse($local, 'America/Puerto_Rico');
+        $this->visit($time('2026-12-07 08:15'), 30, ['member_group' => 'student']);
+        // Two paper-log counts for the same hour: 5 people from 8:00 and 3 more from 8:30.
+        foreach ([['08:00', 5], ['08:30', 3]] as [$start, $visits]) {
+            ManualVisitCount::factory()->create([
+                'starts_at' => $time("2026-12-07 {$start}"), 'ends_at' => $time('2026-12-07 09:00'),
+                'visits' => $visits, 'entered_by_staff_account_id' => $staff->id,
+            ]);
+        }
+
+        // 1 Check In and 5 + 3 people without an account, all at 8.
+        $this->actingAs($staff, 'staff')->fromThePwa()
+            ->getJson('/api/staff/statistics?period=day')
+            ->assertOk()
+            ->assertJsonPath('visits', 9)
+            ->assertJsonPath('paper_visits', 8)
+            ->assertJsonPath('days.0.visits', 9)
+            ->assertJsonPath('hours', [['hour' => 8, 'visits' => 9]])
+            ->assertJsonPath('member_visits', ['student' => 1, 'employee' => 0, 'athlete' => 0, 'unclassified' => 8]);
     }
 
     private function visit(CarbonImmutable $start, int $minutes, array $overrides = []): void

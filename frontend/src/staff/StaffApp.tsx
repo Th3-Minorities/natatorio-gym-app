@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { LoadingState, Notice } from '../components'
+import { Compass } from 'lucide-react'
+import { Button, LoadingState, Notice } from '../components'
 import { useMessages } from '../i18n'
 import { SignInLayout } from './SignInLayout'
 import { StaffSessionProvider } from './StaffSession'
@@ -10,6 +11,7 @@ import {
   sessionIdIn,
   STAFF_ACCOUNTS_PATH,
   STAFF_AUDIT_PATH,
+  STAFF_STORE_SYNC_PATH,
   STAFF_BACKUPS_PATH,
   STAFF_MANUAL_PATH,
   STAFF_FIND_PATH,
@@ -34,6 +36,7 @@ import { ReleaseNumber } from './accounts/ReleaseNumber'
 import { UserAccounts } from './accounts/UserAccounts'
 import { AuditLog } from './audit/AuditLog'
 import { Backups } from './backups/Backups'
+import { StoreSync } from './storeSync/StoreSync'
 import { ManualEntries } from './manual/ManualEntries'
 import { InformationScreen } from './content/InformationScreen'
 import { NoticesScreen } from './content/NoticesScreen'
@@ -46,7 +49,9 @@ import { StaffStatistics } from './statistics/StaffStatistics'
 import { StaffTeam } from './team/StaffTeam'
 import { StaffSchedule } from './schedule/StaffSchedule'
 import { AcademicTerms } from './terms/AcademicTerms'
+import { useDocumentTitle } from './useDocumentTitle'
 import { useStaffSession, type StaffAccount } from './useStaffSession'
+import './notFound.css'
 
 // The staff part of the PWA, at /staff (#16): N-11 until someone signs in, then the dashboard shell.
 
@@ -74,6 +79,7 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
     terms: STAFF_TERMS_PATH,
     roster: STAFF_ROSTER_PATH,
     backups: STAFF_BACKUPS_PATH,
+    storeSync: STAFF_STORE_SYNC_PATH,
     manualEntries: STAFF_MANUAL_PATH,
     statistics: STAFF_STATISTICS_PATH,
     accounts: STAFF_ACCOUNTS_PATH,
@@ -107,6 +113,7 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
   if (admin && path === STAFF_TERMS_PATH) return <AcademicTerms shell={shell} />
   if (admin && path === STAFF_ROSTER_PATH) return <AthleteRoster shell={shell} />
   if (admin && path === STAFF_BACKUPS_PATH) return <Backups shell={shell} />
+  if (admin && path === STAFF_STORE_SYNC_PATH) return <StoreSync shell={shell} />
   if (admin && path === STAFF_ACCOUNTS_PATH) return <UserAccounts shell={shell} />
   if (admin && path === STAFF_AUDIT_PATH) return <AuditLog shell={shell} />
   // A-09 is not a menu item: "Cuentas" stays marked, as 108:1782 draws it.
@@ -131,8 +138,25 @@ function SignedIn({ account, path, navigate }: { account: StaffAccount; path: st
 
   if (path === STAFF_STATISTICS_PATH) return <StaffStatistics shell={shell} />
 
-  // An address with no screen, or an Administrator address opened by a Staff account: back to S-01.
-  return <ToSessions navigate={navigate} />
+  // An Administrator address opened by a Staff account, or /staff/: back to S-01. Any other address has no screen.
+  if (ADMIN_PATHS.includes(path) || path === `${STAFF_PATH}/`) return <ToSessions navigate={navigate} />
+  return <NotFound navigate={navigate} />
+}
+
+const ADMIN_PATHS = [STAFF_TEAM_PATH, STAFF_TERMS_PATH, STAFF_ROSTER_PATH, STAFF_BACKUPS_PATH, STAFF_STORE_SYNC_PATH, STAFF_ACCOUNTS_PATH, STAFF_AUDIT_PATH, STAFF_RELEASE_PATH]
+
+/** N-00 in the dashboard (Figma 4874:5290): a full page with no menu. The id lets SignedIn focus its h1 after Back. */
+function NotFound({ navigate }: { navigate: Navigate }) {
+  const t = useMessages().notFound
+  useDocumentTitle(t.title)
+  return (
+    <main className="not-found" id="dashboard-content">
+      <span className="not-found__icon"><Compass size={32} aria-hidden="true" /></span>
+      <h1 tabIndex={-1}>{t.title}</h1>
+      <p>{t.text}</p>
+      <Button className="not-found__home" onClick={() => navigate(STAFF_PATH)}>{t.home}</Button>
+    </main>
+  )
 }
 
 function ToSessions({ navigate }: { navigate: Navigate }) {

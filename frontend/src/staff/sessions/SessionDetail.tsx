@@ -7,6 +7,7 @@ import { useDateFormat } from '../../format/dateTime'
 import { useMessages } from '../../i18n'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
+import { SavedCard } from '../SavedCard'
 import { minutesBetween } from '../people/personText'
 import { ConfirmDialog, StaffLink } from '../people/StaffParts'
 import { PersonCard, type Person } from '../people/PersonCard'
@@ -24,7 +25,7 @@ type SessionStatus = 'active' | 'checked_out' | 'ended_early' | 'void' | 'expire
 
 type Detail = {
   session: { id: number; started_at: string; status: SessionStatus; ended_at: string | null }
-  person: Person & { emergency_contact: { name: string; phone: string } | null }
+  person: Person & { emergency_contact: { name: string; phone: string } | null; observations: string | null }
 }
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; detail: Detail }
@@ -138,7 +139,7 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
       {dialog()}
       {/* One live region that stays on the page, so a new message is read out (WCAG 4.1.3). */}
       <div role="status" className="sessions-live">
-        {message && <p className="sessions-message">{message}</p>}
+        {message && <SavedCard text={message} onClose={() => setMessage('')} />}
         {!online && load.status === 'ready' && updatedAt && <p className="sessions-message">{t.offlineText(dates.timeBeforePeriod(updatedAt))}</p>}
       </div>
       {changed && (
@@ -208,7 +209,7 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
       <>
         <PersonCard
           person={person}
-          photo={person.has_photo ? `/api/staff/sessions/${visit.id}/photo` : null}
+          photo={person.has_photo ? `/api/staff/sessions/${visit.id}/photo?v=${person.photo_id ?? ''}` : null}
           newPhoto={newPhotoId ? `/api/staff/people/${person.user_id}/new-photo?id=${newPhotoId}` : undefined}
           photoAction={
             !person.photo_pending && person.authorization.current && (
@@ -219,10 +220,17 @@ export function SessionDetail({ shell, sessionId }: { shell: ShellProps; session
             )
           }
           extra={
-            emergency && (
+            (emergency || person.observations) && (
               <>
-                <p className="person-card__label">{t.emergency}</p>
-                <p className="person-card__line">{`${emergency.name} · ${emergency.phone}`}</p>
+                {emergency && <>
+                  <p className="person-card__label">{t.emergency}</p>
+                  <p className="person-card__line">{`${emergency.name} · ${emergency.phone}`}</p>
+                </>}
+                {/* E-195: what the person wrote on the waiver, as plain text. */}
+                {person.observations && <>
+                  <p className="person-card__label">{t.observations}</p>
+                  <p className="person-card__line person-card__line--text">{person.observations}</p>
+                </>}
               </>
             )
           }

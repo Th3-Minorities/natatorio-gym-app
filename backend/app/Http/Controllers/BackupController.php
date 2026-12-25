@@ -42,7 +42,6 @@ class BackupController extends Controller
                 'created_at' => $backup['created_at']->toISOString(),
                 'size' => $backup['size'],
             ], $list),
-            'kept' => Backups::KEEP,
             'next_at' => $this->backups->nextAutomatic()->toISOString(),
             'failed_at' => $failedAt,
             'last_restore' => $state['last_restore'] ?? null,

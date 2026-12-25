@@ -44,7 +44,7 @@ export function ActiveSessions({ shell }: { shell: ShellProps }) {
   const chip = state && <span className={`team-chip staff-gym staff-gym--${state}`}>{t.gymState[state]}</span>
 
   return (
-    <DashboardShell {...shellProps} title={t.title} description={t.description} action={chip || undefined}>
+    <DashboardShell {...shellProps} title={t.title} action={chip || undefined}>
       {notice}
       <OccupancyCard occupancy={occupancy} />
       <SessionsList navigate={shellProps.navigation?.onNavigate} onOccupancy={counted} onFailure={failed} />
@@ -113,7 +113,6 @@ function OccupancyCard({ occupancy }: { occupancy: OccupancyState }) {
           </>
         )}
       </div>
-      <p className="staff-occupancy__rule">{t.closeRule}</p>
     </section>
   )
 }

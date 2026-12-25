@@ -40,8 +40,7 @@
 .staff-occupancy__label,
 .staff-occupancy__count,
 .staff-occupancy__caption,
-.staff-occupancy__problem,
-.staff-occupancy__rule {
+.staff-occupancy__problem {
   margin: 0;
 }
 
@@ -95,17 +94,12 @@
   background: var(--primary);
 }
 
-.staff-occupancy__caption,
-.staff-occupancy__rule {
+.staff-occupancy__caption {
   color: var(--muted-foreground);
   font-size: 13px;
   line-height: 19px;
 }
 
-.staff-occupancy__rule {
-  flex: 1 1 280px;
-  max-width: 460px;
-}
 
 .staff-occupancy__problem {
   display: flex;
@@ -152,12 +146,6 @@
 
 .sessions-skeleton span:nth-child(3) {
   width: 45%;
-}
-
-.button--danger {
-  border-color: var(--danger-text);
-  background: var(--danger-text);
-  color: var(--primary-foreground);
 }
 
 .sessions-live:empty {
@@ -415,6 +403,12 @@
   color: var(--foreground);
   font-size: var(--dash-text);
   line-height: var(--dash-line);
+}
+
+/* Free text from the waiver (E-195): keep its line breaks and wrap long words. */
+.person-card__line--text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .person-card__line--strong,

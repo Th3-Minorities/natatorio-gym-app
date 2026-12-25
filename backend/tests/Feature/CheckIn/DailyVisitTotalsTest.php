@@ -34,7 +34,7 @@ class DailyVisitTotalsTest extends TestCase
         $student = User::factory()->create();
         $staff = StaffAccount::factory()->admin()->create();
         $this->visit('2026-12-07 07:10', ['user_id' => $student->id]);
-        $this->visit('2026-12-07 07:30', ['authorization_type' => 'athlete', 'member_group' => null, 'sport' => 'Voleibol']);
+        $this->visit('2026-12-07 07:30', ['authorization_type' => 'athlete', 'member_group' => null, 'sports' => ['Judo', 'Voleibol']]);
         $this->visit('2026-12-07 18:00', ['member_group' => 'employee']);
         $this->visit('2026-12-07 19:00', ['status' => 'void']);
         // Paper-log entries: one person with an account and a count of three without one (REQ-F-95).
@@ -72,12 +72,12 @@ class DailyVisitTotalsTest extends TestCase
             'visits' => 8, 'unique_people' => 5, 'peak_occupancy' => 2, 'person_seconds' => 9000,
             'hours' => $paperHours, 'busiest_hour' => 14,
             'groups' => ['student' => 3, 'employee' => 1, 'athlete' => 1, 'unclassified' => 3],
-            'sports' => ['Voleibol' => 1], 'manual_visits' => 5,
+            'sports' => ['Judo' => 1, 'Voleibol' => 1], 'manual_visits' => 5,
             'without_paper' => [
                 'visits' => 3, 'unique_people' => 3, 'peak_occupancy' => 2, 'person_seconds' => 5400,
                 'hours' => $hours, 'busiest_hour' => 7,
                 'groups' => ['student' => 1, 'employee' => 1, 'athlete' => 1, 'unclassified' => 0],
-                'sports' => ['Voleibol' => 1],
+                'sports' => ['Judo' => 1, 'Voleibol' => 1],
             ],
         ], $this->totals('2026-12-07'));
         $this->assertSame(0, $this->totals('2026-12-08')['visits'], 'A day with no visits is saved too.');

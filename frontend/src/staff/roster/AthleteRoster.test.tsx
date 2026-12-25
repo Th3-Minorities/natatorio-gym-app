@@ -11,7 +11,7 @@ const t = es.roster
 const alina = {
   id: 1,
   name: 'Alina Mercado Cruz',
-  sport: 'Voleibol',
+  sports: ['Voleibol'],
   student_number: '802612346',
   institutional_email: 'alina.mercado@upr.edu',
   status: 'active',
@@ -19,7 +19,7 @@ const alina = {
 const jairo = {
   id: 2,
   name: 'Jairo Pagán Vélez',
-  sport: 'Baloncesto',
+  sports: ['Baloncesto'],
   student_number: '802523481',
   institutional_email: 'jairo.pagan@upr.edu',
   status: 'active',
@@ -27,7 +27,7 @@ const jairo = {
 const darel = {
   id: 3,
   name: 'Darel Colón Vega',
-  sport: 'Baloncesto',
+  sports: ['Baloncesto'],
   student_number: '802398412',
   institutional_email: 'darel.colon@upr.edu',
   status: 'withdrawn',
@@ -35,6 +35,17 @@ const darel = {
 
 const ROSTER_PATH = '/api/staff/roster/search'
 const ROSTER = `POST ${ROSTER_PATH}`
+const SPORTS = '/api/staff/sports'
+const sportList = {
+  sports: [
+    { id: 1, name: 'Baloncesto', preset: true, active_count: 1, only_count: 1 },
+    { id: 2, name: 'Natación', preset: true, active_count: 0, only_count: 0 },
+    { id: 3, name: 'Voleibol', preset: true, active_count: 1, only_count: 1 },
+    { id: 4, name: 'Voleibol de cancha', preset: false, active_count: 3, only_count: 3 },
+    { id: 5, name: 'Esgrima', preset: false, active_count: 0, only_count: 0 },
+  ],
+  no_sport_count: 0,
+}
 
 function roster(athletes: object[], activeCount = 2, totalCount = Math.max(athletes.length, activeCount)) {
   return () =>
@@ -52,17 +63,31 @@ afterEach(() => {
 })
 
 async function openScreen(routes: Parameters<typeof fakeApi>[0] = {}) {
-  const fetchMock = fakeApi({ '/api/staff/me': () => json(lorena), [ROSTER]: bySearch({ active: roster([alina, jairo]) }), ...routes })
+  const fetchMock = fakeApi({
+    '/api/staff/me': () => json(lorena),
+    [SPORTS]: () => json(sportList),
+    [ROSTER]: bySearch({ active: roster([alina, jairo]) }),
+    ...routes,
+  })
   render(<StaffApp />)
   await screen.findByRole('heading', { level: 1, name: t.title })
   return fetchMock
 }
 
-function fill(dialog: HTMLElement, values: Partial<Record<'name' | 'sport' | 'number' | 'email', string>>) {
-  const labels = { name: t.fullName, sport: t.sport, number: t.studentNumber, email: t.email }
+function fill(dialog: HTMLElement, values: Partial<Record<'name' | 'number' | 'email', string>>) {
+  const labels = { name: t.fullName, number: t.studentNumber, email: t.email }
   for (const [field, value] of Object.entries(values)) {
     fireEvent.change(within(dialog).getByLabelText(labels[field as keyof typeof labels]), { target: { value } })
   }
+}
+
+const sportsButton = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: /^Deporte / })
+
+/** Opens the list of sports, marks or unmarks each one and closes it. */
+async function pickSports(dialog: HTMLElement, ...names: string[]) {
+  fireEvent.click(await within(dialog).findByRole('button', { name: /^Deporte / }))
+  for (const name of names) fireEvent.click(within(dialog).getByRole('checkbox', { name }))
+  fireEvent.click(sportsButton(dialog))
 }
 
 describe('the roster screen', () => {
@@ -94,7 +119,6 @@ describe('the roster screen', () => {
     expect(screen.getAllByRole('term').map((label) => label.textContent)).toEqual([t.filterActive, t.filterWithdrawn, t.sports])
     // The roster is the same across terms, so it has no term chip.
     expect(screen.queryByText('Agosto - diciembre 2026')).not.toBeInTheDocument()
-    expect(screen.queryByText(t.noteTitle)).not.toBeInTheDocument()
   })
 
   it('filters by Activos or Retirados, one at a time', async () => {
@@ -217,25 +241,28 @@ describe('adding and editing athletes', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: t.add }))
     const dialog = screen.getByRole('dialog', { name: t.addTitle })
-    fill(dialog, { sport: 'Voleibol' })
+    await pickSports(dialog, 'Voleibol')
     expect(within(dialog).getByRole('heading', { name: t.addingTitle('Voleibol') })).toBeInTheDocument()
     fill(dialog, { name: 'Zarela Vélez Matos', number: '802645901', email: 'zarela.velez@upr.edu' })
     fireEvent.click(within(dialog).getByRole('button', { name: t.saveAndNext }))
 
-    expect(await within(dialog).findByText(t.savedNext('Zarela Vélez Matos'))).toBeInTheDocument()
-    expect(within(dialog).getByText(t.savedChip)).toBeInTheDocument()
-    expect(within(dialog).getByLabelText(t.sport)).toHaveValue('Voleibol')
+    // The confirmation is the toast above the open dialog, not a line inside it (D1).
+    const toast = document.querySelector('.toast-region[role="status"]') as HTMLElement
+    await waitFor(() => expect(toast).toHaveTextContent(t.saved('Zarela Vélez Matos')))
+    expect(sportsButton(dialog)).toHaveAccessibleName('Deporte Voleibol')
     expect(within(dialog).getByLabelText(t.fullName)).toHaveValue('')
     expect(within(dialog).getByLabelText(t.studentNumber)).toHaveValue('')
     expect(within(dialog).getByLabelText(t.email)).toHaveValue('')
     await waitFor(() => expect(within(dialog).getByLabelText(t.fullName)).toHaveFocus())
     expect(callsTo(fetchMock, '/api/staff/roster')).toEqual([
-      ['POST', { name: 'Zarela Vélez Matos', sport: 'Voleibol', student_number: '802645901', institutional_email: 'zarela.velez@upr.edu' }],
+      ['POST', { name: 'Zarela Vélez Matos', sports: ['Voleibol'], student_number: '802645901', institutional_email: 'zarela.velez@upr.edu' }],
     ])
     await waitFor(() => expect(callsTo(fetchMock, ROSTER_PATH).length).toBeGreaterThan(1))
 
-    fireEvent.click(within(dialog).getByRole('button', { name: t.close }))
+    // The toast's own close button is also "Cerrar" while it sits in the dialog, after the dialog's own.
+    fireEvent.click(within(dialog).getAllByRole('button', { name: t.close })[0])
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(toast).toHaveTextContent(t.saved('Zarela Vélez Matos'))
   })
 
   it('names the athlete who already has the student number', async () => {
@@ -246,11 +273,14 @@ describe('adding and editing athletes', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: t.add }))
     const dialog = screen.getByRole('dialog', { name: t.addTitle })
-    fill(dialog, { sport: 'Voleibol', name: 'Otra Persona', number: '802612346', email: 'otra@upr.edu' })
+    await pickSports(dialog, 'Voleibol')
+    fill(dialog, { name: 'Otra Persona', number: '802612346', email: 'otra@upr.edu' })
     fireEvent.click(within(dialog).getByRole('button', { name: t.saveAndNext }))
 
-    expect(await within(dialog).findByRole('heading', { name: t.takenTitle })).toBeInTheDocument()
-    expect(within(dialog).getByText(t.takenText('802612346', alina.name))).toBeInTheDocument()
+    // The title stays the form's; the refusal is the pink error under it (D3).
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(t.takenTitle)
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(t.takenText('802612346', alina.name))
+    expect(within(dialog).getByRole('heading', { name: t.addingTitle('Voleibol') })).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: t.fixNumber }))
 
     await waitFor(() => expect(within(dialog).getByLabelText(t.studentNumber)).toHaveFocus())
@@ -262,7 +292,8 @@ describe('adding and editing athletes', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: t.add }))
     const dialog = screen.getByRole('dialog', { name: t.addTitle })
-    fill(dialog, { sport: 'Voleibol', name: 'Otra Persona', number: '802612346', email: 'otra@upr.edu' })
+    await pickSports(dialog, 'Voleibol')
+    fill(dialog, { name: 'Otra Persona', number: '802612346', email: 'otra@upr.edu' })
     fireEvent.click(within(dialog).getByRole('button', { name: t.saveAndNext }))
 
     const notice = await within(dialog).findByText(es.errors.roster_student_number_taken)
@@ -277,7 +308,8 @@ describe('adding and editing athletes', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: t.add }))
     const dialog = screen.getByRole('dialog', { name: t.addTitle })
-    fill(dialog, { sport: 'Voleibol', name: 'Ana', number: '12', email: 'ana@upr.edu' })
+    await pickSports(dialog, 'Voleibol')
+    fill(dialog, { name: 'Ana', number: '12', email: 'ana@upr.edu' })
     fireEvent.click(within(dialog).getByRole('button', { name: t.saveAndNext }))
 
     const number = within(dialog).getByLabelText(t.studentNumber)
@@ -285,16 +317,101 @@ describe('adding and editing athletes', () => {
     expect(number).toHaveAccessibleDescription(es.validation.digits)
   })
 
+  it('shows a refused sport under the list', async () => {
+    const fetchMock = await openScreen({ 'POST /api/staff/roster': () => apiError('validation_failed', 422, { sports: ['required'] }) })
+
+    fireEvent.click(await screen.findByRole('button', { name: t.add }))
+    const dialog = screen.getByRole('dialog', { name: t.addTitle })
+    fill(dialog, { name: 'Ana', number: '802600001', email: 'ana@upr.edu' })
+    fireEvent.click(within(dialog).getByRole('button', { name: t.saveAndNext }))
+
+    const sport = sportsButton(dialog)
+    await waitFor(() => expect(sport).toHaveFocus())
+    expect(sport).toHaveAccessibleDescription(es.validation.required)
+    expect(callsTo(fetchMock, '/api/staff/roster')).toEqual([['POST', expect.objectContaining({ sports: [] })]])
+  })
+
+  it('offers a retry in the dialog when the sports cannot load', async () => {
+    let calls = 0
+    await openScreen({ [SPORTS]: () => (++calls === 1 ? apiError('server_error', 500) : json(sportList)) })
+
+    fireEvent.click(await screen.findByRole('button', { name: t.add }))
+    const dialog = screen.getByRole('dialog', { name: t.addTitle })
+    expect(await within(dialog).findByText(t.sportsError)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: es.states.retry }))
+
+    expect(await within(dialog).findByRole('button', { name: /^Deporte / })).toBeInTheDocument()
+  })
+
+  it('marks and unmarks sports on one list, and keeps them for the next athlete', async () => {
+    const fetchMock = await openScreen({
+      'POST /api/staff/roster': (body) => json({ athlete: { id: 9, status: 'active', ...(body as object) } }, 201),
+    })
+    fireEvent.click(await screen.findByRole('button', { name: t.add }))
+    const dialog = screen.getByRole('dialog')
+    await pickSports(dialog, 'Voleibol', 'Natación', 'Esgrima')
+    await pickSports(dialog, 'Esgrima')
+
+    // In the order of the list, with the one marked twice gone.
+    expect(sportsButton(dialog)).toHaveAccessibleName('Deporte Natación, Voleibol')
+    fill(dialog, { name: 'Zarela Vélez Matos', number: '802645901', email: 'zarela.velez@upr.edu' })
+    fireEvent.click(within(dialog).getByRole('button', { name: t.saveAndNext }))
+    const toast = document.querySelector('.toast-region[role="status"]') as HTMLElement
+    await waitFor(() => expect(toast).toHaveTextContent(t.saved('Zarela Vélez Matos')))
+
+    expect(callsTo(fetchMock, '/api/staff/roster')).toEqual([['POST', expect.objectContaining({ sports: ['Natación', 'Voleibol'] })]])
+    expect(sportsButton(dialog)).toHaveAccessibleName('Deporte Natación, Voleibol')
+  })
+
+  it('closes the list with Esc and keeps the dialog open', async () => {
+    await openScreen()
+    fireEvent.click(await screen.findByRole('button', { name: t.add }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(await within(dialog).findByRole('button', { name: /^Deporte / }))
+    const option = within(dialog).getByRole('checkbox', { name: 'Voleibol' })
+
+    // Not cancelled, Esc would close the dialog too.
+    expect(fireEvent.keyDown(option, { key: 'Escape' })).toBe(false)
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(sportsButton(dialog)).toHaveFocus()
+  })
+
+  it('edits an athlete with two sports: the table joins them and the list has both marked', async () => {
+    const fetchMock = await openScreen({
+      [ROSTER]: bySearch({ active: roster([{ ...alina, sports: ['Natación', 'Voleibol'] }]) }),
+      'PATCH /api/staff/roster/1': () => json({ athlete: alina }),
+    })
+    expect(await screen.findByRole('cell', { name: 'Natación, Voleibol' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: `${t.edit}, Alina Mercado Cruz` }))
+    const dialog = screen.getByRole('dialog', { name: t.editTitle })
+    await pickSports(dialog, 'Natación')
+    fireEvent.click(within(dialog).getByRole('button', { name: t.saveChanges }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(callsTo(fetchMock, '/api/staff/roster/1')).toEqual([['PATCH', expect.objectContaining({ sports: ['Voleibol'] })]])
+  })
+
+  it('edits an athlete with no sport: the list starts with none marked', async () => {
+    const lost = { ...alina, sports: [] }
+    await openScreen({ [ROSTER]: bySearch({ active: roster([lost, jairo]) }) })
+
+    fireEvent.click(await screen.findByRole('button', { name: `${t.edit}, Alina Mercado Cruz` }))
+    const dialog = screen.getByRole('dialog', { name: t.editTitle })
+
+    expect(await within(dialog).findByRole('button', { name: `Deporte ${t.chooseSport}` })).toBeInTheDocument()
+  })
+
   it('edits an athlete with the data filled in', async () => {
     const fetchMock = await openScreen({
-      'PATCH /api/staff/roster/1': () => json({ athlete: { ...alina, sport: 'Natación' } }),
+      'PATCH /api/staff/roster/1': () => json({ athlete: { ...alina, sports: ['Natación'] } }),
     })
 
     fireEvent.click(await screen.findByRole('button', { name: `${t.edit}, Alina Mercado Cruz` }))
     const dialog = screen.getByRole('dialog', { name: t.editTitle })
     expect(within(dialog).getByText('Alina Mercado Cruz')).toBeInTheDocument()
     expect(within(dialog).getByLabelText(t.studentNumber)).toHaveValue('802612346')
-    fill(dialog, { sport: 'Natación' })
+    await pickSports(dialog, 'Voleibol', 'Natación')
     fireEvent.click(within(dialog).getByRole('button', { name: t.saveChanges }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -302,7 +419,7 @@ describe('adding and editing athletes', () => {
     expect(within(status).getByText(t.saved('Alina Mercado Cruz'))).toBeInTheDocument()
     expect(within(status).queryByText('Agosto - diciembre 2026')).not.toBeInTheDocument()
     expect(callsTo(fetchMock, '/api/staff/roster/1')).toEqual([
-      ['PATCH', { name: alina.name, sport: 'Natación', student_number: alina.student_number, institutional_email: alina.institutional_email }],
+      ['PATCH', { name: alina.name, sports: ['Natación'], student_number: alina.student_number, institutional_email: alina.institutional_email }],
     ])
   })
 })

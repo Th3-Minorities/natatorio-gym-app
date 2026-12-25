@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import tokens from './tokens.css?raw'
+import { readFileSync } from 'node:fs'
 
 // The design values of the Figma file MOCKUPS-GYM (variables of the dashboard shell, node 98:5).
 
@@ -55,6 +56,14 @@ describe('design tokens', () => {
     expect(token('user-field-background')).toBe('#fffdf8')
     expect(token('user-border-input')).toBe('#8a8e7c')
     expect(token('border-input')).toBe('#8a8e7c')
+  })
+
+  it('draws the dashboard select arrow in the muted foreground color', () => {
+    const dashboard = readFileSync('src/dashboard/dashboard.css', 'utf8')
+    const rule = dashboard.match(/main\.page select\s*\{[^}]*\}/)
+    const stroke = rule?.[0].match(/stroke='%23([0-9a-fA-F]{6})'/)
+    if (!stroke) throw new Error('main.page select has no stroke color in its background-image')
+    expect(`#${stroke[1].toLowerCase()}`).toBe(token('muted-foreground'))
   })
 
   it('match the Figma spacing and font', () => {

@@ -78,6 +78,7 @@ return [
     ],
     'visits_by_sport' => 'Visits by sport',
     'sport' => 'Sport',
+    'sport_basis' => 'Each visit counts in every sport of the athlete, and once in the total.',
     'no_sports' => 'There are no visits by sport in this period.',
     'period' => 'Period',
     'from' => 'From',

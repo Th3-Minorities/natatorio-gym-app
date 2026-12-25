@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\ApiException;
 use App\Models\Authorization;
 use App\Models\FacilitySession;
+use App\Models\RosterRecord;
 use App\Models\StaffAccount;
 use App\Models\User;
 use App\Support\Answers;
@@ -79,7 +80,7 @@ class CheckIns
                     'authorization_id' => $authorization->id,
                     'authorization_type' => $authorization->type,
                     'member_group' => self::memberGroup($authorization),
-                    'sport' => $authorization->type === 'athlete' ? $authorization->rosterRecord->sport : null,
+                    'sports' => self::sports($authorization),
                     'status' => 'active',
                     'assisted' => $assistedBy !== null,
                 ]);
@@ -95,6 +96,16 @@ class CheckIns
 
             return [$session, false];
         }
+    }
+
+    /**
+     * The sports a visit keeps for an athlete, from the roster record (E-147); null for the others.
+     *
+     * @return ?list<string>
+     */
+    public static function sports(Authorization $authorization): ?array
+    {
+        return $authorization->type === 'athlete' ? ($authorization->rosterRecord?->sportNames() ?: [RosterRecord::NO_SPORT]) : null;
     }
 
     /** Student or employee for paid and manual authorizations (E-148); none for athletes. */

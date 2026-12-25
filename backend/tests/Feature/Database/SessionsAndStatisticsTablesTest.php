@@ -94,13 +94,13 @@ class SessionsAndStatisticsTablesTest extends TestCase
         $this->assertRejected('23514', fn () => FacilitySession::factory()->athlete()->create(['member_group' => 'student']));
     }
 
-    public function test_only_an_athlete_session_keeps_the_sport(): void
+    public function test_only_an_athlete_session_keeps_the_sports(): void
     {
         $session = FacilitySession::factory()->athlete('Baloncesto')->create();
 
-        $this->assertSame('Baloncesto', $session->fresh()->sport);
-        $this->assertRejected('23514', fn () => FacilitySession::factory()->athlete()->create(['sport' => null]));
-        $this->assertRejected('23514', fn () => FacilitySession::factory()->paid()->create(['sport' => 'Voleibol']));
+        $this->assertSame(['Baloncesto'], $session->fresh()->sports);
+        $this->assertRejected('23514', fn () => FacilitySession::factory()->athlete()->create(['sports' => null]));
+        $this->assertRejected('23514', fn () => FacilitySession::factory()->paid()->create(['sports' => ['Voleibol']]));
     }
 
     public function test_a_manual_entry_from_the_paper_log_is_a_checked_out_session(): void

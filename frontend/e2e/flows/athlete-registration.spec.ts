@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { createAthlete } from '../../e2e-paths/setup-athlete.ts'
-import { tinkerAvailable } from '../../e2e-paths/setup-registration.ts'
+import { signWaiver, tinkerAvailable } from '../../e2e-paths/setup-registration.ts'
 import { linkIn } from '../mail.ts'
 
 // #152 flow 2, athlete registration: the student number lookup, on the seeded roster (FakeDataSeeder::FREE_STUDENT_NUMBER,
@@ -33,7 +33,7 @@ test('the student number lookup answers not on the roster, claimed, wrong length
     await Promise.all([lookup('900000000'), next.click()])
     await expect(page.getByRole('heading', { level: 1, name: 'Revisa tu número' })).toBeVisible()
     await expect(page.getByLabel('Número de estudiante')).toHaveAccessibleDescription(
-      'No apareces en la lista de atletas. Consulta al Departamento de Actividades Atléticas: 265-3866.')
+      'No apareces en la lista de atletas. Consulta al Departamento de Actividades Atléticas: 787-265-3866.')
     await expect(page.getByText('Si pagaste una membresía, usa el número de autorización de tu recibo.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ver ejemplo del recibo' })).toBeVisible()
     await page.getByRole('button', { name: 'Corregir número' }).click()
@@ -43,7 +43,7 @@ test('the student number lookup answers not on the roster, claimed, wrong length
     await Promise.all([lookup('802000003'), next.click()])
     await expect(page.getByRole('heading', { level: 1, name: 'Revisa tu registro' })).toBeVisible()
     await expect(page.getByLabel('Número de estudiante')).toHaveAccessibleDescription('Este registro no está disponible para crear otra cuenta.')
-    await expect(page.getByText('Si ya tienes cuenta, inicia sesión. Si necesitas revisar el vínculo, llama al 265-3866.')).toBeVisible()
+    await expect(page.getByText('Si ya tienes cuenta, inicia sesión. Si necesitas revisar el vínculo, llama al 787-265-3866.')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/sign-in')
     await page.getByRole('button', { name: 'Cambiar número' }).click()
   }
@@ -54,7 +54,7 @@ test('the student number lookup answers not on the roster, claimed, wrong length
     await field.fill('80200000')
     await Promise.all([lookup('80200000'), next.click()])
     await expect(page.getByLabel('Número de autorización')).toHaveAccessibleDescription(
-      'No pudimos validar este número. Revisa tu recibo o llama al 265-3866.')
+      'No pudimos validar este número. Revisa tu recibo o llama al 787-265-3866.')
     await expect(page).toHaveURL(/\/register\/identify$/)
   }
 
@@ -105,6 +105,7 @@ test('the student number lookup answers not on the roster, claimed, wrong length
   await next.click()
   await expect(page).toHaveURL(/\/register\/contact$/)
   await page.getByLabel('He leído y acepto el relevo de responsabilidad.').check()
+  await signWaiver(page)
   await page.getByLabel('Nombre completo').fill('Contacto de Prueba')
   await page.getByLabel('Teléfono').fill('787-555-0100')
   await page.getByRole('button', { name: 'Crear cuenta' }).click()

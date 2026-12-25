@@ -26,7 +26,7 @@ test.afterEach(({}, info) => {
 })
 test.afterAll(() => flushCache())
 
-const SEEDED_STAFF = { email: STAFF.email, password: STAFF.password, name: 'Recepción de prueba' }
+const SEEDED_STAFF = { email: STAFF.email, password: STAFF.password, name: 'Luis Maldonado Vélez' }
 
 // ------------------------------------------------------------------------------------------------------- helpers
 
@@ -578,7 +578,7 @@ test('SA-62 the invitation page shows who is invited and creates the password', 
   await expect(page.getByText(`Staff · ${invited.email}`, { exact: true })).toBeVisible()
   await expect(page.getByLabel('Nueva contraseña', { exact: true })).toBeVisible()
   await expect(page.getByLabel('Confirmar contraseña', { exact: true })).toBeVisible()
-  await expect(page.getByText('Usa al menos 10 caracteres. Puedes usar una frase larga. Evita contraseñas conocidas o filtradas. Ambas contraseñas deben coincidir.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Usa al menos 15 caracteres. Puedes usar una frase larga. Evita contraseñas conocidas o filtradas. Ambas contraseñas deben coincidir.', { exact: true })).toBeVisible()
   const password = uniquePassword()
   await savePassword(page, 'Crear contraseña', password)
   await signInUi(page, { email: invited.email, password })

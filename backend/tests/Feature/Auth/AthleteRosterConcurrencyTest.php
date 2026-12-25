@@ -79,7 +79,7 @@ class AthleteRosterConcurrencyTest extends TestCase
     public function test_a_registration_that_finishes_during_an_email_edit_waits_for_it_and_is_refused(): void
     {
         [$response, $action] = $this->registerDuring('email', [
-            'name' => $this->record->name, 'sport' => $this->record->sport,
+            'name' => $this->record->name, 'sports' => $this->record->sportNames(),
             'student_number' => $this->record->student_number, 'institutional_email' => 'marta.ruiz.nueva@upr.edu',
         ]);
 
@@ -95,7 +95,7 @@ class AthleteRosterConcurrencyTest extends TestCase
      * Starts the Administrator's action in a second process, finishes the registration while that process holds
      * the roster record, and returns both answers.
      *
-     * @param  array<string, string>  $fields
+     * @param  array<string, mixed>  $fields
      * @return array{0: TestResponse, 1: array{blocked: bool, status: int, body: string}}
      */
     private function registerDuring(string $action, array $fields = []): array
@@ -117,7 +117,7 @@ class AthleteRosterConcurrencyTest extends TestCase
             $response = $this->post('/api/user/registration/athlete/complete', [
                 'token' => 'tok', 'password' => 'a long password', 'password_confirmation' => 'a long password',
                 'photo' => UploadedFile::fake()->createWithContent('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')),
-                'waiver_accepted' => true, 'waiver_version' => 'test-v1',
+                'waiver_accepted' => true, 'waiver_version' => 'test-v1', 'signature_name' => 'Ana Rodríguez',
                 'emergency_contact_name' => 'Ana Rodríguez', 'emergency_contact_phone' => '787 555 0100', 'locale' => 'es',
             ], ['Accept' => 'application/json']);
             $output = trim(stream_get_contents($pipes[1]));

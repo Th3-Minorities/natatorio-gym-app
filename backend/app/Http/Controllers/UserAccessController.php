@@ -51,7 +51,7 @@ class UserAccessController extends Controller
      */
     public function revoke(Request $request, int $authorization, AuditLog $log): JsonResponse
     {
-        $input = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:1000']]);
+        $input = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:1000'], 'refund' => ['sometimes', 'boolean']]);
 
         $user = DB::transaction(function () use ($authorization, $input, $log) {
             $row = Authorization::query()->whereKey($authorization)->lockForUpdate()->first()
@@ -60,8 +60,10 @@ class UserAccessController extends Controller
                 throw new ApiException('conflict', 409);
             }
             $before = ['status' => 'active', 'reason' => $row->reason];
-            $row->forceFill(['status' => 'revoked', 'reason' => $input['reason']])->save();
-            $log->record('authorization.revoke', $row, $before, ['status' => 'revoked', 'reason' => $input['reason']], $input['reason']);
+            // A refund marked on A-07 keeps the reason the sync writes for a refunded order, so A-07 lists it; the typed reason goes to the audit log.
+            $stored = ($input['refund'] ?? false) ? 'order refunded' : $input['reason'];
+            $row->forceFill(['status' => 'revoked', 'reason' => $stored])->save();
+            $log->record('authorization.revoke', $row, $before, ['status' => 'revoked', 'reason' => $stored], $input['reason']);
 
             return $row->user;
         });

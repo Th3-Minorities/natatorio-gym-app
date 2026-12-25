@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { ArrowRight, ArrowUp, ChevronDown, ChevronRight, Download, Heart, History, Settings, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react'
 import { ApiError, apiRequest } from '../api/client'
-import { Button, LoadingState } from '../components'
+import { Button, LoadingState, Segments } from '../components'
 import { useDateFormat } from '../format/dateTime'
 import { I18nProvider, useLocale, useMessages, type Locale } from '../i18n'
 import { Access } from './Access'
@@ -68,7 +68,7 @@ const USER_ROUTES: Record<string, Route> = {
   '/account/delete': account,
   '/account/emergency-contact': { protected: true, render: (c) => <EmergencyContact ended={c.ended} /> },
   '/account/privacy': account,
-  '/account/photo': { protected: true, render: (c) => <PhotoUpdate profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} /> },
+  '/account/photo': { protected: true, render: (c) => <PhotoUpdate profile={c.profile} reloadProfile={c.reloadProfile} ended={c.ended} navigate={c.navigate} /> },
   '/account/settings': account,
   '/account/visits': { protected: true, render: (c) => <MyVisits profile={c.profile} ended={c.ended} /> },
   '/athlete-link': { render: (c) => <AthleteLink navigate={c.navigate} /> },
@@ -100,10 +100,20 @@ function RouteScreen({ route, context }: { route: Route; context: RouteContext }
 
 const isUserPath = (path: string) => Object.hasOwn(USER_ROUTES, path)
 
-export function UserEntry({ children }: { children: ReactNode }) {
+export function UserEntry() {
   // The bare address is where new people start; the installed app opens /account (manifest start_url).
   if (window.location.pathname === '/') window.history.replaceState({}, '', '/welcome')
-  return isUserPath(window.location.pathname) ? <UserApp /> : children
+  return isUserPath(window.location.pathname) ? <UserApp /> : <I18nProvider locale={storedLocale()}><NotFound /></I18nProvider>
+}
+
+/** N-00 (Figma 4871:5045): an address the app does not have. */
+function NotFound() {
+  const t = useMessages().notFound
+  return <UserPage back={null}>
+    <h1 tabIndex={-1}>{t.title}</h1>
+    <p>{t.text}</p>
+    <a className="button button--primary user-action" href="/account">{t.home}</a>
+  </UserPage>
 }
 
 export function UserApp() {
@@ -113,6 +123,7 @@ export function UserApp() {
   const [failed, setFailed] = useState(false)
   const [networkFailed, setNetworkFailed] = useState(false)
   const [replaced, setReplaced] = useState(false)
+  const [titleFocus, setTitleFocus] = useState(0)
   const [confirmation, setConfirmation] = useState(false)
   const [refused, setRefused] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -132,8 +143,15 @@ export function UserApp() {
     setConfirmation(false)
     setRefused(false)
     setActionFailed(false)
-    requestAnimationFrame(() => document.querySelector<HTMLHeadingElement>('main h1')?.focus())
+    setTitleFocus((count) => count + 1)
   }, [])
+
+  // After the new page is in the DOM: a frame that fires before React commits would focus the outgoing title, which then disappears.
+  useEffect(() => {
+    if (!titleFocus) return
+    const frame = requestAnimationFrame(() => document.querySelector<HTMLHeadingElement>('main h1')?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [titleFocus])
 
   useEffect(() => {
     const back = () => { setPath(window.location.pathname); setConfirmation(false) }
@@ -312,10 +330,9 @@ function AccountView({ path, profile, loading, failed, offline, disconnected, re
   </>
   else if (path === '/account/settings') content = <>
     <AccountHeading title={t.settings} back="/account" backLabel={t.returnToAccount} />
-    <h2 className="user-label">{t.language}</h2>
-    <Button className="user-action" lang="es" variant={locale === 'es' ? 'primary' : 'secondary'} disabled={busy || offline} aria-pressed={locale === 'es'} onClick={() => changeLocale('es')}>{t.spanish}</Button>
-    <Button className="user-action" lang="en" variant={locale === 'en' ? 'primary' : 'secondary'} disabled={busy || offline} aria-pressed={locale === 'en'} onClick={() => changeLocale('en')}>{t.english}</Button>
-    <p className="user-caption">{t.languageDetail}</p>
+    <h2 className="user-label" id="language-label">{t.language}</h2>
+    <Segments labelledBy="language-label" value={locale} disabled={busy || offline} onChange={changeLocale}
+      options={[{ value: 'es', label: t.spanish, lang: 'es' }, { value: 'en', label: t.english, lang: 'en' }]} />
     {offline && <p className="user-caption">{t.offlineLanguage}</p>}
     {localeSaved && <UserNotice title={t.languageSaved} success>{t.languageSavedDetail}</UserNotice>}
     <Button className="user-action" variant="secondary" disabled={busy || offline} onClick={signOut}>{t.signOut}</Button>
@@ -386,7 +403,6 @@ function AccountPrivacy() {
   return <>
     <div className="user-account-intro">
       <AccountHeading title={registration.privacy} back="/account" backLabel={t.returnToAccount} />
-      <p>{t.privacyAccountLanguage}</p>
     </div>
     {failed ? <PrivacyNoticeError back="/account" onRetry={() => { setFailed(false); setSettled(false); setAttempt((count) => count + 1) }} />
       : notice || settled ? <>
@@ -418,7 +434,7 @@ function AccountOverview({ profile, offline }: { profile: UserProfile; offline: 
     <h1 className="user-account-title" tabIndex={-1}>{t.account}</h1>
     <div className="user-profile">
       <ProfileWaves />
-      <span className="user-avatar"><UserRound size={36} absoluteStrokeWidth aria-hidden="true" /></span>
+      <AccountPhoto />
       <div className="user-profile__details">
         <div className="user-profile__identity">
           {profile.name && <h2>{profile.name}</h2>}
@@ -522,4 +538,12 @@ function Welcome({ locale, chooseLocale }: { locale: Locale; chooseLocale: (loca
       </> : <button type="button" className="user-welcome__hint" onClick={() => setExpanded(true)}>{t.welcomeHint}<ArrowUp size={16} aria-hidden="true" /></button>}
     </main>
   </div>
+}
+
+/** The same photo Check In shows (#24), or the person icon when there is none or it fails to load. */
+function AccountPhoto() {
+  const [failed, setFailed] = useState(false)
+  return <span className="user-avatar">
+    {failed ? <UserRound size={36} absoluteStrokeWidth aria-hidden="true" /> : <img src="/api/user/photo" alt="" onError={() => setFailed(true)} />}
+  </span>
 }

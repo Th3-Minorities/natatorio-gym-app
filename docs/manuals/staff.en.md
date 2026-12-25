@@ -11,7 +11,7 @@ Each team member has their own account. An Administrator invites you.
 ### The first time
 
 1. Open the invitation email and click the link.
-2. On **Create your password**, type a password of at least 10 characters twice.
+2. On **Create your password**, type a password of at least 15 characters twice.
 3. Click **Create password**.
 
 If the link no longer works, ask an Administrator to send you a new invitation.
@@ -37,7 +37,12 @@ The menu on the left has four screens for the staff:
 - **Athlete roster:** the list of athletes, read only.
 - **Manual entries:** to enter the paper log in the app after it was down.
 
-The **General** items (Schedules, Notices, Information, Statistics) do not open yet.
+The **General** items are read only for the staff:
+
+- **Schedules:** the gym's hours, closures and special hours.
+- **Notices** and **Information:** what members read in the app, including the gym's contact.
+- **Machines:** the machines in the guide.
+- **Statistics:** visits and occupancy for a term, a year or custom dates.
 
 ## Active sessions
 
@@ -88,7 +93,7 @@ For an athlete you can also open **Athlete roster**, search by name or student n
 | The screen says | What it means |
 |---|---|
 | No current authorization | The account has no active access. Send the person to the Administration |
-| The term photo is missing | The app does not yet let the person upload the term photo. Send the person to the Administration. The staff do not take photos |
+| The term photo is missing | The person must upload the term photo from their phone (**Update photo** in Check-in). The staff do not take photos |
 | Photo pending an update | The photo is marked as pending |
 | Gym closed | No entry can be recorded while the gym is closed |
 | Athletes-only hours | A member must wait for general hours |

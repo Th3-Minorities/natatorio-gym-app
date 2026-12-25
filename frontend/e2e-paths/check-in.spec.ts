@@ -83,11 +83,11 @@ test('CI-01 paid student inside the gym gets the Gym ID', { tag: '@main' }, asyn
 
 test('CI-02 athlete gets the Gym ID with the sport and no student line', { tag: '@main' }, async ({ page, baseURL }) => {
   only('AI')
-  await begin(page, baseURL, { kind: 'athlete', sport: 'Voleibol' })
+  await begin(page, baseURL, { kind: 'athlete', sport: 'Voleibol de cancha' })
   await hold(page)
   await expectGymId(page)
   await expect(page.locator('.check-in-id__category')).toHaveText('Atleta')
-  await expect(page.getByText('Voleibol', { exact: true })).toBeVisible()
+  await expect(page.getByText('Voleibol de cancha', { exact: true })).toBeVisible()
   await expect(page.getByText('Estudiante', { exact: true })).toHaveCount(0)
 })
 

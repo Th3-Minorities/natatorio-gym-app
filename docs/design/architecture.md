@@ -22,7 +22,7 @@ This document shows how the system is built and where it runs. It replaces the S
 
 **Type:** Context diagram. **Use it to:** agree on which outside systems the team must connect to, and which of them wait on CTI.
 
-The app reads paid memberships from the store's REST API (wc/v3 orders) with a read-only key kept in the server's environment file (E-127). It asks in two ways: at registration, when a person types an Authorization Number the app does not have yet, and in a full sync at least 3 times a day. The Administrator can also press "Sync now". There is no file upload. The VM needs outbound HTTPS to the store, which waits on CTI (M-12).
+The app reads paid memberships from the store's REST API (wc/v3 orders) with a read-only key (E-127) that an Administrator enters on A-07. It is stored encrypted and shown only as its last 7 characters with who saved it and when; replacing it asks for the password and tests it against the store first. The store address stays in the environment file (E-221). The app asks in two ways: at registration, when a person types an Authorization Number the app does not have yet, and in a full sync at least 3 times a day. The Administrator can also press "Sync now". There is no file upload. The VM needs outbound HTTPS to the store, which the team checked from the VM on 2026-12-11 (M-12).
 
 ```mermaid
 flowchart LR
@@ -40,7 +40,7 @@ flowchart LR
   U -->|"gives location permission"| GEO
   GEO -->|"position and accuracy, only at Check In"| SYS
   G -->|"dashboard path under the same name, own sign in: verify, correct, manage"| SYS
-  SYS -.->|"outbound HTTPS, read only: at registration and at least 3 times a day<br/>pending CTI answer"| WOO
+  SYS -.->|"outbound HTTPS, read only: at registration and at least 3 times a day<br/>checked from the VM 2026-12-11"| WOO
   LISTS -->|"entered by hand by an Administrator<br/>one roster, no file import (E-116)"| SYS
   SYS -->|"athlete links, password reset"| MAIL
   MAIL -->|"email"| U
@@ -49,16 +49,16 @@ flowchart LR
 
 ```
 
-**About this diagram:** CTI created the name on 2026-11-24 (M-03) and authorized the VM on its mail gateway on 2026-12-09 (M-07). The dashed WooCommerce link is the store sync (REQ-F-28, REQ-F-97, E-127): the app is the only side that calls, and it waits on outbound HTTPS from the VM (M-12). The password check is E-63. It sends no student data, so it is not submitted to M-11 (E-98).
+**About this diagram:** CTI created the name on 2026-11-24 (M-03) and authorized the VM on its mail gateway on 2026-12-09 (M-07). The dashed WooCommerce link is the store sync (REQ-F-28, REQ-F-97, E-127): the app is the only side that calls, and it needs outbound HTTPS from the VM, which the team checked on 2026-12-11 (M-12). The password check is E-63. It sends no student data, so it is not submitted to M-11 (E-98).
 
 Notes:
 
 - Location goes from the Geolocation API to the PWA, which sends it to the backend with the Check In. Coordinates are not stored, only the result of the check (REQ-NF-03, REQ-NF-11).
 - Mail is assumed available (E-61). CTI described a relay through its mail gateway once it authorizes the VM, so an external provider is probably not needed. If CTI does not authorize the VM, the team uses an external SMTP or transactional mail provider, because this is a prototype (the team's own fallback, E-61). An external provider sends student email addresses out of the CTI VM, so it needs approval (M-11).
 - Mail also carries the invitation to a new Staff member (REQ-F-88). It carries two kinds of athlete links: the athlete registration link and, since E-58, the "I am an athlete" link that a signed-in User gets at the institutional email of the roster record. Both use the same single-use link mechanism: an `email_links` table with a hash, an expiry and single use (data-model D9). Password reset links use Laravel's `password_reset_tokens` table, not `email_links`. Staff reset links use `staff_password_reset_tokens`.
-- Passwords use Laravel's built-in handling. There is no external identity service (E-63). The rule is a minimum of 10 characters, no mixing rules, and a check against known compromised passwords with `Password::min(10)->uncompromised()` (E-63). That check is an external call, but only a 5-character hash prefix leaves the VM: no names, emails, photos or full password. It is not submitted to M-11 (E-98). The tests need a case where the service does not answer (#30). The same rule for staff accounts is assumed, not confirmed.
+- Passwords use Laravel's built-in handling. There is no external identity service (E-63). The minimum is 10 characters for User accounts and 15 for Staff and Administrator accounts, as NIST SP 800-63B-4 asks when the password is the only factor (team decision of 2026-12-13). There are no mixing rules, and a check against known compromised passwords with `Password::min(10)->uncompromised()` or `Password::min(15)->uncompromised()` (E-63). That check is an external call, but only a 5-character hash prefix leaves the VM: no names, emails, photos or full password. It is not submitted to M-11 (E-98). The tests need a case where the service does not answer (#30).
 - Staff and Administrators sign in with their own staff accounts on the dashboard, a path under the app's name with no link from the User sign-in (E-114, E-124). The path is `/staff`, a route of the same PWA, not a separate app (E-157).
-- Payments stay in WooCommerce. The system only reads orders, with a read-only key, and never talks to the payment side (REQ-F-28, REQ-F-29). The key lives only in the server's environment file, never in the database, the repository or the logs. Refunds are made in the UPR Payment Gateway portal, which the app does not reach, so an Administrator revokes a refunded membership by hand (E-120, REQ-F-87).
+- Payments stay in WooCommerce. The system only reads orders, with a read-only key, and never talks to the payment side (REQ-F-28, REQ-F-29). An Administrator enters the key in the app. It is stored encrypted in the database and never in the repository or the logs; the store address stays in the server's environment file (E-221). Refunds are made in the UPR Payment Gateway portal, which the app does not reach, so an Administrator revokes a refunded membership by hand (E-120, REQ-F-87).
 
 ### 2. Containers on one host
 
@@ -84,7 +84,7 @@ flowchart TD
     PV[("private photos volume<br/>disk encryption pending CTI answer")]
   end
 
-  STORE["WooCommerce store<br/>REST API, wc/v3 orders<br/>outbound HTTPS from the VM pending CTI answer"]
+  STORE["WooCommerce store<br/>REST API, wc/v3 orders<br/>outbound HTTPS from the VM checked 2026-12-11"]
   MAIL["Mail<br/>development: fake mail server container<br/>production: CTI mail gateway, VM authorized on 2026-12-09"]
   BK["Backups in a folder on the main disk (E-198)<br/>every two weeks, the last 2 kept<br/>the Friday download is the only copy outside the VM"]
 
@@ -109,7 +109,7 @@ flowchart TD
   class RELAY,STORE pending
 ```
 
-**About this diagram:** pending items are M-13 (disk encryption) and M-12 (outbound HTTPS to the store). Backups are decided (E-198, E-199, REQ-NF-06). The proxy is nginx, with Caddy in front in production (D1, E-173, E-209). The `/api` rule is D2, the scheduler is D3 and mail during the request is D4. The front desk device is gym question G-06. Every kind of data is kept 5 years (REQ-NF-05, E-125, E-131), but only the current photo of each person is kept (REQ-NF-04, E-135).
+**About this diagram:** the pending item is M-13 (disk encryption). The team checked outbound HTTPS from the VM to the store on 2026-12-11: a GET to {store}/wp-json/wc/v3/orders without a key answered 401 (M-12 has no CTI answer). Backups are decided (E-198, E-199, REQ-NF-06). The proxy is nginx, with Caddy in front in production (D1, E-173, E-209). The `/api` rule is D2, the scheduler is D3 and mail during the request is D4. The front desk device is gym question G-06. Every kind of data is kept 5 years (REQ-NF-05, E-125, E-131), but only the current photo of each person is kept (REQ-NF-04, E-135).
 
 Notes:
 
@@ -217,7 +217,7 @@ flowchart LR
 Notes:
 
 - The 50 m startup check is how REQ-NF-29 is enforced (`design-notes.md`, team decision E-16). The 50 m check always runs at startup. Only a flag allows another boundary, and development and the demo set it. Production does not set it. Without the flag, a boundary farther than 50 m stops the app from starting (D6).
-- Server credentials live in protected configuration outside the repository. Development and production settings are separate (`context.md` section 3). The read-only store key is one of them: it lives only in the server's environment file (E-127).
+- Server credentials live in protected configuration outside the repository. Development and production settings are separate (`context.md` section 3). The read-only store key is not in a file: an Administrator enters it on A-07, it is stored encrypted and shown only as its last 7 characters with who saved it and when, and replacing it asks for the password and tests it against the store first. Only the store address stays in the environment file (E-221).
 - Whoever has administrator access to the VM can read the database and the photos volume. That conflicts with REQ-NF-23 if team members run the server (M-16, gym G-01). CTI usually creates an account with sudo for the owner, who passes it to the team or makes another; off campus the team needs a VPN the owner requests, and the owner answers for those accounts. CTI has no staff to take over the system, and part of the install and orientation after December is the owner's. The team keeps its server access after delivery, to maintain it, and has no Administrator account in the app (E-213).
 - Staff accounts have no recovery code (E-114). A forgotten staff password is reset with a single-use email link at `/staff/recuperar` (E-166).
 - If an external mail provider is used, the SMTP arrow leaves the VM, and student email addresses go with it (M-11).
@@ -237,7 +237,7 @@ Notes:
 | M-07 | Outgoing mail: answered A (CTI relay). CTI authorized the VM on mail.uprm.edu and SPF was published for gimnasiopesas.uprm.edu on 2026-12-09. Open: DKIM | Diagrams 1, 2 and 4, mail box | CTI cannot provide it: the team uses an external SMTP or transactional provider (E-61), which needs approval (M-11) because email addresses leave the VM. "No mail" is no longer a plan |
 | M-09 | PostgreSQL accepted (answered: team's choice) | Diagrams 2 and 4, database | MySQL required: REQ-F-17 and REQ-F-36 need a new design |
 | M-13 | Data on the VM disk, disk encryption (data on the VM disk: answered; encryption still pending) | Diagrams 2 and 4, volumes | Disk not encrypted: team decides whether to encrypt files itself |
-| M-12 | Can the VM make outbound HTTPS requests to the WooCommerce store? Open (E-127); a new question to number in `cti.md`. The read-only key itself comes from the store owner (G-35) | Diagrams 1 and 2, app and scheduler to the store | The app cannot read the store, so new paid members cannot register and no sync runs |
+| M-12 | Can the VM make outbound HTTPS requests to the WooCommerce store? The team checked it from the VM on 2026-12-11: a GET to {store}/wp-json/wc/v3/orders without a key answered 401 (E-127); there is no CTI answer. The read-only key comes from the store account (WordPress) of a department employee (G-35, answered by E-221) | Diagrams 1 and 2, app and scheduler to the store | The app cannot read the store, so new paid members cannot register and no sync runs |
 | M-18 | Which ports are open to the VM (80 and 443), and whether a firewall request is needed. Answered: both open from the internet since 2026-12-09 | Diagram 4, proxy | Closed |
 
 Also relevant, not in the list asked for this issue: M-11 (external services approval, affects the tunnel and an external mail provider; the compromised-password check is not submitted, E-98) and M-16 (who administers the server).

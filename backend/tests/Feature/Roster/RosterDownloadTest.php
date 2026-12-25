@@ -26,11 +26,11 @@ class RosterDownloadTest extends TestCase
         $this->travelTo('2026-11-08 10:00:00');
         $this->admin = StaffAccount::factory()->admin()->create(['locale' => 'es']);
         RosterRecord::factory()->create([
-            'name' => 'Alina Mercado Cruz', 'sport' => 'Voleibol', 'student_number' => '802612346',
+            'name' => 'Alina Mercado Cruz', 'sports' => ['Voleibol'], 'student_number' => '802612346',
             'institutional_email' => 'alina.mercado@upr.edu',
         ]);
         RosterRecord::factory()->removed()->create([
-            'name' => 'Darel Colón Vega', 'sport' => 'Baloncesto', 'student_number' => '802398412',
+            'name' => 'Darel Colón Vega', 'sports' => ['Baloncesto'], 'student_number' => '802398412',
             'institutional_email' => 'darel.colon@upr.edu',
         ]);
     }
@@ -92,7 +92,7 @@ class RosterDownloadTest extends TestCase
 
     public function test_text_typed_into_the_roster_stays_plain_text_in_both_files(): void
     {
-        RosterRecord::factory()->create(['name' => '<script>alert(1)</script> & Co', 'sport' => "'; DROP TABLE users; --"]);
+        RosterRecord::factory()->create(['name' => '<script>alert(1)</script> & Co', 'sports' => ["'; DROP TABLE users; --"]]);
 
         $xml = $this->wordXml($this->download('docx')->assertOk());
         $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt; &amp; Co', $xml);
@@ -102,6 +102,42 @@ class RosterDownloadTest extends TestCase
         $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt; &amp; Co', $html);
         $this->assertStringNotContainsString('<script>', $html);
         $this->assertSame(3, RosterRecord::query()->count());
+    }
+
+    public function test_with_the_table_filters_the_file_has_only_those_athletes_and_says_so(): void
+    {
+        RosterRecord::factory()->create(['name' => 'Beatriz Ríos', 'sports' => ['Natación', 'Judo']]);
+        RosterRecord::factory()->create(['name' => 'Carla Natal', 'sports' => []]);
+        $names = fn (array $filters) => array_column(app(RosterDownloadController::class)->pageData($this->admin, $filters)['rows'], 0);
+
+        $this->assertSame(['Beatriz Ríos'], $names(['status' => 'active', 'sport' => 'Natación']));
+        $this->assertSame(['Beatriz Ríos'], $names(['status' => 'active', 'sport' => 'Judo']));
+        $this->assertSame('Judo, Natación', app(RosterDownloadController::class)->pageData($this->admin, ['sport' => 'Judo'])['rows'][0][1]);
+        $this->assertSame(['Carla Natal'], $names(['status' => 'active', 'no_sport' => true]));
+        $this->assertSame(['Darel Colón Vega'], $names(['status' => 'withdrawn']));
+        $this->assertSame(['Alina Mercado Cruz'], $names(['status' => 'active', 'search' => '612346']));
+
+        $response = $this->actingAs($this->admin, 'staff')->fromThePwa()
+            ->postJson('/api/staff/roster/download', ['format' => 'docx', 'status' => 'active', 'sport' => 'Natación', 'search' => 'bea'])->assertOk();
+        $this->assertSame('attachment; filename=roster-atletas-natacion-2026-11-08.docx', $response->headers->get('Content-Disposition'));
+        $xml = $this->wordXml($response);
+        $this->assertStringContainsString('Generado el 8 nov 2026. Filtros: Activos, Natación, &quot;bea&quot;. 1 atleta', $xml);
+        $this->assertStringContainsString('Beatriz Ríos', $xml);
+        $this->assertStringNotContainsString('Alina', $xml);
+    }
+
+    public function test_a_search_never_goes_in_the_file_name(): void
+    {
+        $response = $this->actingAs($this->admin, 'staff')->fromThePwa()
+            ->postJson('/api/staff/roster/download', ['format' => 'docx', 'status' => 'all', 'search' => '802612346'])->assertOk();
+
+        $this->assertSame('attachment; filename=roster-atletas-filtrado-2026-11-08.docx', $response->headers->get('Content-Disposition'));
+    }
+
+    public function test_staff_cannot_download_it_with_filters_either(): void
+    {
+        $this->actingAs(StaffAccount::factory()->create(), 'staff')->fromThePwa()
+            ->postJson('/api/staff/roster/download', ['format' => 'docx', 'status' => 'active'])->assertForbidden();
     }
 
     public function test_staff_cannot_download_the_roster(): void

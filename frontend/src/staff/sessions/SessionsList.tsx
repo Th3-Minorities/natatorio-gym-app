@@ -6,6 +6,7 @@ import { useMessages } from '../../i18n'
 import { OCCUPANCY_POLL, type Occupancy } from '../../occupancy/useOccupancy'
 import { useConnection } from '../../user/useConnection'
 import { ProblemNotice } from '../ProblemNotice'
+import { SavedCard } from '../SavedCard'
 import { minutesBetween } from '../people/personText'
 import { ConfirmDialog, PersonPhoto, StaffLink } from '../people/StaffParts'
 import { STAFF_PATH, staffSessionPath } from '../staffPath'
@@ -20,8 +21,9 @@ export type Visit = {
   started_at: string
   name: string | null
   type: 'athlete' | 'student' | 'employee' | 'manual'
-  sport: string | null
+  sports: string[]
   has_photo: boolean
+  photo_id?: string | null
 }
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'offline' } | { status: 'ready'; visits: Visit[]; search: string }
@@ -179,7 +181,7 @@ export function SessionsList({
             <p className="sessions-welcome__text">{t.checkedInText(welcomed.name ?? '')}</p>
           </section>
         )}
-        {message && <p className="sessions-message">{message}</p>}
+        {message && <SavedCard text={message} onClose={() => setMessage('')} />}
       </div>
 
       <section className="sessions-panel" aria-labelledby={titleId}>
@@ -281,7 +283,7 @@ export function SessionsList({
                   <td>
                     <div className="sessions-person">
                       <PersonPhoto
-                        src={visit.has_photo ? `/api/staff/sessions/${visit.id}/photo` : null}
+                        src={visit.has_photo ? `/api/staff/sessions/${visit.id}/photo?v=${visit.photo_id ?? ''}` : null}
                         name={visit.name}
                         size="small"
                       />

@@ -65,11 +65,11 @@ export const PHOTO_JPEG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP///////////////////
 
 /** A fresh User with a waiver and, by default, a paid student authorization in the current term with a photo. */
 export function createMember(options: MemberOptions = {}): Member {
-  const { kind = 'paid', group = 'student', sport = 'Voleibol', locale = 'es', authorization = 'current', photo = true, photoPending = false } = options
+  const { kind = 'paid', group = 'student', sport = 'Voleibol de cancha', locale = 'es', authorization = 'current', photo = true, photoPending = false } = options
   const token = unique()
   const email = `p152-${token}@example.com`
   const name = `Prueba ${token}`
-  const termName = { current: 'Término actual', ended: 'Término pasado', future: 'Próximo término', revoked: 'Término actual', none: '' }[authorization]
+  const termName = { current: 'Primer semestre 2026-2027', ended: 'Segundo semestre 2025-2026', future: 'Segundo semestre 2026-2027', revoked: 'Primer semestre 2026-2027', none: '' }[authorization]
   const php = `
 $email = '${email}'; $name = '${name}';
 $user = \\App\\Models\\User::factory()->create(['email' => $email, 'locale' => '${locale}']);
@@ -85,7 +85,7 @@ if ('${authorization}' !== 'none') {
       'member_group' => '${group}', 'email' => $email, 'name' => $name]);
     $auth = \\App\\Models\\Authorization::factory()->paid($order)->create($attributes);
   } elseif ('${kind}' === 'athlete') {
-    $record = \\App\\Models\\RosterRecord::factory()->create(['institutional_email' => $email, 'name' => $name, 'sport' => '${sport}']);
+    $record = \\App\\Models\\RosterRecord::factory()->create(['institutional_email' => $email, 'name' => $name, 'sports' => ['${sport}']]);
     $auth = \\App\\Models\\Authorization::factory()->athlete($record)->create($attributes);
   } else {
     $auth = \\App\\Models\\Authorization::factory()->manual()->create([...$attributes, 'member_group' => '${group}']);

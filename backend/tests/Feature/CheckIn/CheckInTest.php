@@ -5,7 +5,9 @@ namespace Tests\Feature\CheckIn;
 use App\Models\AcademicTerm;
 use App\Models\Authorization;
 use App\Models\FacilitySession;
+use App\Models\RosterRecord;
 use App\Models\ScheduleSlot;
+use App\Models\Sport;
 use App\Models\StaffAccount;
 use App\Models\User;
 use App\Support\GymBoundary;
@@ -22,7 +24,7 @@ class CheckInTest extends TestCase
     use CallsTheApiFromThePwa, RefreshDatabase;
 
     /** A point about 11 m north of the center: inside the boundary. */
-    private const INSIDE = ['latitude' => GymBoundary::GYM_LATITUDE_PLACEHOLDER + 0.0001, 'longitude' => GymBoundary::GYM_LONGITUDE_PLACEHOLDER, 'accuracy' => 10];
+    private const INSIDE = ['latitude' => GymBoundary::GYM_LATITUDE + 0.0001, 'longitude' => GymBoundary::GYM_LONGITUDE, 'accuracy' => 10];
 
     private User $user;
 
@@ -68,7 +70,7 @@ class CheckInTest extends TestCase
         $this->authorize('athlete');
 
         $this->getJson('/api/user/check-in')->assertOk()
-            ->assertExactJson(['session' => null, 'athletes_period' => null, 'last_session' => null, 'account_type' => 'athlete', 'member_group' => null, 'sport' => Authorization::query()->sole()->rosterRecord->sport]);
+            ->assertExactJson(['session' => null, 'athletes_period' => null, 'last_session' => null, 'account_type' => 'athlete', 'member_group' => null, 'sports' => Authorization::query()->sole()->rosterRecord->sportNames()]);
     }
 
     public function test_get_without_an_authorization_has_no_account_type(): void
@@ -90,7 +92,7 @@ class CheckInTest extends TestCase
     {
         $this->authorize('paid')->importedMembership->update(['member_group' => 'employee']);
         $this->getJson('/api/user/check-in')->assertJsonPath('account_type', 'member')->assertJsonPath('member_group', 'employee')
-            ->assertJsonPath('sport', null);
+            ->assertJsonPath('sports', []);
 
         Authorization::query()->delete();
         $this->authorize('manual', ['member_group' => 'student']);
@@ -122,14 +124,27 @@ class CheckInTest extends TestCase
         $this->assertFalse($session->assisted);
     }
 
-    public function test_an_athlete_session_copies_the_sport(): void
+    public function test_an_athlete_session_copies_every_sport(): void
     {
         $authorization = $this->authorize('athlete');
+        $authorization->rosterRecord->sports()->sync(Sport::query()->whereIn('name', ['Natación', 'Judo'])->pluck('id'));
         $this->open();
 
-        $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated()->assertJsonPath('sport', $authorization->rosterRecord->sport);
+        $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated()->assertJsonPath('sports', ['Judo', 'Natación']);
 
-        $this->assertSame($authorization->rosterRecord->sport, FacilitySession::query()->sole()->sport);
+        $this->assertSame(['Judo', 'Natación'], FacilitySession::query()->sole()->sports);
+    }
+
+    /** An athlete whose sport was removed from the list still checks in; the visit counts under "Sin deporte" (#346). */
+    public function test_an_athlete_with_no_sport_checks_in_under_sin_deporte(): void
+    {
+        $authorization = $this->authorize('athlete');
+        $authorization->rosterRecord->sports()->detach();
+        $this->open();
+
+        $this->postJson('/api/user/check-in', self::INSIDE)->assertCreated()->assertJsonPath('sports', []);
+
+        $this->assertSame([RosterRecord::NO_SPORT], FacilitySession::query()->sole()->sports);
     }
 
     public function test_an_active_session_is_returned_without_location_or_any_other_check(): void
@@ -369,7 +384,7 @@ class CheckInTest extends TestCase
         $this->authorize();
         $this->open();
         // About 111 m north of the center.
-        $this->assertRejected('check_in_outside_boundary', 403, [...self::INSIDE, 'latitude' => GymBoundary::GYM_LATITUDE_PLACEHOLDER + 0.001]);
+        $this->assertRejected('check_in_outside_boundary', 403, [...self::INSIDE, 'latitude' => GymBoundary::GYM_LATITUDE + 0.001]);
     }
 
     public function test_the_boundary_comes_from_the_configuration(): void
@@ -551,17 +566,17 @@ class CheckInTest extends TestCase
 
     public static function locationBoundaries(): array
     {
-        $lat = GymBoundary::GYM_LATITUDE_PLACEHOLDER;
-        $lng = GymBoundary::GYM_LONGITUDE_PLACEHOLDER;
+        $lat = GymBoundary::GYM_LATITUDE;
+        $lng = GymBoundary::GYM_LONGITUDE;
 
         return [
             'CI-05 accuracy exactly 50 m' => [['latitude' => $lat, 'longitude' => $lng, 'accuracy' => 50], null],
             'CI-06 accuracy 50.01 m' => [['latitude' => $lat, 'longitude' => $lng, 'accuracy' => 50.01], 'check_in_low_accuracy'],
             'CI-07 accuracy exactly 0 m' => [['latitude' => $lat, 'longitude' => $lng, 'accuracy' => 0], null],
-            'CI-09 49.93 m north' => [['latitude' => 18.211449, 'longitude' => $lng], null],
-            'CI-10 50.04 m north' => [['latitude' => 18.21145, 'longitude' => $lng], 'check_in_outside_boundary'],
-            'CI-11 49.96 m east' => [['latitude' => $lat, 'longitude' => -67.140527], null],
-            'CI-12 50.07 m east' => [['latitude' => $lat, 'longitude' => -67.140526], 'check_in_outside_boundary'],
+            'CI-09 49.93 m north' => [['latitude' => 18.2168249, 'longitude' => $lng], null],
+            'CI-10 50.04 m north' => [['latitude' => 18.2168259, 'longitude' => $lng], 'check_in_outside_boundary'],
+            'CI-11 49.96 m east' => [['latitude' => $lat, 'longitude' => -67.1433078], null],
+            'CI-12 50.07 m east' => [['latitude' => $lat, 'longitude' => -67.1433068], 'check_in_outside_boundary'],
         ];
     }
 

@@ -68,7 +68,7 @@ test.describe('Check In Figma frames at 390x844', () => {
         // The API sends the type of the latest authorization, current or not.
         account_type: kind,
         member_group: kind === 'member' ? 'student' : null,
-        sport: kind === 'athlete' ? 'Voleibol' : null,
+        sports: kind === 'athlete' ? ['Voleibol'] : [],
       }
       await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
         const endpoint = new URL(route.request().url()).pathname
@@ -114,7 +114,7 @@ test('the Check In bench fits its panel at 320 CSS pixels', async ({ page }) => 
     const endpoint = new URL(route.request().url()).pathname
     if (endpoint.endsWith('/csrf-cookie')) return route.fulfill({ status: 204, headers: { 'set-cookie': 'XSRF-TOKEN=test; Path=/' } })
     if (endpoint.endsWith('/me')) return route.fulfill({ json: people.member })
-    return route.fulfill({ json: { session: null, athletes_period: null, account_type: 'member', member_group: 'student', sport: null } })
+    return route.fulfill({ json: { session: null, athletes_period: null, account_type: 'member', member_group: 'student', sports: [] } })
   })
   await page.goto('http://127.0.0.1:5173/check-in')
   await expect(page.getByText('¿Listo para entrenar?')).toBeVisible()

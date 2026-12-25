@@ -7,10 +7,11 @@ import rackFrame from './assets/rack-frame.svg'
 import rackPlates from './assets/rack-plates.svg'
 import rackSupports from './assets/rack-supports.svg'
 
-export function UserHeader({ back = '/sign-in' }: { back?: string }) {
+/** back={null}: no back arrow, as N-00 draws it (Figma 4871:5045). */
+export function UserHeader({ back = '/sign-in' }: { back?: string | null }) {
   const t = useMessages().user
   return <header className="user-header">
-    <a href={back} className="user-back" aria-label={t.back}><ArrowLeft aria-hidden="true" /></a>
+    {back !== null && <a href={back} className="user-back" aria-label={t.back}><ArrowLeft aria-hidden="true" /></a>}
     <div className="user-brand"><strong>{t.brand}</strong><span>{t.brandName}</span></div>
   </header>
 }
@@ -42,7 +43,7 @@ export function OfflineBanner({ text }: { text?: string }) {
 }
 
 export function UserPage({ children, header = true, large = false, offline = false, offlineText, back, className = '', current = 'account' }: {
-  children: ReactNode; header?: boolean; large?: boolean; offline?: boolean; offlineText?: string; back?: string; className?: string; current?: Destination
+  children: ReactNode; header?: boolean; large?: boolean; offline?: boolean; offlineText?: string; back?: string | null; className?: string; current?: Destination
 }) {
   return <div className={`user-app ${header ? 'user-app--access' : 'user-app--account'} ${large ? 'user-app--large' : ''} ${className}`}>
     {header ? <UserHeader back={back} /> : !offline && <div className="user-top" />}

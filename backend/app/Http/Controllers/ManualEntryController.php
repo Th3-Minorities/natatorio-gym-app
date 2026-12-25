@@ -153,7 +153,7 @@ class ManualEntryController extends Controller
                     'authorization_id' => $authorization->id,
                     'authorization_type' => $authorization->type,
                     'member_group' => CheckIns::memberGroup($authorization),
-                    'sport' => $authorization->type === 'athlete' ? $authorization->rosterRecord?->sport : null,
+                    'sports' => CheckIns::sports($authorization),
                     'started_at' => $start,
                     'ends_at' => $start->addHours(2),
                     'ended_at' => $end,

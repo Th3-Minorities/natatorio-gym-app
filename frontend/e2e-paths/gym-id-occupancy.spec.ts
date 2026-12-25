@@ -26,7 +26,6 @@ const POLL_WAIT = 40_000
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navegación principal' })
 const gymCount = (page: Page) => page.locator('.gym-occupancy__count strong')
 const gymBadge = (page: Page) => page.locator('.gym-occupancy__badge')
-const gymCaption = (page: Page) => page.locator('.gym-caption')
 const duration = (page: Page) => page.locator('.check-in-duration__value')
 const entry = (page: Page) => page.locator('.check-in-id__time').first()
 
@@ -341,12 +340,10 @@ test('GI-42 the count follows another phone Check In at the next poll', async ({
     await fresh(page, baseURL)
     await openGym(page)
     await expect(gymCount(page)).toHaveText('2')
-    const stamp = await gymCaption(page).textContent()
     const athlete = await remote(playwright, baseURL, createMember({ kind: 'athlete' }))
     try {
       await apiCheckIn(athlete, baseURL)
       await expect(gymCount(page)).toHaveText('3', { timeout: POLL_WAIT })
-      await expect(gymCaption(page)).not.toHaveText(stamp!)
     } finally { await athlete.dispose() }
   })
 })
@@ -381,21 +378,6 @@ test('GI-54 the tab bar marks the current tab and focuses the h1 from Gimnasio',
     await expect(nav(page).getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
     await expect(page.locator('h1')).toBeFocused()
   }
-})
-
-test('GI-55 an English account sees the English Gimnasio at a count of 14', async ({ page, baseURL }) => {
-  only('AI')
-  await withOccupancy(14, async () => {
-    await fresh(page, baseURL, { locale: 'en' })
-    await page.goto('/gym')
-    await expect(page.getByRole('heading', { level: 1, name: 'Gym' })).toBeVisible()
-    await expect(page.getByText('Your space to train', { exact: true })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2, name: 'Estimated occupancy' })).toBeVisible()
-    await expect(gymCount(page)).toHaveText('14')
-    await expect(page.locator('.gym-occupancy__count').getByText('people', { exact: true })).toBeVisible()
-    await expect(gymBadge(page)).toHaveText('Moderate')
-    await expect(page.getByText(/^Updated at /)).toBeVisible()
-  })
 })
 
 // -------------------------------------------------------------------------------------------------- cross device

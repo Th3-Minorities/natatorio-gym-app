@@ -1,7 +1,7 @@
 
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
-import { createOrder, flushLimiter, type OrderOptions } from './setup-registration.ts'
+import { createOrder, flushLimiter, signWaiver, type OrderOptions } from './setup-registration.ts'
 
 // #152 path tests for paid member registration (ids PR-xx). Each test creates its own
 // orders with tinker on the test stack (TEST_PROJECT), so rows are independent and can run in any order, on every device.
@@ -12,7 +12,7 @@ test.setTimeout(180_000)
 const A = 'android'
 const I = 'iphone'
 const PASSWORD = 'una frase larga para el registro de prueba'
-const UNAVAILABLE = 'No pudimos validar este número. Revisa tu recibo o llama al 265-3866.'
+const UNAVAILABLE = 'No pudimos validar este número. Revisa tu recibo o llama al 787-265-3866.'
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 const photo = (name = 'foto.png', buffer = PNG, mimeType = 'image/png') => ({ name, mimeType, buffer })
 
@@ -44,7 +44,7 @@ async function lookup(page: Page, number: string) {
 
 async function expectUnavailable(page: Page) {
   await expect(numberField(page)).toHaveAccessibleDescription(UNAVAILABLE)
-  await expect(page.getByRole('link', { name: 'Ayuda: 265-3866' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ayuda: 787-265-3866' })).toBeVisible()
 }
 
 async function toPassword(page: Page, number: string) {
@@ -77,12 +77,13 @@ async function toContact(page: Page, number: string, options: { password?: strin
   await choosePhoto(page, options.file)
   await next(page).click()
   await expect(page).toHaveURL(/\/register\/contact$/)
-  await expect(page.getByText(/^BORRADOR · Versión /)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Leer relevo completo' })).toBeEnabled()
 }
 
 async function fillContact(page: Page, name = 'Contacto de Prueba', phone = '787-555-0100') {
-  await expect(page.getByText(/^BORRADOR · Versión /)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Leer relevo completo' })).toBeEnabled()
   await page.getByLabel('He leído y acepto el relevo de responsabilidad.').check()
+  await signWaiver(page)
   await page.getByLabel('Nombre completo').fill(name)
   await page.getByLabel('Teléfono').fill(phone)
 }
@@ -196,11 +197,11 @@ test.describe('paid member registration paths', () => {
     await expect(page).toHaveURL(/\/sign-in$/)
   })
 
-  test('PR-04 the privacy gate leads to the number step and shows the draft badge', async ({ page }, info) => {
+  test('PR-04 the privacy gate shows the approved notice and leads to the number step', async ({ page }, info) => {
     onlyOn(info, A, I)
     await openPrivacy(page)
-    // Figma N-08 (4078:334) draws only the BORRADOR badge in the notice card; the longer draft line is for the compact view.
-    await expect(page.getByText('BORRADOR', { exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Aviso de privacidad del Gimnasio de Pesas' })).toBeVisible()
+    await expect(page.getByText('BORRADOR', { exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: 'Continuar con el registro' }).click()
     await expect(page).toHaveURL(/\/register\/identify$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Registro', exact: true })).toBeVisible()
@@ -499,6 +500,7 @@ test.describe('paid member registration paths', () => {
 
     await accept.check()
     await expect(acceptError).toHaveCount(0)
+    await signWaiver(page)
     await expect(nameError).toBeVisible()
     await page.getByLabel('Nombre completo').fill('Contacto')
     await expect(nameError).toHaveCount(0)
@@ -517,7 +519,7 @@ test.describe('paid member registration paths', () => {
     await expect(phoneError).toHaveCount(0)
   })
 
-  test('PR-47 the full waiver opens, shows its text and version, and Volver keeps the form', async ({ page }, info) => {
+  test('PR-47 the full waiver opens, shows its text, and Volver keeps the form', async ({ page }, info) => {
     onlyOn(info, A, I)
     const order = createOrder('PR')
     await toContact(page, order.number)
@@ -525,8 +527,7 @@ test.describe('paid member registration paths', () => {
     await page.getByRole('button', { name: 'Leer relevo completo' }).click()
     await expect(page).toHaveURL(/\/register\/waiver$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Relevo', exact: true })).toBeVisible()
-    await expect(page.getByText(/Uso el Gimnasio de Pesas del Complejo Natatorio/)).toBeVisible()
-    await expect(page.getByText(/^BORRADOR · Versión borrador-2026-11-08$/)).toBeVisible()
+    await expect(page.getByText(/Yo declaro que he decidido utilizar voluntariamente/)).toBeVisible()
     await page.getByRole('button', { name: 'Volver al registro' }).click()
     await expect(page).toHaveURL(/\/register\/contact$/)
     await expect(page.getByLabel('He leído y acepto el relevo de responsabilidad.')).toBeChecked()
@@ -660,7 +661,7 @@ test.describe('paid member registration paths', () => {
     await expect(page.getByRole('heading', { level: 2, name: order.name })).toBeVisible()
     await expect(page.getByText(order.email, { exact: true })).toBeVisible()
     await expect(page.getByText('Miembro', { exact: true })).toBeVisible()
-    await expect(page.getByText('Acceso vigente · Término actual')).toBeVisible()
+    await expect(page.getByText('Acceso vigente · Primer semestre 2026-2027')).toBeVisible()
     await expect(page.getByRole('link', { name: /Instalar app/ })).toBeVisible()
     await expect(page.getByText('Soy atleta')).toHaveCount(0)
   })
@@ -687,9 +688,10 @@ test.describe('paid member registration paths', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Release and emergency contact' })).toBeVisible()
     await page.getByRole('button', { name: 'Read the full release' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Release', exact: true })).toBeVisible()
-    await expect(page.locator('.registration-document')).not.toContainText('Uso el Gimnasio de Pesas')
+    await expect(page.locator('.registration-document')).toContainText('Yo declaro que he decidido')
     await page.getByRole('button', { name: 'Back to registration' }).click()
     await page.getByLabel('I have read and accept the release of liability.').check()
+    await signWaiver(page)
     await page.getByLabel('Full name').fill('Test Contact')
     await page.getByLabel('Phone').fill('787-555-0100')
     await page.getByRole('button', { name: 'Create account' }).click()

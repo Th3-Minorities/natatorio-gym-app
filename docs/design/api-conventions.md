@@ -85,7 +85,7 @@ throw new ApiException('authorization_number_invalid', 422);
 - Pick a code that names the case, not the screen: `authorization_number_invalid`, not `registration_error`.
 - Pass the code as a plain string, as the first argument.
 - Add the text to both `frontend/src/i18n/es.ts` and `en.ts`, under `errors.<code>`. A frontend test reads the codes in `backend/app`, `backend/routes` and `backend/bootstrap` and fails if a code has no text in both files. A backend test fails if a code is not snake_case or not a plain string.
-- A new validation rule works the same way: add `validation.<rule>` to both files. A rule object is named by its class name in snake_case, for example `password` for `Password::min(10)->uncompromised()`.
+- A new validation rule works the same way: add `validation.<rule>` to both files. A rule object is named by its class name in snake_case, for example `password` for `Password::min(15)->uncompromised()`.
 - `ApiException` errors are expected, so they are not written to the error log.
 - List the new code in the OpenAPI contract for that route.
 - Do not use `abort(404, 'text')` to send text to the person: the API sends no text. Use `ApiException`.
@@ -333,20 +333,20 @@ The audit log gets `term.create` and `term.update`. An update keeps only the fie
 
 ### Athlete roster
 
-One list, entered by hand (E-116). An athlete is `{"id", "name", "sport", "student_number", "institutional_email", "status"}`, with `status` `active` or `withdrawn`. Staff read the list; only Administrators change it.
+One list, entered by hand (E-116). An athlete is `{"id", "name", "sports", "student_number", "institutional_email", "status"}`, with `status` `active` or `withdrawn` and `sports` a list of names, empty for an athlete with none (#346). Staff read the list; only Administrators change it.
 
 | Route | Who | Body | Answer |
 |---|---|---|---|
 | `POST /api/staff/roster/search` | Staff and Administrators | `status` (`active`, `withdrawn` or `all`, `active` by default), `search`, both optional and in the JSON body | `200` with `athletes` by name, `active_count` and `total_count` (every athlete, whatever the filter; for Staff only the active ones). Administrators also get `withdrawn_count` and `sport_count` (sports of the active athletes, in any case), for the numbers under the A-05 title. Staff always get the active athletes, whatever `status` says. `search` matches part of the name, in any case, or part of the student number |
-| `POST /api/staff/roster` | Administrators | `name`, `sport`, `student_number`, `institutional_email` | `201` with the new `athlete` |
+| `POST /api/staff/roster` | Administrators | `name`, `sports` (at least one), `student_number`, `institutional_email` | `201` with the new `athlete` |
 | `POST /api/staff/roster/paste/review` | Administrators | `sport`, `rows` (the pasted text) | `200` with `rows` and `counts`. It saves nothing. See Roster paste |
-| `POST /api/staff/roster/paste` | Administrators | `sport`, `rows` and the `counts` the review returned | `201` with `saved` (the new athletes), `rows` and `counts`. See Roster paste |
+| `POST /api/staff/roster/paste` | Administrators | `sport`, `rows`, the `counts` the review returned and `update` (optional: the `line` of each `different` row to update) | `201` with `saved` (the new athletes), `updated` (the updated athletes), `rows` and `counts`. See Roster paste |
 | `PATCH /api/staff/roster/{id}` | Administrators | the same four fields | `200` with the `athlete`. A new `institutional_email` cancels the athlete's unused registration and "Soy atleta" links, which went to the old address |
 | `POST /api/staff/roster/{id}/withdraw` | Administrators | | `200` with the `athlete`. It revokes the athlete's active authorizations in terms that have not ended, with the reason `removed from roster`. An open visit stays open until it closes |
 | `POST /api/staff/roster/{id}/reinstate` | Administrators | `reason`, 10 to 1000 characters | `200` with the `athlete`. Only the authorizations the withdrawal revoked become active again |
 | `GET /api/staff/roster/download` | Administrators | `format`: `docx` or `pdf` | `200` with the file. See below |
 
-The four fields: `name` up to 255 characters, `sport` up to 50, `student_number` exactly 9 digits (E-160) and `institutional_email` a valid email up to 255 characters, saved in lower case. The email must end in `@` plus the `INSTITUTIONAL_EMAIL_DOMAIN` setting (`upr.edu` by default), and no two athletes share an email, withdrawn ones included (E-212). A break gives `institutional_email: ["ends_with"]` or `institutional_email: ["unique"]`.
+The four fields: `name` up to 255 characters, `sports` one or more names from `GET /api/staff/sports` with no repeats, `student_number` exactly 9 digits (E-160) and `institutional_email` a valid email up to 255 characters, saved in lower case. The email must end in `@` plus the `INSTITUTIONAL_EMAIL_DOMAIN` setting (`upr.edu` by default), and no two athletes share an email, withdrawn ones included (E-212). A break gives `institutional_email: ["ends_with"]` or `institutional_email: ["unique"]`.
 
 | Status | Code | When |
 |---|---|---|
@@ -369,11 +369,13 @@ An Administrator pastes one sport's list (E-196). Each line with text is a row. 
 Each row is `{"line", "name", "student_number", "institutional_email", "result", "errors"}`. `result` is one of:
 
 - `new`: the row passes the field rules and is not on the roster. Only these rows are saved.
-- `on_roster`: an athlete has the number, or has the email under another number. The row adds `athlete`: `{"name", "sport", "status"}`.
+- `different`: an athlete has the number, or has the email under another number, and at least one field differs (the request's `sport` differs when the athlete does not have it, and updating adds it to the ones they have). The row adds `athlete_id` and `differences`: `{field: {"list", "app"}}` for each field that differs.
+
+A row whose athlete has the same four fields is left out of `rows` and of `counts`: the summary reports only what saving would change.
 - `repeated`: an earlier row has the same number or email. The row adds `same_as`, that row's line.
 - `error`: `errors` lists the codes below, at most one per field.
 
-`counts` is `{"new", "on_roster", "repeated", "error"}`.
+`counts` is `{"new", "different", "repeated", "error"}`.
 
 | Row code | When |
 |---|---|
@@ -386,18 +388,18 @@ Each row is `{"line", "name", "student_number", "institutional_email", "result",
 | `email_not_institutional` | The email does not end in `@` plus the institutional domain |
 | `email_invalid` | The email is not valid, or is longer than 255 characters |
 
-The save reads `rows` again inside a lock on the roster table and counts them again. If the counts differ from the `counts` sent, it saves nothing. Otherwise it saves only the `new` rows, with the request's `sport`, and writes one `roster.add` audit entry per saved athlete. Rows on the roster are never changed.
+The save reads `rows` again inside a lock on the roster table and counts them again. If the counts differ from the `counts` sent, or a line in `update` is not a `different` row, it saves nothing (`roster_paste_changed`). Otherwise, in one transaction, it updates the `different` rows listed in `update` and saves the `new` rows, with the request's `sport`. An update follows the `PATCH /api/staff/roster/{id}` rules and errors, cancels unused links the same way and writes the same `roster.update` entry; any error there saves nothing. Each new athlete gets a `roster.add` entry. Rows not listed in `update` are never changed.
 
 | Status | Code | When |
 |---|---|---|
 | 422 | `validation_failed` | `sport` breaks its rule, `rows` is missing or longer than 100,000 characters, or the save's `counts` lacks one of the four keys |
 | 422 | `roster_paste_too_many_rows` | More than 500 rows. `details.max` is `500` |
-| 422 | `roster_paste_nothing_new` | The save has no `new` row |
-| 409 | `roster_paste_changed` | The counts at save time differ from the `counts` sent, or another save took one of the student numbers at the same moment |
+| 422 | `roster_paste_nothing_new` | The save has no `new` row and no line in `update` |
+| 409 | `roster_paste_changed` | The counts at save time differ from the `counts` sent, a line in `update` is not a `different` row, or another save took one of the student numbers at the same moment |
 
 ### Roster download
 
-`GET /api/staff/roster/download?format=docx` or `?format=pdf` builds the whole roster on the server (E-140): every athlete, active and withdrawn, by name, with name, sport, student number, institutional email and status, in the Administrator's language. Staff get `403 forbidden`, so the file never reaches them.
+`GET /api/staff/roster/download?format=docx` or `?format=pdf` builds the whole roster on the server (E-140). A `POST` to the same route with `format` and the filters of `POST /api/staff/roster/search` in the body builds only those athletes (#346). The whole file has every athlete, active and withdrawn, by name, with name, sport, student number, institutional email and status, in the Administrator's language. Staff get `403 forbidden`, so the file never reaches them.
 
 - The answer is the file itself, with `Content-Disposition: attachment` and a name like `roster-atletas-2026-11-08.docx` (`athlete-roster-...` in English), and `Cache-Control: no-store, private`, because it holds personal data.
 - PhpWord writes the Word file and Dompdf the PDF. Every value is escaped, and Dompdf loads nothing from outside the page and runs no code.
@@ -457,3 +459,10 @@ Without the set, the User's machines have empty zones, muscles and steps, the an
 | 422 | `validation_failed` | `ids` is missing, over 200, has a repeated id or one that is not a UUID, or an id that is neither on the guide nor in the set (`ids.N: ["exists"]`) |
 
 The audit log gets `machines.update` with the list of names before and after, and only when the list changed.
+
+## Store sync (A-07)
+
+| Route | Who | Answer |
+|---|---|---|
+| `GET /api/staff/store-sync` | Administrators | `200` with `last_sync`, `key` (`last7`, `saved_by`, `saved_at`), `last_error` and `memberships`: `active` and `revoked` counts and `rows` (`authorization_id`, `name` from the store order, `authorization_number`, `order_reference`, `status`, `refunded`, `revoked_at`) for the paid authorizations of the current term, ordered by name |
+| `POST /api/staff/authorizations/{id}/revoke` with `refund: true` | Administrators | Same as a revoke, but the stored reason is `order refunded`, the reason the store sync writes for a refunded order; the typed reason goes to the audit log. A-07 lists as refunds the revoked rows with that reason |

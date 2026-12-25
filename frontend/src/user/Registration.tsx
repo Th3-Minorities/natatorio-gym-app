@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { ExternalLink, GraduationCap, ReceiptText, ShieldCheck, TriangleAlert, UserRound } from 'lucide-react'
 import { ApiError, apiRequest } from '../api/client'
-import { Button, TextField } from '../components'
+import { Button, TextArea, TextField } from '../components'
 import { useDateFormat } from '../format/dateTime'
 import { errorText, I18nProvider, useLocale, useMessages, type Locale } from '../i18n'
 import { PasswordField, UserLoading, UserNotice, UserPage } from './ui'
-import { PrivacyNoticeCard } from './PrivacyNoticeCard'
+import { PrivacyNoticeBody, PrivacyNoticeCard } from './PrivacyNoticeCard'
+import { NO_SIGNATURE, signed } from './signature'
+import { SignaturePad } from './SignaturePad'
 import type { Privacy } from './privacyNotice'
 import { useConnection } from './useConnection'
 import './registration.css'
@@ -70,6 +72,9 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
   const [waiverFailed, setWaiverFailed] = useState(false)
   const [waiverAccepted, setWaiverAccepted] = useState(false)
   const [acceptError, setAcceptError] = useState(false)
+  const [signature, setSignature] = useState(NO_SIGNATURE)
+  const [signatureError, setSignatureError] = useState<'' | 'required' | 'failed'>('')
+  const [observations, setObservations] = useState('')
   const [contactName, setContactName] = useState('')
   const [contactPhone, setContactPhone] = useState('')
   const [contactErrors, setContactErrors] = useState<{ name?: boolean; phone?: boolean }>({})
@@ -176,8 +181,9 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
   useEffect(() => {
     if (saving || !focusInvalid.current) return
     focusInvalid.current = false
-    contactForm.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus()
-  }, [saving, contactErrors])
+    // The signature box is an image, which cannot carry aria-invalid, so it marks itself with data-invalid.
+    contactForm.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]')?.focus()
+  }, [saving, contactErrors, signatureError])
 
   // Runs from event handlers only, never during render.
   function startWaiting(seconds: number) {
@@ -317,7 +323,7 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
 
   async function createAccount() {
     if (offline || waiting || pending.current || !photo || !waiver) return
-    if (!waiverAccepted || !contactName.trim() || !contactPhone.trim()) { navigate('/register/contact'); return }
+    if (!waiverAccepted || !signed(signature) || !contactName.trim() || !contactPhone.trim()) { navigate('/register/contact'); return }
     pending.current = true
     setSaving(true)
     setSaveFailed(false)
@@ -331,6 +337,9 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
     form.append('photo', photo)
     form.append('waiver_accepted', '1')
     form.append('waiver_version', waiver.version)
+    if (signature.typed) form.append('signature_name', signature.name)
+    else form.append('signature', signature.png)
+    if (observations.trim()) form.append('observations', observations)
     form.append('emergency_contact_name', contactName)
     form.append('emergency_contact_phone', contactPhone)
     form.append('locale', accountLocale)
@@ -370,9 +379,15 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
         focusInvalid.current = true
         setAcceptError(true)
         showContact()
+      } else if (fields.signature || fields.signature_name) {
+        focusInvalid.current = true
+        setSignatureError('failed')
+        showContact()
       } else if (fields.waiver_version) {
         setWaiver(null)
         setWaiverAccepted(false)
+        // The signature belongs to the text it was given for.
+        setSignature(NO_SIGNATURE)
         setLookupMessage(t.waiverChanged)
         showContact()
       } else if (failure.code === 'registration_number_unavailable') {
@@ -385,10 +400,11 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
   }
 
   function submitContact() {
-    const missing = { accept: !waiverAccepted, name: !contactName.trim(), phone: !contactPhone.trim() }
-    if (missing.accept || missing.name || missing.phone) {
+    const missing = { accept: !waiverAccepted, signature: !signed(signature), name: !contactName.trim(), phone: !contactPhone.trim() }
+    if (missing.accept || missing.signature || missing.name || missing.phone) {
       focusInvalid.current = true
       setAcceptError(missing.accept)
+      setSignatureError(missing.signature ? 'required' : '')
       setContactErrors({ name: missing.name, phone: missing.phone })
       return
     }
@@ -457,8 +473,10 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
         {compact ? <>
           <h1 tabIndex={-1}>{t.privacy}</h1>
           {offline || (!failed && privacy) ? <>
-            {languages}<UserNotice title={t.draftTitle} informational>{t.placeholder}</UserNotice>
-            <p>{t.noticeBody}</p><div className="registration-sections">{t.noticeSections.map((section) => <p key={section}>{section}</p>)}</div>
+            {languages}{privacy?.draft ? <>
+              <UserNotice title={t.draftTitle} informational>{t.placeholder}</UserNotice>
+              <p>{t.noticeBody}</p><div className="registration-sections">{t.noticeSections.map((section) => <p key={section}>{section}</p>)}</div>
+            </> : <><h2>{t.notice.title}</h2><PrivacyNoticeBody /></>}
             {offline && <p className="user-caption">{t.offlineAvailable}</p>}
             <Button className="user-action" variant="secondary" onClick={() => {
               if (locale !== accountLocale || path === '/privacy') { setLocale(accountLocale); setWaiver(null); navigate('/register') }
@@ -530,11 +548,11 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
     <Button className="user-action" disabled={offline} onClick={() => setWaiverFailed(false)}>{u.retry}</Button>
   </>)
   if (waiverPage) return step('registration--status', '/register/contact', <>
-    <h1 tabIndex={-1}>{t.waiverFull}</h1><p>{t.waiverDraft(waiver.version)}</p>
-    <p className="registration-caption">{t.waiverProvisional}</p>
-    {/* Scrolls inside the page; tabIndex lets the keyboard scroll it too (WCAG 2.1.1). */}
+    <h1 tabIndex={-1}>{t.waiverFull}</h1>
+    {/* Scrolls inside the page; tabIndex lets the keyboard scroll it too (WCAG 2.1.1). The official text is only in
+        Spanish until the Department approves a translation (E-195), so screen readers read it as Spanish (WCAG 3.1.2). */}
     {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-    <div className="registration-document" tabIndex={0}>
+    <div className="registration-document" tabIndex={0} lang="es">
       {waiver.text.split('\n\n').slice(1).map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
     </div>
     <p className="registration-caption">{t.waiverScroll}</p>
@@ -544,12 +562,15 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
     <div className="registration-intro"><h1 tabIndex={-1}>{t.contactTitle}</h1><p>{t.contactIntro}</p></div>
     <form ref={contactForm} className="registration-form" noValidate onSubmit={(event) => { event.preventDefault(); submitContact() }}>
       <p className="registration-label">{t.waiver}</p>
-      {waiver && <div className="registration-version"><p>{t.waiverDraft(waiver.version)}</p><p>{t.waiverPending}</p></div>}
       <Button className="user-action" variant="secondary" disabled={!waiver} onClick={() => navigate('/register/waiver')}>{t.readWaiver}</Button>
       <label className="registration-check"><input type="checkbox" checked={waiverAccepted}
         aria-invalid={acceptError || undefined} aria-describedby={acceptError ? 'registration-accept-error' : undefined}
         onChange={(event) => { setWaiverAccepted(event.target.checked); setAcceptError(false) }} />{t.acceptWaiver}</label>
       {acceptError && <p id="registration-accept-error" className="registration-field-error">{t.acceptRequired}</p>}
+      <SignaturePad key={waiver?.version ?? ''} value={signature} onChange={(value) => { setSignature(value); setSignatureError('') }}
+        error={signatureError === 'failed' ? t.signatureFailed : signatureError ? t.signatureRequired : undefined} />
+      <TextArea label={t.observations} hint={t.observationsHint} value={observations} maxLength={1000}
+        onChange={(event) => setObservations(event.target.value)} />
       <p className="registration-label">{u.emergency}</p>
       <TextField label={t.contactName} placeholder={t.contactNamePlaceholder} value={contactName} maxLength={255} autoComplete="off" required
         error={contactErrors.name ? t.contactNameError : undefined}

@@ -40,7 +40,7 @@ export type SessionRow = { status: string; started: number; ends: number; ended:
 /** R-TERM: the visit began at 11:30 p. m. on the last day of the past term, so the term end closed it at midnight. */
 export function moveVisitToPastTermEnd(sessionId: number) {
   tinker(`
-$term = \\App\\Models\\AcademicTerm::where('name', 'Término pasado')->firstOrFail();
+$term = \\App\\Models\\AcademicTerm::where('name', 'Segundo semestre 2025-2026')->firstOrFail();
 $x = \\Illuminate\\Support\\Carbon::parse($term->ends_on->toDateString().' 23:30', 'America/Puerto_Rico');
 \\Illuminate\\Support\\Facades\\DB::table('facility_sessions')->where('id', ${sessionId})->update(['started_at' => $x, 'ends_at' => $x->copy()->addHours(2)]); ${SESSIONS_CHANGED}`)
 }
