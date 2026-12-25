@@ -52,9 +52,9 @@ El roster es la lista de atletas que pueden usar el gimnasio. Es una sola lista 
 Cuando recibas la lista de un deporte:
 
 1. Haz clic en **Añadir atleta**.
-2. Escribe el deporte.
+2. En **Deporte**, abre la lista y marca el deporte del atleta. Puedes marcar más de uno.
 3. Escribe el nombre completo, el número de estudiante completo (9 dígitos) y el correo institucional del primer atleta.
-4. Haz clic en **Guardar y añadir otro**. El deporte se queda escrito y el formulario sigue abierto.
+4. Haz clic en **Guardar y añadir otro**. Los deportes se quedan marcados y el formulario sigue abierto.
 5. Repite el paso 3 y el 4 con cada atleta de ese deporte.
 6. Al terminar, haz clic en **Cerrar**.
 

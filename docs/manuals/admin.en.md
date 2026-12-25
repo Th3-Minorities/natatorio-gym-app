@@ -52,9 +52,9 @@ The roster is the list of athletes who may use the gym. It is one list that carr
 When you get the list for a sport:
 
 1. Click **Add athlete**.
-2. Type the sport.
+2. In **Sport**, open the list and check the athlete's sport. You can check more than one.
 3. Type the full name, the full student number (9 digits) and the institutional email of the first athlete.
-4. Click **Save and add another**. The sport stays filled in and the form stays open.
+4. Click **Save and add another**. The sports stay checked and the form stays open.
 5. Repeat steps 3 and 4 for each athlete of that sport.
 6. When you are done, click **Close**.
 
