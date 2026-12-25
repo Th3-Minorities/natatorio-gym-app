@@ -191,7 +191,8 @@ describe('the history of entries', () => {
 
     const banner = await screen.findByRole('region', { name: es.staffTeam.noTermTitle })
     expect(within(banner).getByText(t.noTermText)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: t.newEntry })).not.toHaveAttribute('aria-disabled')
+    const button = screen.getByRole('button', { name: t.newEntry })
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'))
   })
 
   it('says there are no entries yet', async () => {
