@@ -20,6 +20,11 @@ export function Modal({ labelledBy, onClose, children }: ModalProps) {
   // A layout effect, so close() runs while the dialog is still on the page: the browser then gives focus back.
   useLayoutEffect(() => {
     const element = dialog.current
+    // Chrome only scrolls a text box's caret into view, so a tall field could stay half below the dialog's edge.
+    const reveal = (event: FocusEvent) => {
+      if (event.target !== element && event.target instanceof Element) event.target.scrollIntoView?.({ block: 'nearest' })
+    }
+    element?.addEventListener('focusin', reveal)
     element?.showModal()
     // The confirmation region (SavedCard) moves into the dialog while it is open: the rest of the page is inert, so
     // outside it a confirmation would sit under the backdrop, unread by screen readers and with a Cerrar that does nothing.
@@ -28,6 +33,7 @@ export function Modal({ labelledBy, onClose, children }: ModalProps) {
     if (element && region) element.append(region)
     return () => {
       if (region && home?.isConnected) home.append(region)
+      element?.removeEventListener('focusin', reveal)
       element?.close()
     }
   }, [])
