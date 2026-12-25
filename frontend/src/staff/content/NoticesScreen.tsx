@@ -278,6 +278,10 @@ function DeleteDialog({ notice, onClose, onDeleted, onError }: {
   const t = useMessages().content
   const online = useConnection()
   const titleId = useId()
+  const actions = useRef<HTMLDivElement>(null)
+
+  // Cancelar first: the other button deletes (WAI-ARIA APG), as in the deactivate dialog.
+  useEffect(() => actions.current?.querySelector<HTMLElement>('[data-initial-focus]')?.focus(), [])
   const [problem, setProblem] = useState<ApiError | null>(null)
   const [sending, setSending] = useState(false)
   const busy = useRef(false)
@@ -308,11 +312,11 @@ function DeleteDialog({ notice, onClose, onDeleted, onError }: {
         <ProblemNotice problem={problem} tone="error" />
         <p className="modal__text">{t.deleteText}</p>
         <p className="modal__text content-quote">{notice.text_es}</p>
-        <div className="modal__actions">
+        <div className="modal__actions" ref={actions}>
           <Button className="button--danger" aria-disabled={sending || !online || undefined} onClick={remove}>
             {t.deleteConfirm}
           </Button>
-          <Button variant="secondary" onClick={() => !busy.current && onClose()}>
+          <Button variant="secondary" data-initial-focus onClick={() => !busy.current && onClose()}>
             {t.cancel}
           </Button>
         </div>

@@ -305,6 +305,8 @@
 .modal {
   width: min(464px, calc(100vw - 2 * var(--spacing-16)));
   max-height: calc(100vh - 2 * var(--spacing-16));
+  /* A field half below the edge of a scrolling dialog is brought fully into view when it takes focus. */
+  scroll-padding-block: var(--spacing-16);
   margin: auto;
   padding: var(--spacing-20);
   border: 1px solid var(--border);

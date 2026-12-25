@@ -824,6 +824,16 @@ main.page select {
   left: calc(148px + var(--spacing-32));
 }
 
+/* The card stays until closed, so the page keeps room under its last line and Tab scrolls a focused control above it
+   (WCAG 2.4.11). */
+:root:has(.toast) {
+  scroll-padding-bottom: 8rem;
+}
+
+:root:has(.toast) .page {
+  padding-bottom: 8rem;
+}
+
 .toast {
   display: flex;
   align-items: center;

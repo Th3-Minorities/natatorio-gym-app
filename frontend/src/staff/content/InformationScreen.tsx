@@ -292,6 +292,10 @@ function DeleteTopicDialog({ topic, onClose, onDeleted, onError }: {
   const locale = useLocale()
   const online = useConnection()
   const titleId = useId()
+  const actions = useRef<HTMLDivElement>(null)
+
+  // Cancelar first: the other button deletes (WAI-ARIA APG), as in the deactivate dialog.
+  useEffect(() => actions.current?.querySelector<HTMLElement>('[data-initial-focus]')?.focus(), [])
   const [problem, setProblem] = useState<ApiError | null>(null)
   const { run, sending, busy } = useSave(onError)
 
@@ -313,11 +317,11 @@ function DeleteTopicDialog({ topic, onClose, onDeleted, onError }: {
         <ProblemNotice problem={problem} tone="error" />
         <p className="modal__text">{t.deleteTopicText}</p>
         <p className="modal__text content-quote">{titleFor(locale, topic)}</p>
-        <div className="modal__actions">
+        <div className="modal__actions" ref={actions}>
           <Button className="button--danger" aria-disabled={sending || !online || undefined} onClick={remove}>
             {t.deleteTopicTitle}
           </Button>
-          <Button variant="secondary" onClick={() => !busy.current && onClose()}>
+          <Button variant="secondary" data-initial-focus onClick={() => !busy.current && onClose()}>
             {t.cancel}
           </Button>
         </div>

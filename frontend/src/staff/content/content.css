@@ -66,7 +66,8 @@
 
 .content-values {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  /* A long label wraps at half the card instead of pushing the page sideways at 320 px. */
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
   gap: var(--spacing-4) var(--spacing-16);
   margin: 0;
 }
