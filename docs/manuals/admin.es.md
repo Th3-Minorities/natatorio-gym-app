@@ -93,11 +93,11 @@ Haz clic en **Editar** en su fila, cambia los datos y haz clic en **Guardar camb
 
 Su Gym ID deja de valer en ese momento y no podrá hacer más Check In. Si está dentro, su sesión sigue abierta hasta que se cierre.
 
-Para ver a los retirados, usa el filtro **Retirado**.
+Para ver a los retirados, usa el filtro **Retirados**.
 
 ### Restituir a un atleta
 
-1. Filtra por **Retirado** y haz clic en **Restituir** en su fila.
+1. Filtra por **Retirados** y haz clic en **Restituir** en su fila.
 2. Escribe el motivo (al menos 10 caracteres).
 3. Haz clic en **Restituir**.
 
