@@ -24,7 +24,7 @@ class CheckInTest extends TestCase
     use CallsTheApiFromThePwa, RefreshDatabase;
 
     /** A point about 11 m north of the center: inside the boundary. */
-    private const INSIDE = ['latitude' => GymBoundary::GYM_LATITUDE_PLACEHOLDER + 0.0001, 'longitude' => GymBoundary::GYM_LONGITUDE_PLACEHOLDER, 'accuracy' => 10];
+    private const INSIDE = ['latitude' => GymBoundary::GYM_LATITUDE + 0.0001, 'longitude' => GymBoundary::GYM_LONGITUDE, 'accuracy' => 10];
 
     private User $user;
 
@@ -384,7 +384,7 @@ class CheckInTest extends TestCase
         $this->authorize();
         $this->open();
         // About 111 m north of the center.
-        $this->assertRejected('check_in_outside_boundary', 403, [...self::INSIDE, 'latitude' => GymBoundary::GYM_LATITUDE_PLACEHOLDER + 0.001]);
+        $this->assertRejected('check_in_outside_boundary', 403, [...self::INSIDE, 'latitude' => GymBoundary::GYM_LATITUDE + 0.001]);
     }
 
     public function test_the_boundary_comes_from_the_configuration(): void
@@ -566,17 +566,17 @@ class CheckInTest extends TestCase
 
     public static function locationBoundaries(): array
     {
-        $lat = GymBoundary::GYM_LATITUDE_PLACEHOLDER;
-        $lng = GymBoundary::GYM_LONGITUDE_PLACEHOLDER;
+        $lat = GymBoundary::GYM_LATITUDE;
+        $lng = GymBoundary::GYM_LONGITUDE;
 
         return [
             'CI-05 accuracy exactly 50 m' => [['latitude' => $lat, 'longitude' => $lng, 'accuracy' => 50], null],
             'CI-06 accuracy 50.01 m' => [['latitude' => $lat, 'longitude' => $lng, 'accuracy' => 50.01], 'check_in_low_accuracy'],
             'CI-07 accuracy exactly 0 m' => [['latitude' => $lat, 'longitude' => $lng, 'accuracy' => 0], null],
-            'CI-09 49.93 m north' => [['latitude' => 18.211449, 'longitude' => $lng], null],
-            'CI-10 50.04 m north' => [['latitude' => 18.21145, 'longitude' => $lng], 'check_in_outside_boundary'],
-            'CI-11 49.96 m east' => [['latitude' => $lat, 'longitude' => -67.140527], null],
-            'CI-12 50.07 m east' => [['latitude' => $lat, 'longitude' => -67.140526], 'check_in_outside_boundary'],
+            'CI-09 49.93 m north' => [['latitude' => 18.2168249, 'longitude' => $lng], null],
+            'CI-10 50.04 m north' => [['latitude' => 18.2168259, 'longitude' => $lng], 'check_in_outside_boundary'],
+            'CI-11 49.96 m east' => [['latitude' => $lat, 'longitude' => -67.1433078], null],
+            'CI-12 50.07 m east' => [['latitude' => $lat, 'longitude' => -67.1433068], 'check_in_outside_boundary'],
         ];
     }
 

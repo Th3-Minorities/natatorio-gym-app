@@ -9,3 +9,6 @@ plan.yaml
 
 # Exercise GIFs and data for the machine guide (#201). Too big for the repo.
 /media/
+
+# Local working notes
+docs/meetings/private/

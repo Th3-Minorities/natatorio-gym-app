@@ -212,7 +212,7 @@ class PhotoUpdateTest extends TestCase
         $this->assertNotNull($authorization->photo_pending_at);
         Storage::disk('local')->assertExists($authorization->new_photo_path);
         // Check In stays refused until Staff approve it (#178).
-        $this->asUser()->postJson('/api/user/check-in', ['latitude' => 18.211, 'longitude' => -67.141, 'accuracy' => 10])
+        $this->asUser()->postJson('/api/user/check-in', ['latitude' => 18.2163759, 'longitude' => -67.1437808, 'accuracy' => 10])
             ->assertStatus(409)->assertJsonPath('error.code', 'check_in_photo_pending');
     }
 

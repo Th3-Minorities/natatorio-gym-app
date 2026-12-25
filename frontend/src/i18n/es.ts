@@ -690,7 +690,6 @@ export const es = {
     confirmTitle: 'Confirmar Check in',
     confirmText: (name: string) => `Confirmas que la foto corresponde a ${name}. ¿Registrar su entrada ahora?`,
     confirm: 'Confirmar Check in',
-    cancel: 'Cancelar',
     pendingTitle: 'Marcar foto pendiente',
     pendingText: (name: string) =>
       `La foto no corresponde a ${name}. Al marcarla como pendiente, no se registra la entrada y se bloquea el Check in hasta que suba una foto nueva desde su teléfono.`,
@@ -862,8 +861,6 @@ export const es = {
     },
     status: { active: 'Activo', withdrawn: 'Retirado' },
     edit: 'Editar',
-    noteTitle: 'Números de estudiante completos',
-    noteText: 'Cada atleta permanece en el roster entre términos, hasta que lo retires.',
     loadingTitle: 'Cargando atletas…',
     loadingText: 'Espera un momento mientras se consulta el roster.',
     emptyTitle: 'Aún no hay atletas',
@@ -873,8 +870,6 @@ export const es = {
     // Añadir, Figma 101:1084 and 101:1150. The title before a sport is typed is not drawn.
     addTitle: 'Añadir atleta',
     addingTitle: (sports: string) => `Añadiendo atletas de: ${sports}`,
-    savedNext: (name: string) => `${name} se guardó. Añade el próximo atleta.`,
-    savedChip: 'Atleta guardado',
     sport: 'Deporte',
     fullName: 'Nombre completo',
     fullNameHint: 'Nombre y apellidos',

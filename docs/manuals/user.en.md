@@ -101,17 +101,63 @@ When it ends, the app says **Your visit has ended**. Tap **Continue** to start o
 | Get closer to the gym | Go inside the gym and tap **Try again** |
 | We need better accuracy / We could not get your location | Wait a moment and tap **Try again** |
 | You need a connection | Connect to the internet and tap **Retry connection** |
-| Your access is not active | Your membership is not active. Ask at the desk |
+| Your access is not active | Your membership is not active. Tap **Review my access** (see Renew your access) |
 | Your athlete access is not active | Ask the gym staff |
 | The gym is closed | Come back during open hours |
 | Athletes are training now | These are athletes-only hours. The screen says when you can enter |
-| Your photo needs an update | The staff marked your photo as pending. Talk to the desk |
+| We need a new photo / Your photo needs an update | Tap **Update photo** (see Update your photo) |
 
 If you do not have your phone with you, the staff can check you in from the desk after comparing your photo.
+
+## Renew your access
+
+Do this when a new term starts and Check-in does not let you in.
+
+### Member
+
+1. In Check-in, tap **Review my access**. The screen says **Check In not available**.
+2. Type the authorization number from your new receipt and tap **Continue**.
+3. The app shows **Authorization found**, with the term.
+4. Under **Photo for this term**, tap **Take photo** or **Upload photo**.
+5. Tap **Confirm renewal**. The app takes you to Check-in.
+
+### Athlete
+
+1. On the same screen, tap **I am an athlete**. If you have no active authorization, the button is also in **My account**.
+2. Type your student number (9 digits) and tap **Send link**.
+3. Open the link in your institutional email and save your photo.
+4. Tap **Link record**.
+
+The new authorization is added to your current account. You do not register again.
+
+## Update your photo
+
+Do this when Check-in says **We need a new photo** (a new term) or **Your photo needs an update** (the staff marked your photo as pending).
+
+1. Tap **Update photo**.
+2. Tap **Take photo** or **Upload photo**. The photo can be JPEG, PNG or HEIC, up to 10 MB.
+3. Tap **Save photo**.
+
+For a new term, the app takes you back to Check-in. If the staff marked your photo as pending, the app says **Pending approval**: the staff must approve the new photo before you can Check In. To send a different one, tap **Choose another photo**.
 
 ## How many people are inside
 
 Tap **Gym**. The **Estimated occupancy** part says how many people are inside, whether occupancy is Low, Moderate or High, and when it was last updated.
+
+## Schedules, notices, information and machines
+
+Under the occupancy, **Gym** has four shortcuts:
+
+- **Schedules:** says whether the gym is **Open now**, **Athletes only now** or **Closed now**, the **Weekly schedule** and the **Upcoming changes** (closures and special hours).
+- **Notices:** the gym's current notices, with their dates.
+- **Information:** the gym's information and its contact phone and email.
+- **Machines:** the machine guide. The **Machine guide** card opens it too.
+
+In the machine guide:
+
+1. Type in **Search machines**, or tap a body zone (**All**, **Legs**, **Back**, **Chest**, **Shoulders**, **Arms**, **Abs**, **Cardio**).
+2. Tap a machine.
+3. Read **How to use it** and **Muscles worked**.
 
 ## My account
 
@@ -143,11 +189,3 @@ You can only delete it when you have no active authorization. If you have one, t
 3. Tap **Delete my account**, then **Yes, delete my account**.
 
 Your personal information, photos, release acceptance, emergency contact and sessions are deleted. Anonymous counts and the audit log are kept for their retention period. Backups may keep your data for up to 4 weeks.
-
-## Not in the app yet
-
-These parts come in a later version:
-
-- Renewing your access for a new term from your account. For now, ask at the desk.
-- Uploading a new photo when the staff mark yours as pending, or when a new term starts.
-- Schedules, notices and the machine guide. **Gym** already shows their names, but they do not open yet.

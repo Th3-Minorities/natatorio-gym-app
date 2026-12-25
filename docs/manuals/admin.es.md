@@ -117,6 +117,71 @@ La persona ya no puede entrar y su inicio de sesión en el dashboard termina ens
 
 No puedes desactivar tu propia cuenta. Siempre debe quedar al menos un Administrador activo.
 
+## Cuentas
+
+En **Cuentas** das o quitas el acceso de una persona. Sirve para socios y atletas que ya tienen cuenta. Para manejarlas, haz clic en **Cuentas** en el menú. La pantalla muestra el término activo.
+
+1. Escribe un nombre o un correo en **Buscar cuenta por nombre o correo**.
+2. La cuenta muestra sus **Autorizaciones por término**, con el origen, el estado y **Válida hasta**.
+
+### Dar acceso manual
+
+1. Haz clic en **Dar acceso manual** junto a la cuenta.
+2. Elige el término en **Término sin finalizar**.
+3. Elige **Estudiante** o **Empleado**.
+4. Escribe el **Motivo obligatorio** (mínimo 10 caracteres). Se guarda en el registro de auditoría.
+5. Haz clic en **Dar acceso manual**.
+
+El acceso dura hasta el final del término. La persona debe subir la foto de este término desde su teléfono antes del Check In: la cuenta muestra **Foto requerida** hasta entonces. Una cuenta solo puede tener una autorización activa por término. Si el término ya terminó, la app dice **Término finalizado** y puedes hacer clic en **Cambiar término**.
+
+### Revocar un acceso
+
+Hazlo cuando el Departamento devuelve el dinero de una membresía, o cuando el acceso se dio por error.
+
+1. Haz clic en **Revocar** en la fila de la autorización.
+2. Escribe el **Motivo obligatorio** (mínimo 10 caracteres).
+3. Haz clic en **Confirmar revocación**.
+
+El Gym ID deja de ser válido y la persona no puede hacer otro Check In. La sesión abierta cuenta hasta que termine. La autorización y su historial se conservan, y el número no queda libre. Los reembolsos se hacen en el portal de pago, no en la app.
+
+### Liberar un número de autorización
+
+Úsalo cuando alguien reclamó un número desde la cuenta equivocada. Al liberarlo, la persona correcta puede reclamarlo.
+
+1. Busca la cuenta que reclamó el número y haz clic en **Liberar número** en su autorización activa.
+2. En **Liberar número de autorización**, si el número no está escrito, escríbelo en **Número de autorización** y haz clic en **Buscar número**.
+3. Revisa la cuenta que lo reclamó.
+4. Haz clic en **Liberar autorización** y luego en **Confirmar liberación**.
+
+Solo se eliminan esa autorización y sus fotos. La cuenta, sus otras autorizaciones y su historial se conservan.
+
+## Sincronización de la tienda
+
+**Sincronización de la tienda** trae las membresías pagadas de la tienda en línea. La tienda se sincroniza sola al menos tres veces al día. Para manejarla, haz clic en **Sincronización de la tienda** en el menú.
+
+La pantalla muestra el **Término vigente**, la **Última sincronización** y la **Llave de la tienda**. Haz clic en **Detalles** para ver cuántas membresías creó, actualizó y revocó la última ejecución. Los pedidos que la sincronización omitió (por ejemplo, con la fecha de pago fuera de todos los términos) salen en **Pedidos omitidos**.
+
+### Sincronizar ahora
+
+Haz clic en **Sincronizar ahora** y espera a que termine.
+
+### Registrar un reembolso
+
+Cuando el Departamento ya reembolsó un pedido en la pasarela de pago:
+
+1. En **Membresías**, haz clic en **Marcar reembolso** en la fila del pedido.
+2. Revisa el pedido y la persona.
+3. Deja o cambia el motivo (mínimo 10 caracteres) y haz clic en **Registrar reembolso**.
+
+Se revoca el acceso y el número no queda libre. El reembolso sale en **Reembolsos registrados**.
+
+### Reemplazar la llave de la tienda
+
+1. Haz clic en **Reemplazar** junto a **Llave de la tienda**.
+2. Pega la **Clave del consumidor** y el **Secreto del consumidor** de una llave de solo lectura de WooCommerce.
+3. Escribe **Tu contraseña**.
+4. Haz clic en **Probar y guardar**. La app prueba la llave con la tienda antes de guardarla.
+
 ## Respaldos
 
 Un respaldo es una copia de todos los datos y fotos de la app. Para manejarlos, haz clic en **Respaldos** en el menú.
@@ -161,19 +226,60 @@ El Administrador carga el horario del gimnasio en **Horarios**, en el menú: el 
 
 En enero el gimnasio abre para todos. En la app, eso solo significa cargar el horario regular de la semana en **Horarios**.
 
+### Añadir un horario
+
+1. En el menú, haz clic en **Horarios** y luego en **Añadir horario**.
+2. Elige el **Tipo**: **Horario regular**, **Horario especial**, **Cierre** o **Solo atletas**.
+3. El horario regular se repite cada semana: elige el **Día**, la **Hora de inicio** y la **Hora de fin**. Los horarios especiales y los cierres tienen fechas: llena **Empieza** y **Termina**. Para **Solo atletas**, elige en **Cuándo aplica** entre **Cada semana** y **En fechas concretas**.
+4. Escribe el **Texto en español** (para un cierre, el **Motivo del cierre en español**). El **Texto en inglés** es opcional.
+5. Haz clic en **Guardar**.
+
+Un cierre termina las visitas abiertas cuando empieza. Para cambiar o quitar uno, haz clic en **Editar** o **Eliminar** en su fila. Las visitas que un cierre ya terminó siguen terminadas.
+
+## Avisos e información
+
+Los avisos y la información del gimnasio son lo que lee cada cuenta en **Gimnasio**. El staff también los ve en el menú, pero solo el Administrador los cambia.
+
+### Avisos
+
+1. Haz clic en **Avisos** y luego en **Crear aviso**.
+2. Escribe el **Texto en español**. El **Texto en inglés** es opcional.
+3. Elige **Mostrar desde**. **Mostrar hasta** es opcional: sin esa fecha, el aviso se queda hasta que lo elimines.
+4. Haz clic en **Guardar aviso**.
+
+Cada fila muestra su **Estado**: **Visible**, **Programado** o **Finalizado**. Usa **Editar** o **Eliminar** en la fila. No escribas datos personales: todas las cuentas pueden leer un aviso.
+
+### Información
+
+1. Haz clic en **Información**.
+2. Haz clic en **Editar** en un tema, o en **Añadir tema** para uno nuevo. Un tema tiene un **Título en español**, un **Título en inglés** (opcional) y su texto.
+3. Haz clic en **Guardar**.
+
+Para cambiar el teléfono, el correo y el enlace de la tienda de membresías, haz clic en **Editar contacto y tienda**. El teléfono también se muestra antes de iniciar sesión.
+
+## Máquinas
+
+La guía de máquinas es la lista de máquinas que leen los socios en **Gimnasio**. Haz clic en **Máquinas** en el menú.
+
+1. Haz clic en **Editar máquinas**.
+2. Haz clic en **Añadir máquina**, busca, elige las máquinas y haz clic en **Añadir seleccionadas**. Para quitar una, haz clic en **Quitar** en su fila.
+3. Haz clic en **Guardar cambios**. Nada cambia hasta que lo hagas.
+
+## Estadísticas
+
+**Estadísticas** muestra las visitas y la ocupación. El staff también la ve.
+
+- Elige el período: **Semestre**, **Año** o **Personalizado** (escribe la **Fecha inicial** y la **Fecha final** y haz clic en **Aplicar**).
+- La pantalla muestra las visitas por mes, por día y por hora, la hora pico, el día con más visitas, las visitas por tipo de membresía y por deporte, y la ocupación.
+- Para guardar una copia, haz clic en **Descargar este período** y elige **PDF** o **Excel**. Solo los Administradores ven la descarga.
+
 ## Registro de auditoría
 
-La app ya anota quién hizo cada uno de estos cambios y cuándo: cambios de rol, cuentas desactivadas, términos, roster, respaldos y restauraciones. Nadie puede editar ni borrar esas entradas. La pantalla para verlas todavía no está en la app.
+La app anota quién hizo cada cambio y cuándo: cambios de rol, cuentas desactivadas, términos, roster, respaldos y restauraciones, accesos dados o revocados, números liberados, sincronización de la tienda, horarios, avisos e información. Nadie puede editar ni borrar esas entradas. Para verlas, haz clic en **Registro de auditoría** en el menú.
 
-## Lo que todavía no está en la app
-
-Estas partes llegan en una próxima versión, y este manual se actualizará con sus pasos. Las que salen en el menú todavía no abren:
-
-- **Sincronización de la tienda:** traer las membresías pagadas de la tienda en línea.
-- **Cuentas:** dar acceso a mano y revocar un acceso con un motivo, también cuando el Departamento devuelve el dinero de una membresía.
-- Liberar un número de autorización que ya se usó en una cuenta.
-- **Avisos** e **Información:** los avisos y la información del gimnasio.
-- **Registro de auditoría** y **Estadísticas**.
+1. Elige las fechas en **Desde** y **Hasta**, y filtra por **Acción** o por **Cuenta del staff** si lo necesitas.
+2. Haz clic en una entrada para ver su **Detalle**: la persona, quién lo hizo, cuándo y el motivo.
+3. Para guardar una copia, haz clic en **Exportar** y **Descargar CSV**. El archivo trae las entradas que cumplen los filtros.
 
 ## Si algo falla
 
