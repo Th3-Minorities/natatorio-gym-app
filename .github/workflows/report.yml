@@ -1,0 +1,59 @@
+name: Final report
+
+on:
+  pull_request:
+    paths:
+      - 'docs/final_report/**'
+      - '.github/workflows/report.yml'
+  push:
+    paths:
+      - 'docs/final_report/**'
+      - '.github/workflows/report.yml'
+  # Lets a person rebuild the PDFs by hand.
+  workflow_dispatch:
+
+# A new push to a pull request stops its older run. Runs on a branch push always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: docs/final_report
+
+jobs:
+  pdf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install TeX
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended lmodern
+
+      # The review copy shows the changes in blue; the official copy is the clean one.
+      - name: Build the review copy
+        run: latexmk -pdf -interaction=nonstopmode -halt-on-error -jobname=final-report-review main.tex
+
+      - name: Build the official copy
+        run: latexmk -pdf -interaction=nonstopmode -halt-on-error -jobname=final-report -usepretex="\def\officialbuild{}" main.tex
+
+      - name: Fail on undefined references
+        run: |
+          if grep -E "undefined (references|citations)|Reference .* undefined|Citation .* undefined" final-report-review.log final-report.log; then
+            echo "::error::The log has undefined references"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: final-report
+          path: |
+            docs/final_report/final-report-review.pdf
+            docs/final_report/final-report.pdf
+          if-no-files-found: error

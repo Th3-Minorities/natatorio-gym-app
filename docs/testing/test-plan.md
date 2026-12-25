@@ -1,4 +1,4 @@
-# Test plan for objectives 1 to 3
+# Test plan for objectives 1 to 3 and 5
 
 Each case of the proposal's testing plan for objectives 1 to 3, the requirement it proves, the seeded data it uses and the tests that pass it (REQ-NF-44). Issue #81.
 
