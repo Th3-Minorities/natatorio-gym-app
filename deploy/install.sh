@@ -67,6 +67,13 @@ dc() { docker compose -f docker-compose.yml -f "$DEPLOY_DIR/prod.yml" "$@"; }
 # (the app, database and Caddy images), media/.
 package_open() {
     [ -z "$PKG" ] || return 0
+    # The re-run of update with the new code's script gets the folder the first run opened, so the package is not opened
+    # again while the app is in maintenance. Only a folder of this script's own name, so no other folder is ever deleted.
+    if [ -n "${UPDATE_NEW_SCRIPT:-}" ] && [[ ${PKG_OPEN:-} == "$HOME"/.package-* ]] && [ -f "$PKG_OPEN/code.bundle" ]; then
+        PKG=$PKG_OPEN
+        PKG_COMMIT=$(git bundle list-heads "$PKG/code.bundle" refs/heads/package | cut -d' ' -f1)
+        return 0
+    fi
     { [ -n "${PACKAGE:-}" ] && [ -f "$PACKAGE" ]; } || die "name the package made by deploy/package.sh: bash install.sh $1 natatorio-<commit>.tar.gz ..."
     PKG=$(mktemp -d "$HOME/.package-XXXXXX")
     tar -xzf "$PACKAGE" -C "$PKG" || die "could not open $PACKAGE"
@@ -517,6 +524,13 @@ edge_update() {
         echo "Changed $EDGE_DIR/compose.yml: Caddyfile shared with the SELinux label (:z)."
         changed=1
     fi
+    # An older script named Caddy's Docker Hub image: use the one from the package, so no update downloads it.
+    if grep -qE '^[[:space:]]*image: caddy:' "$EDGE_DIR/compose.yml"; then
+        [ -f "$EDGE_DIR/compose.yml.bak-$STAMP" ] || cp -p "$EDGE_DIR/compose.yml" "$EDGE_DIR/compose.yml.bak-$STAMP"
+        sed -i -E "s#^([[:space:]]*image: )caddy:.*#\1$PROJECT-caddy:local#" "$EDGE_DIR/compose.yml"
+        echo "Changed $EDGE_DIR/compose.yml: Caddy's image comes from the package."
+        changed=1
+    fi
     # The Caddyfile the old install.sh wrote: one site, maybe "tls internal", and the proxy line, nothing else.
     body=$(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$file" | tr '\n' '|')
     local old='^([^ |]+) \{\|(tls internal\|)?reverse_proxy 127\.0\.0\.1:([0-9]+)\|\}\|$'
@@ -647,8 +661,7 @@ update() {
     git checkout -q --detach "$ref"
     # The rest runs with the new code's script, so a change to these steps applies in this same update.
     if [ "$(sha256sum < deploy/install.sh)" != "$SELF_SUM" ]; then
-        rm -rf "$PKG"
-        UPDATE_NEW_SCRIPT=1 exec bash deploy/install.sh update "$PACKAGE" "$dir"
+        PACKAGE=$PACKAGE PKG_OPEN=$PKG UPDATE_NEW_SCRIPT=1 exec bash deploy/install.sh update "$dir"
     fi
     update_rest
 }
@@ -656,6 +669,8 @@ update() {
 update_rest() {
     config_update
     images
+    # A new database image (the first package, or a new Postgres) starts here, before the migrations, not after "up".
+    dc up -d --wait --no-deps db
     media_update
     code_setup
     optimize

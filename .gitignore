@@ -12,3 +12,6 @@ plan.yaml
 
 # Local working notes
 docs/meetings/private/
+
+# Packages made by deploy/package.sh in the clone.
+/natatorio-*.tar.gz
