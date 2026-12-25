@@ -17,6 +17,8 @@ erDiagram
   imported_memberships |o--o| authorizations : claimed_by
   roster_records |o--o{ authorizations : claimed_by
   roster_records ||--o{ email_links : link_for
+  roster_records ||--o{ athlete_sports : plays
+  sports ||--o{ athlete_sports : chosen_in
   authorizations |o--o{ facility_sessions : used_for
   staff_accounts |o--o{ facility_sessions : checks_out
   staff_accounts |o--o{ audit_log_entries : records
@@ -37,6 +39,8 @@ erDiagram
     string full_name
     string emergency_contact
     string waiver_version
+    text signature_png
+    string signature_name
   }
   academic_terms {
     bigint id PK
@@ -55,8 +59,16 @@ erDiagram
     bigint id PK
     string student_number UK
     string institutional_email UK
-    string sport
     timestamp removed_at
+  }
+  sports {
+    bigint id PK
+    string name UK
+    boolean preset
+  }
+  athlete_sports {
+    bigint roster_record_id PK,FK
+    bigint sport_id PK,FK
   }
   authorizations {
     bigint id PK

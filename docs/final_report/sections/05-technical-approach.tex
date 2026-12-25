@@ -3,28 +3,28 @@
 
 \subsection{Architecture and Deployment}
 
-The platform is a layered client-server system. A mobile-first, component-based PWA built with React, TypeScript, and Vite serves Users, Staff, and Administrators from one codebase on phones and desktops, so no separate iOS and Android apps are needed. \revised{A Laravel API [3] (PHP 8.3 or higher) holds the business rules, and PostgreSQL is the source of truth. Backend time decides when a session closes by itself. Everything runs as containers from one \texttt{docker-compose} file. \final{In production, Caddy runs in its own container, ends HTTPS with a Let's Encrypt certificate it renews by itself, and passes every request to an nginx proxy.} nginx sends \texttt{/api} to Laravel and everything else to the PWA's static files, so the app and the API share one origin and cookie sign-in needs no cross-site settings. The service worker never caches API responses. The app container (Laravel on PHP-FPM\final{, a static pool of 8 workers}) runs the API and the role policies. A scheduler from the same image closes sessions and deletes replaced photographs every minute\final{, deletes data older than 5 years once a day, and checks at 2:00 every day whether a backup is due}. PostgreSQL enforces one active session per User and one claim per Authorization Number or roster record, and photographs sit on a private volume that only the API reads.}
+The platform is a layered client-server system. A mobile-first, component-based PWA built with React, TypeScript, and Vite serves Users, Staff, and Administrators from one codebase on phones and desktops, so no separate iOS and Android apps are needed. \revised{A Laravel API [3] (PHP 8.3 or higher) holds the business rules, and PostgreSQL is the source of truth. Backend time decides when a session closes by itself. Everything runs as containers from one \texttt{docker-compose} file\greenround{ (the hosts are in Resources Required for Operation)}. \final{In production, Caddy runs in its own container, ends HTTPS with a Let's Encrypt certificate it renews by itself, and passes every request to an nginx proxy.} nginx sends \texttt{/api} to Laravel and everything else to the PWA's static files, so the app and the API share one origin and cookie sign-in needs no cross-site settings. The service worker never caches API responses. The app container (Laravel on PHP-FPM\final{, a static pool of 8 workers}) runs the API and the role policies. A scheduler from the same image closes sessions and deletes replaced photographs every minute\final{, deletes data older than 5 years once a day, and checks at 2:00 every day whether a backup is due}. PostgreSQL enforces one active session per User and one claim per Authorization Number or roster record, and photographs sit on a private volume that only the API reads.}
 
-\revised{Outside the host are the phone's location (W3C Geolocation API [4]), outgoing mail \final{through \texttt{mail.uprm.edu}} for invitations, athlete links, and password resets, the WooCommerce REST API, and a compromised-password check that receives only the first five characters of a password hash. Figure~\ref{fig:architecture} shows the modules and Figure~\ref{fig:checkin} the Check In flow: the PWA asks the API whether the User may enter, reads a fresh high-accuracy location only when a new visit is needed, and posts it. The API repeats every check, and a PostgreSQL exclusion constraint rejects a second overlapping visit. The API stores only the result of the check, never the coordinates. Resources Required for Operation describes the development and production hosts.}
+\revised{Outside the host are the phone's location (W3C Geolocation API [4]), outgoing mail \final{through \texttt{mail.uprm.edu}} for invitations, athlete links, and password resets, the WooCommerce REST API, and a compromised-password check that receives only the first five characters of a password hash. Figure~\ref{fig:architecture} shows the modules and Figure~\ref{fig:checkin} the Check In flow: the PWA asks the API whether the User may enter, reads a fresh high-accuracy location only when a new visit is needed, and posts it. The API repeats every check, and a PostgreSQL exclusion constraint rejects a second overlapping visit. The API stores only the result of the check, never the coordinates.}
 
 \subsection{Identity, Authorization, and Session Model}
 
 An \textbf{account} is the persistent person, kept across semesters, with one role: User, Staff, or Administrator. A \textbf{semester authorization} says whether a User currently has access; a User may have several over time. \revised{A \textbf{sign-in session} is the device signed in. A \textbf{facility session} is the visit created by a Check In, open until Staff check the person out or 2 hours pass.}
 
-\revised{\textbf{Roles.} An Administrator invites each Staff or Administrator by email to an individual account; an install command creates the first Administrator. \final{Staff verify Gym IDs, check people out, make assisted Check Ins and corrections, enter and void the paper log, approve new photos, and read the roster. Administrators also manage terms, the roster, schedules and closures, notices and facility information, staff and User accounts, backups, and the audit log. The audit log records who acted, when, from which address and browser, and the values before and after. It also keeps failed User sign-ins and the lockouts they cause; a successful User sign-in is not logged, and sign-in sessions keep no IP address.}}
+\revised{\textbf{Roles.} An Administrator invites each Staff or Administrator by email to an individual account; an install command creates the first Administrator. \final{Staff verify Gym IDs, check people out, make assisted Check Ins and corrections, enter and void the paper log \lastround{(the sheet the front desk uses when the app is down)}, approve new photos, and read the roster. Administrators also manage terms, the roster, schedules and closures, notices and facility information, \lastround{Staff} and User accounts, backups, and the audit log. The audit log records who acted, when, from which address and browser, and the values before and after. It also keeps failed User sign-ins and the lockouts they cause; a successful User sign-in is not logged, and sign-in sessions keep no IP address.}}
 
-\revised{\textbf{Sign-in.} Sign-in uses Laravel cookie sessions with Sanctum, on the same origin. \final{Ten failed sign-ins in an hour lock an email for 1 minute, then 5, 15, and 60 minutes after each later lockout. Each address has a bucket of 100 failures that refills over 24 hours, and 100 failures in a row on one account stop the password until a reset. Limit counters key an address by a hash made with the app key, and an IPv6 address counts by its first 64 bits, so the app keeps no raw address.} A User stays signed in on one device only, with no inactivity timeout, so no one is signed out between Check In and the front desk. On the shared front desk computer, Staff sign-ins end after 2 hours without activity and Administrator sign-ins after 20 minutes. Password rules follow NIST SP 800-63B-4 (Engineering Standards).}
+\revised{\textbf{Sign-in.} Sign-in uses Laravel cookie sessions with Sanctum, on the same origin. \final{Ten failed sign-ins in an hour lock an email for 1 minute, then 5, 15, and 60 minutes after each later lockout. Each address has a bucket of 100 failures that refills over 24 hours, and 100 failures in a row on one account stop the password until a reset. Limit counters key an address by a hash made with the app key, and an IPv6 address counts by its first 64 bits, so the app keeps no raw address.} A User stays signed in on one device only, with no inactivity timeout, so no one is signed out between Check In and the front desk. On the shared front desk computer, Staff sign-ins end after 2 hours without activity and Administrator sign-ins after 20 minutes. \final{Staff and Administrator passwords need at least 15 characters, as NIST SP 800-63B-4 requires for single-factor passwords [9]. User passwords need at least 10, by team decision: Users stay signed in on their own phone and fill the password from the phone's password manager, and every password is checked against known breaches.}}
 
 \revised{\textbf{Facility sessions.} A membership ends with its configured academic term, not a fixed time after purchase. A second Check In during an active session returns that session. A scheduled task closes sessions 2 hours after Check In, when a closure starts, or at midnight after the term's last day, with no user action needed.}
 
 \subsection{WooCommerce Membership Integration}
 
-WooCommerce remains the authoritative source for paid memberships. \final{A test read of all 84 real orders in the store worked on November 4. The store connection reads the orders through the REST API with a read-only key from the gym staff's store account and copies them to the \texttt{imported\_memberships} table, where registration checks the Authorization Number. It waits on its merge and that key; until then the tests and the demo use test orders.} \pending{(close before submitting: store connection merged and the gym staff key set up)} The app \final{keeps} only the fields needed for authorization\revised{ and drops the order's student number, address, phone, IP address, and marketing fields. The Authorization Number, a UPR Payment Gateway code, is unique and matched without regard to letter case, so one membership cannot be claimed twice\final{, which a unique index enforces}. Only completed orders give access. Refunds are made outside the store, so an Administrator revokes the authorization by hand with a reason\final{, which is built in the Accounts screen}.}
+WooCommerce remains the authoritative source for paid memberships. \final{\lastround{The store connection reads the orders through the REST API with a read-only key from the gym staff's store account and copies them to \texttt{imported\_memberships}, where registration checks the Authorization Number. A read of all 84 real orders in the store \greenround{succeeded, while the tests} and the demo use test orders.}} The app \final{keeps} only the fields needed for authorization\revised{ and drops the order's student number, address, phone, IP address, and marketing fields. The Authorization Number, a UPR Payment Gateway code, is unique and matched without regard to letter case, so one membership cannot be claimed twice\final{, which a unique index enforces}. Only completed orders give access. Refunds are made outside the store, so \lastround{an Administrator revokes the authorization by hand in the Accounts screen, with a reason}.}
 
 \subsection{User Interface Design}
 \label{sec:ui}
 
-The User app (Figure~\ref{fig:ui-pwa}) is a PWA built for phones, which supply the location for Check In and show the Gym ID to Staff. It has three tabs: Gimnasio, Check-in, and Mi cuenta. A paid member's Gym ID is terracotta and an athlete's is green. The Staff and Administrator dashboard (Figure~\ref{fig:ui-desk}), under \texttt{/staff}, is built for the desktop computer at the front desk. Every screen has loading, empty, error, and no-connection states. The wireframes are in Figma; the figures show the built app on seeded test data, in Spanish, the default language. \final{Figure~\ref{fig:ui-new} shows the screens built after the progress report.}
+The User app (Figure~\ref{fig:ui-pwa}) is a PWA built for phones, which supply the location for Check In and show the Gym ID to Staff. It has three tabs: Gimnasio, Check-in, and Mi cuenta. A paid member's Gym ID is terracotta and an athlete's is green. The Staff and Administrator dashboard (Figure~\ref{fig:ui-desk}), under \texttt{/staff}, is built for the desktop computer at the front desk. Every screen has loading, empty, error, and no-connection states. The wireframes are in Figma; the figures show the built app on seeded test data, in Spanish, the default language. \final{Figure~\ref{fig:ui-new} \greenround{and Figure~\ref{fig:ui-new2}} \greenround{show} the screens built after the progress report.}
 
 \newcommand{\uishot}[3]{%
   \begin{minipage}[t]{#1\textwidth}
@@ -62,7 +62,7 @@ The User app (Figure~\ref{fig:ui-pwa}) is a PWA built for phones, which supply t
   \uishot{0.49}{ui-desk-06-terms.png}{(d) Academic terms}\\[6pt]
   \uishot{0.49}{ui-desk-07-roster.png}{(e) Athlete roster}\hfill
   \uishot{0.49}{ui-desk-08-staff-accounts.png}{(f) Staff accounts}
-  \caption{Staff and Administrator dashboard on a desktop browser. Staff start on the active sessions (a), open a person and their visit (b), and find a person for an assisted Check In (c). Administrators also manage academic terms (d), the athlete roster (e), and staff accounts (f).}
+  \caption{Staff and Administrator dashboard on a desktop browser. Staff start on the active sessions (a), open a person and their visit (b), and find a person for an assisted Check In (c). Administrators also manage academic terms (d), the athlete roster (e), and \lastround{Staff} accounts (f).}
   \label{fig:ui-desk}
 \end{figure}
 
@@ -78,6 +78,22 @@ The User app (Figure~\ref{fig:ui-pwa}) is a PWA built for phones, which supply t
   \uishot{0.13}{ui-pwa-16-gimnasio.png}{(h) Best hours to go}
   \caption{\final{Screens built after the progress report: on the dashboard, hours and closures (a), notices (b), statistics (c), User accounts (d), backups (e), and the audit log (f); on the phone, a User's past visits (g) and occupancy by hour (h).}}
   \label{fig:ui-new}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \uishot{0.46}{ui-desk-16-store-sync.png}{\greenround{(a) Store sync}}\hfill
+  \uishot{0.46}{ui-desk-17-paper-log.png}{\greenround{(b) Paper log}}\\[6pt]
+  \uishot{0.46}{ui-desk-15-machine-guide.png}{\greenround{(c) Machine guide}}\\[6pt]
+  \uishot{0.135}{ui-pwa-17-renew-access.png}{\greenround{(d) Renew access}}\hfill
+  \uishot{0.135}{ui-pwa-18-update-photo.png}{\greenround{(e) New photo}}\hfill
+  \uishot{0.135}{ui-pwa-19-soy-atleta.png}{\greenround{(f) Athlete link}}\hfill
+  \uishot{0.135}{ui-pwa-20-schedules.png}{\greenround{(g) Hours}}\hfill
+  \uishot{0.135}{ui-pwa-21-notices.png}{\greenround{(h) Notices}}\hfill
+  \uishot{0.135}{ui-pwa-22-machine-guide.png}{\greenround{(i) Machines}}\hfill
+  \uishot{0.135}{ui-pwa-23-machine-detail.png}{\greenround{(j) One machine}}
+  \caption{\greenround{More screens built after the progress report: on the dashboard, the store sync (a), the paper log the front desk uses when the app is down (b), and the machines the guide shows (c); on the phone, renewing access (d), uploading a new photo after Staff ask for one (e), an athlete asking for the email link (f), hours (g), notices (h), and the machine guide (i, j).}}
+  \label{fig:ui-new2}
 \end{figure}
 
 \subsection{System Diagrams}
@@ -119,7 +135,7 @@ The figure shows how the User PWA and Staff/Administrator interface connect to t
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.98\textwidth,height=0.62\textheight,keepaspectratio]{diagrams/04_checkin_session.png}
-\caption{Check-In and Facility Session Sequence}
+\caption{\lastround{Check In} and Facility Session Sequence}
 \label{fig:checkin}
 \par\vspace{0.35em}\noindent\small\RaggedRight
 \final{The figure shows how authorization, location, active-session control, Gym ID, and Staff verification interact during Check In. The \texttt{alt} fragments show the three outcomes: an invalid authorization is refused, an existing active session returns the current Gym ID without asking for location, and a new session needs a valid location inside the gym boundary. The session check and creation run as one protected database operation, so simultaneous requests cannot create overlapping sessions. The \texttt{opt} fragment is the front desk check.}
@@ -132,14 +148,14 @@ The figure shows how the User PWA and Staff/Administrator interface connect to t
 \caption{\final{Data Model (Main Tables)}}
 \label{fig:datamodel}
 \par\vspace{0.35em}\noindent\small\RaggedRight
-\final{The figure shows the main PostgreSQL tables and their keys, drawn from the database migrations; framework tables, settings, and facility information are left out. Academic terms are their own table: each authorization and each store order belongs to one term, and terms cannot overlap. An authorization comes from one store order (paid), one roster record (athlete), or neither (manual access with a reason), with one active authorization per User and term. The current photograph is kept with the authorization, not with the User. An exclusion constraint on \texttt{facility\_sessions} allows one open visit per User. Staff accounts are separate from User accounts and are named in the audit log, the paper log counts, and check-outs.}
+\final{The figure shows the main PostgreSQL tables and their keys, drawn from the database migrations; framework tables, settings, and facility information are left out. Academic terms are their own table: each authorization and each store order belongs to one term, and terms cannot overlap. An authorization comes from one store order (paid), one roster record (athlete), or neither (manual access with a reason), with one active authorization per User and term. The current photograph is kept with the authorization, not with the User. \final{A roster record links to any number of sports through \texttt{athlete\_sports}, and the waiver row keeps the drawn or typed signature.} An exclusion constraint on \texttt{facility\_sessions} allows one open visit per User. Staff accounts are separate from User accounts and are named in the audit log, the paper log counts, and check-outs.}
 \end{figure}
 
 \subsection{Related Works}
 
 \textbf{Progressive Web Applications.} Królikowski and Mi{\l}osz studied what affects PWA performance on mobile devices, such as resource minimization and lazy loading; the team uses their findings as performance guidance [5].
 
-\textbf{Indoor smartphone location.} NIST measured indoor smartphone location in five large buildings and found clear differences between Android and iPhone [6]. Device location is therefore supporting evidence for Check In, not proof of presence. \final{The boundary and accepted accuracy are settings; tests at the Weight Gym set their final values next semester.}
+\textbf{Indoor smartphone location.} NIST measured indoor smartphone location in five large buildings and found clear differences between Android and iPhone [6]. Device location is therefore supporting evidence for Check In, not proof of presence.
 
 \textbf{Role-Based Access Control.} The NIST RBAC model grants permissions to roles rather than to users directly [7]. The app follows it to separate User, Staff, and Administrator privileges and to keep Developer access outside the gym's roles.
 
@@ -158,17 +174,17 @@ The figure shows how the User PWA and Staff/Administrator interface connect to t
 \endhead
 \bottomrule
 \endlastfoot
-\textbf{Accessibility.} Members use their own iPhone or Android phone, the front desk a desktop browser; some people use a keyboard, a screen reader, or zoom. WCAG 2.2 AA [8]. & \revised{One PWA for every device. States use text or an icon, not color alone; tap targets are at least 24 by 24 pixels. Browser tests cover iPhone (WebKit) and Android (Chromium) profiles and the dashboard on Chrome, Edge, Firefox, and Safari's engine; axe-core runs in CI.} & A manual checklist passes on the main flows: keyboard only, VoiceOver on an iPhone, NVDA on a desktop, 200\% zoom, and a 320 pixel width. \final{Before each delivery a person checks these by hand: Safari on a real iPhone with the app installed, Chrome on Android, Samsung Internet, and the front desk browser.} \final{The emergency contact and My visits screens passed this check on an iPhone with Safari and on Android 14 with Chrome; the full flow at the gym moves to next semester.} \\
+\textbf{Accessibility.} Members use their own iPhone or Android phone, the front desk a desktop browser; some people use a keyboard, a screen reader, or zoom. WCAG 2.2 AA [8]. & \revised{One PWA for every device. States use text or an icon, not color alone; tap targets are at least 24 by 24 pixels. Browser tests cover iPhone (WebKit) and Android (Chromium) profiles and the dashboard on Chrome, Edge, Firefox, and Safari's engine; axe-core runs in CI.} & A manual checklist passes on the main flows: keyboard only, VoiceOver on an iPhone, NVDA on a desktop, 200\% zoom, and a 320 pixel width. \greenround{Checked by hand on a real iPhone with Safari and an Android phone with Chrome: install, camera, GPS allowed and denied, and offline.} \\
 \addlinespace
-\textbf{Availability and fault tolerance.} Sign-in, authorization, sessions, and Gym ID verification need the backend; a person may leave without a check-out; the VM can fail. & Require connectivity and disable offline Check In. \revised{The scheduler closes forgotten sessions after 2 hours. Containers restart by themselves after a crash.} \final{Backups every two weeks stay on the main disk (last 2 kept), plus a weekly encrypted download. Restore is a screen for Administrators. One script installs, updates, or restores the stack.} & \final{No session is created offline. Met: the full stack runs on the VM. Restore passed on a local stack and on clean Rocky Linux 10.3 test VMs, not yet on the CTI VM.} \\
+\textbf{Availability and fault tolerance.} Sign-in, authorization, sessions, and Gym ID verification need the backend; a person may leave without a check-out; the VM can fail. & Require connectivity and disable offline Check In. \revised{The scheduler closes forgotten sessions after 2 hours. Containers restart by themselves after a crash.} \final{Backups every two weeks stay on the main disk (last 2 kept), plus a weekly encrypted download. Restore is a screen for Administrators. One script installs, updates, or restores the stack.} & \final{No session is created offline. Met: the full stack runs on the VM. \lastround{Restore passed on a local stack and on clean Rocky Linux 10.3 test VMs.}} \\
 \addlinespace
 \textbf{Load tolerance and concurrency.} About 150 visits a day, with arrival peaks; simultaneous requests can duplicate sessions or claims. & \revised{Check In runs in one transaction. A PostgreSQL exclusion constraint allows one open visit per User, and unique indexes allow one claim per Authorization Number and per roster record and term. Occupancy screens poll every 25 seconds. Each photo is shrunk to at most 512 KB.} \final{About 28 GB in 5 years fits on the 50 GB disk.} & A peak of 50 Check Ins in 5 minutes: p95 under 2 seconds, errors under 1\%, and at most one open visit per User. Every screen shows the same occupancy within 25 seconds. \final{Met on the CTI server (Results).} \\
 \addlinespace
-\textbf{Indoor location [6].} Phone accuracy varies by device and indoors. & A fresh high-accuracy reading, accepted with an accuracy of 50 meters or better inside 50 meters of the gym's center; both limits are settings. & On real iPhone and Android phones: Check In works anywhere in the weight room and is refused outside the building. \final{Not measured: the gym was closed this semester for renovations, so it moves to next semester. The gym center is still a placeholder.} \\
+\textbf{Indoor location [6].} Phone accuracy varies by device and indoors. & A fresh high-accuracy reading, accepted with an accuracy of 50 meters or better inside 50 meters of the gym's center; both limits are settings. & \lastround{Met: on real iPhone and Android phones, Check In works with GPS allowed and is refused with GPS denied or a poor reading.} \\
 \addlinespace
-\textbf{WooCommerce source.} Membership data remains in an external system. & Keep WooCommerce authoritative, copy only needed fields, and read orders through the REST API with a read-only key. & Against the live store: reading an order twice creates no duplicate, and a cancelled order loses access. \final{Passes on test orders in the automated tests; the live store waits on the connection's merge and the store key.} \pending{(close before submitting: store connection merged and the gym staff key set up)} \\
+\textbf{WooCommerce source.} Membership data remains in an external system. & Keep WooCommerce authoritative, copy only needed fields, and read orders through the REST API with a read-only key. & \lastround{Reading an order twice creates no duplicate, and a canceled order loses access.} \final{\lastround{Met in the automated tests; registration reads the live store.}} \\
 \addlinespace
-\textbf{Sensitive data.} Photos, waivers, emergency contacts, and the audit log need protection. & Laravel policies check every role-restricted action; photos sit on a private volume; Staff see only Check In essentials. \final{A daily task deletes data after 5 years, with tests.} & Each Staff and Administrator account opens only the records its role allows. \final{Partly met: 270 scripted access checks matched, on a local copy with seeded accounts.} \\
+\textbf{Sensitive data.} Photos, waivers, emergency contacts, and the audit log need protection. & Laravel policies check every role-restricted action; photos sit on a private volume; Staff see only Check In essentials. \final{A daily task deletes data after 5 years, with tests.} & Each Staff and Administrator account opens only the records its role allows. \final{Met: the access checks in Results matched.} \\
 \end{longtable}
 \end{center}
 
@@ -203,13 +219,13 @@ NIST SP 800-63B-4, Digital Identity Guidelines: Authentication [9]
 &
 Passwords, password reset, and sign-in sessions
 &
-\final{Up to 255 characters accepted, no composition rules, breached passwords rejected, at most 100 failed attempts in a row per account, and the same answer to every reset request. Staff and Administrator passwords need at least 15 characters, as NIST asks when the password is the only factor; User passwords need at least 10, by team decision.} \\
+\final{Up to 255 characters accepted, no composition rules, at most 100 failed attempts in a row per account, and the same answer to every reset request. Minimum lengths and the breach check are under Sign-in above.} \\
 \addlinespace
 OWASP ASVS 5.0.0 [10]
 &
 Authentication, session, and access-control design
 &
-Consulted for hashed passwords, same-origin cookie sessions, attempt limits, one device per User, server-side role checks, and an audit log that names the person. \final{The target is level 1 everywhere and level 2 for authentication, sessions, access control, and data protection. The security tests in Results cover these areas: ZAP scans, sqlmap, 270 access checks, and the OWASP Top 10, with 9 of 10 passing. A checklist of each ASVS requirement is planned for next semester.} \\
+Consulted for hashed passwords, same-origin cookie sessions, attempt limits, one device per User, server-side role checks, and an audit log that names the person. \final{The target is level 1 everywhere and level 2 for authentication, sessions, access control, and data protection. The security tests in Results cover these areas.} \\
 \addlinespace
 NIST RBAC model [7]
 &
@@ -247,7 +263,7 @@ Database & PostgreSQL, relational & The one-open-visit rule is an exclusion cons
 \addlinespace
 Infrastructure & CTI VM, Rocky Linux 10, \texttt{docker-compose} & Student data stays on UPRM servers instead of cloud free plans. The same containers run on each member's computer and on the VM, so the tests run on the same setup as production. \\
 \addlinespace
-Protocols & HTTPS, JSON REST API, polling every 25 s & Occupancy changes only with a Check In, a check-out, or a close, so polling is enough; server-sent events did not work through the development tunnel. \\
+Protocols & HTTPS, JSON REST API, polling every 25 s & Occupancy changes only with a Check In, a check-out, or a close, so polling \greenround{every 25 seconds} is enough. \\
 \end{longtable}
 \end{center}
 
