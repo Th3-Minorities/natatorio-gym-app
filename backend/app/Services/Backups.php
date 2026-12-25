@@ -240,8 +240,8 @@ class Backups
      * Replaces the database and the photos with a copy on the server. The app is in maintenance meanwhile and goes
      * back to what it was whatever happens. Before anything changes, the audit entries made after the copy are saved
      * to a CSV in the backup folder (exportAuditAfter), because the restore brings the audit log back to the copy's
-     * state like every other table. pg_restore runs in one transaction, so a failed restore leaves the database as it
-     * was. Nobody stays signed in: the restored sessions, member remember tokens, password reset links and cache are emptied right after pg_restore, so after a break-in the attacker's
+     * state like every other table. The dump loads in one transaction (loadDump), so a failed restore leaves the database as it
+     * was. Nobody stays signed in: the restored sessions, member remember tokens, password reset links and cache are emptied right after the dump loads, so after a break-in the attacker's
      * session does not come back with the copy. Staff deactivations, password resets and Administrator roles given or taken away
      * after the copy are redone (redoStaffChanges). So are the User account deletions, the authorizations revoked, the
      * athletes withdrawn from the roster and the authorization numbers released after the copy, and the five-year cleanup
@@ -276,9 +276,8 @@ class Backups
             $this->run(['tar', '--extract', "--file={$tar}", "--directory={$work}", 'database.dump']);
             $this->run(['tar', '--extract', "--file={$tar}", "--directory={$incoming}", 'photos']);
             File::ensureDirectoryExists("{$incoming}/photos");
-            $this->run(['pg_restore', '--clean', '--if-exists', '--no-owner', '--no-privileges', '--single-transaction',
-                ...$this->connection(), "{$work}/database.dump"]);
-            // Right after pg_restore and before migrate, so a failed migration never leaves restored sessions alive.
+            $this->loadDump("{$work}/database.dump", "{$work}/database.sql");
+            // Right after the dump loads and before migrate, so a failed migration never leaves restored sessions alive.
             // Members sign in with "remember me", so their remember tokens and current sessions go too. Staff accounts
             // have no remember token: their sign-in lives only in sign_in_sessions. The password reset links of the
             // copy go as well, so nobody keeps an account state from after the copy. The Administrator who restored is
@@ -329,6 +328,24 @@ class Backups
                 Artisan::call('up');
             }
         }
+    }
+
+    /**
+     * Makes the database exactly the copy. pg_restore --clean only drops what the copy has, so a table that exists now
+     * and not in the copy stayed behind (and collided with the copy's foreign keys, or with migrate later). So the
+     * copy becomes plain SQL in a file (a failed or damaged dump stops here, before the database is touched) and psql
+     * runs it in one transaction after dropping the public schema: a failure anywhere rolls the drop back too. The
+     * schema takes the extensions with it; the copy creates btree_gist again (a trusted extension, so the database
+     * owner may). The schema gets back the owner and grants of a new database.
+     */
+    private function loadDump(string $dump, string $sql): void
+    {
+        $this->run(['pg_restore', '--no-owner', '--no-privileges', "--file={$sql}", $dump]);
+        $this->run(['psql', '--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1', '--single-transaction', ...$this->connection(),
+            '--command=SET lock_timeout = \'60s\'; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+                .' ALTER SCHEMA public OWNER TO pg_database_owner; GRANT USAGE ON SCHEMA public TO PUBLIC;'
+                ." COMMENT ON SCHEMA public IS 'standard public schema'",
+            "--file={$sql}"]);
     }
 
     private function migrateAfterRestore(): void
