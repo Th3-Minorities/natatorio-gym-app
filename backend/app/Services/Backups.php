@@ -240,8 +240,9 @@ class Backups
      * Replaces the database and the photos with a copy on the server. The app is in maintenance meanwhile and goes
      * back to what it was whatever happens. Before anything changes, the audit entries made after the copy are saved
      * to a CSV in the backup folder (exportAuditAfter), because the restore brings the audit log back to the copy's
-     * state like every other table. The dump loads in one transaction (loadDump), so a failed restore leaves the database as it
-     * was. Nobody stays signed in: the restored sessions, member remember tokens, password reset links and cache are emptied right after the dump loads, so after a break-in the attacker's
+     * state like every other table. The dump loads in one transaction (loadDump), so only a failed load leaves the database as it
+     * was. A later failure (the redo steps, migrate) leaves the copy's data in place, with the failure recorded in state.json.
+     * Nobody stays signed in: the restored sessions, member remember tokens, password reset links and cache are emptied right after the dump loads, so after a break-in the attacker's
      * session does not come back with the copy. Staff deactivations, password resets and Administrator roles given or taken away
      * after the copy are redone (redoStaffChanges). So are the User account deletions, the authorizations revoked, the
      * athletes withdrawn from the roster and the authorization numbers released after the copy, and the five-year cleanup
@@ -275,6 +276,7 @@ class Backups
             $this->decryptTo($path, $tar);
             $this->run(['tar', '--extract', "--file={$tar}", "--directory={$work}", 'database.dump']);
             $this->run(['tar', '--extract', "--file={$tar}", "--directory={$incoming}", 'photos']);
+            File::delete($tar);
             File::ensureDirectoryExists("{$incoming}/photos");
             $this->loadDump("{$work}/database.dump", "{$work}/database.sql");
             // Right after the dump loads and before migrate, so a failed migration never leaves restored sessions alive.
@@ -341,6 +343,7 @@ class Backups
     private function loadDump(string $dump, string $sql): void
     {
         $this->run(['pg_restore', '--no-owner', '--no-privileges', "--file={$sql}", $dump]);
+        File::delete($dump);
         $this->run(['psql', '--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1', '--single-transaction', ...$this->connection(),
             '--command=SET lock_timeout = \'60s\'; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
                 .' ALTER SCHEMA public OWNER TO pg_database_owner; GRANT USAGE ON SCHEMA public TO PUBLIC;'

@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\Backups;
 
+use App\Models\RosterRecord;
 use App\Models\StaffAccount;
+use App\Services\AuditLog;
 use App\Services\Backups;
+use App\Services\RosterWithdrawal;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -12,7 +15,6 @@ use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\TestCase;
-use Throwable;
 
 // Serial (backend.yml): a restore puts the app in maintenance mode, which every parallel test process would see.
 /**
@@ -144,12 +146,13 @@ class BackupsRestoreRealDatabaseTest extends TestCase
         return $file;
     }
 
-    private function restoreFails(string $name): void
+    /** The restore must stop in this program, not before it or somewhere else, so the rollback is what the test proves. */
+    private function restoreFails(string $name, string $program): void
     {
         try {
             app(Backups::class)->restore($name);
-        } catch (Throwable $e) {
-            $this->assertInstanceOf(RuntimeException::class, $e);
+        } catch (RuntimeException $e) {
+            $this->assertStringStartsWith("{$program} failed: ", $e->getMessage());
 
             return;
         }
@@ -161,6 +164,8 @@ class BackupsRestoreRealDatabaseTest extends TestCase
         $this->migrateOld();
         $before = StaffAccount::factory()->admin()->create(['email' => 'in-the-copy@example.com']);
         $this->assertNotContains('athlete_sports', $this->tables());
+        $athleteId = DB::table('roster_records')->insertGetId(['student_number' => '802000001', 'name' => 'Test Athlete',
+            'institutional_email' => 'athlete@example.com', 'sport' => 'Natación', 'created_at' => now(), 'updated_at' => now()]);
         $name = app(Backups::class)->create();
         // The app moves on: new migrations (foreign keys to tables the copy does not have), then new data.
         $this->migrate();
@@ -168,11 +173,17 @@ class BackupsRestoreRealDatabaseTest extends TestCase
         $this->assertContains('store_connections', $this->tables());
         $facts = $this->schemaFacts();
         $after = StaffAccount::factory()->admin()->create(['email' => 'after-the-copy@example.com']);
+        // Withdrawn after the copy, with the real service and its audit entry: the restore redoes it on the copy's schema.
+        $athlete = RosterRecord::query()->findOrFail($athleteId);
+        $log = app(AuditLog::class);
+        DB::transaction(fn () => app(RosterWithdrawal::class)->withdraw($athlete, fn (array $before, array $after) => $log->recordSystem('roster.withdraw', $athlete, $before, $after)));
+        $this->assertNotNull($athlete->fresh()->removed_at);
 
         $this->assertTrue(app(Backups::class)->restore($name));
 
         $this->assertDatabaseHas('staff_accounts', ['id' => $before->id]);
         $this->assertDatabaseMissing('staff_accounts', ['id' => $after->id]);
+        $this->assertNotNull(RosterRecord::query()->findOrFail($athleteId)->removed_at, 'The withdrawal made after the copy is redone.');
         $this->assertSame($facts, $this->schemaFacts(), 'The public schema keeps its owner and grants, and btree_gist its place.');
         $this->assertSame(count(File::files(database_path('migrations'))), DB::table('migrations')->count());
         $restored = $this->schema();
@@ -210,7 +221,7 @@ class BackupsRestoreRealDatabaseTest extends TestCase
         $schema = $this->schema();
         $rows = DB::table('staff_accounts')->count();
 
-        $this->restoreFails($name);
+        $this->restoreFails($name, 'pg_restore');
 
         $this->assertDatabaseHas('staff_accounts', ['id' => $current->id]);
         $this->assertSame($rows, DB::table('staff_accounts')->count());
@@ -234,7 +245,7 @@ class BackupsRestoreRealDatabaseTest extends TestCase
         $schema = $this->schema();
         $rows = DB::table('staff_accounts')->count();
 
-        $this->restoreFails($name);
+        $this->restoreFails($name, 'psql');
 
         $this->assertDatabaseHas('staff_accounts', ['id' => $current->id]);
         $this->assertSame($rows, DB::table('staff_accounts')->count());
