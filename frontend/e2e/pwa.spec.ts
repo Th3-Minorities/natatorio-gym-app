@@ -28,6 +28,15 @@ test('manifest and launcher icons are linked and served (REQ-F-66)', async ({ pa
     expect(headers['x-frame-options'], path).toBe('DENY')
     expect(headers['content-security-policy'], path).toContain("frame-ancestors 'none'")
   }
+  // Every security header the proxy sets (#210), on a page and on an API answer.
+  for (const path of ['/', '/api/health']) {
+    const headers = (await page.request.get(path)).headers()
+    expect(headers['x-content-type-options'], path).toBe('nosniff')
+    expect(headers['x-frame-options'], path).toBe('DENY')
+    expect(headers['referrer-policy'], path).toBe('same-origin')
+    expect(headers['permissions-policy'], path).toBe('camera=(self), geolocation=(self), microphone=(), payment=(), usb=()')
+    expect(headers['content-security-policy'], path).toContain("frame-ancestors 'none'")
+  }
 })
 
 test('built files come compressed and cached for a year, with the security headers', async ({ page }, testInfo) => {
