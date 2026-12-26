@@ -636,6 +636,15 @@ describe('User destinations', () => {
     expect(screen.getByRole('link', { name: 'Go to start' })).toHaveAttribute('href', '/account')
   })
 
+  it('focuses the title of a new page at once, so what the person types next keeps its field', () => {
+    window.history.replaceState({}, '', '/welcome')
+    render(<UserEntry />)
+    expandWelcome()
+    fireEvent.click(screen.getByRole('link', { name: 'Iniciar sesión' }))
+    expect(screen.getByLabelText('Correo electrónico')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+  })
+
   it('opens the welcome screen collapsed, then expands it with the Figma copy and its links', () => {
     window.history.replaceState({}, '', '/welcome')
     render(<UserEntry />)

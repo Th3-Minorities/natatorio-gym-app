@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { ExternalLink, GraduationCap, ReceiptText, ShieldCheck, TriangleAlert, UserRound } from 'lucide-react'
 import { ApiError, apiRequest } from '../api/client'
 import { Button, TextArea, TextField } from '../components'
@@ -172,11 +172,10 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
   // N03-02 and N03-03 replace the whole step: put the focus on the new title, and again when it is dismissed.
   const lookupState = studentResult ?? unavailable ?? linkSent ?? (linkLimit || null)
   const shownLookupState = useRef(lookupState)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (shownLookupState.current === lookupState) return
     shownLookupState.current = lookupState
-    const frame = requestAnimationFrame(() => document.querySelector<HTMLHeadingElement>('main h1')?.focus())
-    return () => cancelAnimationFrame(frame)
+    document.querySelector<HTMLHeadingElement>('main h1')?.focus()
   }, [lookupState])
   useEffect(() => {
     if (saving || !focusInvalid.current) return

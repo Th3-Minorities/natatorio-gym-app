@@ -28,7 +28,7 @@ async function reachIdentification() {
   await screen.findByLabelText('Número de estudiante o autorización')
 }
 
-// Navigation focuses the title on the next frame; wait for that and drop it so a later focus move is the one under test.
+// Navigation focuses the title; wait for that and drop it so a later focus move is the one under test.
 async function dropFocus() {
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Registro' })).toHaveFocus(), FOCUS_WAIT)
   ;(document.activeElement as HTMLElement).blur()
@@ -345,6 +345,18 @@ it.each(['123456789', ' 987654321 '])('sends student number %s to the lookup and
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   expect(await screen.findByRole('heading', { name: 'Revisa tu correo' })).toBeInTheDocument()
   expect(requests.find((request) => request.path.endsWith('/lookup'))?.body).toEqual({ authorization_number: number, locale: 'es' })
+})
+
+it('focuses the title at once when the number is corrected, so what the person types next keeps its field', async () => {
+  render(<UserApp />)
+  await reachIdentification()
+  vi.stubGlobal('fetch', vi.fn(async () => json({ error: { code: 'student_not_on_roster', details: { contact_number: ['787-555-0199'] } } }, 422)))
+  fireEvent.change(screen.getByLabelText('Número de estudiante o autorización'), { target: { value: '802123456' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  const fix = await screen.findByRole('button', { name: 'Corregir número' })
+  fix.focus()
+  fireEvent.click(fix)
+  expect(screen.getByRole('heading', { name: 'Registro' })).toHaveFocus()
 })
 
 it('shows the N03-03 state with the server contact number when the student is not on the roster', async () => {
