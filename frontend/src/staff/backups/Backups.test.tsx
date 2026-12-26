@@ -484,3 +484,23 @@ describe('the restore', () => {
     expect(within(dialog).getByRole('button', { name: t.restoreConfirm })).toHaveAttribute('aria-disabled', 'true')
   })
 })
+
+describe('losing the connection with a dialog open', () => {
+  it.each([
+    ['the download', `${t.download}, 4 nov 2026 · 2:00 AM`, t.downloadTitle],
+    ['the restore', `${t.restore}, 4 nov 2026 · 2:00 AM`, t.restoreTitle],
+  ])('says so in %s, and stops when the connection returns', async (_name, opener, title) => {
+    await openScreen()
+    fireEvent.click(await screen.findByRole('button', { name: opener }))
+    const dialog = screen.getByRole('dialog', { name: title })
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+
+    act(() => goOffline())
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(es.states.offlineRetryText)
+
+    act(() => goOnline())
+
+    await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument())
+  })
+})

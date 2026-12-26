@@ -349,7 +349,7 @@ function AccountView({ path, profile, loading, failed, offline, disconnected, re
 function DeleteConfirmation({ busy, offline, failed, onConfirm, onCancel }: {
   busy: boolean; offline: boolean; failed: boolean; onConfirm: () => void; onCancel: () => void
 }) {
-  const { user: t, errors } = useMessages()
+  const { user: t, errors, signIn, states } = useMessages()
   const title = useId()
   const description = useId()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -370,7 +370,8 @@ function DeleteConfirmation({ busy, offline, failed, onConfirm, onCancel }: {
       <h2 id={title}>{t.confirmDelete}</h2>
       <p id={description}>{t.permanentText}</p>
     </div>
-    {failed && <p role="alert">{errors.server_error}</p>}
+    {offline ? <UserNotice title={signIn.offlineTitle} danger>{states.offlineRetryText}</UserNotice>
+      : failed && <p role="alert">{errors.server_error}</p>}
     <Button className="user-action user-danger" disabled={busy || offline} onClick={onConfirm}>{t.yesDelete}</Button>
     <Button className="user-action" variant="secondary" data-cancel disabled={busy} onClick={onCancel}>{t.cancel}</Button>
   </dialog>

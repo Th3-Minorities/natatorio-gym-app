@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UserApp, UserEntry } from './UserApp'
 import { es } from '../i18n/es'
@@ -571,6 +571,26 @@ describe('U-03 and U-05', () => {
     expect(await screen.findByRole('heading', { name: 'Bienvenido' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/welcome')
     expect(screen.queryByText('Tu cuenta se eliminó')).toBeNull()
+  })
+
+  it('says in the confirmation that the connection is down, with one alert, and clears it on reconnect', async () => {
+    open('/account/delete')
+    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar mi cuenta' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+    // The browser still says online, but the background profile check cannot reach the server.
+    const reachable = answer
+    answer = async () => { throw new TypeError('network') }
+    act(() => { fireEvent(window, new Event('focus')) })
+    const alert = await within(dialog).findByRole('alert')
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1)
+    expect(alert).toHaveTextContent(es.signIn.offlineTitle)
+    expect(alert).toHaveTextContent(es.states.offlineRetryText)
+    expect(within(dialog).getByRole('button', { name: 'Sí, eliminar mi cuenta' })).toBeDisabled()
+    answer = reachable
+    act(() => { fireEvent(window, new Event('online')) })
+    await waitFor(() => expect(within(dialog).queryByRole('alert')).toBeNull())
+    expect(within(dialog).getByRole('button', { name: 'Sí, eliminar mi cuenta' })).toBeEnabled()
   })
 
   it('shows active-authorization refusal and does not offer a destructive button', async () => {

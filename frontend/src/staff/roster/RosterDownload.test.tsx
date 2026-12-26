@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
 import { STAFF_ROSTER_PATH } from '../staffPath'
-import { apiError, bySearch, callsTo, fakeApi, json, lorena } from '../team/fakeTeamApi'
+import { apiError, bySearch, callsTo, fakeApi, goOffline, goOnline, json, lorena } from '../team/fakeTeamApi'
 
 // "Descargar roster" on A-05 (Figma 4039:2032 and 4039:2077, REQ-F-100, #21).
 
@@ -168,5 +168,20 @@ describe('downloading the roster', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([path]) => String(path).includes('download'))).toEqual([])
+  })
+})
+
+describe('losing the connection with the download dialog open', () => {
+  it('says so in the dialog, and stops when the connection returns', async () => {
+    const { dialog } = await openDialog()
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+
+    act(() => goOffline())
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(es.states.offlineRetryText)
+
+    act(() => goOnline())
+
+    await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument())
   })
 })

@@ -102,7 +102,7 @@ export function DownloadDialog({ filters, onClose, onDownloaded, onError }: Down
         <h2 className="modal__title" id={titleId}>
           {t.downloadTitle}
         </h2>
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={problem} offline={!online} tone="error" />
         <div className="roster-format">
           <p className="field__label" id={formatId}>
             {t.format}

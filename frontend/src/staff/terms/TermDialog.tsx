@@ -178,7 +178,7 @@ export function TermDialog({ term, activeName, onClose, onSaved, onError }: Term
           {term ? t.editTitle : t.createTitle}
         </h2>
         {!online && <Notice tone="error" title={texts.states.offlineTitle}>{t.offlineText}</Notice>}
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={!online && problem?.code === 'offline' ? null : problem} tone="error" />
         {term && <p className="modal__text">{term.name}</p>}
         <TextField
           ref={nameRef}

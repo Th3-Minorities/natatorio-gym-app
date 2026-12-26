@@ -261,3 +261,25 @@ describe('creating and editing a term', () => {
     expect(callsTo(fetchMock, '/api/staff/terms').filter(([method]) => method !== 'GET')).toEqual([])
   })
 })
+
+describe('a save that fails by connection', () => {
+  it('shows only the dialog notice once the browser also reports no connection', async () => {
+    await openScreen(undefined, { 'POST /api/staff/terms': offline })
+
+    fireEvent.click(screen.getByRole('button', { name: t.create }))
+    const dialog = screen.getByRole('dialog', { name: t.createTitle })
+    fill(dialog, { name: 'Agosto - diciembre 2026', starts_on: '2026-08-10', ends_on: '2026-12-18' })
+    fireEvent.click(within(dialog).getByRole('button', { name: t.saveNew }))
+    expect(await within(dialog).findByText(es.states.offlineRetryText)).toBeInTheDocument()
+
+    try {
+      act(() => goOffline())
+
+      expect(within(dialog).getByText(t.offlineText)).toBeInTheDocument()
+      expect(within(dialog).getAllByRole('alert')).toHaveLength(1)
+      expect(within(dialog).queryByText(es.states.offlineRetryText)).not.toBeInTheDocument()
+    } finally {
+      act(() => goOnline())
+    }
+  })
+})

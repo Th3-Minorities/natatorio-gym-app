@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
 import { STAFF_PATH, STAFF_STORE_SYNC_PATH } from '../staffPath'
-import { apiError, callsTo, fakeApi, json, lorena } from '../team/fakeTeamApi'
+import { apiError, callsTo, fakeApi, goOffline, goOnline, json, lorena } from '../team/fakeTeamApi'
 
 // A-07 "Sincronización de la tienda" (Figma 4869:3446 and the modal 4864:4867, #25).
 
@@ -241,5 +241,25 @@ describe('the store sync screen', () => {
     expect(await screen.findByRole('heading', { level: 1, name: es.activeSessions.title })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/staff')
     expect(screen.queryByText(es.dashboard.adminItems.storeSync)).not.toBeInTheDocument()
+  })
+})
+
+describe('losing the connection with a dialog open', () => {
+  it.each([
+    ['the key', t.replace, t.replaceTitle],
+    ['the refund', `${t.markRefund}, #10791 Mariela Torres Rivera`, t.refundTitle],
+  ])('says so in the dialog for %s, and stops when the connection returns', async (_name, opener, title) => {
+    await openScreen()
+    fireEvent.click(await screen.findByRole('button', { name: opener }))
+    const dialog = within(await screen.findByRole('dialog', { name: title }))
+    expect(dialog.queryByRole('alert')).not.toBeInTheDocument()
+
+    act(() => goOffline())
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(es.states.offlineRetryText)
+
+    act(() => goOnline())
+
+    await waitFor(() => expect(dialog.queryByRole('alert')).not.toBeInTheDocument())
   })
 })
