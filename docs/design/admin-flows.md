@@ -554,7 +554,7 @@ flowchart TD
   B3 --> B7["Keep the 2 most recent backups<br/>delete the older ones"]
 ```
 
-**About this diagram:** this is REQ-NF-06 (E-198, E-199). The backup folder is on the main disk of the same VM, so losing the whole VM loses the copies on it; the Friday download is the only copy outside the server. Restore takes only a backup already on the server, so there is no upload. The Administrator types RESTAURAR; the audit log entries newer than the copy are first exported to a CSV file in the backup folder; then everything is restored, the audit log included, every session is closed and the cache is emptied. The same install command restores a backup on a new server (section 3). Administrators never use Docker or the server (E-123). A downloaded backup holds all personal data and photos on the computer that downloads it (`context.md` section 7).
+**About this diagram:** this is REQ-NF-06 (E-198, E-199). The backup folder is on the main disk of the same VM, so losing the whole VM loses the copies on it; the Friday download is the only copy outside the server. Restore takes only a backup already on the server, so there is no upload. The Administrator types RESTAURAR; the audit log entries newer than the copy are first exported to a CSV file in the backup folder; then everything is restored, the audit log included, every session is closed and the cache is emptied. A restore that fails puts the data from before it back; if that also fails, the app stays in maintenance (E-235). The same install command restores a backup on a new server (section 3). Administrators never use Docker or the server (E-123). A downloaded backup holds all personal data and photos on the computer that downloads it (`context.md` section 7).
 
 ## Design decisions to confirm
 

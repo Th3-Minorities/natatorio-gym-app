@@ -272,6 +272,18 @@ A server installed with a version of the script from before December 10, 2026 (t
 
 To go back to an older version, name its commit: `REF=<commit> bash ~/app/deploy/install.sh update`. This does not undo database changes. For that, restore the backup the update made, from the Backups screen. With SELinux on, the update refuses a commit from before December 10, 2026: those files were not labeled for SELinux, and the site would stop.
 
+### If a restore fails and the app stays in maintenance
+
+Before a restore, the app saves the present data in `~/backups/safety-<date>-<time>.dump.enc`. If the restore fails, it loads that file back by itself and the app opens again. If that fails too, the app stays in maintenance and the app log names the file. Fix the cause first (a full disk, for example), then run:
+
+```bash
+cd ~/app && docker compose -f docker-compose.yml -f ~/deploy/prod.yml exec app php artisan backups:recover
+```
+
+It asks before it changes anything, puts the data and the photos from before the restore back, and opens the app. If it fails, the file stays and you can run it again. Do not run `install.sh update` or `php artisan up` before it: either one opens the app with the wrong data, and the command refuses to run while the app is open because it would delete what people entered since.
+
+If the server or the container stopped in the middle of a restore, the command says a backup or restore is still running. Delete the file `~/backups/running` and run it again.
+
 ### Restore on a new server
 
 If the server is lost, set up a new one from the last copy downloaded from the Backups screen (the Friday copy) and its password:
