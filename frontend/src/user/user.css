@@ -175,6 +175,8 @@
 .user-delete-dialog__intro { display: flex; flex-direction: column; gap: var(--spacing-8); }
 .user-delete-dialog__intro h2 { font-size: var(--user-title-size); line-height: var(--user-title-line); font-weight: var(--user-weight-semibold); }
 .user-delete-dialog__intro p { font-size: var(--user-label-size); line-height: var(--spacing-20); }
+/* The bar is sticky over the page: Tab scrolls a focused link above it instead of leaving it underneath (WCAG 2.4.11). */
+:root:has(.user-navigation) { scroll-padding-bottom: calc(var(--user-navigation-height) + var(--spacing-32)); }
 .user-navigation { position: sticky; bottom: 0; padding: var(--spacing-8) var(--spacing-24) var(--spacing-16); background: var(--background); flex: none; }
 .user-navigation nav { height: var(--user-navigation-height); padding-top: var(--spacing-24); position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .user-navigation nav::before { position: absolute; content: ''; top: var(--spacing-24); bottom: 0; left: 0; right: 0; border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-20); background: var(--surface); }

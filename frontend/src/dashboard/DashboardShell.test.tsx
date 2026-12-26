@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '../i18n'
 import { en } from '../i18n/en'
 import { es } from '../i18n/es'
@@ -31,6 +31,7 @@ describe('DashboardShell', () => {
   beforeEach(() => {
     document.cookie = 'XSRF-TOKEN=token; path=/'
   })
+  afterEach(() => { vi.unstubAllGlobals() })
 
   it('shows the Staff and General menu items to everyone', () => {
     renderShell(staff)
@@ -309,6 +310,29 @@ describe('DashboardShell', () => {
     fireEvent.scroll(menu)
 
     expect(menu.style.getPropertyValue('--nav-scroll')).toBe('120px')
+  })
+
+  it('tells the page how tall the confirmation is, so it keeps room under it, and lets go when the screen leaves', () => {
+    let notify: () => void = () => {}
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { notify = callback }
+      observe = observe
+      disconnect = disconnect
+    })
+    renderShell(admin)
+    const region = document.querySelector('.toast-region') as HTMLElement
+    expect(observe).toHaveBeenCalledWith(region)
+    vi.spyOn(region, 'getBoundingClientRect').mockReturnValue({ height: 146 } as DOMRect)
+
+    notify()
+
+    expect(document.documentElement.style.getPropertyValue('--toast-height')).toBe('146px')
+    expect(disconnect).not.toHaveBeenCalled()
+    cleanup()
+    expect(disconnect).toHaveBeenCalledTimes(1)
+    expect(document.documentElement.style.getPropertyValue('--toast-height')).toBe('')
   })
 
   it('shows the account name as text, never as HTML', () => {

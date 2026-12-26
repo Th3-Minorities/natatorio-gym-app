@@ -37,6 +37,8 @@
 
 .team-table {
   overflow-x: auto;
+  /* Tab scrolls a half-hidden action fully into view instead of leaving it cut off at the panel edge. */
+  scroll-padding-inline: var(--spacing-16);
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);

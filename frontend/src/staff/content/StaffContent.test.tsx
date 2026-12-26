@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
 import { STAFF_INFORMATION_PATH, STAFF_NOTICES_PATH, STAFF_PATH } from '../staffPath'
-import { apiError, callsTo, fakeApi, json, lorena, offline } from '../team/fakeTeamApi'
+import { apiError, callsTo, fakeApi, goOffline, goOnline, json, lorena, offline } from '../team/fakeTeamApi'
 
 // C-03 and C-04 on the dashboard, and A-11 and A-12, the Administrator's editors (#200).
 
@@ -97,6 +97,38 @@ describe('notices on the dashboard', () => {
     expect(await screen.findByText('Cierre por feriado.')).toBeInTheDocument()
   })
 
+  it('shows one No connection notice, not two, when the connection drops while the notice is being saved', async () => {
+    await openAt(STAFF_NOTICES_PATH, {
+      '/api/staff/notices/manage': () => json({ notices: [current] }),
+      'POST /api/staff/notices': () => { goOffline(); return offline() },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: t.createNotice }))
+    const dialog = await screen.findByRole('dialog', { name: t.createTitle })
+    fireEvent.change(within(dialog).getByLabelText(t.textEs), { target: { value: 'Cierre por feriado.' } })
+    fireEvent.change(within(dialog).getByLabelText(t.shownFrom), { target: { value: '2026-12-24' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: t.saveNotice }))
+
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent(t.offlineText))
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1)
+  })
+
+  it('still shows a server error from saving a notice while online', async () => {
+    await openAt(STAFF_NOTICES_PATH, {
+      '/api/staff/notices/manage': () => json({ notices: [current] }),
+      'POST /api/staff/notices': () => apiError('server_error', 500),
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: t.createNotice }))
+    const dialog = await screen.findByRole('dialog', { name: t.createTitle })
+    fireEvent.change(within(dialog).getByLabelText(t.textEs), { target: { value: 'Cierre por feriado.' } })
+    fireEvent.change(within(dialog).getByLabelText(t.shownFrom), { target: { value: '2026-12-24' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: t.saveNotice }))
+
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1)
+  })
+
   it('shows the server refusal next to its field', async () => {
     await openAt(STAFF_NOTICES_PATH, {
       '/api/staff/notices/manage': () => json({ notices: [] }),
@@ -151,10 +183,64 @@ describe('notices on the dashboard', () => {
     expect(callsTo(fetchMock, '/api/staff/notices/2')).toEqual([['DELETE', undefined]])
   })
 
+  it('opens the delete dialog with Cancelar focused, since the other button deletes', async () => {
+    await openAt(STAFF_NOTICES_PATH, { '/api/staff/notices/manage': () => json({ notices: [current] }) })
+
+    fireEvent.click(await screen.findByRole('button', { name: `${t.delete}, La máquina de remo está en reparación.` }))
+    const dialog = await screen.findByRole('dialog', { name: t.deleteTitle })
+
+    expect(within(dialog).getByRole('button', { name: t.cancel })).toHaveFocus()
+  })
+
   it('shows the no connection state when the list cannot load', async () => {
     await openAt(STAFF_NOTICES_PATH, { '/api/staff/notices/manage': offline })
 
     expect(await screen.findByRole('heading', { name: es.states.offlineTitle })).toBeInTheDocument()
+  })
+
+  it('says why the buttons turn off when the connection drops after the list loaded, and stops saying it when it returns', async () => {
+    await openAt(STAFF_NOTICES_PATH, { '/api/staff/notices/manage': () => json({ notices: [current] }) })
+    await screen.findByRole('table')
+    expect(screen.queryByText(es.states.offlineLead)).not.toBeInTheDocument()
+
+    act(() => goOffline())
+
+    const notice = (await screen.findByText(es.states.offlineLead)).closest('section') as HTMLElement
+    expect(notice).toHaveAttribute('role', 'status')
+    expect(within(notice).getByRole('heading', { name: es.states.offlineTitle })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t.createNotice })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByText('La máquina de remo está en reparación.')).toBeInTheDocument()
+
+    act(() => goOnline())
+
+    await waitFor(() => expect(screen.queryByText(es.states.offlineLead)).not.toBeInTheDocument())
+  })
+
+  it('says nothing to Staff when the connection drops, since they have no buttons to turn off', async () => {
+    await openAt(STAFF_NOTICES_PATH, { '/api/staff/notices': () => json({ notices: [current] }) }, mariel)
+    await screen.findByText('La máquina de remo está en reparación.')
+
+    act(() => goOffline())
+
+    await waitFor(() => expect(screen.getByText('La máquina de remo está en reparación.')).toBeInTheDocument())
+    expect(screen.queryByText(es.states.offlineLead)).not.toBeInTheDocument()
+  })
+
+  it('says it in the delete dialog when the connection drops while it is open, and stops when it returns', async () => {
+    await openAt(STAFF_NOTICES_PATH, { '/api/staff/notices/manage': () => json({ notices: [current] }) })
+    fireEvent.click(await screen.findByRole('button', { name: `${t.delete}, La máquina de remo está en reparación.` }))
+    const dialog = await screen.findByRole('dialog', { name: t.deleteTitle })
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+
+    act(() => goOffline())
+
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent(es.states.offlineRetryText)
+    expect(within(dialog).getByRole('button', { name: t.deleteConfirm })).toHaveAttribute('aria-disabled', 'true')
+
+    act(() => goOnline())
+
+    await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument())
   })
 })
 
@@ -170,6 +256,37 @@ describe('facility information on the dashboard', () => {
     expect(screen.getByText('gimnasio@uprm.edu')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t.editTopic('Reglas') })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t.addTopic })).not.toBeInTheDocument()
+  })
+
+  it('shows one No connection notice, not two, when the connection drops while a topic is being saved', async () => {
+    await openAt(STAFF_INFORMATION_PATH, {
+      '/api/staff/facility-information': () => json(information),
+      '/api/staff/gym-settings': () => json(settings),
+      'POST /api/staff/facility-information': () => { goOffline(); return offline() },
+    }, lorena, t.informationTitle)
+
+    fireEvent.click(await screen.findByRole('button', { name: t.addTopic }))
+    const dialog = await screen.findByRole('dialog', { name: t.addTopic })
+    fireEvent.change(within(dialog).getByLabelText(t.titleEs), { target: { value: 'Piscina' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
+
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent(t.offlineText))
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1)
+  })
+
+  it('shows one No connection notice, not two, when the connection drops while the contact and store are being saved', async () => {
+    await openAt(STAFF_INFORMATION_PATH, {
+      '/api/staff/facility-information': () => json(information),
+      '/api/staff/gym-settings': () => json(settings),
+      'PUT /api/staff/gym-settings': () => { goOffline(); return offline() },
+    }, lorena, t.informationTitle)
+
+    fireEvent.click(await screen.findByRole('button', { name: t.editSettings }))
+    const dialog = await screen.findByRole('dialog', { name: t.settingsTitle })
+    fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
+
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent(t.offlineText))
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1)
   })
 
   it('shows no email row when none is set', async () => {
@@ -245,6 +362,57 @@ describe('facility information on the dashboard', () => {
     expect(await screen.findByText(t.topicDeleted('Calzado'))).toBeInTheDocument()
     expect(callsTo(fetchMock, '/api/staff/facility-information/3')).toEqual([['DELETE', undefined]])
     await waitFor(() => expect(screen.queryByText('Tenis cerrados.')).not.toBeInTheDocument())
+  })
+
+  it('opens the topic delete dialog with Cancelar focused, since the other button deletes', async () => {
+    await openAt(STAFF_INFORMATION_PATH, {
+      '/api/staff/facility-information': () => json(information),
+      '/api/staff/gym-settings': () => json(settings),
+    }, lorena, t.informationTitle)
+
+    fireEvent.click(await screen.findByRole('button', { name: `${t.delete}, Calzado` }))
+    const dialog = await screen.findByRole('dialog', { name: t.deleteTopicTitle })
+
+    expect(within(dialog).getByRole('button', { name: t.cancel })).toHaveFocus()
+  })
+
+  it('says why the buttons turn off when the connection drops after the page loaded, and stops saying it when it returns', async () => {
+    await openAt(STAFF_INFORMATION_PATH, {
+      '/api/staff/facility-information': () => json(information),
+      '/api/staff/gym-settings': () => json(settings),
+    }, lorena, t.informationTitle)
+    await screen.findByText('Recoge las pesas al terminar.')
+    expect(screen.queryByText(es.states.offlineLead)).not.toBeInTheDocument()
+
+    act(() => goOffline())
+
+    const notice = (await screen.findByText(es.states.offlineLead)).closest('section') as HTMLElement
+    expect(notice).toHaveAttribute('role', 'status')
+    expect(within(notice).getByRole('heading', { name: es.states.offlineTitle })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t.addTopic })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByText('Recoge las pesas al terminar.')).toBeInTheDocument()
+
+    act(() => goOnline())
+
+    await waitFor(() => expect(screen.queryByText(es.states.offlineLead)).not.toBeInTheDocument())
+  })
+
+  it('says it in the topic delete dialog when the connection drops while it is open, and stops when it returns', async () => {
+    await openAt(STAFF_INFORMATION_PATH, {
+      '/api/staff/facility-information': () => json(information),
+      '/api/staff/gym-settings': () => json(settings),
+    }, lorena, t.informationTitle)
+    fireEvent.click(await screen.findByRole('button', { name: `${t.delete}, Calzado` }))
+    const dialog = await screen.findByRole('dialog', { name: t.deleteTopicTitle })
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+
+    act(() => goOffline())
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(es.states.offlineRetryText)
+
+    act(() => goOnline())
+
+    await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument())
   })
 
   it('shows the Administrator the add button when there are no topics', async () => {
