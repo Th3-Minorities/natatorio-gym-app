@@ -45,6 +45,12 @@ class Backups
     /** The pattern of a backup's file name, also the route parameter. */
     public const NAME_PATTERN = 'backup-\d{4}-\d{2}-\d{2}-\d{6}\.tar';
 
+    /** Safety copies (the present data, kept while a restore runs) older than this many days are deleted every day. */
+    public const SAFETY_DAYS = 28;
+
+    /** The code of the exception that says the old photos could not be put back and are still in .old-<stamp>. */
+    private const PHOTOS_LEFT_BEHIND = 41;
+
     /** openssl enc's PBKDF2 iterations for the encrypted download and the stored copy. */
     public const ITERATIONS = 600000;
 
@@ -139,9 +145,28 @@ class Backups
         return is_file($file) ? (json_decode((string) file_get_contents($file), true) ?: []) : [];
     }
 
+    /** Written to a temporary file first and renamed, so a full disk or a kill never leaves half a state.json. */
     private function saveState(array $changes): void
     {
-        file_put_contents($this->folder().'/state.json', json_encode([...$this->state(), ...$changes]));
+        $file = $this->folder().'/state.json';
+        $temporary = $file.'.'.uniqid('tmp');
+        try {
+            file_put_contents($temporary, json_encode([...$this->state(), ...$changes]));
+            rename($temporary, $file);
+        } catch (Throwable $e) {
+            @unlink($temporary);
+            throw $e;
+        }
+    }
+
+    /** For the failure paths: a state that cannot be written is reported and never replaces the exception being handled. */
+    private function tryToSaveState(array $changes): void
+    {
+        try {
+            $this->saveState($changes);
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**
@@ -152,14 +177,16 @@ class Backups
      * authorizations released again (redoUserChanges): ids only, a deleted account has no name.
      * $pruneOk: false when the restore worked but the five-year cleanup after it failed (pruneAgain), so the result
      * does not say the restore failed. null when the restore failed: the cleanup did not run.
-     * $rolledBack: for a failed restore, whether the database went back to what it was (true), could not (false, the
-     * dump is in state.json's safety_copy) or never changed (null, and the key is left out). The screen shows the same failure for all three.
+     * $rolledBack: for a failed restore, whether the database and the photos went back to what they were (true), could
+     * not (false: the safety copy named in state.json's safety_copy holds the present data, and the app stays in
+     * maintenance) or never changed (null, and the key is left out). The screen shows the same failure for all three.
      *
      * @param  array<string, list<string>|list<int>>  $redone
      */
     private function recordRestore(string $name, bool $ok, ?string $auditCsv, array $redone, ?bool $pruneOk, ?bool $rolledBack = null): void
     {
-        $this->saveState(['last_restore' => ['name' => $name, 'ok' => $ok, 'prune_ok' => $pruneOk, 'at' => Carbon::now()->toISOString(), 'audit_csv' => $auditCsv, ...$redone, ...($rolledBack === null ? [] : ['rolled_back' => $rolledBack])]]);
+        $changes = ['last_restore' => ['name' => $name, 'ok' => $ok, 'prune_ok' => $pruneOk, 'at' => Carbon::now()->toISOString(), 'audit_csv' => $auditCsv, ...$redone, ...($rolledBack === null ? [] : ['rolled_back' => $rolledBack])]];
+        $ok ? $this->saveState($changes) : $this->tryToSaveState($changes);
     }
 
     /** The next automatic backup: 14 days after the day of the last one, at 2:00, and never in the past. */
@@ -243,14 +270,18 @@ class Backups
      * Replaces the database and the photos with a copy on the server. The app is in maintenance meanwhile and goes
      * back to what it was whatever happens. Before anything changes, the audit entries made after the copy are saved
      * to a CSV in the backup folder (exportAuditAfter), because the restore brings the audit log back to the copy's
-     * state like every other table. The current database is dumped first, before anything changes: a dump that cannot be written (no
-     * disk space) fails the restore with the database untouched. The copy loads in one transaction (loadDump), so a failed
-     * load leaves the database as it was. A failure after the load and before the photos are in place (the redo steps,
-     * migrate, the photo swap) loads the dump of the current database back (rollBack) and rethrows, so a failed restore
-     * never loses the present data. After the photos are swapped the database and the photos are the copy's and agree, so
-     * nothing is rolled back then. The roll back also brings back the sessions, reset links and cache the dump held: the
-     * restore changed nothing, so nobody is signed out for it. If the roll back fails, the dump stays next to the copies
-     * (keepSafetyDump) and state.json names it.
+     * state like every other table. The present database is dumped first, before anything changes, and the dump is kept
+     * encrypted in safety-<stamp>.dump.enc (keepSafetyCopy) and named in state.json: a dump that cannot be written or
+     * encrypted (no disk space) fails the restore with the database untouched. The copy loads in one transaction
+     * (loadDump), so a failed load leaves the database as it was. A failure after the load and before the copy's photos
+     * are in place (the redo steps, migrate, the photo swap) loads the safety copy back (rollBack) and rethrows, so a
+     * failed restore never loses the present data. After the photos are swapped the database and the photos are the
+     * copy's and agree, so nothing is rolled back then, and the safety copy is deleted. A roll back also brings back the
+     * sessions, reset links and the cache the dump held, except the cache locks: the restore changed nothing, so nobody
+     * is signed out for it. If the roll back fails, or the old photos cannot be put back, the safety copy stays, the app
+     * stays in maintenance (the database and the photos do not match, or the database is the copy's) and the log names the
+     * file; the server's operator decrypts it (openssl enc -d, as for a copy), loads it with pg_restore and runs
+     * `php artisan up`. Daily, deleteOldSafetyCopies removes the ones older than SAFETY_DAYS.
      * Nobody stays signed in after a restore that worked: the restored sessions, member remember tokens, password reset links and cache are emptied right after the dump loads, so after a break-in the attacker's
      * session does not come back with the copy. Staff deactivations, password resets and Administrator roles given or taken away
      * after the copy are redone (redoStaffChanges). So are the User account deletions, the authorizations revoked, the
@@ -272,12 +303,14 @@ class Backups
         File::ensureDirectoryExists($work);
         File::ensureDirectoryExists($incoming);
 
-        $safety = "{$work}/current.dump";
+        $safetyName = null;
         $loaded = false;
         $swapped = false;
+        $stayDown = false;
         $auditCsv = null;
-        $redone = ['staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => [], 'staff_role_given' => [],
+        $none = ['staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => [], 'staff_role_given' => [],
             'users_deleted' => [], 'authorizations_revoked' => [], 'athletes_withdrawn' => [], 'authorizations_released' => []];
+        $redone = $none;
         $wasDown = app()->isDownForMaintenance();
         Artisan::call('down');
         try {
@@ -290,8 +323,11 @@ class Backups
             $this->run(['tar', '--extract', "--file={$tar}", "--directory={$incoming}", 'photos']);
             File::delete($tar);
             File::ensureDirectoryExists("{$incoming}/photos");
-            // The way back. Written before the database is touched: if it cannot be written, nothing has changed.
-            $this->run(['pg_dump', '--format=custom', "--file={$safety}", ...$this->connection()]);
+            // The way back, encrypted and named in state.json before the database is touched: if any of that fails,
+            // nothing has changed, and a killed process leaves a file that can be found.
+            $this->run(['pg_dump', '--format=custom', "--file={$work}/current.dump", ...$this->connection()]);
+            $safetyName = $this->keepSafetyCopy("{$work}/current.dump", $stamp);
+            $this->saveState(['safety_copy' => $safetyName]);
             $this->loadDump("{$work}/database.dump", "{$work}/database.sql");
             // From here the database is the copy's: a failed load above left it as it was and needs no roll back.
             $loaded = true;
@@ -329,6 +365,8 @@ class Backups
 
             $this->swapPhotos($root, $incoming, $stamp);
             $swapped = true;
+            // The copy is in place and nothing will go back any more.
+            $this->dropSafetyCopy($safetyName);
             // The photos of the deleted accounts are in the copy's folder, so their files go now that it is in place.
             app(UserPhotoCleanup::class)->deletePending();
             // The database and the photos are restored by now, so a failed cleanup does not make the restore a failure.
@@ -339,13 +377,27 @@ class Backups
             return $pruneOk;
         } catch (Throwable $e) {
             // The load committed and the photos are not the copy's yet: the database goes back to what it was.
-            $rolledBack = $loaded && ! $swapped ? $this->rollBack($safety, $work, $stamp) : null;
+            $rolledBack = null;
+            if ($loaded && ! $swapped) {
+                $databaseBack = $this->rollBack($safetyName, $work);
+                // The old photos that could not be moved back are still in .old-<stamp>: not a good roll back either.
+                $rolledBack = $databaseBack && $e->getCode() !== self::PHOTOS_LEFT_BEHIND;
+                $stayDown = ! $rolledBack;
+                if ($rolledBack) {
+                    // What this restore redid went back with the database.
+                    $redone = $none;
+                }
+            }
+            // The safety copy is only needed while the database may still have to go back.
+            if ($safetyName !== null && $rolledBack !== false) {
+                $this->dropSafetyCopy($safetyName);
+            }
             $this->recordRestore($name, false, $auditCsv, $redone, null, $rolledBack);
             throw $e;
         } finally {
             File::deleteDirectory($work);
             File::deleteDirectory($incoming);
-            if (! $wasDown) {
+            if (! $wasDown && ! $stayDown) {
                 Artisan::call('up');
             }
         }
@@ -378,37 +430,90 @@ class Backups
     }
 
     /**
-     * Loads the dump of the database as it was before the restore. Returns true when it worked. When it does not, the
-     * dump is the only copy of the present data, so it is encrypted with the app key like the stored copies, in
-     * safety-<stamp>.dump.enc in the backup folder (openssl enc -d with the same options as a copy, then pg_restore),
-     * named in state.json and in the log, and both failures are reported.
+     * Encrypts the dump of the present data with the app key, in the format of the stored copies, into
+     * safety-<stamp>.dump.enc in the backup folder, and deletes the plain dump. Throws, with no half file left, when it
+     * cannot (a full disk).
      */
-    private function rollBack(string $safety, string $work, string $stamp): bool
+    private function keepSafetyCopy(string $plain, string $stamp): string
+    {
+        $name = "safety-{$stamp}.dump.enc";
+        $partial = $this->folder()."/{$name}.partial";
+        try {
+            $out = fopen($partial, 'wb');
+            if ($out === false) {
+                throw new RuntimeException('The safety copy of the present data could not be written.');
+            }
+            try {
+                $this->writeEncrypted($plain, $this->atRestKey(), $out);
+            } finally {
+                fclose($out);
+            }
+            if (! rename($partial, $this->folder()."/{$name}")) {
+                throw new RuntimeException('The safety copy of the present data could not be written.');
+            }
+        } catch (Throwable $e) {
+            @unlink($partial);
+            throw $e;
+        }
+        File::delete($plain);
+
+        return $name;
+    }
+
+    /** Deletes the safety copy and its mention in state.json. A failure is reported and never stops the caller. */
+    private function dropSafetyCopy(?string $name): void
+    {
+        if ($name === null) {
+            return;
+        }
+        try {
+            @unlink($this->folder()."/{$name}");
+            if (($this->state()['safety_copy'] ?? null) === $name) {
+                $this->saveState(['safety_copy' => null]);
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * Deletes the safety copies older than SAFETY_DAYS (a restore that could not roll back leaves one, and it holds
+     * personal data) and clears state.json's mention of one that is gone. The scheduler calls it every day.
+     */
+    public function deleteOldSafetyCopies(): void
+    {
+        foreach (File::glob($this->folder().'/safety-*.dump.enc*') as $file) {
+            if (filemtime($file) < Carbon::now()->subDays(self::SAFETY_DAYS)->getTimestamp()) {
+                @unlink($file);
+            }
+        }
+        $named = $this->state()['safety_copy'] ?? null;
+        if ($named !== null && ! is_file($this->folder()."/{$named}")) {
+            $this->saveState(['safety_copy' => null]);
+        }
+    }
+
+    /**
+     * Loads the safety copy back, so the database is what it was before the restore, and returns whether it worked.
+     * When it does not, the safety copy stays where it is, state.json names it and the log says so; both failures are
+     * reported. The cache locks are emptied: a lock that a job held when the dump was made would block that job after
+     * the load.
+     */
+    private function rollBack(string $safetyName, string $work): bool
     {
         try {
-            $this->loadDump($safety, "{$work}/current.sql", keepDump: true);
+            $this->decryptTo($this->folder()."/{$safetyName}", "{$work}/current.dump");
+            $this->loadDump("{$work}/current.dump", "{$work}/current.sql");
+            try {
+                DB::table('cache_locks')->delete();
+            } catch (Throwable $e) {
+                report($e);
+            }
 
             return true;
         } catch (Throwable $rollback) {
             report($rollback);
-            $kept = null;
-            try {
-                $kept = "safety-{$stamp}.dump.enc";
-                $out = fopen($this->folder()."/{$kept}", 'wb');
-                try {
-                    $this->writeEncrypted($safety, $this->atRestKey(), $out);
-                } finally {
-                    fclose($out);
-                }
-                Log::critical("The restore failed and the database could not be put back. The data from before it is in {$kept} in the backup folder.");
-            } catch (Throwable $keeping) {
-                // Never leave the personal data in the clear: a half-written file goes too.
-                @unlink($this->folder()."/{$kept}");
-                $kept = null;
-                report($keeping);
-                Log::critical('The restore failed and the database could not be put back, and the data from before it could not be kept.');
-            }
-            $this->saveState(['safety_copy' => $kept]);
+            Log::critical("The restore failed and the database could not be put back. The data from before it is in {$safetyName} in the backup folder, and the app stays in maintenance.");
 
             return false;
         }
@@ -693,23 +798,44 @@ class Backups
 
     /**
      * Laravel turns the warning of a failed rename into an exception, so there is no false result to test for. The
-     * old photos go back to their place when the new ones cannot be moved in.
+     * old photos go back to their place when the new ones cannot be moved in; when that fails too they stay in
+     * .old-<stamp> and the exception has the code PHOTOS_LEFT_BEHIND. Once the new photos are in place this returns:
+     * a failure to delete the old ones is only reported.
      */
     private function swapPhotos(string $root, string $incoming, string $stamp): void
     {
         $old = "{$root}/.old-{$stamp}";
+        $moved = false;
         try {
             if (is_dir("{$root}/photos")) {
-                rename("{$root}/photos", $old);
+                $this->move("{$root}/photos", $old);
+                $moved = true;
             }
-            rename("{$incoming}/photos", "{$root}/photos");
+            $this->move("{$incoming}/photos", "{$root}/photos");
         } catch (Throwable $e) {
-            if (is_dir($old)) {
-                @rename($old, "{$root}/photos");
+            if ($moved) {
+                try {
+                    $this->move($old, "{$root}/photos");
+                } catch (Throwable $back) {
+                    report($back);
+                    throw new RuntimeException("The photos could not be put back: they are in {$old}.", self::PHOTOS_LEFT_BEHIND, $e);
+                }
             }
             throw $e;
         }
-        File::deleteDirectory($old);
+        try {
+            File::deleteDirectory($old);
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    /** A rename that throws when it fails (Laravel turns its warning into an exception). */
+    protected function move(string $from, string $to): void
+    {
+        if (! rename($from, $to)) {
+            throw new RuntimeException("Could not move {$from} to {$to}.");
+        }
     }
 
     /**

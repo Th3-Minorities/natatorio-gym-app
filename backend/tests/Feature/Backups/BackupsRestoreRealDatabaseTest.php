@@ -8,6 +8,7 @@ use App\Services\AuditLog;
 use App\Services\Backups;
 use App\Services\RosterWithdrawal;
 use App\Services\StaffAccountChanges;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\TestCase;
+use Throwable;
 
 // Serial (backend.yml): a restore puts the app in maintenance mode, which every parallel test process would see.
 /**
@@ -79,6 +81,7 @@ class BackupsRestoreRealDatabaseTest extends TestCase
         File::deleteDirectory($this->oldMigrations);
         File::deleteDirectory($this->shims);
         putenv("PATH={$this->path}");
+        Artisan::call('up');
         parent::tearDown();
     }
 
@@ -160,11 +163,11 @@ class BackupsRestoreRealDatabaseTest extends TestCase
      * Makes this real program fail when its arguments contain $needle, and run for real otherwise: the way to run out
      * of disk space or lose the connection at one exact step.
      */
-    private function failWhen(string $program, string $needle, string $message): void
+    private function failWhen(string $program, string $needle, string $message, string $first = ':'): void
     {
         File::ensureDirectoryExists($this->shims);
         $real = trim((string) shell_exec('command -v '.escapeshellarg($program)));
-        file_put_contents("{$this->shims}/{$program}", "#!/bin/sh\ncase \"\$*\" in *{$needle}*) echo '{$message}' >&2; exit 1;; esac\nexec {$real} \"\$@\"\n");
+        file_put_contents("{$this->shims}/{$program}", "#!/bin/sh\ncase \"\$*\" in *{$needle}*) {$first}; echo '{$message}' >&2; exit 1;; esac\nexec {$real} \"\$@\"\n");
         chmod("{$this->shims}/{$program}", 0755);
         putenv("PATH={$this->shims}:{$this->path}");
     }
@@ -182,7 +185,7 @@ class BackupsRestoreRealDatabaseTest extends TestCase
     {
         try {
             app(Backups::class)->restore($name);
-        } catch (RuntimeException $e) {
+        } catch (Throwable $e) {
             $this->assertStringContainsString($fragment, $e->getMessage());
 
             return;
@@ -397,5 +400,152 @@ class BackupsRestoreRealDatabaseTest extends TestCase
         $this->assertStringContainsString('staff_accounts', $list->output());
         $this->assertSame([], glob("{$this->folder}/restore-*"), 'No plain dump is left in the work folder.');
         Log::shouldHaveReceived('critical')->once();
+    }
+
+    /** The present data is encrypted in the backup folder and named in state.json before the copy loads. */
+    public function test_the_safety_copy_is_named_in_state_json_before_the_database_is_touched(): void
+    {
+        $this->migrate();
+        StaffAccount::factory()->admin()->create(['email' => 'present@example.com']);
+        $name = app(Backups::class)->create();
+        // What state.json and the folder hold at the moment the copy starts to load.
+        $this->failWhen('psql', 'database.sql', 'psql: error: simulated', "cp {$this->folder}/state.json {$this->folder}/seen.json; ls {$this->folder} > {$this->folder}/seen.txt");
+
+        $this->restoreThrows($name, 'psql failed: ');
+
+        $seen = json_decode((string) file_get_contents("{$this->folder}/seen.json"), true);
+        $this->assertMatchesRegularExpression('/^safety-\d{4}-\d{2}-\d{2}-\d{6}\.dump\.enc$/', $seen['safety_copy']);
+        $this->assertStringContainsString($seen['safety_copy'], (string) file_get_contents("{$this->folder}/seen.txt"), 'The file existed when the load started.');
+        // The load failed in its transaction, so the safety copy was dropped again, and state.json no longer names it.
+        $this->assertSame([], glob("{$this->folder}/safety-*"));
+        $this->assertNull(app(Backups::class)->state()['safety_copy']);
+    }
+
+    public function test_a_safety_copy_that_cannot_be_encrypted_stops_the_restore_before_the_database_is_touched(): void
+    {
+        $this->migrate();
+        StaffAccount::factory()->admin()->create(['email' => 'in-the-copy@example.com']);
+        $name = app(Backups::class)->create();
+        $present = StaffAccount::factory()->admin()->create(['email' => 'present@example.com']);
+        $schema = $this->schema();
+        // The file the safety copy is written to cannot be created: the way a full disk fails.
+        $this->travelTo('2026-12-26 10:00:00');
+        mkdir("{$this->folder}/safety-2026-12-26-100000.dump.enc.partial");
+
+        $this->restoreThrows($name, 'Is a directory');
+
+        $this->assertDatabaseHas('staff_accounts', ['id' => $present->id]);
+        $this->assertSame($schema, $this->schema());
+        $this->assertSame([], glob("{$this->folder}/safety-*.dump.enc"));
+        $this->assertSame([], glob("{$this->folder}/restore-*/current.dump"), 'The plain dump goes with the work folder.');
+        $this->assertArrayNotHasKey('safety_copy', app(Backups::class)->state());
+        $this->assertArrayNotHasKey('rolled_back', $this->lastRestore());
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    public function test_a_load_back_that_fails_in_pg_restore_keeps_the_safety_copy_and_leaves_the_app_in_maintenance(): void
+    {
+        $this->migrate();
+        StaffAccount::factory()->admin()->create(['email' => 'in-the-copy@example.com']);
+        $name = app(Backups::class)->create();
+        StaffAccount::factory()->admin()->create(['email' => 'present@example.com']);
+        $this->failingMigration();
+        $this->failWhen('pg_restore', 'current.sql', 'pg_restore: error: could not write to output file: No space left on device');
+
+        $this->restoreThrows($name, 'simulated migration failure');
+
+        $kept = glob("{$this->folder}/safety-*.dump.enc");
+        $this->assertCount(1, $kept);
+        $this->assertSame(basename($kept[0]), app(Backups::class)->state()['safety_copy']);
+        $this->assertFalse($this->lastRestore()['rolled_back']);
+        $this->assertTrue(app()->isDownForMaintenance(), 'The database is the copy\'s, so the app stays in maintenance for the operator.');
+        $this->assertSame([], glob("{$this->folder}/restore-*"), 'No plain dump or SQL is left behind.');
+    }
+
+    public function test_the_app_stays_in_maintenance_after_a_failed_roll_back_and_returns_after_a_good_one(): void
+    {
+        $this->migrate();
+        $name = app(Backups::class)->create();
+        $this->failingMigration();
+        $this->failWhen('psql', 'current.sql', 'psql: error: connection to server failed');
+        $this->restoreThrows($name, 'simulated migration failure');
+        $this->assertTrue(app()->isDownForMaintenance());
+        Artisan::call('up');
+
+        putenv("PATH={$this->path}");
+        $this->restoreThrows($name, 'simulated migration failure');
+
+        $this->assertFalse(app()->isDownForMaintenance(), 'A roll back that worked leaves the app as it was.');
+    }
+
+    public function test_old_photos_that_cannot_be_deleted_after_the_swap_do_not_undo_the_restore(): void
+    {
+        $this->migrate();
+        $inTheCopy = StaffAccount::factory()->admin()->create(['email' => 'in-the-copy@example.com']);
+        Storage::disk('local')->put('photos/in-the-copy.jpg', 'a photo');
+        $name = app(Backups::class)->create();
+        $present = StaffAccount::factory()->admin()->create(['email' => 'present@example.com']);
+        Storage::disk('local')->put('photos/present.jpg', 'a photo');
+        $files = new Filesystem;
+        File::partialMock()->shouldReceive('deleteDirectory')->andReturnUsing(fn (string $directory, bool $preserve = false) => str_contains($directory, '.old-')
+            ? throw new RuntimeException('simulated failure deleting the old photos')
+            : $files->deleteDirectory($directory, $preserve));
+
+        $this->assertTrue(app(Backups::class)->restore($name));
+
+        $this->assertDatabaseMissing('staff_accounts', ['id' => $present->id]);
+        Storage::disk('local')->assertExists('photos/in-the-copy.jpg');
+        Storage::disk('local')->assertMissing('photos/present.jpg');
+        $this->assertTrue($this->lastRestore()['ok']);
+        $this->assertArrayNotHasKey('rolled_back', $this->lastRestore());
+        $this->assertSame([], glob("{$this->folder}/safety-*"), 'The restore is done: nothing is left to go back to.');
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    public function test_photos_that_cannot_be_put_back_stay_in_the_old_folder_and_the_roll_back_is_not_reported_as_good(): void
+    {
+        $this->migrate();
+        StaffAccount::factory()->admin()->create(['email' => 'in-the-copy@example.com']);
+        Storage::disk('local')->put('photos/in-the-copy.jpg', 'a photo');
+        $name = app(Backups::class)->create();
+        $present = StaffAccount::factory()->admin()->create(['email' => 'present@example.com']);
+        Storage::disk('local')->put('photos/present.jpg', 'a photo');
+        // The copy's photos cannot be moved in, and neither can the old ones be moved back.
+        app()->bind(Backups::class, fn () => new class extends Backups
+        {
+            protected function move(string $from, string $to): void
+            {
+                if (str_contains($from, '.restore-') || str_contains($from, '.old-')) {
+                    throw new RuntimeException('simulated failure moving photos');
+                }
+                parent::move($from, $to);
+            }
+        });
+
+        $this->restoreThrows($name, 'The photos could not be put back');
+
+        $this->assertDatabaseHas('staff_accounts', ['id' => $present->id]);
+        $this->assertCount(1, glob(Storage::disk('local')->path('').'.old-*/present.jpg'), 'The present photos are still in the old folder.');
+        $this->assertFalse($this->lastRestore()['rolled_back']);
+        $this->assertCount(1, glob("{$this->folder}/safety-*.dump.enc"));
+        $this->assertTrue(app()->isDownForMaintenance());
+    }
+
+    public function test_after_a_roll_back_the_result_lists_no_redone_changes_and_no_job_lock_is_left(): void
+    {
+        $this->migrate();
+        $account = StaffAccount::factory()->create(['email' => 'to-deactivate@example.com']);
+        $name = app(Backups::class)->create();
+        sleep(1);
+        app(StaffAccountChanges::class)->deactivate(StaffAccount::factory()->admin()->create(), $account);
+        // A job lock that the safety copy holds: it would block that job for hours.
+        DB::table('cache_locks')->insert(['key' => 'a-job', 'owner' => 'x', 'expiration' => time() + 86400]);
+        $this->failingMigration();
+
+        $this->restoreThrows($name, 'simulated migration failure');
+
+        $this->assertSame('deactivated', $account->fresh()->status());
+        $this->assertSame([], $this->lastRestore()['staff_deactivated'], 'The redo went back with the database: it changed nothing.');
+        $this->assertSame(0, DB::table('cache_locks')->count());
     }
 }

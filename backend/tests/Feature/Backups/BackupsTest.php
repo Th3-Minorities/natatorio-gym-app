@@ -13,6 +13,7 @@ use App\Models\WaiverAcceptance;
 use App\Services\AuditLog;
 use App\Services\Backups;
 use App\Services\StaffAccountChanges;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Events\NoPendingMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Process\PendingProcess;
@@ -61,6 +62,9 @@ class BackupsTest extends TestCase
 
     private int $loads = 0;
 
+    /** Every table as the failed restore left it, just before the roll back. */
+    private array $beforeRollBack = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -86,6 +90,7 @@ class BackupsTest extends TestCase
 
             // The safety dump of the present data: a copy of every table, to put back when the roll back loads it.
             if ($command[0] === 'pg_dump' && str_ends_with($command[2], 'current.dump')) {
+                file_put_contents(substr($command[2], strlen('--file=')), 'the present data');
                 $this->present = $this->snapshot();
                 $this->loads = 0;
             }
@@ -98,6 +103,8 @@ class BackupsTest extends TestCase
             }
             // The second load is the roll back: the present data comes back.
             if ($command[0] === 'psql' && ++$this->loads === 2) {
+                // What the redo and the migration left, just before the roll back puts the present data back.
+                $this->beforeRollBack = $this->snapshot();
                 $this->putBack($this->present);
             }
 
@@ -116,6 +123,12 @@ class BackupsTest extends TestCase
         }
 
         return $tables;
+    }
+
+    /** A row as the failed restore left it, just before the roll back; null when the table had no such row. */
+    private function beforeRollBack(string $table, int $id, string $key = 'id'): ?array
+    {
+        return collect($this->beforeRollBack[$table])->firstWhere($key, $id);
     }
 
     /** What loading the safety dump does: every table holds the rows it had. */
@@ -476,6 +489,10 @@ class BackupsTest extends TestCase
 
         $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
 
+        // Right after the load and before the roll back everybody was signed out, so a failed migration never left restored sessions alive.
+        $this->assertSame(0, count($this->beforeRollBack['sign_in_sessions']));
+        $this->assertNull($this->beforeRollBack('users', $member->id)['remember_token']);
+        $this->assertNull($this->beforeRollBack('users', $member->id)['current_session_id']);
         // The restore changed nothing, so nobody is signed out for it: the sessions of the present data are back.
         $this->assertSame(1, DB::table('sign_in_sessions')->where('id', 'attacker')->count());
         $this->assertSame('remembered-device', $member->fresh()->remember_token);
@@ -546,6 +563,10 @@ class BackupsTest extends TestCase
 
         $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
 
+        // Before the roll back the change was all or none: neither account was deactivated, and the redo wrote no entry.
+        $this->assertNull($this->beforeRollBack('staff_accounts', $first->id)['deactivated_at'], 'The first change was rolled back with the second.');
+        $this->assertNull($this->beforeRollBack('staff_accounts', $second->id)['deactivated_at']);
+        $this->assertSame(0, collect($this->beforeRollBack['audit_log_entries'])->where('subject_table', 'staff_accounts')->count());
         $this->assertSame('deactivated', $first->fresh()->status(), 'The present data is back, with both changes made after the copy.');
         $this->assertSame('deactivated', $second->fresh()->status());
         $this->assertSame(0, AuditLogEntry::query()->where('subject_table', 'staff_accounts')->where('reason', 'like', 'Restored from%')->count());
@@ -1002,6 +1023,10 @@ class BackupsTest extends TestCase
 
         $this->restoreNow($name);
 
+        // Before the roll back the redo was all or none: the deletion went with the failed change, and no entry was written.
+        $this->assertNull($this->beforeRollBack('users', $user->id)['deleted_at']);
+        $this->assertSame('active', $this->beforeRollBack('authorizations', $otherAuthorization->id)['status']);
+        $this->assertSame(0, collect($this->beforeRollBack['audit_log_entries'])->filter(fn ($entry) => str_starts_with((string) $entry['reason'], 'Restored from'))->count());
         $this->assertNotNull($user->fresh()->deleted_at, 'The present data is back: the deletion made after the copy is still there.');
         $this->assertSame('revoked', $otherAuthorization->fresh()->status);
         $this->assertCount(0, $this->entriesOfTheRedo()->filter(fn (AuditLogEntry $entry) => str_starts_with((string) $entry->reason, 'Restored from')));
@@ -1218,6 +1243,11 @@ class BackupsTest extends TestCase
 
         $this->restoreNow($name);
 
+        // Before the roll back the redo was all or none: the withdrawal went with the failed release, and no entry was written.
+        $this->assertNull($this->beforeRollBack('roster_records', $athlete->id)['removed_at']);
+        $this->assertSame('active', $this->beforeRollBack('authorizations', $athleteAuthorization->id)['status']);
+        $this->assertNotNull($this->beforeRollBack('authorizations', $paid->id));
+        $this->assertSame(0, collect($this->beforeRollBack['audit_log_entries'])->filter(fn ($entry) => str_starts_with((string) $entry['reason'], 'Restored from'))->count());
         $this->assertNotNull($athlete->fresh()->removed_at, 'The present data is back: the withdrawal made after the copy is still there.');
         $this->assertSame('revoked', $athleteAuthorization->fresh()->status);
         $this->assertNull($paid->fresh(), 'And the release.');
@@ -1363,6 +1393,44 @@ class BackupsTest extends TestCase
 
         $this->assertSame(['an old plain copy', 'an old plain copy'], $this->extracted);
         $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.ok', true);
+    }
+
+    public function test_a_state_file_that_cannot_be_written_never_hides_the_error_that_failed_the_restore(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        // After the safety copy is named in state.json: from then on state.json cannot be written (it is a folder).
+        $this->whenRestoring = function () {
+            unlink("{$this->folder}/state.json");
+            mkdir("{$this->folder}/state.json");
+        };
+        Event::listen(NoPendingMigrations::class, fn () => throw new RuntimeException('simulated migration failure'));
+
+        try {
+            app(Backups::class)->restore($name);
+            $this->fail('The restore should have failed.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('simulated migration failure', $e->getMessage());
+        }
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    public function test_the_daily_cleanup_deletes_the_safety_copies_older_than_four_weeks_and_forgets_them(): void
+    {
+        File::ensureDirectoryExists($this->folder);
+        $old = "{$this->folder}/safety-2026-10-01-020000.dump.enc";
+        $recent = "{$this->folder}/safety-2026-11-01-020000.dump.enc";
+        file_put_contents($old, 'x');
+        file_put_contents($recent, 'x');
+        touch($old, now()->subDays(29)->getTimestamp());
+        touch($recent, now()->subDays(27)->getTimestamp());
+        file_put_contents("{$this->folder}/state.json", json_encode(['safety_copy' => 'safety-2026-10-01-020000.dump.enc']));
+
+        app(Backups::class)->deleteOldSafetyCopies();
+
+        $this->assertFileDoesNotExist($old);
+        $this->assertFileExists($recent);
+        $this->assertNull(app(Backups::class)->state()['safety_copy']);
+        $this->assertContains('backup-safety-cleanup', collect(app(Schedule::class)->events())->map(fn ($event) => $event->description)->all());
     }
 
     public function test_a_copy_encrypted_with_another_key_fails_the_restore_before_pg_restore(): void
