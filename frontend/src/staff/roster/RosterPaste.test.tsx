@@ -162,6 +162,29 @@ describe('pasting a roster', () => {
     expect(callsTo(fetchMock, '/api/staff/roster/paste/review')).toEqual([['POST', { sport: 'Voleibol', rows: TEXT }]])
   })
 
+  it('shows a withdrawn athlete on the list as a row to update, from Retirado to Activo, marked by default', async () => {
+    const withdrawn = row(1, 'Atleta Ejemplo Uno', '802000201', 'atleta.uno@upr.edu', 'different', { athlete_id: 9, differences: {}, status: 'withdrawn' })
+    await openPaste({ [REVIEW]: () => json({ rows: [withdrawn], counts: { new: 0, different: 1, repeated: 0, error: 0 } }) })
+    paste()
+
+    const different = await group(t.pasteDifferent)
+    expect(within(different).getByText(t.pasteList(t.status.active))).toBeInTheDocument()
+    expect(within(different).getByText(t.pasteApp(t.status.withdrawn))).toBeInTheDocument()
+    expect(within(different).getByRole('checkbox', { name: `${t.pasteUpdate}, Atleta Ejemplo Uno` })).toBeChecked()
+  })
+
+  it('names the athlete whose other active authorization stops the save', async () => {
+    const details = { term: { name: 'Agosto - diciembre 2026' }, athlete: { id: 9, name: 'Atleta Ejemplo Cuatro' } }
+    await openPaste({ [SAVE]: () => json({ error: { code: 'roster_reinstate_active_authorization', details } }, 409) })
+    paste()
+    await group(t.pasteNew)
+
+    fireEvent.click(screen.getByRole('button', { name: t.saveChanges }))
+
+    const notice = (await screen.findByText(es.errors.roster_reinstate_active_authorization)).closest('.notice') as HTMLElement
+    expect(within(notice).getByText('Atleta Ejemplo Cuatro')).toBeInTheDocument()
+  })
+
   it('reviews the rows again when a line is fixed, and the groups follow', async () => {
     const fetchMock = await openPaste({
       [REVIEW]: (body) => {

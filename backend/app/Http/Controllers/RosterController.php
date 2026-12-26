@@ -27,9 +27,6 @@ use Illuminate\Validation\ValidationException;
  */
 class RosterController extends Controller
 {
-    /** The reason a withdrawal writes on the authorizations it revokes (E-93). */
-    private const REMOVED = RosterWithdrawal::REMOVED;
-
     public function index(Request $request, FacilitySessions $sessions): JsonResponse
     {
         $input = $request->validate(RosterFilters::rules());
@@ -130,33 +127,21 @@ class RosterController extends Controller
      * a reason of 10 characters or more, and is refused when the person already has an active authorization in
      * that term (one per User and term, E-94).
      */
-    public function reinstate(Request $request, RosterRecord $athlete, AuditLog $log): JsonResponse
+    public function reinstate(Request $request, RosterRecord $athlete, AuditLog $log, RosterWithdrawal $withdrawal): JsonResponse
     {
         $input = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:1000']]);
 
         try {
-            $athlete = DB::transaction(function () use ($athlete, $input, $log) {
+            $athlete = DB::transaction(function () use ($athlete, $input, $log, $withdrawal) {
                 $athlete = $this->locked($athlete, removed: true);
-                $revoked = $this->authorizations($athlete)->where('authorizations.status', 'revoked')
-                    ->where('authorizations.reason', self::REMOVED)->with('academicTerm')->get();
-                foreach ($revoked as $authorization) {
-                    $this->refuseSecondActive($authorization);
-                    $authorization->forceFill(['status' => 'active', 'reason' => null])->save();
-                }
-                $athlete->forceFill(['removed_at' => null])->save();
-                $ids = $revoked->modelKeys();
-                $log->record('roster.reinstate', $athlete,
-                    ['status' => 'withdrawn', 'authorizations' => (object) array_fill_keys($ids, 'revoked')],
-                    ['status' => 'active', 'authorizations' => (object) array_fill_keys($ids, 'active')], $input['reason']);
+                $withdrawal->reinstate($athlete, fn (array $before, array $after) => $log->record('roster.reinstate', $athlete, $before, $after, $input['reason']));
 
                 return $athlete;
             });
         } catch (UniqueConstraintViolationException) {
             // Another active authorization appeared at the same moment: the unique index of E-94 stops this one.
             // The rollback left the athlete as it was, so the same check names the term for the answer.
-            $this->authorizations($athlete)->where('authorizations.status', 'revoked')
-                ->where('authorizations.reason', self::REMOVED)->with('academicTerm')->get()
-                ->each(fn (Authorization $authorization) => $this->refuseSecondActive($authorization));
+            $withdrawal->revoked($athlete)->each(fn (Authorization $authorization) => $withdrawal->refuseSecondActive($authorization));
 
             throw new ApiException('roster_reinstate_active_authorization', 409);
         }
@@ -173,21 +158,6 @@ class RosterController extends Controller
         }
 
         return $athlete;
-    }
-
-    /** The athlete's authorizations in terms that have not ended. */
-    private function authorizations(RosterRecord $athlete): Builder
-    {
-        return app(RosterWithdrawal::class)->authorizations($athlete);
-    }
-
-    private function refuseSecondActive(Authorization $authorization): void
-    {
-        $other = Authorization::query()->where('user_id', $authorization->user_id)
-            ->where('academic_term_id', $authorization->academic_term_id)->where('status', 'active')->exists();
-        if ($other) {
-            throw new ApiException('roster_reinstate_active_authorization', 409, ['term' => ['name' => $authorization->academicTerm->name]]);
-        }
     }
 
     /**

@@ -84,9 +84,10 @@ describe('the machine guide on the dashboard', () => {
   it('offers to retry when the list does not load', async () => {
     let answer = () => apiError('server_error', 500)
     await openAt({ [MACHINES]: () => answer() })
+    const retry = await screen.findByRole('button', { name: es.states.retry })
     answer = () => json({ machines: [press] })
 
-    fireEvent.click(await screen.findByRole('button', { name: es.states.retry }))
+    fireEvent.click(retry)
 
     expect(await screen.findByText('Machine Chest Press')).toBeInTheDocument()
   })

@@ -122,6 +122,7 @@ Run them from the repository root while the containers are up:
 | Lint (code style) | `docker compose exec app composer lint` |
 | Fix code style | `docker compose exec app vendor/bin/pint` |
 | Create the first Administrator | `docker compose exec app php artisan staff:create-admin --name="Ana Rivera" --email="ana@example.com"` |
+| Give an Administrator a new password | `docker compose exec app php artisan staff:create-admin --reset --email="ana@example.com"` |
 | Clear a sign-in lockout | `docker compose exec app php artisan cache:clear` |
 
 `DatabaseSeeder` calls `FakeDataSeeder`, which creates the development accounts (`admin@example.com` and a test User). Each feature adds its own seeder with fake data only, never real student or payment data (context.md, team rules).
@@ -205,7 +206,7 @@ nginx passes requests straight to PHP, so Laravel sees the address that connecte
 
 ### First Administrator
 
-`php artisan staff:create-admin --name="..." --email="..."` creates the first Administrator and prints its password once (REQ-F-88). The account is in Spanish unless you add `--locale=en`. The command refuses when an active Administrator already exists or when another staff account uses the email. Without `--name` or `--email` it asks for them, except with `--no-interaction`. The install script (#66) runs it. The development seeder already creates `admin@example.com`, so on a seeded database the command refuses.
+`php artisan staff:create-admin --name="..." --email="..."` creates the first Administrator and prints its password once (REQ-F-88). The account is in Spanish unless you add `--locale=en`. The command refuses when an active Administrator already exists or when another staff account uses the email. Without `--name` or `--email` it asks for them, except with `--no-interaction`. The install script (#66) runs it. The development seeder already creates `admin@example.com`, so on a seeded database the command refuses. With `--reset --email="..."` it gives a new password to that existing active Administrator and prints it once, for when no Administrator can sign in. It takes only `--email`: with `--name` or `--locale` it refuses before changing anything. It refuses an email that is not an active Administrator with a password, and it never changes a role or reactivates an account. The old password stops working, every open sign-in of the account ends, its pending reset links stop working, and its sign-in lockout by email is cleared. A lockout by IP address is not cleared; it ends on its own within 15 minutes. Without `--reset` the command works as before.
 
 ## 7. Staff accounts, invitations and password reset
 
@@ -241,7 +242,7 @@ A restore also keeps what was removed from User accounts after the copy (#246). 
 
 - Redone, from the entries after the copy:
   - `user.delete`: the account is deleted again with the code of a normal deletion (`UserAccountDeletion::anonymize`), even when the copy still has active access for it, because the person asked for the deletion after the copy. The photo files go once the copy's photos folder is in place.
-  - `authorization.revoke`: the authorization is revoked again with the same reason, unless the account's deletion took it.
+  - `authorization.revoke` and `store_sync.revoke`: the authorization is revoked again with the same reason and its original date. Paid ones are revoked before the account deletions, which keep them. Any other type is skipped if the account's deletion took it.
   - `roster.withdraw`: the athlete is withdrawn again with the code of a withdrawal (`RosterWithdrawal`), which revokes the athlete's active authorizations of the current and later terms with the reason `removed from roster`. An athlete reinstated after the withdrawal (a later `roster.reinstate` entry) is not withdrawn again.
   - `authorization.release`: the authorization is released again with the code of a release (`AuthorizationRelease`). It is deleted, its photo files go with the others once the copy's photos folder is in place, and its number is free again.
   - The five-year cleanup (`data:prune`) runs again at the end, so data deleted for its age after the copy does not come back. The accounts it deletes get a `user.delete` entry too.
@@ -273,7 +274,7 @@ An unknown, used or expired link, or a link for a deactivated account, gets `422
 - The server sends the email after it answers, so neither the answer nor its timing says whether the email has an account.
 - Only active accounts with a password get an email. Invited people use their invitation. Deactivated people ask an Administrator.
 - A wrong, used or expired link gets `422 staff_reset_link_invalid`. A link from the User reset (#15) gets the same answer, because the two keep their tokens in different tables.
-- A reset writes `staff.password_reset`, and ends every sign-in of that account, on every device. Each staff sign-in keeps a fingerprint (an HMAC, with the app key, of the password hash and the account's `session_epoch`). When the password changes, or the account is deactivated and then reactivated, the next request from an old sign-in gets `401 unauthenticated`.
+- A reset writes `staff.password_reset`, and ends every sign-in of that account, on every device. The `--reset` option of `staff:create-admin` writes the same action with no actor, because nobody is signed in. Each staff sign-in keeps a fingerprint (an HMAC, with the app key, of the password hash and the account's `session_epoch`). When the password changes, or the account is deactivated and then reactivated, the next request from an old sign-in gets `401 unauthenticated`.
 
 ### Password rules
 
@@ -353,9 +354,9 @@ The four fields: `name` up to 255 characters, `sports` one or more names from `G
 | 422 | `validation_failed` | A field breaks the rules above, for example `student_number: ["digits"]`, or `reason: ["min"]` |
 | 422 | `roster_student_number_taken` | Another athlete has the number, withdrawn ones included. `details.athlete` is `{"id", "name"}` |
 | 409 | `roster_status_changed` | Withdrawing an athlete already withdrawn, or reinstating one who is active: someone else changed it. The PWA reloads the list |
-| 409 | `roster_reinstate_active_authorization` | The person already has another active authorization in the same term. `details.term` is `{"name"}` |
+| 409 | `roster_reinstate_active_authorization` | The person already has another active authorization in the same term. `details.term` is `{"name"}`. From a pasted list, `details.athlete` is also sent, as `{"id", "name"}` |
 
-The audit log gets `roster.add`, `roster.update`, `roster.withdraw` and `roster.reinstate`. The reinstate entry keeps the reason. The withdraw and reinstate entries list the authorizations they revoke or restore as `{id: status}`, before and after.
+The audit log gets `roster.add`, `roster.update`, `roster.withdraw` and `roster.reinstate`. The reinstate entry keeps the reason; one from a pasted list has none. The withdraw and reinstate entries list the authorizations they revoke or restore as `{id: status}`, before and after.
 
 ### Roster paste
 
@@ -369,9 +370,9 @@ An Administrator pastes one sport's list (E-196). Each line with text is a row. 
 Each row is `{"line", "name", "student_number", "institutional_email", "result", "errors"}`. `result` is one of:
 
 - `new`: the row passes the field rules and is not on the roster. Only these rows are saved.
-- `different`: an athlete has the number, or has the email under another number, and at least one field differs (the request's `sport` differs when the athlete does not have it, and updating adds it to the ones they have). The row adds `athlete_id` and `differences`: `{field: {"list", "app"}}` for each field that differs.
+- `different`: an athlete has the number, or has the email under another number, and at least one field differs or the athlete is withdrawn (the request's `sport` differs when the athlete does not have it, and updating adds it to the ones they have). The row adds `athlete_id` and `differences`: `{field: {"list", "app"}}` for each field that differs, empty for a withdrawn athlete with the same data. It also adds the athlete's `status`, `active` or `withdrawn`.
 
-A row whose athlete has the same four fields is left out of `rows` and of `counts`: the summary reports only what saving would change.
+A row whose athlete is active and has the same four fields is left out of `rows` and of `counts`: the summary reports only what saving would change.
 - `repeated`: an earlier row has the same number or email. The row adds `same_as`, that row's line.
 - `error`: `errors` lists the codes below, at most one per field.
 
@@ -388,7 +389,7 @@ A row whose athlete has the same four fields is left out of `rows` and of `count
 | `email_not_institutional` | The email does not end in `@` plus the institutional domain |
 | `email_invalid` | The email is not valid, or is longer than 255 characters |
 
-The save reads `rows` again inside a lock on the roster table and counts them again. If the counts differ from the `counts` sent, or a line in `update` is not a `different` row, it saves nothing (`roster_paste_changed`). Otherwise, in one transaction, it updates the `different` rows listed in `update` and saves the `new` rows, with the request's `sport`. An update follows the `PATCH /api/staff/roster/{id}` rules and errors, cancels unused links the same way and writes the same `roster.update` entry; any error there saves nothing. Each new athlete gets a `roster.add` entry. Rows not listed in `update` are never changed.
+The save reads `rows` again inside a lock on the roster table and counts them again. If the counts differ from the `counts` sent, or a line in `update` is not a `different` row, it saves nothing (`roster_paste_changed`). Otherwise, in one transaction, it updates the `different` rows listed in `update` and saves the `new` rows, with the request's `sport`. An update follows the `PATCH /api/staff/roster/{id}` rules and errors, cancels unused links the same way and writes the same `roster.update` entry. A withdrawn athlete in `update` is first reinstated as `POST /api/staff/roster/{id}/reinstate` does, with its errors and its `roster.reinstate` entry but no reason (E-233). Any error there saves nothing. Each new athlete gets a `roster.add` entry. Rows not listed in `update` are never changed.
 
 | Status | Code | When |
 |---|---|---|
@@ -396,6 +397,7 @@ The save reads `rows` again inside a lock on the roster table and counts them ag
 | 422 | `roster_paste_too_many_rows` | More than 500 rows. `details.max` is `500` |
 | 422 | `roster_paste_nothing_new` | The save has no `new` row and no line in `update` |
 | 409 | `roster_paste_changed` | The counts at save time differ from the `counts` sent, a line in `update` is not a `different` row, or another save took one of the student numbers at the same moment |
+| 409 | `roster_reinstate_active_authorization` | A withdrawn athlete in `update` already has another active authorization in the same term. `details.term` is `{"name"}` and `details.athlete` is `{"id", "name"}`. Nothing is saved. If that authorization appears at the same moment, the answer is `roster_paste_changed` |
 
 ### Roster download
 

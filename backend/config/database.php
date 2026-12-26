@@ -100,6 +100,8 @@ return [
             // Same zone as PHP (config/app.php). Laravel sends dates without a zone, so PostgreSQL
             // must read them in Puerto Rico time, or every timestamptz is saved 4 hours off.
             'timezone' => 'America/Puerto_Rico',
+            // A query error's message shows the SQL with placeholders, not the person's email or password hash.
+            'mask_bindings_in_exception_messages' => true,
         ],
 
         'sqlsrv' => [

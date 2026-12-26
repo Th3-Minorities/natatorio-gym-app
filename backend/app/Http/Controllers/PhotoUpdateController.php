@@ -67,7 +67,8 @@ class PhotoUpdateController extends Controller
             if ($current->photo_path === null) {
                 $current->forceFill(['photo_path' => $path])->save();
 
-                return [];
+                // E-135: a manual grant gets its photo here, and the earlier terms' photos go with it.
+                return RegistrationPhoto::releaseOlder($user->id, $current->id);
             }
             if ($current->photo_pending_at !== null) {
                 $replaced = $current->new_photo_path;

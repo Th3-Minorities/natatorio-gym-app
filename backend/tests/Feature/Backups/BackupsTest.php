@@ -6,6 +6,7 @@ use App\Models\AcademicTerm;
 use App\Models\AuditLogEntry;
 use App\Models\Authorization;
 use App\Models\EmailLink;
+use App\Models\ImportedMembership;
 use App\Models\RosterRecord;
 use App\Models\StaffAccount;
 use App\Models\User;
@@ -864,6 +865,75 @@ class BackupsTest extends TestCase
         $this->asAdmin()->getJson('/api/staff/backups')
             ->assertJsonPath('last_restore.users_deleted', [$user->id])
             ->assertJsonPath('last_restore.authorizations_revoked', []);
+    }
+
+    /** @return array{0: User, 1: Authorization, 2: ImportedMembership, 3: array} a paid member with active access, as the copy has it */
+    private function paidMemberInTheCopy(): array
+    {
+        [$user, , $copy] = $this->memberInTheCopy();
+        $term = AcademicTerm::query()->firstOrFail();
+        $order = ImportedMembership::factory()->create(['academic_term_id' => $term->id, 'authorization_number' => 'REFUND1', 'paid_at' => '2026-09-01 10:00:00']);
+        DB::table('authorizations')->where('user_id', $user->id)->delete();
+        $authorization = Authorization::factory()->paid($order)->create(['user_id' => $user->id, 'academic_term_id' => $term->id, 'photo_path' => 'photos/mariela.jpg']);
+        $copy['authorizations'] = DB::table('authorizations')->where('user_id', $user->id)->get()->all();
+
+        return [$user, $authorization, $order, $copy];
+    }
+
+    private function assertTheRefundSurvives(User $user, Authorization $authorization, ImportedMembership $order, string $refundedAt): void
+    {
+        $this->assertNotNull($user->fresh()->deleted_at);
+        $kept = $authorization->fresh();
+        $this->assertSame([$order->id, 'revoked', 'order refunded', null, null], [$kept->imported_membership_id, $kept->status, $kept->reason, $kept->photo_path, $kept->new_photo_path]);
+        $this->assertNotSame($user->id, $kept->user_id, 'Kept on an empty account, not the deleted person.');
+        $this->assertSame($refundedAt, $kept->updated_at->format('Y-m-d H:i:s'), 'The refund keeps the date it was made, not the restore\'s.');
+        Storage::disk('local')->assertMissing('photos/mariela.jpg');
+        $this->assertSame(['authorization.revoke', 'user.delete'], $this->entriesOfTheRedo()->pluck('action')->all());
+        $this->asAdmin()->getJson('/api/staff/backups')
+            ->assertJsonPath('last_restore.users_deleted', [$user->id])
+            ->assertJsonPath('last_restore.authorizations_revoked', [$authorization->id]);
+
+        $this->app['auth']->forgetGuards();
+        $this->fromThePwa();
+        $notice = $this->getJson('/api/user/registration/privacy')->assertOk();
+        $this->postJson('/api/user/registration/privacy', ['version' => $notice->json('version')])->assertNoContent();
+        $this->postJson('/api/user/registration/lookup', ['authorization_number' => 'REFUND1'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'registration_number_unavailable');
+    }
+
+    public function test_a_restore_keeps_a_refund_made_and_deleted_after_the_copy_so_the_number_stays_unavailable(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        [$user, $authorization, $order, $copy] = $this->paidMemberInTheCopy();
+        $this->travelTo('2026-11-18 10:05:00');
+        $this->asAdmin()->postJson("/api/staff/authorizations/{$authorization->id}/revoke", ['reason' => 'Membership refunded in the payment gateway.', 'refund' => true])->assertOk();
+        $this->actingAs($user->fresh(), 'web')->withSession(['user_session_id' => 'device'])->fromThePwa()
+            ->deleteJson('/api/user/account')->assertNoContent();
+        $this->travelTo('2026-11-18 10:15:00');
+        $this->whenRestoring = fn () => $this->bringBackTheCopy($copy);
+
+        $this->restoreNow($name);
+
+        $this->assertTheRefundSurvives($user, $authorization, $order, '2026-11-18 10:05:00');
+    }
+
+    public function test_a_restore_keeps_a_refund_the_store_sync_made_after_the_copy_when_the_account_was_deleted(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        [$user, $authorization, $order, $copy] = $this->paidMemberInTheCopy();
+        $this->travelTo('2026-11-18 10:05:00');
+        // What StoreSync::revoke does for a refunded order: the row and a store_sync.revoke entry.
+        $authorization->forceFill(['status' => 'revoked', 'reason' => 'order refunded'])->save();
+        app(AuditLog::class)->recordSystem('store_sync.revoke', $authorization, ['status' => 'active', 'reason' => null], ['status' => 'revoked', 'reason' => 'order refunded'], 'order refunded');
+        $this->travelTo('2026-11-18 10:06:00');
+        $this->actingAs($user->fresh(), 'web')->withSession(['user_session_id' => 'device'])->fromThePwa()
+            ->deleteJson('/api/user/account')->assertNoContent();
+        $this->travelTo('2026-11-18 10:15:00');
+        $this->whenRestoring = fn () => $this->bringBackTheCopy($copy);
+
+        $this->restoreNow($name);
+
+        $this->assertTheRefundSurvives($user, $authorization, $order, '2026-11-18 10:05:00');
     }
 
     public function test_a_restore_deletes_again_an_account_an_administrator_deleted_after_the_copy(): void

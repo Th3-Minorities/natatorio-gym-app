@@ -805,6 +805,25 @@ class Backups
         return $done;
     }
 
+    /**
+     * @param  array<int, array{reason: string|null, at: string}>  $revoked  id => the reason and the time of the original revoke
+     * @param  array{users_deleted: list<int>, authorizations_revoked: list<int>, athletes_withdrawn: list<int>, authorizations_released: list<int>}  $done
+     */
+    private function revokeAgain(array $revoked, bool $paid, AuditLog $log, string $reason, array &$done): void
+    {
+        foreach ($revoked as $id => $change) {
+            $authorization = Authorization::query()->whereKey($id)->where('status', 'active')->where('type', $paid ? '=' : '<>', 'paid')->first();
+            if ($authorization === null) {
+                continue;
+            }
+            $before = ['status' => 'active', 'reason' => $authorization->reason];
+            // updated_at is the date A-07 shows for a refund, so it keeps the day the refund was made, not the restore's.
+            $authorization->forceFill(['status' => 'revoked', 'reason' => $change['reason'], 'updated_at' => Carbon::parse($change['at'])])->save();
+            $log->recordSystem('authorization.revoke', $authorization, $before, ['status' => 'revoked', 'reason' => $change['reason']], $reason);
+            $done['authorizations_revoked'][] = (int) $id;
+        }
+    }
+
     /** Whether an Administrator other than this account is active and has a password. */
     private function otherActiveAdministrator(int $id): bool
     {
@@ -812,25 +831,28 @@ class Backups
     }
 
     /**
-     * The User accounts deleted, the authorizations an Administrator revoked, the athletes withdrawn from the roster (and
+     * The User accounts deleted, the authorizations an Administrator or the store sync revoked, the athletes withdrawn from the roster (and
      * not reinstated since) and the authorization numbers released after the copy, read from the audit log before the
      * restore replaces it (#246). Both the person's own deletion and an Administrator's are logged, with no data in the
      * entry.
      *
-     * @return array{users_deleted: list<int>, authorizations_revoked: array<int, string|null>, athletes_withdrawn: list<int>, authorizations_released: list<int>} authorizations_revoked: id => reason
+     * @return array{users_deleted: list<int>, authorizations_revoked: array<int, array{reason: string|null, at: string}>, athletes_withdrawn: list<int>, authorizations_released: list<int>} authorizations_revoked: id => reason and time
      */
     private function userChangesAfter(string $name): array
     {
         $changes = ['users_deleted' => [], 'authorizations_revoked' => [], 'athletes_withdrawn' => [], 'authorizations_released' => []];
         $entries = DB::table('audit_log_entries')
-            ->whereIn('action', ['user.delete', 'authorization.revoke', 'roster.withdraw', 'roster.reinstate', 'authorization.release'])
+            ->whereIn('action', ['user.delete', 'authorization.revoke', 'store_sync.revoke', 'roster.withdraw', 'roster.reinstate', 'authorization.release'])
             ->where('occurred_at', '>', $this->copyTime($name)->toIso8601String())->orderBy('id')->get();
         foreach ($entries as $entry) {
             if ($entry->action === 'user.delete' && $entry->subject_table === 'users') {
                 $changes['users_deleted'][] = (int) $entry->subject_id;
-            } elseif ($entry->action === 'authorization.revoke' && $entry->subject_table === 'authorizations') {
-                // The reason an Administrator typed is in the values. The reason column of a redo's own entry says "Restored from", and a second restore of the same copy reads that entry.
-                $changes['authorizations_revoked'][$entry->subject_id] = json_decode((string) $entry->after_values, true)['reason'] ?? $entry->reason;
+            } elseif (in_array($entry->action, ['authorization.revoke', 'store_sync.revoke'], true) && $entry->subject_table === 'authorizations') {
+                // The reason an Administrator typed is in the values. The reason column of a redo's own entry says "Restored from", and a second restore of the same copy reads that entry. The sync revokes a refunded or cancelled order the same way.
+                $changes['authorizations_revoked'][$entry->subject_id] = [
+                    'reason' => json_decode((string) $entry->after_values, true)['reason'] ?? $entry->reason,
+                    'at' => $entry->occurred_at,
+                ];
             } elseif ($entry->action === 'roster.withdraw' && $entry->subject_table === 'roster_records') {
                 $changes['athletes_withdrawn'][] = (int) $entry->subject_id;
             } elseif ($entry->action === 'roster.reinstate' && $entry->subject_table === 'roster_records') {
@@ -848,16 +870,18 @@ class Backups
     }
 
     /**
-     * Deletes again the User accounts deleted after the copy, with their data and with the same code as a deletion
-     * (UserAccountDeletion), even when the copy still has active access for them: the privacy notice promises the data
-     * is gone. Then revokes again, with its reason, each authorization revoked after the copy, unless the deletion of its
-     * account took it already; withdraws again each athlete withdrawn from the roster, with the code of a withdrawal
+     * First revokes again, with its reason and the date of the original revoke, each paid authorization revoked after the
+     * copy (by an Administrator or by the store sync): a revoked paid authorization survives its account's deletion
+     * (E-207), so it must be revoked before the deletions. Then deletes again the User accounts deleted after the copy, with
+     * their data and with the same code as a deletion (UserAccountDeletion), even when the copy still has active access
+     * for them: the privacy notice promises the data is gone. Then revokes again the other authorizations revoked after
+     * the copy, unless the deletion of its account took it already; withdraws again each athlete withdrawn from the roster, with the code of a withdrawal
      * (RosterWithdrawal); and releases again each authorization number released, with the code of a release
      * (AuthorizationRelease), which deletes the authorization and queues its photos. An account, athlete or authorization
      * the copy does not have is skipped, and so is an athlete the copy already has withdrawn. Each change writes a system
      * audit entry. The photo files are deleted by the caller once the copy's photos are in place. Returns the ids changed.
      *
-     * @param  array{users_deleted: list<int>, authorizations_revoked: array<int, string|null>, athletes_withdrawn: list<int>, authorizations_released: list<int>}  $changes
+     * @param  array{users_deleted: list<int>, authorizations_revoked: array<int, array{reason: string|null, at: string}>, athletes_withdrawn: list<int>, authorizations_released: list<int>}  $changes
      * @return array{users_deleted: list<int>, authorizations_revoked: list<int>, athletes_withdrawn: list<int>, authorizations_released: list<int>}
      */
     private function redoUserChanges(string $name, array $changes): array
@@ -865,6 +889,8 @@ class Backups
         $log = app(AuditLog::class);
         $reason = "Restored from {$name}";
         $done = ['users_deleted' => [], 'authorizations_revoked' => [], 'athletes_withdrawn' => [], 'authorizations_released' => []];
+        // A revoked paid authorization survives its account's deletion (E-207), so it is revoked before the deletions.
+        $this->revokeAgain($changes['authorizations_revoked'], true, $log, $reason, $done);
         foreach ($changes['users_deleted'] as $id) {
             $user = User::query()->whereKey($id)->whereNull('deleted_at')->first();
             if ($user === null) {
@@ -873,16 +899,7 @@ class Backups
             app(UserAccountDeletion::class)->anonymize($user, whileLocked: fn () => $log->recordSystem('user.delete', $user, reason: $reason), ignoreActiveAccess: true);
             $done['users_deleted'][] = $id;
         }
-        foreach ($changes['authorizations_revoked'] as $id => $why) {
-            $authorization = Authorization::query()->whereKey($id)->where('status', 'active')->first();
-            if ($authorization === null) {
-                continue;
-            }
-            $before = ['status' => 'active', 'reason' => $authorization->reason];
-            $authorization->forceFill(['status' => 'revoked', 'reason' => $why])->save();
-            $log->recordSystem('authorization.revoke', $authorization, $before, ['status' => 'revoked', 'reason' => $why], $reason);
-            $done['authorizations_revoked'][] = (int) $id;
-        }
+        $this->revokeAgain($changes['authorizations_revoked'], false, $log, $reason, $done);
         foreach ($changes['athletes_withdrawn'] as $id) {
             $athlete = RosterRecord::query()->whereKey($id)->whereNull('removed_at')->first();
             if ($athlete === null) {
@@ -1100,7 +1117,9 @@ class Backups
         $db = config('database.connections.'.config('database.default'));
         $result = Process::env(['PGPASSWORD' => (string) $db['password']])->forever()->run($command);
         if ($result->failed()) {
-            throw new RuntimeException("{$command[0]} failed: ".$result->errorOutput());
+            // The controller reports this message. PostgreSQL's DETAIL and CONTEXT lines quote the row (Key (email)=(...), COPY users, line 5: "..."), so their text goes.
+            $output = preg_replace('/^(DETAIL|CONTEXT):.*$/m', '$1: [removed]', $result->errorOutput());
+            throw new RuntimeException("{$command[0]} failed: ".$output);
         }
 
         return $result->output();
