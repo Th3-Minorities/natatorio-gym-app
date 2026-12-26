@@ -20,7 +20,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react'
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useMessages } from '../i18n'
 import { Brand } from './Brand'
 import { ConfirmationRegion } from './confirmationRegion'
@@ -193,6 +193,18 @@ export function DashboardShell({
     region.setAttribute('role', 'status')
     return region
   })
+  // The page keeps room under the confirmation by its real height (dashboard.css, --toast-height): a detail line or a
+  // narrow screen makes it taller than any fixed number.
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return
+    const root = document.documentElement
+    const observer = new ResizeObserver(() => root.style.setProperty('--toast-height', `${confirmations.getBoundingClientRect().height}px`))
+    observer.observe(confirmations)
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--toast-height')
+    }
+  }, [confirmations])
 
   return (
     <div className={collapsed ? 'shell shell--collapsed' : 'shell'}>

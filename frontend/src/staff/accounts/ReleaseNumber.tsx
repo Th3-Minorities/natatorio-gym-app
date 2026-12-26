@@ -69,6 +69,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
   const releasedCard = useRef<HTMLElement>(null)
   const lastNumber = useRef('')
   const focusInput = useRef(false)
+  const confirmActions = useRef<HTMLDivElement>(null)
 
   // Each new result says what it is first: focus goes to its title (WCAG 2.4.3).
   useEffect(() => {
@@ -78,6 +79,10 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
   useEffect(() => {
     if (released) releasedCard.current?.focus()
   }, [released])
+  // Cancelar first when the confirmation opens: the other button releases the number (WAI-ARIA APG).
+  useEffect(() => {
+    if (confirming) confirmActions.current?.querySelector<HTMLElement>('[data-initial-focus]')?.focus()
+  }, [confirming])
   // The search box is hidden while the result stands, so the cursor goes back to it once it shows again.
   useEffect(() => {
     if (!released && focusInput.current) {
@@ -225,6 +230,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
           {t.example}
         </p>
       </form>
+      {!online && view.kind === 'claimed' && view.claim.releasable && <OfflineState online={online} />}
       {result()}
     </DashboardShell>
   )
@@ -301,7 +307,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
               <h2 className="modal__title release-title" id={`${numberId}-confirm`}>
                 {t.confirmTitle}
               </h2>
-              <ProblemNotice problem={problem} tone="error" />
+              <ProblemNotice problem={problem} offline={!online} tone="error" />
               <p className="accounts-modal-lines">
                 {t.confirmWho(claim.number, claim.name ?? '')}
                 {claim.email && (
@@ -315,11 +321,11 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
               </p>
               <h3 className="accounts-modal-who">{t.confirmKeeps}</h3>
               <p className="modal__text">{t.confirmText}</p>
-              <div className="modal__actions">
+              <div className="modal__actions" ref={confirmActions}>
                 <Button aria-disabled={releasing || !online || undefined} onClick={() => void release(claim)}>
                   {t.confirmButton}
                 </Button>
-                <Button variant="secondary" onClick={() => !releasing && closeConfirm()}>
+                <Button variant="secondary" data-initial-focus onClick={() => !releasing && closeConfirm()}>
                   {t.cancel}
                 </Button>
               </div>

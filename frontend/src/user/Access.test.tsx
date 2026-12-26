@@ -117,6 +117,30 @@ describe('U-07 no-authorization home', () => {
   })
 })
 
+describe('focus on the step titles', () => {
+  it('moves focus to the renewal title once the number is found', async () => {
+    routes['/user/renewal/lookup'] = () => json({ masked_email: 'o***a@gmail.com', same_email: false, term: 'Agosto - diciembre 2026' })
+    open('/access')
+
+    fireEvent.change(await screen.findByLabelText(es.registration.unavailable.label), { target: { value: 'ab12c3' } })
+    fireEvent.click(screen.getByRole('button', { name: t.lookup }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: t.renewTitle })).toHaveFocus()
+  })
+
+  it('moves focus to "Revisa tu correo" after sending, and back to the athlete title on Cambiar número', async () => {
+    routes['/user/athlete/lookup'] = () => json({ masked_email: 'd***a@upr.edu', resend_in: 300 })
+    open('/access/athlete')
+
+    fireEvent.change(await screen.findByLabelText(es.registration.student.label), { target: { value: '802-12-3456' } })
+    fireEvent.click(screen.getByRole('button', { name: t.send }))
+    expect(await screen.findByRole('heading', { level: 1, name: es.registration.athlete.sentTitle })).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: es.registration.student.changeNumber }))
+    expect(await screen.findByRole('heading', { level: 1, name: t.athleteStepTitle })).toHaveFocus()
+  })
+})
+
 describe('U-06 Soy atleta', () => {
   it('asks for nine digits before sending anything', async () => {
     open('/access/athlete')

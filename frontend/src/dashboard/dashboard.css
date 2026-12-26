@@ -824,6 +824,17 @@ main.page select {
   left: calc(148px + var(--spacing-32));
 }
 
+/* The card stays until closed, so the page keeps room under its last line and Tab scrolls a focused control above it
+   (WCAG 2.4.11). 8rem is the least; a taller card (a detail line, a narrow screen) gets its own height from the shell. */
+:root:has(.toast) {
+  --toast-room: max(8rem, calc(var(--toast-height, 0px) + var(--spacing-24) + var(--spacing-16)));
+  scroll-padding-bottom: var(--toast-room);
+}
+
+:root:has(.toast) .page {
+  padding-bottom: var(--toast-room);
+}
+
 .toast {
   display: flex;
   align-items: center;

@@ -154,6 +154,10 @@ function RenewStep({ renewal, offline, ended, reloadProfile, navigate }: {
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)
+  const title = useRef<HTMLHeadingElement>(null)
+
+  // The number form that had focus is gone: the new title takes it, as when a page opens (WCAG 2.4.3).
+  useEffect(() => title.current?.focus(), [])
 
   async function confirm() {
     if (sending.current || offline || !photo) return
@@ -183,7 +187,7 @@ function RenewStep({ renewal, offline, ended, reloadProfile, navigate }: {
   }
 
   return <>
-    <h1 tabIndex={-1}>{t.renewTitle}</h1>
+    <h1 ref={title} tabIndex={-1}>{t.renewTitle}</h1>
     <p>{t.renewIntro}</p>
     <div className="access-found">
       <p className="access-found__title">{t.found}</p>
@@ -210,6 +214,15 @@ function AthleteStep({ access, offline, ended }: { access: Access; offline: bool
   const [sent, setSent] = useState<{ masked_email: string; resend_in: number } | null>(null)
   const [wait, setWait] = useState(0)
   const sending = useRef(false)
+  const title = useRef<HTMLHeadingElement>(null)
+  const shownSent = useRef(sent)
+
+  // "Revisa tu correo" and Cambiar número each replace the step: focus goes to the new title (WCAG 2.4.3).
+  useEffect(() => {
+    if (shownSent.current === sent) return
+    shownSent.current = sent
+    title.current?.focus()
+  }, [sent])
 
   useEffect(() => {
     if (wait <= 0) return
@@ -240,7 +253,7 @@ function AthleteStep({ access, offline, ended }: { access: Access; offline: bool
   }
 
   if (sent) return <>
-    <h1 tabIndex={-1}>{link.sentTitle}</h1>
+    <h1 ref={title} tabIndex={-1}>{link.sentTitle}</h1>
     <p role="status">{link.sentIntro}</p>
     <div className="access-found">
       <p className="access-found__title">{sent.masked_email}</p>
@@ -254,7 +267,7 @@ function AthleteStep({ access, offline, ended }: { access: Access; offline: bool
   </>
 
   return <>
-    <h1 tabIndex={-1}>{t.athleteStepTitle}</h1>
+    <h1 ref={title} tabIndex={-1}>{t.athleteStepTitle}</h1>
     <p>{t.athleteStepText}</p>
     <form className="registration-form" noValidate onSubmit={(event) => void send(event)}>
       <TextField label={texts.registration.student.label} placeholder={t.studentPlaceholder} value={number} inputMode="numeric" maxLength={11} autoComplete="off"
