@@ -311,7 +311,7 @@ class BackupsTest extends TestCase
 
         $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
 
-        Process::assertRan(fn (PendingProcess $process) => $process->command[0] === 'pg_restore'
+        Process::assertRan(fn (PendingProcess $process) => $process->command[0] === 'psql'
             && in_array('--single-transaction', $process->command, true));
         $this->assertFalse(app()->isDownForMaintenance());
         Storage::disk('local')->assertMissing('photos/newer.jpg');
@@ -328,12 +328,14 @@ class BackupsTest extends TestCase
 
         $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
 
-        $restore = array_values(array_filter($this->ran, fn ($ran) => in_array($ran, ['pg_restore', 'migrate'], true)));
-        $this->assertSame(['pg_restore', 'migrate'], $restore, 'One pg_restore, then migrate.');
+        $restore = array_values(array_filter($this->ran, fn ($ran) => in_array($ran, ['pg_restore', 'psql', 'migrate'], true)));
+        $this->assertSame(['pg_restore', 'psql', 'migrate'], $restore, 'One pg_restore to SQL, one psql that loads it, then migrate.');
         $this->assertCount(1, $this->restores);
-        $this->assertContains('--clean', $this->restores[0]);
-        $this->assertContains('--single-transaction', $this->restores[0]);
         $this->assertNotContains('-L', $this->restores[0], 'No table is left out, the audit log included.');
+        Process::assertRan(fn (PendingProcess $process) => $process->command[0] === 'psql'
+            && in_array('--single-transaction', $process->command, true)
+            && in_array('--set=ON_ERROR_STOP=1', $process->command, true)
+            && collect($process->command)->contains(fn ($part) => str_contains($part, 'DROP SCHEMA public CASCADE')));
     }
 
     public function test_a_restore_saves_the_audit_entries_made_after_the_copy_in_a_csv_before_replacing_the_database(): void
