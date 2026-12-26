@@ -89,7 +89,6 @@
 .registration-signature { display: block; width: 100%; height: 160px; border: var(--user-border-width) solid var(--border); border-radius: var(--spacing-12); background: var(--background); color: var(--foreground); touch-action: none; }
 .registration-signature[data-invalid] { border-color: var(--user-danger); }
 .registration-document { display: flex; flex-direction: column; gap: var(--spacing-16); height: 360px; overflow-y: auto; padding: var(--spacing-12); font-size: var(--user-body-size); line-height: var(--user-body-line); color: var(--muted-foreground); }
-.registration-saved { margin: 0; font-weight: var(--weight-medium); color: var(--hero); }
 /* U-02 "Actualiza tu foto" (Figma 4668:9228): one 12 px gap, the account and term cards, the two photo actions side by side. */
 .photo-update .user-content { gap: var(--spacing-12); }
 .photo-update .user-content h1 { font-size: var(--user-brand-size); line-height: var(--user-account-title-line); font-weight: var(--user-weight-bold); color: var(--hero); }
@@ -117,5 +116,5 @@
 .access .access-label { margin: 0; font-size: var(--user-label-size); line-height: var(--spacing-20); font-weight: var(--weight-medium); color: var(--foreground); }
 .registration.access .user-content { gap: var(--spacing-12); }
 /* An empty live region stays for screen readers but adds no gap. */
-.photo-update .user-content > [role="status"]:empty, .registration.access .user-content > [role="status"]:empty, .registration-form > [role="status"]:empty { margin-top: calc(-1 * var(--spacing-12)); }
+.registration.access .user-content > [role="status"]:empty, .registration-form > [role="status"]:empty { margin-top: calc(-1 * var(--spacing-12)); }
 .photo-update-help { text-align: center; }

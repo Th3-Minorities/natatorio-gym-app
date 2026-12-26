@@ -5,6 +5,7 @@ import { useDateFormat } from '../format/dateTime'
 import { errorMessage, useMessages } from '../i18n'
 import { joinSports } from '../staff/roster/sports'
 import type { UserProfile } from './UserApp'
+import { userPhotoUrl } from './userPhoto'
 import { LocationHelp } from './LocationHelp'
 import { UserPage } from './ui'
 import { useConnection } from './useConnection'
@@ -399,7 +400,7 @@ function HoldButton({ busy, label, onConfirm }: { busy: boolean; label?: string;
 function Photo({ profile, large = false }: { profile: UserProfile | null; large?: boolean }) {
   const [failed, setFailed] = useState(false)
   return <span className={`check-in-photo ${large ? 'check-in-photo--large' : ''}`}>
-    {profile && !failed ? <img src="/api/user/photo" alt="" onError={() => setFailed(true)} /> : <UserRound aria-hidden="true" />}
+    {profile && !failed ? <img src={userPhotoUrl(profile)} alt="" onError={() => setFailed(true)} /> : <UserRound aria-hidden="true" />}
   </span>
 }
 

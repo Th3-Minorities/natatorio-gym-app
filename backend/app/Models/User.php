@@ -57,8 +57,18 @@ class User extends Authenticatable
             'new_photo_waiting' => $authorization?->new_photo_path !== null,
             // The term of a new term photo, which has no authorization yet; U-02 shows it.
             'photo_update_term' => $authorization === null ? ($this->newTermClaim()[1] ?? null)?->name : null,
+            // A new photo gets a new address in Check In and My account, so the browser does not keep showing the old one.
+            'photo_id' => ($path = $this->accountPhotoPath()) === null ? null : hash('sha256', $path),
             'updated_at' => now()->toISOString(),
         ];
+    }
+
+    /** The photo Check In and My account show, as UserAccountController::photo() serves it: the latest authorization's, unless Staff marked it pending. */
+    private function accountPhotoPath(): ?string
+    {
+        $latest = Authorization::query()->where('user_id', $this->id)->orderByDesc('id')->first(['photo_path', 'photo_pending_at']);
+
+        return $latest?->photo_pending_at === null ? $latest?->photo_path : null;
     }
 
     /**

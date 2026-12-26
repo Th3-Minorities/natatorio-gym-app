@@ -113,6 +113,25 @@ class PhotoUpdateTest extends TestCase
         $this->assertNotSame(Authorization::query()->where('academic_term_id', $this->fall->id)->value('photo_path'), $new->photo_path);
     }
 
+    public function test_the_photo_id_changes_with_the_new_term_photo_so_the_app_loads_it(): void
+    {
+        $this->athleteLastTerm();
+        $old = Authorization::query()->where('academic_term_id', $this->fall->id)->value('photo_path');
+
+        // Check In and My account add photo_id to the photo address; the same address kept the old photo on screen (#346).
+        $this->me()->assertJsonPath('photo_id', hash('sha256', $old));
+        $this->upload()->assertOk()->assertJsonPath('photo_id', hash('sha256', Authorization::query()->where('academic_term_id', $this->spring->id)->value('photo_path')));
+        $this->assertNotSame(hash('sha256', $old), $this->me()->json('photo_id'));
+    }
+
+    public function test_a_photo_marked_pending_has_no_photo_id(): void
+    {
+        Authorization::factory()->create(['user_id' => $this->user->id, 'academic_term_id' => $this->spring->id, 'photo_pending_at' => now()->subHour()]);
+
+        // The photo address answers 404 for it, as UserAccountController::photo() does.
+        $this->me()->assertJsonPath('photo_id', null);
+    }
+
     public function test_the_new_term_photo_deletes_the_earlier_terms_photos(): void
     {
         $this->athleteLastTerm();
