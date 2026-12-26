@@ -146,11 +146,9 @@ export function UserApp() {
     setTitleFocus((count) => count + 1)
   }, [])
 
-  // After the new page is in the DOM: a frame that fires before React commits would focus the outgoing title, which then disappears.
-  useEffect(() => {
-    if (!titleFocus) return
-    const frame = requestAnimationFrame(() => document.querySelector<HTMLHeadingElement>('main h1')?.focus())
-    return () => cancelAnimationFrame(frame)
+  // In the commit that shows the new page, not a frame later: a late focus takes the caret from a field the person already typed in.
+  useLayoutEffect(() => {
+    if (titleFocus) document.querySelector<HTMLHeadingElement>('main h1')?.focus()
   }, [titleFocus])
 
   useEffect(() => {
