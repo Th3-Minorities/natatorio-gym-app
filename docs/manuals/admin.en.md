@@ -52,15 +52,35 @@ The roster is the list of athletes who may use the gym. It is one list that carr
 When you get the list for a sport:
 
 1. Click **Add athlete**.
-2. Type the sport.
+2. In **Sport**, open the list and check the athlete's sport. You can check more than one.
 3. Type the full name, the full student number (9 digits) and the institutional email of the first athlete.
-4. Click **Save and add another**. The sport stays filled in and the form stays open.
+4. Click **Save and add another**. The sports stay checked and the form stays open.
 5. Repeat steps 3 and 4 for each athlete of that sport.
 6. When you are done, click **Close**.
 
 If you see **This number is already on the roster**, that student number belongs to another athlete. Check the number.
 
 The athlete gets access when they register in the app with their student number. The [user manual](user.en.md#register-as-an-athlete) explains how.
+
+### Paste the roster
+
+If a sport's list comes in a document, you can paste all of it instead of adding the athletes one by one.
+
+1. Click **Paste roster**.
+2. In **Sport**, choose the list's sport. If it is not there, choose **+ Add sport**, type the name and click **Add**.
+3. Copy the list's rows and paste them in **Paste the rows**. Each row has the name, the student number (9 digits) and the institutional email, in any order. A table copied from Word works, and so do rows split by commas. The header row does not count.
+4. On the right, the app shows what saving would do:
+   - **New**: not on the roster yet. They are added with that sport.
+   - **Different data**: already on the roster, but with another name, number or email, or without that sport. Each one shows the list's value (**List:**, or **Adds:** for the sport) and the one **In the app:**. To leave one as it is, clear its **Update** mark.
+   - **Repeated**: rows with the same number or the same email as an earlier row. Only the first one counts.
+   - **With errors**: rows with a missing or wrong value. They show their row number and the error, and they are not saved. Fix them in the pasted text and the app checks them again.
+5. At the bottom, the app says how many athletes will be added and how many will be updated. Click **Save changes**.
+
+Athletes already on the roster with the same data do not show in any group. When an athlete is updated, the list's sport is added to the ones they already have: none is taken away. You can paste up to 500 rows at a time.
+
+If you see **The roster changed while you were reviewing the list. Review the rows again.**, someone changed the roster in the meantime. Check the groups and click **Save changes** again.
+
+To go back without saving, click **Athlete roster**, above the title.
 
 ### Correct an athlete's details
 

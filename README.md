@@ -228,7 +228,7 @@ Before you start you need:
    docker compose -f docker-compose.yml -f ~/deploy/prod.yml up -d --force-recreate app
    ```
 
-   Until the Store sync screen is built, save the store's read-only key from the server with this command, run after the two above. It asks for the key and secret without showing them, tests them against the store, prints only the last 7 characters and runs the first store sync:
+   Save the store's read-only key with **Replace** on the Store sync screen, or from the server with this command, run after the two above. It asks for the key and secret without showing them, tests them against the store, prints only the last 7 characters and runs the first store sync:
 
    ```bash
    cd ~/app && docker compose -f docker-compose.yml -f ~/deploy/prod.yml exec app php artisan store:key

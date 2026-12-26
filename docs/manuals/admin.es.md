@@ -52,15 +52,35 @@ El roster es la lista de atletas que pueden usar el gimnasio. Es una sola lista 
 Cuando recibas la lista de un deporte:
 
 1. Haz clic en **Añadir atleta**.
-2. Escribe el deporte.
+2. En **Deporte**, abre la lista y marca el deporte del atleta. Puedes marcar más de uno.
 3. Escribe el nombre completo, el número de estudiante completo (9 dígitos) y el correo institucional del primer atleta.
-4. Haz clic en **Guardar y añadir otro**. El deporte se queda escrito y el formulario sigue abierto.
+4. Haz clic en **Guardar y añadir otro**. Los deportes se quedan marcados y el formulario sigue abierto.
 5. Repite el paso 3 y el 4 con cada atleta de ese deporte.
 6. Al terminar, haz clic en **Cerrar**.
 
 Si sale **Este número ya está en el roster**, ese número de estudiante ya es de otro atleta. Revisa el número.
 
 El atleta recibe acceso cuando se registra en la app con su número de estudiante. El [manual del usuario](user.es.md#registrarte-como-atleta) explica cómo.
+
+### Pegar roster
+
+Si la lista de un deporte llega en un documento, puedes pegarla completa en vez de añadir a los atletas uno por uno.
+
+1. Haz clic en **Pegar roster**.
+2. En **Deporte**, elige el deporte de la lista. Si no está, elige **+ Añadir deporte**, escribe el nombre y haz clic en **Añadir**.
+3. Copia las filas de la lista y pégalas en **Pega las filas**. Cada fila lleva el nombre, el número de estudiante (9 dígitos) y el correo institucional, en cualquier orden. Sirve una tabla copiada de Word o filas separadas por comas. La fila de títulos no cuenta.
+4. A la derecha, la app muestra lo que pasaría al guardar:
+   - **Nuevos**: no están en el roster. Se añaden con ese deporte.
+   - **Datos distintos**: ya están en el roster, pero con otro nombre, número o correo, o sin ese deporte. Cada uno muestra el dato de la lista (**Lista:**, o **Se añade:** para el deporte) y el que tiene **En la app:**. Si no quieres cambiar a uno, quítale la marca de **Actualizar**.
+   - **Repetidos**: filas con el mismo número o el mismo correo que una fila anterior. Solo cuenta la primera.
+   - **Con errores**: filas con un dato que falta o está mal. Salen con su número de fila y el error, y no se guardan. Corrígelas en el texto pegado y la app las revisa otra vez.
+5. Abajo, la app dice cuántos atletas se añadirán y cuántos se actualizarán. Haz clic en **Guardar cambios**.
+
+Los atletas que ya están en el roster con los mismos datos no salen en ningún grupo. Al actualizar a un atleta, el deporte de la lista se suma a los que ya tiene: no le quita ninguno. Puedes pegar hasta 500 filas a la vez.
+
+Si sale **El roster cambió mientras revisabas la lista. Revisa las filas otra vez.**, alguien cambió el roster mientras tanto. Revisa los grupos y haz clic en **Guardar cambios** otra vez.
+
+Para volver sin guardar, haz clic en **Roster de atletas**, arriba del título.
 
 ### Corregir los datos de un atleta
 
@@ -73,11 +93,11 @@ Haz clic en **Editar** en su fila, cambia los datos y haz clic en **Guardar camb
 
 Su Gym ID deja de valer en ese momento y no podrá hacer más Check In. Si está dentro, su sesión sigue abierta hasta que se cierre.
 
-Para ver a los retirados, usa el filtro **Retirado**.
+Para ver a los retirados, usa el filtro **Retirados**.
 
 ### Restituir a un atleta
 
-1. Filtra por **Retirado** y haz clic en **Restituir** en su fila.
+1. Filtra por **Retirados** y haz clic en **Restituir** en su fila.
 2. Escribe el motivo (al menos 10 caracteres).
 3. Haz clic en **Restituir**.
 
