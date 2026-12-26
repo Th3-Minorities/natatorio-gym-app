@@ -736,4 +736,75 @@ class BackupsRestoreRealDatabaseTest extends TestCase
 
         $this->assertFileExists("{$this->folder}/safety-2026-12-01-020000.dump.enc");
     }
+
+    public function test_the_recover_command_refuses_when_the_app_is_open_and_the_newer_data_survives(): void
+    {
+        [$present, $safety] = $this->failedRestoreAndRollBack();
+        putenv("PATH={$this->path}");
+        Artisan::call('up');
+        $newer = StaffAccount::factory()->admin()->create(['email' => 'newer@example.com']);
+
+        $this->artisan('backups:recover', ['--force' => true])->expectsOutputToContain('not in maintenance')->assertExitCode(1);
+
+        $this->assertDatabaseHas('staff_accounts', ['id' => $newer->id]);
+        $this->assertFileExists("{$this->folder}/{$safety}");
+    }
+
+    public function test_the_recover_command_works_when_the_photos_folder_and_the_old_folder_both_exist(): void
+    {
+        [$present, $safety] = $this->failedRestoreAndRollBack();
+        putenv("PATH={$this->path}");
+        // A restore killed after its photo swap: the copy's photos are in place and the present ones are in .old-<stamp>.
+        Storage::disk('local')->put('photos/copys-photo.jpg', 'a photo');
+
+        $this->artisan('backups:recover', ['--force' => true])->assertExitCode(0);
+
+        Storage::disk('local')->assertExists('photos/present.jpg');
+        Storage::disk('local')->assertMissing('photos/copys-photo.jpg');
+        $this->assertCount(1, glob(Storage::disk('local')->path('').'.restore-*/copys-photo.jpg'), 'The copy\'s photos are set aside for the daily cleanup.');
+        $this->assertSame([], glob(Storage::disk('local')->path('').'.old-*'));
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    public function test_the_recover_command_holds_the_running_mark_while_it_loads_and_lets_go_after(): void
+    {
+        $this->failedRestoreAndRollBack();
+        $real = trim((string) shell_exec('PATH='.escapeshellarg($this->path).' command -v psql'));
+        // Replaces the failing shim: loads for real and notes whether the mark was there.
+        file_put_contents("{$this->shims}/psql", "#!/bin/sh\ncase \"\$*\" in *current.sql*) test -f '{$this->folder}/running' && touch '{$this->folder}/saw-running';; esac\nexec {$real} \"\$@\"\n");
+
+        $this->artisan('backups:recover', ['--force' => true])->assertExitCode(0);
+
+        $this->assertFileExists("{$this->folder}/saw-running");
+        $this->assertFileDoesNotExist("{$this->folder}/running");
+    }
+
+    public function test_the_schema_oid_is_unreadable_when_the_load_still_holds_its_locks(): void
+    {
+        $this->migrate();
+        $holder = DB::connectUsing('lock-holder', config("database.connections.{$this->connection}"), true);
+        $holder->beginTransaction();
+        $holder->statement('LOCK TABLE migrations IN ACCESS EXCLUSIVE MODE');
+        $backups = new class extends Backups
+        {
+            protected function oidLockTimeout(): string
+            {
+                return '300ms';
+            }
+
+            public function oid(): ?int
+            {
+                return $this->schemaOid();
+            }
+        };
+
+        $started = microtime(true);
+        $locked = $backups->oid();
+        $holder->rollBack();
+        DB::purge('lock-holder');
+
+        $this->assertNull($locked);
+        $this->assertLessThan(5, microtime(true) - $started);
+        $this->assertIsInt($backups->oid(), 'Readable once the lock is released.');
+    }
 }

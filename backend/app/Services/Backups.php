@@ -380,6 +380,13 @@ class Backups
             $swapped = true;
             // The copy is in place and nothing will go back any more.
             $this->dropSafetyCopy($safetyName);
+            // Only now: a kill before the safety copy is dropped leaves the old photos for recover(), which puts them
+            // back with the present database.
+            try {
+                File::deleteDirectory("{$root}/.old-{$stamp}");
+            } catch (Throwable $e) {
+                report($e);
+            }
             // The photos of the deleted accounts are in the copy's folder, so their files go now that it is in place.
             app(UserPhotoCleanup::class)->deletePending();
             // The database and the photos are restored by now, so a failed cleanup does not make the restore a failure.
@@ -454,6 +461,11 @@ class Backups
         }
     }
 
+    protected function oidLockTimeout(): string
+    {
+        return '60s';
+    }
+
     /**
      * The oid of the public schema, or null when it cannot be read. On a connection of its own: the default one may
      * have died with the load, and purging it would end a transaction the caller holds.
@@ -462,8 +474,12 @@ class Backups
     {
         $name = 'backups-schema-oid';
         try {
-            $row = DB::connectUsing($name, config('database.connections.'.config('database.default')), true)
-                ->selectOne("SELECT 'public'::regnamespace::oid AS oid");
+            $connection = DB::connectUsing($name, config('database.connections.'.config('database.default')), true);
+            // The load's transaction holds a lock on the tables it drops until its COMMIT is done, and the oid alone
+            // can still be the old one before that: reading a table waits for it (a timeout means unreadable).
+            $connection->statement("SET lock_timeout = '{$this->oidLockTimeout()}'");
+            $connection->selectOne('SELECT 1 FROM public.migrations LIMIT 1');
+            $row = $connection->selectOne("SELECT 'public'::regnamespace::oid AS oid");
 
             return $row === null ? null : (int) $row->oid;
         } catch (Throwable $e) {
@@ -542,8 +558,8 @@ class Backups
     }
 
     /**
-     * Deletes what a killed backup or restore left behind, once it is a day old: the work-* and restore-* folders
-     * (the database, unencrypted), the .restore-* photo folders (the copy's) and, when no safety copy is waiting, the
+     * Deletes what a killed backup or restore left behind, once it is a day old: the work-*, restore-* and recover-*
+     * folders (the database, unencrypted), the .restore-* photo folders (the copy's) and, when no safety copy is waiting, the
      * .old-* photo folders (the present photos, which a failed roll back needs). Does nothing while a backup or a restore runs: the "running" mark is their lock.
      * The scheduler calls it every day.
      */
@@ -555,7 +571,7 @@ class Backups
         $root = rtrim(Storage::disk('local')->path(''), '/');
         // .restore-* holds the copy's photos, never the present ones, so it goes whether or not a safety copy waits.
         $folders = [...File::glob($this->folder().'/work-*', GLOB_ONLYDIR), ...File::glob($this->folder().'/restore-*', GLOB_ONLYDIR),
-            ...File::glob($root.'/.restore-*', GLOB_ONLYDIR)];
+            ...File::glob($this->folder().'/recover-*', GLOB_ONLYDIR), ...File::glob($root.'/.restore-*', GLOB_ONLYDIR)];
         if (($this->state()['safety_copy'] ?? null) === null) {
             $folders = [...$folders, ...File::glob($root.'/.old-*', GLOB_ONLYDIR)];
         }
@@ -584,22 +600,22 @@ class Backups
 
     /**
      * The safety copy a failed roll back left, named in state.json, and when it was made. Throws, with a plain message
-     * and nothing changed, when none is waiting, when a backup or restore runs, or when the photos cannot go back.
+     * and nothing changed, when a backup or restore runs, when none is waiting, or when the app is open.
      *
      * @return array{name: string, at: Carbon}
      */
     public function waitingSafetyCopy(): array
     {
         if ($this->running()) {
-            throw new RuntimeException('A backup or a restore is running. A "running" mark left by a killed one counts as dead after '.self::STALE_HOURS.' hours.');
+            throw new RuntimeException('A backup or a restore is running. A "running" mark left by a killed one counts as dead after '.self::STALE_HOURS.' hours. If the container restarted after the restore began, delete the file '.$this->folder().'/running (the path inside the app\'s container).');
         }
         $name = $this->state()['safety_copy'] ?? null;
         if (! is_string($name) || ! preg_match('/^safety-(\d{4}-\d{2}-\d{2}-\d{6})\.dump\.enc$/', $name, $stamp) || ! is_file($this->folder()."/{$name}")) {
-            throw new RuntimeException('No safety copy is waiting: state.json names none, or its file is gone.');
+            throw new RuntimeException('No safety copy is waiting: state.json names none, or its file is gone. If the app is still in maintenance, run `php artisan up`.');
         }
-        $root = rtrim(Storage::disk('local')->path(''), '/');
-        if (is_dir("{$root}/.old-{$stamp[1]}") && is_dir("{$root}/photos")) {
-            throw new RuntimeException("The folders photos and .old-{$stamp[1]} both exist: the old photos cannot be moved back over them.");
+        // An open app has taken new data since the restore failed, and the safety copy would delete it.
+        if (! app()->isDownForMaintenance()) {
+            throw new RuntimeException('The app is not in maintenance, so people may have entered data since the restore failed: loading the safety copy would delete it.');
         }
 
         return ['name' => $name, 'at' => Carbon::createFromFormat('Y-m-d-His', $stamp[1])];
@@ -609,7 +625,8 @@ class Backups
      * Puts the present data back from the safety copy a failed roll back left: loads it, moves the photos of
      * .old-<stamp> back (the stamp is the restore's, and the safety copy's), records the roll back, deletes the safety
      * copy and opens the app. Any failure throws and leaves the safety copy and the maintenance mode; running it again
-     * is safe. The app comes back only when everything worked.
+     * is safe. The app comes back only when everything worked. Holds the "running" mark meanwhile. The safety copy goes
+     * last, after `up`: a kill before that leaves it, and the next run finds the app open and refuses.
      */
     public function recover(): void
     {
@@ -617,23 +634,31 @@ class Backups
         $stamp = $copy['at']->format('Y-m-d-His');
         $root = rtrim(Storage::disk('local')->path(''), '/');
         $work = $this->folder()."/recover-{$stamp}";
+        $this->start('restore');
         File::ensureDirectoryExists($work);
         try {
             $this->loadSafetyCopy($copy['name'], $work);
             if (is_dir("{$root}/.old-{$stamp}")) {
+                // The copy's photos (a restore killed after its swap) are set aside, the daily cleanup removes them.
+                if (is_dir("{$root}/photos")) {
+                    $this->move("{$root}/photos", "{$root}/.restore-{$stamp}-".uniqid());
+                }
                 $this->move("{$root}/.old-{$stamp}", "{$root}/photos");
             }
             $last = $this->state()['last_restore'] ?? null;
             // What the failed restore redid went back with the database.
             $this->saveState($last === null ? [] : ['last_restore' => [...array_map(fn ($value) => is_array($value) ? [] : $value, $last), 'rolled_back' => true]]);
+            if (Artisan::call('up') !== 0) {
+                throw new RuntimeException('artisan failed: up did not return 0.');
+            }
             $this->dropSafetyCopy($copy['name']);
-            Artisan::call('up');
         } finally {
             try {
                 File::deleteDirectory($work);
             } catch (Throwable $e) {
                 report($e);
             }
+            $this->finish();
         }
     }
 
@@ -954,8 +979,8 @@ class Backups
     /**
      * Laravel turns the warning of a failed rename into an exception, so there is no false result to test for. The
      * old photos go back to their place when the new ones cannot be moved in; when that fails too they stay in
-     * .old-<stamp> and the exception has the code PHOTOS_LEFT_BEHIND. Once the new photos are in place this returns:
-     * a failure to delete the old ones is only reported.
+     * .old-<stamp> and the exception has the code PHOTOS_LEFT_BEHIND. Once the new photos are in place this returns and
+     * leaves the old ones in .old-<stamp> for the caller to delete.
      */
     private function swapPhotos(string $root, string $incoming, string $stamp): void
     {
@@ -977,11 +1002,6 @@ class Backups
                 }
             }
             throw $e;
-        }
-        try {
-            File::deleteDirectory($old);
-        } catch (Throwable $e) {
-            report($e);
         }
     }
 

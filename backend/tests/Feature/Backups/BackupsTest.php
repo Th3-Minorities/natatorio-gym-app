@@ -1587,6 +1587,38 @@ class BackupsTest extends TestCase
         $this->assertDirectoryDoesNotExist($work);
     }
 
+    public function test_the_daily_cleanup_deletes_the_recover_folders_older_than_a_day(): void
+    {
+        $old = $this->leftover("{$this->folder}/recover-2026-11-10-020000", 2);
+        $new = $this->leftover("{$this->folder}/recover-2026-11-18-020000", 0);
+
+        app(Backups::class)->deleteLeftovers();
+
+        $this->assertDirectoryDoesNotExist($old);
+        $this->assertDirectoryExists($new);
+    }
+
+    public function test_the_safety_copy_is_already_gone_when_the_old_photos_are_deleted(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        Storage::disk('local')->put('photos/current.jpg', 'a photo');
+        $files = new Filesystem;
+        $goneFirst = null;
+        File::partialMock()->shouldReceive('deleteDirectory')->andReturnUsing(function (string $directory, bool $preserve = false) use (&$goneFirst, $files) {
+            if (str_contains($directory, '.old-')) {
+                // A kill here must not leave the present database gone and the present photos deleted.
+                $goneFirst = glob("{$this->folder}/safety-*") === [] && app(Backups::class)->state()['safety_copy'] === null;
+            }
+
+            return $files->deleteDirectory($directory, $preserve);
+        });
+
+        app(Backups::class)->restore($name);
+
+        $this->assertTrue($goneFirst);
+        $this->assertSame([], glob(Storage::disk('local')->path('.old-*')));
+    }
+
     public function test_a_folder_that_cannot_be_deleted_after_a_failed_restore_hides_neither_the_failure_nor_the_app_coming_back(): void
     {
         $name = $this->copy('2026-11-04-020000');
