@@ -185,17 +185,36 @@ Open the HTTPS URL printed by `cloudflared` on the phone. Anyone with that URL c
 
 The production server runs Rocky Linux 10. `deploy/install.sh` sets it up from a plain machine and starts the app. Every part skips what is already done, so you can run it again.
 
+The server never contacts GitHub or Docker Hub. Every install and update starts from a package that you make on your computer and copy to the server over SSH. The package holds the code, all the container images (the app, Postgres and Caddy), the PHP packages and the machine guide media, so the server does not download or build any of them. The package does not hold Docker or the Rocky Linux packages: `install.sh system` downloads those, so the server needs the internet for that step.
+
 Before you start you need:
 
 - A user on the server that can use `sudo` (on the CTI VM, `estudiante`).
 - The app's domain (on the CTI VM, `gimnasiopesas.uprm.edu`), pointing to the server, with ports 80 and 443 open from the internet. Caddy needs both to get its certificate from Let's Encrypt.
-- Internet access from the server to GitHub, Docker Hub and `download.docker.com`.
+- Internet access from the server to `download.docker.com` and the Rocky Linux mirrors while `install.sh system` runs (Docker, git, the firewall and SELinux packages). `app`, `update` and `restore` work without it.
+- Internet access from the server to Let's Encrypt, for the certificate and its renewals. After the install, the daily security updates of the system also use the Rocky Linux mirrors.
 - For email: the university IT office (CTI) has authorized the server on `mail.uprm.edu`, which then takes mail from it on port 25 without a password.
 
-1. Download the script, then prepare the server. It asks for the `sudo` password:
+### Make a package
+
+On a computer with git and Docker (Linux, macOS or WSL), in your clone of the repository. Put the machine guide set in `media/` first (`exercises.json` and the `webp` folder): it is not in git, and the package takes the `media/` folder as it is on your computer.
+
+```bash
+git fetch origin
+bash deploy/package.sh origin/main
+scp natatorio-<commit>.tar.gz estudiante@<server SSH address>:
+```
+
+`<server SSH address>` is the address you use for SSH (on the CTI VM, its address on the VPN).
+
+`deploy/package.sh` takes a commit (default `HEAD`) and writes `natatorio-<commit>.tar.gz` in the current folder, with that commit's `deploy/install.sh`, its code as a git bundle, its app images (PHP and proxy, built for x86_64 like the CTI VM), the Postgres and Caddy images it uses, its PHP packages (`backend/vendor`, installed by Composer in that PHP image) and a copy of `media/`. Building the images downloads packages from several sites, and one of them is GitHub, which is why it happens on your computer and not on the server.
+
+### Install
+
+1. Take the script out of the package, then prepare the server. It asks for the `sudo` password:
 
    ```bash
-   curl -fsSLO https://raw.githubusercontent.com/Th3-Minorities/natatorio-gym-app/main/deploy/install.sh
+   tar -xzf natatorio-<commit>.tar.gz install.sh
    sudo bash install.sh system "$USER"
    ```
 
@@ -206,10 +225,10 @@ Before you start you need:
 2. Install and start the app, as your normal user:
 
    ```bash
-   bash install.sh app gimnasiopesas.uprm.edu
+   bash install.sh app natatorio-<commit>.tar.gz gimnasiopesas.uprm.edu
    ```
 
-   It clones the repository to `~/app` and writes the secrets to `~/app/.env` and `~/app/backend/.env`. The script never prints them. Both files are readable only by their owner, and `~/app/backend/.env` belongs to the container's web user, so editing it needs `sudo`. It also writes `~/deploy/prod.yml`, the production settings kept outside the code folder. Then it builds the images, runs the migrations, starts the app on `127.0.0.1:8080` and starts the HTTPS front (Caddy) from `~/edge`. Caddy gets a certificate from Let's Encrypt and tells browsers to use only HTTPS for the site (HSTS). Emails go out through `mail.uprm.edu`, from `no-reply@gimnasiopesas.uprm.edu`. Backups go to `~/backups`, outside the code folder, so a reinstall or an update never deletes them. Each copy there is encrypted with the `APP_KEY` in `~/app/backend/.env`, so it opens only with that key (see "Restore on a new server"). Each folder the containers use gets the SELinux label for containers (`:z` in the compose files).
+   It puts the package's code in `~/app` (a git folder with no remote), its PHP packages in `~/app/backend/vendor` and its `media/` in `~/app/media`, and writes the secrets to `~/app/.env` and `~/app/backend/.env`. The script never prints them. Both files are readable only by their owner, and `~/app/backend/.env` belongs to the container's web user, so editing it needs `sudo`. It also writes `~/deploy/prod.yml`, the production settings kept outside the code folder. Then it loads the package's images, runs the migrations, starts the app on `127.0.0.1:8080` and starts the HTTPS front (Caddy) from `~/edge`. Caddy gets a certificate from Let's Encrypt and tells browsers to use only HTTPS for the site (HSTS). Emails go out through `mail.uprm.edu`, from `no-reply@gimnasiopesas.uprm.edu`. Backups go to `~/backups`, outside the code folder, so a reinstall or an update never deletes them. Each copy there is encrypted with the `APP_KEY` in `~/app/backend/.env`, so it opens only with that key (see "Restore on a new server"). Each folder the containers use gets the SELinux label for containers (`:z` in the compose files).
 
 3. Create the first Administrator with the command the script prints at the end. It shows the password once. To do it in step 2 instead, set `ADMIN_NAME` and `ADMIN_EMAIL` before the command (`ADMIN_NAME="Full name" ADMIN_EMAIL=name@upr.edu bash install.sh app ...`): the script creates the Administrator and prints the password once on your terminal. If an active Administrator already exists, it says so and goes on.
 
@@ -242,7 +261,7 @@ Every Docker Compose command in production names both files, so the development 
 cd ~/app && docker compose -f docker-compose.yml -f ~/deploy/prod.yml ps
 ```
 
-A test machine that the internet cannot reach gets no certificate from Let's Encrypt, and `mail.uprm.edu` does not take its mail. Install it with `TLS_INTERNAL=1 MAIL_MAILER=log bash install.sh app <domain>`: Caddy makes its own certificate (browsers warn about it), and emails are only written to the app log (`docker compose -f docker-compose.yml -f ~/deploy/prod.yml logs app`).
+A test machine that the internet cannot reach gets no certificate from Let's Encrypt, and `mail.uprm.edu` does not take its mail. Install it with `TLS_INTERNAL=1 MAIL_MAILER=log bash install.sh app <package> <domain>`: Caddy makes its own certificate (browsers warn about it), and emails are only written to the app log (`docker compose -f docker-compose.yml -f ~/deploy/prod.yml logs app`).
 
 Mail settings live in `~/app/.env`: `MAIL_MAILER` (`smtp` or `log`), `MAIL_HOST` and `MAIL_PORT`. After a change, run the two commands of step 4 in `~/app`.
 
@@ -260,28 +279,40 @@ The last command locks the new versions.
 
 ### Update and roll back
 
+Make a package of the new version and copy it to the server ("Make a package"), then:
+
 ```bash
-bash ~/app/deploy/install.sh update
+bash ~/app/deploy/install.sh update ~/natatorio-<commit>.tar.gz
 ```
 
-It makes a backup, puts the app in maintenance, moves the code to the newest `main`, rebuilds the images, runs the migrations and brings the app back. If a step fails, the app stays in maintenance: fix the cause and run the update again. That second run keeps the backup made before the failed one instead of making a new one, because only the two newest backups are kept.
+It checks the package before it stops anything (a damaged or incomplete package ends the update there, with the app still running), makes a backup, puts the app in maintenance, moves the code to the package's commit, puts in its images, PHP packages and media files, runs the migrations (it prints each one) and brings the app back. If a step fails, the app stays in maintenance: fix the cause and run the update again. That second run keeps the backup made before the failed one instead of making a new one, because only the two newest backups are kept.
 
-The update keeps your own changes in `~/deploy/prod.yml`, `~/edge/Caddyfile` and `~/app/.env`. It changes them only where they still hold a default of an older version of the script (a Caddyfile exactly as an older script wrote it, which gets HSTS and loses `tls internal`; `MAIL_MAILER=log` in a `.env` an older script wrote; a backup folder without the SELinux label). A file you edited by hand is left as it is, and the update says so. A backup folder line in `prod.yml` with another option instead of `:z` stops the update, which says what to change; the app stays in maintenance until you run it again. It keeps a copy of each changed file next to it (`.bak-<date>`) and prints each change. On a test machine, run it with `TLS_INTERNAL=1 MAIL_MAILER=log` to keep the own certificate and the mail log. To replace `prod.yml` and the Caddyfile with today's defaults, run it with `REWRITE_CONFIG=1`.
+Media: the package's files replace the files with the same name in `~/app/media`, and files that are only on the server stay. If an older update left `~/app/media` owned by root (Docker makes the folder as root when it is missing at start), the update gives it back to your user.
 
-A server installed with a version of the script from before December 10, 2026 (the CTI VM) does not run SELinux and has the old defaults. Bring it up to date once with the newest script, downloaded as in step 1: `sudo bash install.sh system "$USER"` (with the reboot it asks for), then `bash install.sh update` from the same folder. Later updates use the copy in `~/app/deploy`.
+The update keeps your own changes in `~/deploy/prod.yml`, `~/edge/Caddyfile` and `~/app/.env`. It changes them only where they still hold a default of an older version of the script (a Caddyfile exactly as an older script wrote it, which gets HSTS and loses `tls internal`; `MAIL_MAILER=log` in a `.env` an older script wrote; a backup folder without the SELinux label; a `prod.yml` with no `db` part, which gets the Postgres image of the package; an `~/edge/compose.yml` that names Caddy's Docker Hub image, which gets the one from the package). A file you edited by hand is left as it is, and the update says so. A backup folder line in `prod.yml` with another option instead of `:z` stops the update, which says what to change; the app stays in maintenance until you run it again. It keeps a copy of each changed file next to it (`.bak-<date>`) and prints each change. On a test machine, run it with `TLS_INTERNAL=1 MAIL_MAILER=log` to keep the own certificate and the mail log. To replace `prod.yml` and the Caddyfile with today's defaults, run it with `REWRITE_CONFIG=1`.
 
-To go back to an older version, name its commit: `REF=<commit> bash ~/app/deploy/install.sh update`. This does not undo database changes. For that, restore the backup the update made, from the Backups screen. With SELinux on, the update refuses a commit from before December 10, 2026: those files were not labeled for SELinux, and the site would stop.
+A server installed before update packages (December 12, 2026), such as the CTI VM, cloned its code from GitHub and has the old defaults; one installed before December 10, 2026 also does not run SELinux. Bring it up to date once with the script in a new package. Copy the package to the server, then, in the folder where it is:
+
+```bash
+tar -xzf natatorio-<commit>.tar.gz install.sh
+sudo bash install.sh system "$USER"
+bash install.sh update natatorio-<commit>.tar.gz
+```
+
+`system` may ask for a reboot: reboot, sign in again and run `system` again before the update. The update also removes the git remote that pointed to GitHub. Later updates use the copy in `~/app/deploy`.
+
+Each update keeps the package's code, images and PHP packages on the server. To go back to the version of a package this server installed before, name its commit: `REF=<old-commit> bash ~/app/deploy/install.sh update ~/natatorio-<any-commit>.tar.gz` (any package works there, for its media files). The commits you can name, with their descriptions: `git -C ~/app for-each-ref refs/packages --format='%(refname:lstrip=2) %(subject)'`. The server keeps the 3 newest packages by commit date, besides the one it runs, and deletes the older ones. For any other version, update with its package. Going back does not undo database changes. For that, restore the backup the update made, from the Backups screen. For a commit with no package installed here, which includes every commit from before update packages (December 12, 2026), the update says so and stops before it changes anything.
 
 ### Restore on a new server
 
 If the server is lost, set up a new one from the last copy downloaded from the Backups screen (the Friday copy) and its password:
 
-1. Prepare the new server as in step 1 above.
+1. Copy a package to the new server and prepare it as in step 1 of "Install".
 2. Copy the file to the new server's home folder, keeping the name the app gave it (`backup-<date>-<time>.tar.enc`), for example with `scp`.
 3. Install the app and load the copy:
 
    ```bash
-   bash install.sh restore backup-2026-12-05-140000.tar.enc gimnasiopesas.uprm.edu
+   bash install.sh restore natatorio-<commit>.tar.gz backup-2026-12-05-140000.tar.enc gimnasiopesas.uprm.edu
    ```
 
    It asks for the copy's password first, so a wrong password stops it before anything is installed. Type it at that prompt, never as `BACKUP_PASSWORD=... bash install.sh`: a password in the command stays in the shell history. Then it installs the app as in step 2 and loads the copy: the data, the photos and the staff accounts. Everyone signs in with the password they had when the copy was made. Nobody needs a new Administrator.

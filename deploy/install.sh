@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
 # Production install, update and restore for the CTI VM (Rocky Linux 10). Steps and examples: README.md, "Production (CTI VM)".
 #   sudo bash install.sh system [user]                     Docker, git, firewall and SELinux. Run as root, again after a reboot it asks for.
-#   bash install.sh app <domain> [dir]                     Clone, secrets, build, start, HTTPS front. Run as the normal user.
-#   bash install.sh update [dir]                           Backup, new code (REF, default origin/main), build, migrate, start.
-#   bash install.sh restore <backup-....tar.enc> <domain> [dir]   New server only: app, then load a copy downloaded from Backups.
+#   bash install.sh app <package> <domain> [dir]           Code, secrets, images, start, HTTPS front. Run as the normal user.
+#   bash install.sh update <package> [dir]                 Backup, the package's code (or REF) and images, migrate, start.
+#   bash install.sh restore <package> <backup-....tar.enc> <domain> [dir]   New server only: app, then load a copy from Backups.
 # Safe to run again: each step skips what is already done.
+# <package> is a natatorio-<commit>.tar.gz made by deploy/package.sh and copied to the server: the server never
+# downloads the code, the PHP packages or any container image. Only system needs the internet (Rocky Linux and Docker
+# packages). PACKAGE=<file> works too.
 #
-# Variables that change the defaults, set before the command (for example REF=<commit> bash install.sh update):
+# Variables that change the defaults, set before the command (for example REF=<commit> bash install.sh update <package>):
 #   PROJECT         Docker Compose project name, default natatorio-gym-app. An existing install keeps the one in its .env.
 #   APP_PORT        Port of the app on 127.0.0.1, default 8080. An existing install keeps the one in its .env.
 #   DEPLOY_DIR      Folder of prod.yml, default ~/deploy.
 #   BACKUP_DIR      Folder of the backups, default ~/backups.
 #   EDGE_DIR        Folder of the HTTPS front (Caddy), default ~/edge.
-#   REPO_URL        Repository to clone, default the project's GitHub repository.
 #   NO_EDGE         Set to any value to skip the HTTPS front.
 #   TLS_INTERNAL    Set to any value on a server the internet cannot reach (a test machine): Caddy makes its own
 #                   certificate instead of getting one from Let's Encrypt, and browsers warn about it.
@@ -20,7 +22,8 @@
 #   MAIL_HOST, MAIL_PORT  Mail server, default mail.uprm.edu and 25 (it accepts the server's address, no password).
 #   MAIL_FROM       Sender, default no-reply@<domain>.
 #   DOCKER_VERSION  Docker version for a new install, default 29.10.1. system locks the Docker packages at the installed versions.
-#   REF             What update moves to, default origin/main. Use a commit to go back.
+#   REF             What update moves to, default the package's commit. To go back, the commit of any package this
+#                   server installed before (otherwise update with that commit's package).
 #   REWRITE_CONFIG  Set to any value and update rewrites prod.yml and the Caddyfile with today's defaults (old copies kept).
 #   BACKUP_PASSWORD Password of the copy for restore. Without it, restore asks for it, which is the safer way. Never type it
 #                   in the command (BACKUP_PASSWORD=... bash install.sh): it stays in the shell history. To set it, read it
@@ -28,6 +31,10 @@
 #   ADMIN_NAME, ADMIN_EMAIL  Set both and app creates the first Administrator at the end. The password is shown once, on the terminal.
 set -Eeuo pipefail
 trap 'echo "install.sh: FAILED at line $LINENO" >&2' ERR
+# The opened package and restore's opened copy are deleted at the end, also after a failure. Emptied first, so a
+# variable of the same name in the environment is never deleted or taken for them.
+PKG='' PKG_COMMIT='' tmp=''
+trap '[ -z "$PKG" ] || rm -rf "$PKG"; [ -z "$tmp" ] || rm -rf "$tmp"' EXIT
 
 PROJECT=${PROJECT:-natatorio-gym-app}
 APP_PORT=${APP_PORT:-8080}
@@ -40,8 +47,8 @@ MAIL_MAILER=${MAIL_MAILER:-smtp}
 MAIL_HOST=${MAIL_HOST:-mail.uprm.edu}
 MAIL_PORT=${MAIL_PORT:-25}
 DOCKER_VERSION=${DOCKER_VERSION:-29.10.1}
-REPO_URL=${REPO_URL:-https://github.com/Th3-Minorities/natatorio-gym-app.git}
-REF=${REF:-origin/main}
+# The HTTPS front's image. deploy/package.sh reads this line and puts the image in the package.
+CADDY_IMAGE=caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 STAMP=$(date +%Y%m%d-%H%M%S)
 # This script as it was when it started: update compares it with the new code's copy.
 SELF_SUM=$(sha256sum < "$0" 2>/dev/null) || SELF_SUM=
@@ -55,6 +62,64 @@ read_env() {
 }
 # Never the development override file: it keeps vendor in a volume and restarts "unless-stopped".
 dc() { docker compose -f docker-compose.yml -f "$DEPLOY_DIR/prod.yml" "$@"; }
+
+# Opens the package once into a folder of its own: code.bundle (git), vendor.tar.gz (PHP packages), images.tar.gz
+# (the app, database and Caddy images), media/.
+package_open() {
+    [ -z "$PKG" ] || return 0
+    # The re-run of update with the new code's script gets the folder the first run opened, so the package is not opened
+    # again while the app is in maintenance. Only a folder of this script's own name, so no other folder is ever deleted.
+    if [ -n "${UPDATE_NEW_SCRIPT:-}" ] && [[ ${PKG_OPEN:-} == "$HOME"/.package-* ]] && [ -f "$PKG_OPEN/code.bundle" ]; then
+        PKG=$PKG_OPEN
+        PKG_COMMIT=$(git bundle list-heads "$PKG/code.bundle" refs/heads/package | cut -d' ' -f1)
+        return 0
+    fi
+    { [ -n "${PACKAGE:-}" ] && [ -f "$PACKAGE" ]; } || die "name the package made by deploy/package.sh: bash install.sh $1 natatorio-<commit>.tar.gz ..."
+    PKG=$(mktemp -d "$HOME/.package-XXXXXX")
+    tar -xzf "$PACKAGE" -C "$PKG" || die "could not open $PACKAGE"
+    { [ -f "$PKG/code.bundle" ] && [ -f "$PKG/vendor.tar.gz" ] && [ -f "$PKG/images.tar.gz" ]; } || die "$PACKAGE is not a package made by deploy/package.sh"
+    # The PHP packages are opened only after the app is stopped, so a damaged file has to be found here.
+    tar -tzf "$PKG/vendor.tar.gz" >/dev/null || die "the PHP packages in $PACKAGE are damaged: copy or make the package again"
+    PKG_COMMIT=$(git bundle list-heads "$PKG/code.bundle" refs/heads/package | cut -d' ' -f1)
+    [ -n "$PKG_COMMIT" ] || die "$PACKAGE has no code in it"
+}
+
+# Everything of the package's commit is kept on the server, so a later REF=<commit> can go back to it: its code in the
+# code folder's git (a ref of its own), its images in Docker (tagged with the commit), its PHP packages in DEPLOY_DIR.
+# Only the 3 newest packages (by commit date) stay, besides the one the code folder is on and this one.
+package_keep() {
+    git fetch -q "$PKG/code.bundle" "refs/heads/package:refs/packages/$PKG_COMMIT"
+    docker load -q -i "$PKG/images.tar.gz" >/dev/null || die "the images in $PACKAGE are damaged: copy or make the package again"
+    mkdir -p "$DEPLOY_DIR"
+    cp "$PKG/vendor.tar.gz" "$DEPLOY_DIR/vendor-$PKG_COMMIT.tar.gz"
+    local keep head sha
+    keep=$(git for-each-ref --count=3 --sort=-committerdate --format='%(refname:lstrip=2)' refs/packages | tr '\n' ' ')
+    head=$(git rev-parse -q --verify HEAD || true)
+    for sha in $(git for-each-ref --format='%(refname:lstrip=2)' refs/packages); do
+        case " $keep$head $PKG_COMMIT " in *" $sha "*) continue ;; esac
+        docker rmi natatorio-package-{php,proxy,db,caddy}:"$sha" >/dev/null 2>&1 || true
+        rm -f "$DEPLOY_DIR/vendor-$sha.tar.gz"
+        git update-ref -d "refs/packages/$sha"
+    done
+}
+
+# docker-compose.yml mounts media/ into the app. When the folder is missing at "up", Docker makes it as root, and then
+# the user cannot write the guide set into it: give it back, as root in a throwaway container (the db image, which runs
+# as root and keeps its capabilities).
+media_owner() {
+    if [ -d media ] && [ -n "$(find media ! -user "$(id -u)" -print -quit 2>/dev/null)" ]; then
+        dc run --rm --no-deps -T -u root -v "$PWD/media:/media:z" --entrypoint chown db -R "$(id -u):$(id -g)" /media </dev/null
+        echo "Gave $PWD/media back to $(id -un): Docker had made it as root."
+    fi
+}
+
+# media/ is not in git (the machine guide set): it comes with the package. Its files replace the ones with the same name,
+# and files only on the server stay. Done before any "up", so Docker always finds the folder and never makes it as root.
+media_update() {
+    media_owner
+    mkdir -p media
+    [ ! -d "$PKG/media" ] || cp -a --remove-destination "$PKG/media/." media/
+}
 
 # SELinux enforcing. From "disabled" it takes a relabel of every file at boot, so the script stops and asks for a reboot.
 selinux() {
@@ -157,7 +222,7 @@ EOF
     local extra
     extra="$(for service in $(firewall-cmd --list-services); do case $service in ssh|http|https) ;; *) echo "service $service" ;; esac; done; for port in $(firewall-cmd --list-ports); do echo "port $port"; done)"
     [ -z "$extra" ] || echo "The firewall also has these open: $(tr '\n' ',' <<<"$extra" | sed -e 's/,$//' -e 's/,/, /g'). Left as they are, so you can check with CTI whether the server needs them." >&2
-    echo "Done. $user must sign out and back in (Docker group), then run: bash install.sh app <domain>"
+    echo "Done. $user must sign out and back in (Docker group), then run: bash install.sh app <package> <domain>"
 }
 
 prod_yml() {
@@ -180,6 +245,9 @@ services:
       - $BACKUP_DIR:/var/www/backups:z
   proxy:
     image: $PROJECT-proxy:local
+  # The Postgres image of docker-compose.yml, from the package.
+  db:
+    image: $PROJECT-db:local
 EOF
 }
 
@@ -229,11 +297,12 @@ caddy_log_ip_mask() {
 }
 
 edge_compose() {
-    cat <<'EOF'
+    cat <<EOF
 name: edge
 services:
   caddy:
-    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    # From the package. ${CADDY_IMAGE%%@*} when this file was written.
+    image: $PROJECT-caddy:local
     restart: always
     network_mode: host
     volumes:
@@ -247,21 +316,26 @@ volumes:
 EOF
 }
 
-# Packages, then the folders PHP writes to (folders only: the tracked files inside keep their owner).
+# PHP packages from the vendor.tar.gz of the code's commit (Composer never runs here, so nothing is downloaded), then the folders
+# PHP writes to (folders only: the tracked files inside keep their owner). The cached package and config lists go, as
+# Composer's own install does, so Laravel builds them again for these packages.
 # As root in a throwaway container, because the code belongs to the user. The app service drops every capability, so
 # this container gets back only the ones root needs to write and chown the user's files.
 code_setup() {
-    dc run --rm --no-deps -u root --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER app sh -c "composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
+    dc run --rm --no-deps -T -u root --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER app sh -c "rm -rf vendor && tar -xzf - \
+        && rm -f bootstrap/cache/packages.php bootstrap/cache/services.php bootstrap/cache/config.php \
         && chown -R www-data:www-data vendor /var/www/backups && chmod 700 /var/www/backups \
         && find storage bootstrap/cache -type d -exec chown www-data:www-data {} + \
-        && chown www-data:www-data .env && chmod 600 .env" </dev/null
+        && chown www-data:www-data .env && chmod 600 .env" < "$DEPLOY_DIR/vendor-$(git rev-parse HEAD).tar.gz"
 }
 
-# The build downloads packages from several sites; one of them failing for a moment (pecl.php.net answered 504 once in
-# testing) should not stop the install, so the build gets a second try.
-build() {
-    # --pull: the base images come from the registry, not from an old local copy.
-    dc build --pull || { echo "The build failed. Trying once more in 30 seconds, in case a download failed."; sleep 30; dc build --pull; }
+# The images of the code's commit, all from the package: the app's, built by deploy/package.sh (building them here would
+# download packages, and the PHP extension build fetches a tool from GitHub), and the database and Caddy ones.
+images() {
+    local image
+    for image in php proxy db caddy; do
+        docker tag "natatorio-package-$image:$(git rev-parse HEAD)" "$PROJECT-$image:local"
+    done
 }
 
 # Laravel's config, route, event and view caches, built from the code and .env of now. After a hand edit of backend/.env,
@@ -278,11 +352,15 @@ health() {
 app() {
     local domain=${1:-} dir=${2:-$HOME/app}
     [ "$(id -u)" -ne 0 ] || die "run app as your normal user, not with sudo"
-    [ -n "$domain" ] || die "name the domain: bash install.sh app <domain> [dir]"
+    [ -n "$domain" ] || die "name the domain: bash install.sh app <package> <domain> [dir]"
     docker info >/dev/null 2>&1 || die "Docker is not reachable: run the system part, then sign out and back in"
+    package_open app
 
-    [ -d "$dir/.git" ] || git clone "$REPO_URL" "$dir"
+    [ -d "$dir/.git" ] || git -c init.defaultBranch=main init -q "$dir"
     cd "$dir"
+    package_keep
+    # No commit yet: the first run, or one that failed before the checkout.
+    git rev-parse -q --verify HEAD >/dev/null || { git checkout -q --detach "$PKG_COMMIT"; echo "Code folder $dir on $(git log --oneline -1)."; }
     mkdir -p "$DEPLOY_DIR" "$BACKUP_DIR"
 
     if [ ! -f .env ]; then
@@ -314,7 +392,9 @@ EOF
         echo "Wrote $DEPLOY_DIR/prod.yml."
     fi
 
-    build
+    images
+    # After .env, prod.yml and the images: its chown runs in a container of this stack.
+    media_update
 
     if [ ! -f backend/.env ]; then
         # Docker's address on the stack network: the proxy sees Caddy's requests coming from it.
@@ -352,6 +432,11 @@ EOF
         [ -f "$EDGE_DIR/Caddyfile" ] || caddyfile "$domain" "$APP_PORT" > "$EDGE_DIR/Caddyfile"
         [ -f "$EDGE_DIR/compose.yml" ] || edge_compose > "$EDGE_DIR/compose.yml"
         (cd "$EDGE_DIR" && docker compose up -d)
+        # The first request fails for about a second while Caddy starts.
+        for _ in $(seq 30); do
+            curl -skf --resolve "$domain:443:127.0.0.1" "https://$domain/api/health" >/dev/null && break
+            sleep 1
+        done
         if grep -q '^[[:space:]]*tls internal' "$EDGE_DIR/Caddyfile"; then
             echo "HTTPS front is up with its own certificate: https://$domain"
         else
@@ -404,6 +489,12 @@ config_update() {
         sed -i -E 's#^([[:space:]]*- [^:]+:/var/www/backups)[[:space:]]*$#\1:z#' "$prod"
         echo "Changed $prod: backup folder shared with the SELinux label (:z)."
     fi
+    # A prod.yml from before the package held the database image: without this line a newer Postgres would come from Docker Hub.
+    if ! grep -qE '^  db:' "$prod"; then
+        [ -f "$prod.bak-$STAMP" ] || cp -p "$prod" "$prod.bak-$STAMP"
+        sed -i "s/^services:.*/&\n  db:\n    image: $PROJECT-db:local/" "$prod"
+        echo "Changed $prod: the database image comes from the package."
+    fi
     # Not grep -q: with pipefail, grep -q quitting early can fail the first grep with SIGPIPE.
     if grep ':/var/www/backups' "$prod" | grep -vE '[:,]z([,[:space:]#]|$)' >/dev/null; then
         die "the backup folder line in $prod needs :z (README). Add it, then run the update again."
@@ -426,6 +517,20 @@ config_update() {
 edge_update() {
     [ -z "${NO_EDGE:-}" ] && [ -f "$EDGE_DIR/Caddyfile" ] || return 0
     local file=$EDGE_DIR/Caddyfile changed='' caddyfile_changed='' body
+    # First, so with SELinux enforcing the Caddy that checks a changed Caddyfile below can read it.
+    if grep -qE '^[[:space:]]*- \./Caddyfile:/etc/caddy/Caddyfile:ro[[:space:]]*$' "$EDGE_DIR/compose.yml"; then
+        cp -p "$EDGE_DIR/compose.yml" "$EDGE_DIR/compose.yml.bak-$STAMP"
+        sed -i -E 's#(\./Caddyfile:/etc/caddy/Caddyfile:ro)[[:space:]]*$#\1,z#' "$EDGE_DIR/compose.yml"
+        echo "Changed $EDGE_DIR/compose.yml: Caddyfile shared with the SELinux label (:z)."
+        changed=1
+    fi
+    # An older script named Caddy's Docker Hub image: use the one from the package, so no update downloads it.
+    if grep -qE '^[[:space:]]*image: caddy:' "$EDGE_DIR/compose.yml"; then
+        [ -f "$EDGE_DIR/compose.yml.bak-$STAMP" ] || cp -p "$EDGE_DIR/compose.yml" "$EDGE_DIR/compose.yml.bak-$STAMP"
+        sed -i -E "s#^([[:space:]]*image: )caddy:.*#\1$PROJECT-caddy:local#" "$EDGE_DIR/compose.yml"
+        echo "Changed $EDGE_DIR/compose.yml: Caddy's image comes from the package."
+        changed=1
+    fi
     # The Caddyfile the old install.sh wrote: one site, maybe "tls internal", and the proxy line, nothing else.
     body=$(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$file" | tr '\n' '|')
     local old='^([^ |]+) \{\|(tls internal\|)?reverse_proxy 127\.0\.0\.1:([0-9]+)\|\}\|$'
@@ -493,12 +598,6 @@ edge_update() {
         caddyfile_changed=''
     fi
     [ -z "$caddyfile_changed" ] || changed=1
-    if grep -qE '^[[:space:]]*- \./Caddyfile:/etc/caddy/Caddyfile:ro[[:space:]]*$' "$EDGE_DIR/compose.yml"; then
-        cp -p "$EDGE_DIR/compose.yml" "$EDGE_DIR/compose.yml.bak-$STAMP"
-        sed -i -E 's#(\./Caddyfile:/etc/caddy/Caddyfile:ro)[[:space:]]*$#\1,z#' "$EDGE_DIR/compose.yml"
-        echo "Changed $EDGE_DIR/compose.yml: Caddyfile shared with the SELinux label (:z)."
-        changed=1
-    fi
     if [ -n "$changed" ]; then
         (cd "$EDGE_DIR" && docker compose up -d --force-recreate)
         # A Caddy that cannot read its files exits and "restart: always" starts it again, so one "running" is not enough:
@@ -518,18 +617,30 @@ update() {
     cd "$dir"
     for f in .env "$DEPLOY_DIR/prod.yml"; do [ -f "$f" ] || die "no $f: run install.sh app first"; done
     read_env
+    package_open update
     [ -z "${UPDATE_NEW_SCRIPT:-}" ] || { update_rest; return; }
 
-    # Checked before anything is stopped, so a network or name error never leaves the app in maintenance.
-    git fetch -q origin || die "could not fetch from GitHub: check the network. The app was not touched."
-    git rev-parse --verify -q "$REF^{commit}" >/dev/null || die "$REF is not a known commit. The app was not touched."
-    git diff --quiet HEAD || die "the code folder has local changes: undo them first. The app was not touched."
-    # A commit from before SELinux support mounts the code folder without ":z": with SELinux enforcing the proxy could not read its file.
-    if command -v getenforce >/dev/null && [ "$(getenforce)" = Enforcing ]; then
-        local compose_ref
-        compose_ref=$(git show "$REF:docker-compose.yml" 2>/dev/null) || compose_ref=
-        grep -q 'html:z' <<<"$compose_ref" || die "$REF is from before December 10, 2026, when the files got SELinux support: restore a backup from the Backups screen instead. The app was not touched."
+    # Checked before anything is stopped, so a package or name error never leaves the app in maintenance. A step that
+    # fails stops the script with the ERR trap's line and the command's own message: nothing is stopped yet.
+    local ref
+    if [ -n "${REF:-}" ]; then
+        ref=$(git rev-parse --verify -q "$REF^{commit}") || die "$REF is not a known commit. The app was not touched."
+    else
+        ref=$PKG_COMMIT
     fi
+    git diff --quiet HEAD || die "the code folder has local changes: undo them first. The app was not touched."
+    # An older package's code, images and PHP packages are already here (checked below): only the package's own commit is loaded.
+    if [ "$ref" = "$PKG_COMMIT" ]; then package_keep; fi
+    # Only a commit whose package this server installed has its images and PHP packages here. That also refuses a commit
+    # from before packages (December 12, 2026), which would download its code and packages.
+    { docker image inspect natatorio-package-{php,proxy,db,caddy}:"$ref" >/dev/null 2>&1 && [ -f "$DEPLOY_DIR/vendor-$ref.tar.gz" ]; } \
+        || die "no package of $ref was installed on this server: update with its package instead. The app was not touched."
+    # A server first installed with "git clone": from now on its code comes only from packages.
+    local remote
+    for remote in $(git remote); do
+        git remote remove "$remote"
+        echo "Removed the git remote $remote: code now comes only from packages."
+    done
 
     if [ -e backend/storage/framework/down ]; then
         # A stopped update left the app in maintenance. Its backup is the only clean copy (only 2 are kept): do not replace it.
@@ -547,17 +658,20 @@ update() {
 
     # If a step below fails, the app stays in maintenance: fix it, then run this again.
     dc exec -T app php artisan down </dev/null
-    git checkout -q --detach "$REF"
+    git checkout -q --detach "$ref"
     # The rest runs with the new code's script, so a change to these steps applies in this same update.
     if [ "$(sha256sum < deploy/install.sh)" != "$SELF_SUM" ]; then
-        UPDATE_NEW_SCRIPT=1 exec bash deploy/install.sh update "$dir"
+        PACKAGE=$PACKAGE PKG_OPEN=$PKG UPDATE_NEW_SCRIPT=1 exec bash deploy/install.sh update "$dir"
     fi
     update_rest
 }
 
 update_rest() {
     config_update
-    build
+    images
+    # A new database image (the first package, or a new Postgres) starts here, before the migrations, not after "up".
+    dc up -d --wait --no-deps db
+    media_update
     code_setup
     optimize
     dc run --rm app php artisan migrate --force </dev/null
@@ -579,15 +693,15 @@ update_rest() {
 
 restore() {
     local file=${1:-} domain=${2:-} dir=${3:-$HOME/app}
-    { [ -f "$file" ] && [ -n "$domain" ]; } || die "name the copy and the domain: bash install.sh restore <backup-....tar.enc> <domain> [dir]"
+    { [ -f "$file" ] && [ -n "$domain" ]; } || die "name the copy and the domain: bash install.sh restore <package> <backup-....tar.enc> <domain> [dir]"
     file=$(realpath -- "$file")
     local name
     name=$(basename "$file" .enc)
     [[ $name =~ ^backup-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}\.tar$ ]] || die "keep the name the app gave the file: backup-<date>-<time>.tar.enc"
+    package_open restore
 
     # Opened first, so a wrong password stops here, before anything is installed.
     tmp=$(mktemp -d "$HOME/.restore-XXXXXX")
-    trap 'rm -rf "$tmp"' EXIT
     [ -n "${BACKUP_PASSWORD:-}" ] || echo "Type the password the copy was downloaded with."
     openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -in "$file" -out "$tmp/$name" ${BACKUP_PASSWORD:+-pass env:BACKUP_PASSWORD} \
         || die "could not open $file: wrong password, or not a copy downloaded from Backups"
@@ -625,6 +739,12 @@ restore() {
 }
 
 case ${1:-} in
-    system|app|update|restore) "$@" ;;
-    *) sed -n '2,7p' "$0"; exit 1 ;;
+    system) "$@" ;;
+    app|update|restore)
+        cmd=$1; shift
+        if [[ ${1:-} == *.tar.gz ]]; then PACKAGE=$1; shift; fi
+        # A full path, because the steps change folders.
+        [ -z "${PACKAGE:-}" ] || PACKAGE=$(realpath -- "$PACKAGE")
+        "$cmd" "$@" ;;
+    *) sed -n '2,9p' "$0"; exit 1 ;;
 esac
