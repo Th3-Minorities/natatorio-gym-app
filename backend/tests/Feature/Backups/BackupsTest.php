@@ -1470,6 +1470,8 @@ class BackupsTest extends TestCase
         $newRestore = $this->leftover("{$this->folder}/restore-2026-11-18-020000", 0);
         $oldPhotos = $this->leftover(Storage::disk('local')->path('.old-2026-11-10-020000'), 2);
         $newPhotos = $this->leftover(Storage::disk('local')->path('.old-2026-11-18-020000'), 0);
+        $oldIncoming = $this->leftover(Storage::disk('local')->path('.restore-2026-11-10-020000'), 2);
+        $newIncoming = $this->leftover(Storage::disk('local')->path('.restore-2026-11-18-020000'), 0);
 
         app(Backups::class)->deleteLeftovers();
 
@@ -1479,6 +1481,8 @@ class BackupsTest extends TestCase
         $this->assertDirectoryExists($newWork);
         $this->assertDirectoryExists($newRestore);
         $this->assertDirectoryExists($newPhotos);
+        $this->assertDirectoryDoesNotExist($oldIncoming);
+        $this->assertDirectoryExists($newIncoming);
         $this->assertContains('backup-leftover-cleanup', collect(app(Schedule::class)->events())->map(fn ($event) => $event->description)->all());
     }
 
@@ -1486,24 +1490,28 @@ class BackupsTest extends TestCase
     {
         $photos = $this->leftover(Storage::disk('local')->path('.old-2026-11-10-020000'), 2);
         $work = $this->leftover("{$this->folder}/restore-2026-11-10-020000", 2);
+        $incoming = $this->leftover(Storage::disk('local')->path('.restore-2026-11-10-020000'), 2);
         file_put_contents("{$this->folder}/state.json", json_encode(['safety_copy' => 'safety-2026-11-10-020000.dump.enc']));
 
         app(Backups::class)->deleteLeftovers();
 
         $this->assertDirectoryExists($photos, 'A failed roll back may still need the present photos.');
         $this->assertDirectoryDoesNotExist($work);
+        $this->assertDirectoryDoesNotExist($incoming, 'The copy\'s photos are never needed for the way back.');
     }
 
     public function test_the_daily_cleanup_leaves_every_folder_alone_while_a_backup_or_restore_runs(): void
     {
         $work = $this->leftover("{$this->folder}/restore-2026-11-10-020000", 2);
         $photos = $this->leftover(Storage::disk('local')->path('.old-2026-11-10-020000'), 2);
+        $incoming = $this->leftover(Storage::disk('local')->path('.restore-2026-11-10-020000'), 2);
         app(Backups::class)->start('restore', 'backup-2026-11-04-020000.tar');
 
         app(Backups::class)->deleteLeftovers();
 
         $this->assertDirectoryExists($work);
         $this->assertDirectoryExists($photos);
+        $this->assertDirectoryExists($incoming);
         app(Backups::class)->finish();
         app(Backups::class)->deleteLeftovers();
         $this->assertDirectoryDoesNotExist($work);

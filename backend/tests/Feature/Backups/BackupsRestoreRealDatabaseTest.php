@@ -629,4 +629,111 @@ class BackupsRestoreRealDatabaseTest extends TestCase
         Log::shouldHaveReceived('critical')->once()->withArgs(fn (string $message) => str_contains($message, $safety)
             && ! str_contains($message, 'present@example.com') && ! str_contains($message, 'present.jpg'));
     }
+
+    /** A restore whose roll back failed in the database and in the photos: the safety copy and .old-<stamp> are left, the app is down. */
+    private function failedRestoreAndRollBack(): array
+    {
+        $this->migrate();
+        StaffAccount::factory()->admin()->create(['email' => 'in-the-copy@example.com']);
+        Storage::disk('local')->put('photos/in-the-copy.jpg', 'a photo');
+        $name = app(Backups::class)->create();
+        $present = StaffAccount::factory()->admin()->create(['email' => 'present@example.com']);
+        Storage::disk('local')->put('photos/present.jpg', 'a photo');
+        DB::table('cache_locks')->insert(['key' => 'a-job', 'owner' => 'x', 'expiration' => time() + 86400]);
+        $this->failWhen('psql', 'current.sql', 'psql: error: connection to server failed');
+        app()->bind(Backups::class, fn () => new class extends Backups
+        {
+            protected function move(string $from, string $to): void
+            {
+                if (str_contains($from, '.restore-') || str_contains($from, '.old-')) {
+                    throw new RuntimeException('simulated failure moving photos');
+                }
+                parent::move($from, $to);
+            }
+        });
+        $this->restoreThrows($name, 'The photos could not be put back');
+        app()->bind(Backups::class, fn () => new Backups);
+        $this->assertTrue(app()->isDownForMaintenance());
+        $this->assertCount(1, glob(Storage::disk('local')->path('').'.old-*/present.jpg'));
+
+        return [$present, basename(glob("{$this->folder}/safety-*.dump.enc")[0])];
+    }
+
+    public function test_the_recover_command_puts_the_database_and_the_photos_back_and_opens_the_app(): void
+    {
+        [$present, $safety] = $this->failedRestoreAndRollBack();
+        putenv("PATH={$this->path}");
+
+        $this->artisan('backups:recover', ['--force' => true])->expectsOutputToContain('The present data is back')->assertExitCode(0);
+
+        $this->assertDatabaseHas('staff_accounts', ['id' => $present->id]);
+        $this->assertSame(0, DB::table('cache_locks')->count());
+        Storage::disk('local')->assertExists('photos/present.jpg');
+        $this->assertSame([], glob(Storage::disk('local')->path('').'.old-*'));
+        $this->assertFileDoesNotExist("{$this->folder}/{$safety}");
+        $this->assertNull(app(Backups::class)->state()['safety_copy']);
+        $this->assertTrue($this->lastRestore()['rolled_back']);
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->assertSame([], glob("{$this->folder}/recover-*"));
+    }
+
+    public function test_a_recovery_that_fails_keeps_the_safety_copy_and_the_maintenance_mode_and_works_when_run_again(): void
+    {
+        [$present, $safety] = $this->failedRestoreAndRollBack();
+
+        // The shim is still on the path: the load of the safety copy fails again.
+        $this->artisan('backups:recover', ['--force' => true])->expectsOutputToContain('psql failed')->assertExitCode(1);
+
+        $this->assertFileExists("{$this->folder}/{$safety}");
+        $this->assertSame($safety, app(Backups::class)->state()['safety_copy']);
+        $this->assertTrue(app()->isDownForMaintenance());
+        $this->assertCount(1, glob(Storage::disk('local')->path('').'.old-*/present.jpg'));
+        $this->assertFalse($this->lastRestore()['rolled_back']);
+
+        putenv("PATH={$this->path}");
+        $this->artisan('backups:recover', ['--force' => true])->assertExitCode(0);
+
+        $this->assertDatabaseHas('staff_accounts', ['id' => $present->id]);
+        Storage::disk('local')->assertExists('photos/present.jpg');
+        $this->assertFileDoesNotExist("{$this->folder}/{$safety}");
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    public function test_the_recover_command_asks_first_and_changes_nothing_when_the_answer_is_no(): void
+    {
+        [$present, $safety] = $this->failedRestoreAndRollBack();
+        putenv("PATH={$this->path}");
+
+        $this->artisan('backups:recover')->expectsConfirmation("Load {$safety} (made ".app(Backups::class)->waitingSafetyCopy()['at']->toDateTimeString().') over the database and open the app?', 'no')->assertExitCode(1);
+
+        $this->assertFileExists("{$this->folder}/{$safety}");
+        $this->assertTrue(app()->isDownForMaintenance());
+        $this->assertCount(1, glob(Storage::disk('local')->path('').'.old-*/present.jpg'));
+    }
+
+    public function test_the_recover_command_refuses_when_no_safety_copy_is_named_or_its_file_is_gone(): void
+    {
+        $this->migrate();
+        $account = StaffAccount::factory()->admin()->create(['email' => 'present@example.com']);
+        File::ensureDirectoryExists($this->folder);
+
+        $this->artisan('backups:recover', ['--force' => true])->expectsOutputToContain('No safety copy is waiting')->assertExitCode(1);
+
+        File::put("{$this->folder}/state.json", json_encode(['safety_copy' => 'safety-2026-12-01-020000.dump.enc']));
+        $this->artisan('backups:recover', ['--force' => true])->expectsOutputToContain('No safety copy is waiting')->assertExitCode(1);
+        $this->assertDatabaseHas('staff_accounts', ['id' => $account->id]);
+    }
+
+    public function test_the_recover_command_refuses_while_a_backup_or_restore_runs_and_says_when_a_dead_mark_stops_counting(): void
+    {
+        $this->migrate();
+        File::ensureDirectoryExists($this->folder);
+        File::put("{$this->folder}/safety-2026-12-01-020000.dump.enc", 'x');
+        File::put("{$this->folder}/state.json", json_encode(['safety_copy' => 'safety-2026-12-01-020000.dump.enc']));
+        app(Backups::class)->start('restore', 'backup-2026-12-01-020000.tar');
+
+        $this->artisan('backups:recover', ['--force' => true])->expectsOutputToContain('counts as dead after 6 hours')->assertExitCode(1);
+
+        $this->assertFileExists("{$this->folder}/safety-2026-12-01-020000.dump.enc");
+    }
 }

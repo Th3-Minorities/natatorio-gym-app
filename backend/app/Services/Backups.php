@@ -281,11 +281,9 @@ class Backups
      * sessions, reset links and the cache the dump held, except the cache locks: the restore changed nothing, so nobody
      * is signed out for it. If the roll back fails, or the old photos cannot be put back, the safety copy stays, the app
      * stays in maintenance (the database and the photos do not match, or the database is the copy's) and the log names the
-     * file; the server's operator decrypts it (openssl enc -d, as for a copy), runs `pg_restore --file=x.sql` on it,
-     * loads x.sql with `psql --single-transaction` after `DROP SCHEMA public CASCADE` (pg_restore straight into the
-     * database fails on what is there) and runs `php artisan up`. The same stay applies when the load fails and the
-     * public schema cannot be read afterwards to tell whether it went in (schemaOid). Daily, deleteOldSafetyCopies
-     * removes the ones older than SAFETY_DAYS, never the one a failed roll back is waiting for.
+     * file and the command that puts it all back: `php artisan backups:recover` (recover). The same stay applies when the
+     * load fails and the public schema cannot be read afterwards to tell whether it went in (schemaOid). Daily,
+     * deleteOldSafetyCopies removes the ones older than SAFETY_DAYS, never the one a failed roll back is waiting for.
      * Nobody stays signed in after a restore that worked: the restored sessions, member remember tokens, password reset links and cache are emptied right after the dump loads, so after a break-in the attacker's
      * session does not come back with the copy. Staff deactivations, password resets and Administrator roles given or taken away
      * after the copy are redone (redoStaffChanges). So are the User account deletions, the authorizations revoked, the
@@ -397,14 +395,14 @@ class Backups
                 // Not known whether the copy loaded: the safety copy stays and nothing else touches the database.
                 $rolledBack = false;
                 $stayDown = true;
-                Log::critical("The restore failed and it could not be read whether the copy loaded. The data from before it is in {$safetyName} in the backup folder, and the app stays in maintenance.");
+                Log::critical("The restore failed and it could not be read whether the copy loaded. The data from before it is in {$safetyName} in the backup folder, and the app stays in maintenance. Run `php artisan backups:recover` to put it back.");
             } elseif ($loaded && ! $swapped) {
                 $databaseBack = $this->rollBack($safetyName, $work);
                 // The old photos that could not be moved back are still in .old-<stamp>: not a good roll back either.
                 $rolledBack = $databaseBack && $e->getCode() !== self::PHOTOS_LEFT_BEHIND;
                 $stayDown = ! $rolledBack;
                 if ($databaseBack && ! $rolledBack) {
-                    Log::critical("The restore failed and the old photos could not be put back: they are in .old-{$stamp} in the photos folder. The data from before it is in {$safetyName} in the backup folder, and the app stays in maintenance.");
+                    Log::critical("The restore failed and the old photos could not be put back: they are in .old-{$stamp} in the photos folder. The data from before it is in {$safetyName} in the backup folder, and the app stays in maintenance. Run `php artisan backups:recover` to put it back.");
                 }
                 if ($rolledBack) {
                     // What this restore redid went back with the database.
@@ -545,8 +543,8 @@ class Backups
 
     /**
      * Deletes what a killed backup or restore left behind, once it is a day old: the work-* and restore-* folders
-     * (the database, unencrypted) and, when no safety copy is waiting, the .old-* photo folders (the present photos,
-     * which a failed roll back needs). Does nothing while a backup or a restore runs: the "running" mark is their lock.
+     * (the database, unencrypted), the .restore-* photo folders (the copy's) and, when no safety copy is waiting, the
+     * .old-* photo folders (the present photos, which a failed roll back needs). Does nothing while a backup or a restore runs: the "running" mark is their lock.
      * The scheduler calls it every day.
      */
     public function deleteLeftovers(): void
@@ -554,9 +552,12 @@ class Backups
         if ($this->running()) {
             return;
         }
-        $folders = [...File::glob($this->folder().'/work-*', GLOB_ONLYDIR), ...File::glob($this->folder().'/restore-*', GLOB_ONLYDIR)];
+        $root = rtrim(Storage::disk('local')->path(''), '/');
+        // .restore-* holds the copy's photos, never the present ones, so it goes whether or not a safety copy waits.
+        $folders = [...File::glob($this->folder().'/work-*', GLOB_ONLYDIR), ...File::glob($this->folder().'/restore-*', GLOB_ONLYDIR),
+            ...File::glob($root.'/.restore-*', GLOB_ONLYDIR)];
         if (($this->state()['safety_copy'] ?? null) === null) {
-            $folders = [...$folders, ...File::glob(rtrim(Storage::disk('local')->path(''), '/').'/.old-*', GLOB_ONLYDIR)];
+            $folders = [...$folders, ...File::glob($root.'/.old-*', GLOB_ONLYDIR)];
         }
         foreach ($folders as $folder) {
             if (filemtime($folder) < Carbon::now()->subDay()->getTimestamp()) {
@@ -565,6 +566,73 @@ class Backups
                 } catch (Throwable $e) {
                     report($e);
                 }
+            }
+        }
+    }
+
+    /** Decrypts the safety copy and loads it over the database; throws when it cannot. */
+    private function loadSafetyCopy(string $safetyName, string $work): void
+    {
+        $this->decryptTo($this->folder()."/{$safetyName}", "{$work}/current.dump");
+        $this->loadDump("{$work}/current.dump", "{$work}/current.sql");
+        try {
+            DB::table('cache_locks')->delete();
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * The safety copy a failed roll back left, named in state.json, and when it was made. Throws, with a plain message
+     * and nothing changed, when none is waiting, when a backup or restore runs, or when the photos cannot go back.
+     *
+     * @return array{name: string, at: Carbon}
+     */
+    public function waitingSafetyCopy(): array
+    {
+        if ($this->running()) {
+            throw new RuntimeException('A backup or a restore is running. A "running" mark left by a killed one counts as dead after '.self::STALE_HOURS.' hours.');
+        }
+        $name = $this->state()['safety_copy'] ?? null;
+        if (! is_string($name) || ! preg_match('/^safety-(\d{4}-\d{2}-\d{2}-\d{6})\.dump\.enc$/', $name, $stamp) || ! is_file($this->folder()."/{$name}")) {
+            throw new RuntimeException('No safety copy is waiting: state.json names none, or its file is gone.');
+        }
+        $root = rtrim(Storage::disk('local')->path(''), '/');
+        if (is_dir("{$root}/.old-{$stamp[1]}") && is_dir("{$root}/photos")) {
+            throw new RuntimeException("The folders photos and .old-{$stamp[1]} both exist: the old photos cannot be moved back over them.");
+        }
+
+        return ['name' => $name, 'at' => Carbon::createFromFormat('Y-m-d-His', $stamp[1])];
+    }
+
+    /**
+     * Puts the present data back from the safety copy a failed roll back left: loads it, moves the photos of
+     * .old-<stamp> back (the stamp is the restore's, and the safety copy's), records the roll back, deletes the safety
+     * copy and opens the app. Any failure throws and leaves the safety copy and the maintenance mode; running it again
+     * is safe. The app comes back only when everything worked.
+     */
+    public function recover(): void
+    {
+        $copy = $this->waitingSafetyCopy();
+        $stamp = $copy['at']->format('Y-m-d-His');
+        $root = rtrim(Storage::disk('local')->path(''), '/');
+        $work = $this->folder()."/recover-{$stamp}";
+        File::ensureDirectoryExists($work);
+        try {
+            $this->loadSafetyCopy($copy['name'], $work);
+            if (is_dir("{$root}/.old-{$stamp}")) {
+                $this->move("{$root}/.old-{$stamp}", "{$root}/photos");
+            }
+            $last = $this->state()['last_restore'] ?? null;
+            // What the failed restore redid went back with the database.
+            $this->saveState($last === null ? [] : ['last_restore' => [...array_map(fn ($value) => is_array($value) ? [] : $value, $last), 'rolled_back' => true]]);
+            $this->dropSafetyCopy($copy['name']);
+            Artisan::call('up');
+        } finally {
+            try {
+                File::deleteDirectory($work);
+            } catch (Throwable $e) {
+                report($e);
             }
         }
     }
@@ -578,18 +646,12 @@ class Backups
     private function rollBack(string $safetyName, string $work): bool
     {
         try {
-            $this->decryptTo($this->folder()."/{$safetyName}", "{$work}/current.dump");
-            $this->loadDump("{$work}/current.dump", "{$work}/current.sql");
-            try {
-                DB::table('cache_locks')->delete();
-            } catch (Throwable $e) {
-                report($e);
-            }
+            $this->loadSafetyCopy($safetyName, $work);
 
             return true;
         } catch (Throwable $rollback) {
             report($rollback);
-            Log::critical("The restore failed and the database could not be put back. The data from before it is in {$safetyName} in the backup folder, and the app stays in maintenance.");
+            Log::critical("The restore failed and the database could not be put back. The data from before it is in {$safetyName} in the backup folder, and the app stays in maintenance. Run `php artisan backups:recover` to put it back.");
 
             return false;
         }
