@@ -118,7 +118,7 @@ class StoreSyncTest extends TestCase
         $this->assertSame(2, ImportedMembership::query()->count());
         $this->assertSame('Eva Nueva', ImportedMembership::query()->where('order_reference', '2')->value('name'));
         $this->assertSame(2, Import::query()->count());
-        $runs = AuditLogEntry::query()->where('action', 'store_sync.run')->get();
+        $runs = AuditLogEntry::query()->where('action', 'store_sync.run')->orderBy('id')->get();
         $this->assertCount(2, $runs);
         $this->assertNull($runs->last()->staff_account_id);
         $this->assertEquals(['kind' => 'scheduled', 'created_count' => 0, 'updated_count' => 1, 'revoked_count' => 0, 'skipped_count' => 0], $runs->last()->after_values);
