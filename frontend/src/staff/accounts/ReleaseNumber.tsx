@@ -230,6 +230,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
           {t.example}
         </p>
       </form>
+      {!online && view.kind === 'claimed' && view.claim.releasable && <OfflineState online={online} />}
       {result()}
     </DashboardShell>
   )
@@ -306,7 +307,7 @@ export function ReleaseNumber({ shell }: { shell: ShellProps }) {
               <h2 className="modal__title release-title" id={`${numberId}-confirm`}>
                 {t.confirmTitle}
               </h2>
-              <ProblemNotice problem={problem} tone="error" />
+              <ProblemNotice problem={problem} offline={!online} tone="error" />
               <p className="accounts-modal-lines">
                 {t.confirmWho(claim.number, claim.name ?? '')}
                 {claim.email && (

@@ -95,6 +95,7 @@ export function NoticesScreen({ shell, admin }: { shell: ShellProps; admin: bool
         <DeleteDialog notice={editing.notice} onClose={() => setEditing(null)} onDeleted={() => done(t.deleted)} onError={(error) => session.reportError(error)} />
       )}
       {saved && <SavedCard text={saved} onClose={() => setSaved('')} />}
+      {admin && !online && load.status === 'ready' && <OfflineState online={online} />}
       {content()}
     </DashboardShell>
   )
@@ -248,7 +249,7 @@ function NoticeDialog({ notice, onClose, onSaved, onError }: {
           {notice ? t.editTitle : t.createTitle}
         </h2>
         {!online && <NoticeBox tone="error" title={texts.states.offlineTitle}>{t.offlineText}</NoticeBox>}
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={!online && problem?.code === 'offline' ? null : problem} tone="error" />
         <p className="modal__text content-warning">{t.sensitive}</p>
         <TextArea ref={textEsRef} label={t.textEs} required maxLength={1000} value={values.text_es} error={errors.text_es}
           onChange={(event) => set('text_es', event.target.value)} />
@@ -309,7 +310,7 @@ function DeleteDialog({ notice, onClose, onDeleted, onError }: {
         <h2 className="modal__title" id={titleId}>
           {t.deleteTitle}
         </h2>
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={problem} offline={!online} tone="error" />
         <p className="modal__text">{t.deleteText}</p>
         <p className="modal__text content-quote">{notice.text_es}</p>
         <div className="modal__actions" ref={actions}>

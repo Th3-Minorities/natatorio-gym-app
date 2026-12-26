@@ -96,6 +96,7 @@ export function InformationScreen({ shell, admin }: { shell: ShellProps; admin: 
           onSaved={() => done(t.settingsSaved)} onError={(error) => session.reportError(error)} />
       )}
       {saved && <SavedCard text={saved} onClose={() => setSaved('')} />}
+      {admin && !online && load.status === 'ready' && <OfflineState online={online} />}
       {content()}
     </DashboardShell>
   )
@@ -263,7 +264,7 @@ function TopicDialog({ topic, onClose, onSaved, onError }: {
           {topic ? t.topicTitle(titleFor(locale, topic)) : t.addTopic}
         </h2>
         {!online && <Notice tone="error" title={texts.states.offlineTitle}>{t.offlineText}</Notice>}
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={!online && problem?.code === 'offline' ? null : problem} tone="error" />
         <TextField label={t.titleEs} required maxLength={100} autoComplete="off" ref={titleEsRef}
           value={values.title_es} error={errors.title_es} onChange={change('title_es')} />
         <TextField label={t.titleEn} maxLength={100} autoComplete="off" ref={titleEnRef}
@@ -314,7 +315,7 @@ function DeleteTopicDialog({ topic, onClose, onDeleted, onError }: {
         <h2 className="modal__title" id={titleId}>
           {t.deleteTopicTitle}
         </h2>
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={problem} offline={!online} tone="error" />
         <p className="modal__text">{t.deleteTopicText}</p>
         <p className="modal__text content-quote">{titleFor(locale, topic)}</p>
         <div className="modal__actions" ref={actions}>
@@ -369,7 +370,7 @@ function SettingsDialog({ settings, onClose, onSaved, onError }: { settings: Gym
           {t.settingsTitle}
         </h2>
         {!online && <Notice tone="error" title={texts.states.offlineTitle}>{t.offlineText}</Notice>}
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={!online && problem?.code === 'offline' ? null : problem} tone="error" />
         <TextField ref={contactRef} label={t.contactNumber} type="tel" autoComplete="off" required maxLength={30}
           aria-describedby={contactHintId} value={values.contact_number} error={errors.contact_number}
           onChange={(event) => setValues({ ...values, contact_number: event.target.value })} />

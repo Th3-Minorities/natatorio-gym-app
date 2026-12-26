@@ -353,6 +353,55 @@ describe('releasing a number (A-09)', () => {
     expect(within(dialog).getByRole('button', { name: r.cancel })).toHaveFocus()
   })
 
+  it('says why Liberar autorización is off when the connection drops with the result on screen, and stops when it returns', async () => {
+    window.history.pushState(releaseState('AX7K2P'), '', STAFF_RELEASE_PATH)
+    fakeApi({ '/api/staff/me': () => json(lorena), [lookup]: () => json({ claim }) })
+    render(<StaffApp />)
+    await screen.findByRole('button', { name: r.confirm })
+    expect(screen.queryByText(es.states.offlineLead)).toBeNull()
+
+    act(() => goOffline())
+
+    const notice = (await screen.findByText(es.states.offlineLead)).closest('section') as HTMLElement
+    expect(notice).toHaveAttribute('role', 'status')
+    expect(within(notice).getByRole('heading', { name: es.states.offlineTitle })).toBeInTheDocument()
+
+    act(() => goOnline())
+
+    await waitFor(() => expect(screen.queryByText(es.states.offlineLead)).toBeNull())
+  })
+
+  it('says it in Confirmar liberación when the connection drops while it is open, and stops when it returns', async () => {
+    window.history.pushState(releaseState('AX7K2P'), '', STAFF_RELEASE_PATH)
+    fakeApi({ '/api/staff/me': () => json(lorena), [lookup]: () => json({ claim }) })
+    render(<StaffApp />)
+    fireEvent.click(await screen.findByRole('button', { name: r.confirm }))
+    const dialog = await screen.findByRole('dialog', { name: r.confirmTitle })
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+
+    act(() => goOffline())
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(es.states.offlineRetryText)
+    expect(within(dialog).getByRole('button', { name: r.confirmButton })).toHaveAttribute('aria-disabled', 'true')
+
+    act(() => goOnline())
+
+    await waitFor(() => expect(within(dialog).queryByRole('alert')).toBeNull())
+  })
+
+  it('shows no offline notice for a revoked or expired claim, which has no release button', async () => {
+    window.history.pushState(releaseState('AX7K2P'), '', STAFF_RELEASE_PATH)
+    fakeApi({ '/api/staff/me': () => json(lorena), [lookup]: () => json({ claim: { ...claim, releasable: false } }) })
+    render(<StaffApp />)
+    await screen.findByRole('heading', { name: r.claimedTitle })
+    expect(screen.queryByRole('button', { name: r.confirm })).toBeNull()
+
+    act(() => goOffline())
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: r.claimedTitle })).toBeInTheDocument())
+    expect(screen.queryByText(es.states.offlineLead)).toBeNull()
+  })
+
   it('keeps Liberar autorización disabled with no connection and opens no dialog', async () => {
     window.history.pushState(releaseState('AX7K2P'), '', STAFF_RELEASE_PATH)
     fakeApi({ '/api/staff/me': () => json(lorena), [lookup]: () => json({ claim }) })
