@@ -549,10 +549,9 @@ function RegistrationFlow({ path, navigate, setLocale, accountLocale }: {
   </>)
   if (waiverPage) return step('registration--status', '/register/contact', <>
     <h1 tabIndex={-1}>{t.waiverFull}</h1>
-    {/* Scrolls inside the page; tabIndex lets the keyboard scroll it too (WCAG 2.1.1). The official text is only in
-        Spanish until the Department approves a translation (E-195), so screen readers read it as Spanish (WCAG 3.1.2). */}
+    {/* Scrolls inside the page; tabIndex lets the keyboard scroll it too (WCAG 2.1.1). */}
     {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-    <div className="registration-document" tabIndex={0} lang="es">
+    <div className="registration-document" tabIndex={0} lang={locale}>
       {waiver.text.split('\n\n').slice(1).map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
     </div>
     <p className="registration-caption">{t.waiverScroll}</p>

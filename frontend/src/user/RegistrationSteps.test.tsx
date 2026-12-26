@@ -101,7 +101,7 @@ it('collects photo, waiver and contact, creates the account once, then opens ins
   expect(screen.queryByText(/Versión/)).not.toBeInTheDocument()
   expect(screen.queryByText(/Texto provisional/)).not.toBeInTheDocument()
   expect(screen.getByText('Segundo párrafo.')).toBeInTheDocument()
-  // The official text is only in Spanish (E-195), so it is marked Spanish for screen readers in either language (WCAG 3.1.2).
+  // The text comes in the chosen language, so screen readers read it in that language (WCAG 3.1.2).
   expect(screen.getByText('Segundo párrafo.').parentElement).toHaveAttribute('lang', 'es')
   expect(screen.queryByText('Relevo de responsabilidad')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Volver al registro' }))
