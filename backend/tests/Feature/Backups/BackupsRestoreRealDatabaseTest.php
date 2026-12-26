@@ -172,6 +172,13 @@ class BackupsRestoreRealDatabaseTest extends TestCase
         putenv("PATH={$this->shims}:{$this->path}");
     }
 
+    /** Makes this real program do its work and then exit 1 when its arguments contain $needle: a psql whose connection drops after COMMIT. */
+    private function failAfterWorking(string $program, string $needle, string $message): void
+    {
+        $real = trim((string) shell_exec('command -v '.escapeshellarg($program)));
+        $this->failWhen($program, $needle, $message, "{$real} \"\$@\"");
+    }
+
     /** A migration that fails, after the real pending ones have run: registered for this test only. */
     private function failingMigration(): void
     {
@@ -547,5 +554,79 @@ class BackupsRestoreRealDatabaseTest extends TestCase
         $this->assertSame('deactivated', $account->fresh()->status());
         $this->assertSame([], $this->lastRestore()['staff_deactivated'], 'The redo went back with the database: it changed nothing.');
         $this->assertSame(0, DB::table('cache_locks')->count());
+    }
+
+    public function test_a_psql_that_fails_after_its_commit_went_in_puts_the_present_data_back(): void
+    {
+        $this->migrate();
+        StaffAccount::factory()->admin()->create(['email' => 'in-the-copy@example.com']);
+        $name = app(Backups::class)->create();
+        $present = StaffAccount::factory()->admin()->create(['email' => 'present@example.com']);
+        $this->failAfterWorking('psql', 'database.sql', 'psql: error: server closed the connection unexpectedly');
+
+        $this->restoreFails($name, 'psql');
+
+        $this->assertDatabaseHas('staff_accounts', ['id' => $present->id]);
+        $this->assertTrue($this->lastRestore()['rolled_back']);
+        $this->assertSame([], glob("{$this->folder}/safety-*"), 'The roll back worked: nothing is left to go back to.');
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    public function test_a_failed_load_whose_schema_cannot_be_read_afterwards_keeps_the_safety_copy_and_the_app_in_maintenance(): void
+    {
+        $this->migrate();
+        StaffAccount::factory()->admin()->create(['email' => 'in-the-copy@example.com']);
+        $name = app(Backups::class)->create();
+        $present = StaffAccount::factory()->admin()->create(['email' => 'present@example.com']);
+        $this->failAfterWorking('psql', 'database.sql', 'psql: error: server closed the connection unexpectedly');
+        // The first read (before the load) works; the one after the failure does not.
+        app()->bind(Backups::class, fn () => new class extends Backups
+        {
+            private int $reads = 0;
+
+            protected function schemaOid(): ?int
+            {
+                return ++$this->reads === 1 ? parent::schemaOid() : null;
+            }
+        });
+        Log::spy();
+
+        $this->restoreFails($name, 'psql');
+
+        $this->assertDatabaseMissing('staff_accounts', ['id' => $present->id]);
+        $kept = glob("{$this->folder}/safety-*.dump.enc");
+        $this->assertCount(1, $kept);
+        $this->assertSame(basename($kept[0]), app(Backups::class)->state()['safety_copy']);
+        $this->assertFalse($this->lastRestore()['rolled_back']);
+        $this->assertTrue(app()->isDownForMaintenance());
+        Log::shouldHaveReceived('critical')->once();
+    }
+
+    public function test_photos_that_cannot_be_put_back_are_logged_with_the_safety_copy_name_and_no_personal_data(): void
+    {
+        $this->migrate();
+        StaffAccount::factory()->admin()->create(['email' => 'in-the-copy@example.com']);
+        Storage::disk('local')->put('photos/in-the-copy.jpg', 'a photo');
+        $name = app(Backups::class)->create();
+        StaffAccount::factory()->admin()->create(['email' => 'present@example.com']);
+        Storage::disk('local')->put('photos/present.jpg', 'a photo');
+        app()->bind(Backups::class, fn () => new class extends Backups
+        {
+            protected function move(string $from, string $to): void
+            {
+                if (str_contains($from, '.restore-') || str_contains($from, '.old-')) {
+                    throw new RuntimeException('simulated failure moving photos');
+                }
+                parent::move($from, $to);
+            }
+        });
+        Log::spy();
+
+        $this->restoreThrows($name, 'The photos could not be put back');
+
+        $safety = app(Backups::class)->state()['safety_copy'];
+        $this->assertStringStartsWith('safety-', $safety);
+        Log::shouldHaveReceived('critical')->once()->withArgs(fn (string $message) => str_contains($message, $safety)
+            && ! str_contains($message, 'present@example.com') && ! str_contains($message, 'present.jpg'));
     }
 }

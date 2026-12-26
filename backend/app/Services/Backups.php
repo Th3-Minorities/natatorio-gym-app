@@ -179,7 +179,8 @@ class Backups
      * does not say the restore failed. null when the restore failed: the cleanup did not run.
      * $rolledBack: for a failed restore, whether the database and the photos went back to what they were (true), could
      * not (false: the safety copy named in state.json's safety_copy holds the present data, and the app stays in
-     * maintenance) or never changed (null, and the key is left out). The screen shows the same failure for all three.
+     * maintenance) or nothing to put back (null, and the key is left out): either the database never changed, or the
+     * failure came after the photo swap, when the copy is already in place. The screen shows the same failure for all three.
      *
      * @param  array<string, list<string>|list<int>>  $redone
      */
@@ -280,8 +281,11 @@ class Backups
      * sessions, reset links and the cache the dump held, except the cache locks: the restore changed nothing, so nobody
      * is signed out for it. If the roll back fails, or the old photos cannot be put back, the safety copy stays, the app
      * stays in maintenance (the database and the photos do not match, or the database is the copy's) and the log names the
-     * file; the server's operator decrypts it (openssl enc -d, as for a copy), loads it with pg_restore and runs
-     * `php artisan up`. Daily, deleteOldSafetyCopies removes the ones older than SAFETY_DAYS.
+     * file; the server's operator decrypts it (openssl enc -d, as for a copy), runs `pg_restore --file=x.sql` on it,
+     * loads x.sql with `psql --single-transaction` after `DROP SCHEMA public CASCADE` (pg_restore straight into the
+     * database fails on what is there) and runs `php artisan up`. The same stay applies when the load fails and the
+     * public schema cannot be read afterwards to tell whether it went in (schemaOid). Daily, deleteOldSafetyCopies
+     * removes the ones older than SAFETY_DAYS, never the one a failed roll back is waiting for.
      * Nobody stays signed in after a restore that worked: the restored sessions, member remember tokens, password reset links and cache are emptied right after the dump loads, so after a break-in the attacker's
      * session does not come back with the copy. Staff deactivations, password resets and Administrator roles given or taken away
      * after the copy are redone (redoStaffChanges). So are the User account deletions, the authorizations revoked, the
@@ -306,6 +310,7 @@ class Backups
         $safetyName = null;
         $loaded = false;
         $swapped = false;
+        $unsure = false;
         $stayDown = false;
         $auditCsv = null;
         $none = ['staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => [], 'staff_role_given' => [],
@@ -328,7 +333,17 @@ class Backups
             $this->run(['pg_dump', '--format=custom', "--file={$work}/current.dump", ...$this->connection()]);
             $safetyName = $this->keepSafetyCopy("{$work}/current.dump", $stamp);
             $this->saveState(['safety_copy' => $safetyName]);
-            $this->loadDump("{$work}/database.dump", "{$work}/database.sql");
+            $schemaBefore = $this->schemaOid();
+            try {
+                $this->loadDump("{$work}/database.dump", "{$work}/database.sql");
+            } catch (Throwable $e) {
+                // psql can fail after its COMMIT went in (the connection drops on the way out), so the failure alone does not say
+                // the database is as it was: the load recreates the schema, so a new oid means it went in.
+                $schemaAfter = $this->schemaOid();
+                $unsure = $schemaBefore === null || $schemaAfter === null;
+                $loaded = ! $unsure && $schemaAfter !== $schemaBefore;
+                throw $e;
+            }
             // From here the database is the copy's: a failed load above left it as it was and needs no roll back.
             $loaded = true;
             // Right after the dump loads and before migrate, so a failed migration never leaves restored sessions alive.
@@ -378,11 +393,19 @@ class Backups
         } catch (Throwable $e) {
             // The load committed and the photos are not the copy's yet: the database goes back to what it was.
             $rolledBack = null;
-            if ($loaded && ! $swapped) {
+            if ($unsure) {
+                // Not known whether the copy loaded: the safety copy stays and nothing else touches the database.
+                $rolledBack = false;
+                $stayDown = true;
+                Log::critical("The restore failed and it could not be read whether the copy loaded. The data from before it is in {$safetyName} in the backup folder, and the app stays in maintenance.");
+            } elseif ($loaded && ! $swapped) {
                 $databaseBack = $this->rollBack($safetyName, $work);
                 // The old photos that could not be moved back are still in .old-<stamp>: not a good roll back either.
                 $rolledBack = $databaseBack && $e->getCode() !== self::PHOTOS_LEFT_BEHIND;
                 $stayDown = ! $rolledBack;
+                if ($databaseBack && ! $rolledBack) {
+                    Log::critical("The restore failed and the old photos could not be put back: they are in .old-{$stamp} in the photos folder. The data from before it is in {$safetyName} in the backup folder, and the app stays in maintenance.");
+                }
                 if ($rolledBack) {
                     // What this restore redid went back with the database.
                     $redone = $none;
@@ -395,8 +418,14 @@ class Backups
             $this->recordRestore($name, false, $auditCsv, $redone, null, $rolledBack);
             throw $e;
         } finally {
-            File::deleteDirectory($work);
-            File::deleteDirectory($incoming);
+            // Each on its own: a folder that cannot be deleted must not hide the exception being handled or keep the app down.
+            foreach ([$work, $incoming] as $folder) {
+                try {
+                    File::deleteDirectory($folder);
+                } catch (Throwable $e) {
+                    report($e);
+                }
+            }
             if (! $wasDown && ! $stayDown) {
                 Artisan::call('up');
             }
@@ -411,12 +440,10 @@ class Backups
      * schema takes the extensions with it; the copy creates btree_gist again (a trusted extension, so the database
      * owner may). The schema gets back the owner and grants of a new database.
      */
-    private function loadDump(string $dump, string $sql, bool $keepDump = false): void
+    private function loadDump(string $dump, string $sql): void
     {
         $this->run(['pg_restore', '--no-owner', '--no-privileges', "--file={$sql}", $dump]);
-        if (! $keepDump) {
-            File::delete($dump);
-        }
+        File::delete($dump);
         try {
             $this->run(['psql', '--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1', '--single-transaction', ...$this->connection(),
                 '--command=SET lock_timeout = \'60s\'; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
@@ -426,6 +453,27 @@ class Backups
         } finally {
             // The SQL is as big as the database: free the disk for the next step.
             File::delete($sql);
+        }
+    }
+
+    /**
+     * The oid of the public schema, or null when it cannot be read. On a connection of its own: the default one may
+     * have died with the load, and purging it would end a transaction the caller holds.
+     */
+    protected function schemaOid(): ?int
+    {
+        $name = 'backups-schema-oid';
+        try {
+            $row = DB::connectUsing($name, config('database.connections.'.config('database.default')), true)
+                ->selectOne("SELECT 'public'::regnamespace::oid AS oid");
+
+            return $row === null ? null : (int) $row->oid;
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        } finally {
+            DB::purge($name);
         }
     }
 
@@ -482,14 +530,42 @@ class Backups
      */
     public function deleteOldSafetyCopies(): void
     {
+        // The one a failed roll back is waiting for is the only copy of the present data: it stays however old it is.
+        $waiting = ($this->state()['last_restore']['rolled_back'] ?? null) === false ? ($this->state()['safety_copy'] ?? null) : null;
         foreach (File::glob($this->folder().'/safety-*.dump.enc*') as $file) {
-            if (filemtime($file) < Carbon::now()->subDays(self::SAFETY_DAYS)->getTimestamp()) {
+            if (basename($file) !== $waiting && filemtime($file) < Carbon::now()->subDays(self::SAFETY_DAYS)->getTimestamp()) {
                 @unlink($file);
             }
         }
         $named = $this->state()['safety_copy'] ?? null;
         if ($named !== null && ! is_file($this->folder()."/{$named}")) {
             $this->saveState(['safety_copy' => null]);
+        }
+    }
+
+    /**
+     * Deletes what a killed backup or restore left behind, once it is a day old: the work-* and restore-* folders
+     * (the database, unencrypted) and, when no safety copy is waiting, the .old-* photo folders (the present photos,
+     * which a failed roll back needs). Does nothing while a backup or a restore runs: the "running" mark is their lock.
+     * The scheduler calls it every day.
+     */
+    public function deleteLeftovers(): void
+    {
+        if ($this->running()) {
+            return;
+        }
+        $folders = [...File::glob($this->folder().'/work-*', GLOB_ONLYDIR), ...File::glob($this->folder().'/restore-*', GLOB_ONLYDIR)];
+        if (($this->state()['safety_copy'] ?? null) === null) {
+            $folders = [...$folders, ...File::glob(rtrim(Storage::disk('local')->path(''), '/').'/.old-*', GLOB_ONLYDIR)];
+        }
+        foreach ($folders as $folder) {
+            if (filemtime($folder) < Carbon::now()->subDay()->getTimestamp()) {
+                try {
+                    File::deleteDirectory($folder);
+                } catch (Throwable $e) {
+                    report($e);
+                }
+            }
         }
     }
 

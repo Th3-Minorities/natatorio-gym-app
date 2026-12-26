@@ -15,6 +15,7 @@ use App\Services\Backups;
 use App\Services\StaffAccountChanges;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Events\NoPendingMigrations;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
@@ -1431,6 +1432,100 @@ class BackupsTest extends TestCase
         $this->assertFileExists($recent);
         $this->assertNull(app(Backups::class)->state()['safety_copy']);
         $this->assertContains('backup-safety-cleanup', collect(app(Schedule::class)->events())->map(fn ($event) => $event->description)->all());
+    }
+
+    public function test_the_daily_cleanup_never_deletes_the_safety_copy_a_failed_roll_back_waits_for(): void
+    {
+        File::ensureDirectoryExists($this->folder);
+        $waiting = "{$this->folder}/safety-2026-09-01-020000.dump.enc";
+        $other = "{$this->folder}/safety-2026-09-02-020000.dump.enc";
+        file_put_contents($waiting, 'x');
+        file_put_contents($other, 'x');
+        touch($waiting, now()->subDays(60)->getTimestamp());
+        touch($other, now()->subDays(60)->getTimestamp());
+        file_put_contents("{$this->folder}/state.json", json_encode(['safety_copy' => basename($waiting), 'last_restore' => ['rolled_back' => false]]));
+
+        app(Backups::class)->deleteOldSafetyCopies();
+
+        $this->assertFileExists($waiting);
+        $this->assertFileDoesNotExist($other);
+        $this->assertSame(basename($waiting), app(Backups::class)->state()['safety_copy']);
+    }
+
+    /** A work folder as a killed backup or restore leaves it, with a plain dump inside. */
+    private function leftover(string $path, int $days): string
+    {
+        File::ensureDirectoryExists($path);
+        file_put_contents("{$path}/database.dump", 'personal data');
+        touch($path, now()->subDays($days)->getTimestamp());
+
+        return $path;
+    }
+
+    public function test_the_daily_cleanup_deletes_the_work_folders_a_killed_job_left_after_one_day(): void
+    {
+        $oldWork = $this->leftover("{$this->folder}/work-2026-11-10-020000", 2);
+        $oldRestore = $this->leftover("{$this->folder}/restore-2026-11-10-020000", 2);
+        $newWork = $this->leftover("{$this->folder}/work-2026-11-18-020000", 0);
+        $newRestore = $this->leftover("{$this->folder}/restore-2026-11-18-020000", 0);
+        $oldPhotos = $this->leftover(Storage::disk('local')->path('.old-2026-11-10-020000'), 2);
+        $newPhotos = $this->leftover(Storage::disk('local')->path('.old-2026-11-18-020000'), 0);
+
+        app(Backups::class)->deleteLeftovers();
+
+        $this->assertDirectoryDoesNotExist($oldWork);
+        $this->assertDirectoryDoesNotExist($oldRestore);
+        $this->assertDirectoryDoesNotExist($oldPhotos);
+        $this->assertDirectoryExists($newWork);
+        $this->assertDirectoryExists($newRestore);
+        $this->assertDirectoryExists($newPhotos);
+        $this->assertContains('backup-leftover-cleanup', collect(app(Schedule::class)->events())->map(fn ($event) => $event->description)->all());
+    }
+
+    public function test_the_daily_cleanup_keeps_the_old_photos_while_a_safety_copy_is_named(): void
+    {
+        $photos = $this->leftover(Storage::disk('local')->path('.old-2026-11-10-020000'), 2);
+        $work = $this->leftover("{$this->folder}/restore-2026-11-10-020000", 2);
+        file_put_contents("{$this->folder}/state.json", json_encode(['safety_copy' => 'safety-2026-11-10-020000.dump.enc']));
+
+        app(Backups::class)->deleteLeftovers();
+
+        $this->assertDirectoryExists($photos, 'A failed roll back may still need the present photos.');
+        $this->assertDirectoryDoesNotExist($work);
+    }
+
+    public function test_the_daily_cleanup_leaves_every_folder_alone_while_a_backup_or_restore_runs(): void
+    {
+        $work = $this->leftover("{$this->folder}/restore-2026-11-10-020000", 2);
+        $photos = $this->leftover(Storage::disk('local')->path('.old-2026-11-10-020000'), 2);
+        app(Backups::class)->start('restore', 'backup-2026-11-04-020000.tar');
+
+        app(Backups::class)->deleteLeftovers();
+
+        $this->assertDirectoryExists($work);
+        $this->assertDirectoryExists($photos);
+        app(Backups::class)->finish();
+        app(Backups::class)->deleteLeftovers();
+        $this->assertDirectoryDoesNotExist($work);
+    }
+
+    public function test_a_folder_that_cannot_be_deleted_after_a_failed_restore_hides_neither_the_failure_nor_the_app_coming_back(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $this->failing = ['pg_restore'];
+        $files = new Filesystem;
+        File::partialMock()->shouldReceive('deleteDirectory')->andReturnUsing(fn (string $directory, bool $preserve = false) => str_contains($directory, 'restore-')
+            ? throw new RuntimeException('simulated failure deleting a folder')
+            : $files->deleteDirectory($directory, $preserve));
+
+        try {
+            app(Backups::class)->restore($name);
+            $this->fail('The restore should have failed.');
+        } catch (RuntimeException $e) {
+            $this->assertStringStartsWith('pg_restore failed: ', $e->getMessage());
+        }
+
+        $this->assertFalse(app()->isDownForMaintenance());
     }
 
     public function test_a_copy_encrypted_with_another_key_fails_the_restore_before_pg_restore(): void
