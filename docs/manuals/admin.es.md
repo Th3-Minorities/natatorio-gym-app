@@ -236,7 +236,8 @@ Restaurar reemplaza **todo** lo que se guardó después de esa copia. Hazlo solo
 Al terminar:
 
 - Todas las sesiones se cierran, también la tuya. Inicia sesión otra vez.
-- En **Respaldos**, arriba a la derecha sale el aviso **Se restauró la copia del** y la fecha de la copia. Si algo falló, sale **Error al restaurar**.
+- En **Respaldos**, arriba a la derecha sale el aviso **Se restauró la copia del** y la fecha de la copia. Si algo falló, sale **Error al restaurar** y los datos quedan como estaban antes de restaurar.
+- Si la app no vuelve a abrir, llama a la persona responsable del servidor. No restaures otra copia.
 - Los enlaces para cambiar la contraseña que se enviaron antes dejan de funcionar. Quien lo necesite pide otro con **¿Olvidaste tu contraseña?**
 - Las entradas del registro de auditoría posteriores a la copia se guardan en un archivo aparte en el servidor.
 

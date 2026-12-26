@@ -14,7 +14,9 @@ use App\Models\WaiverAcceptance;
 use App\Services\AuditLog;
 use App\Services\Backups;
 use App\Services\StaffAccountChanges;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Events\NoPendingMigrations;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
@@ -57,6 +59,14 @@ class BackupsTest extends TestCase
     /** Runs when pg_restore does, to break something in this test. */
     private ?\Closure $whenRestoring = null;
 
+    /** Every table as it was when the safety dump was made, and how many times psql loaded a dump. */
+    private array $present = [];
+
+    private int $loads = 0;
+
+    /** Every table as the failed restore left it, just before the roll back. */
+    private array $beforeRollBack = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -80,17 +90,60 @@ class BackupsTest extends TestCase
                 $this->extracted[] = file_get_contents(substr($command[2], strlen('--file=')));
             }
 
+            // The safety dump of the present data: a copy of every table, to put back when the roll back loads it.
+            if ($command[0] === 'pg_dump' && str_ends_with($command[2], 'current.dump')) {
+                file_put_contents(substr($command[2], strlen('--file=')), 'the present data');
+                $this->present = $this->snapshot();
+                $this->loads = 0;
+            }
             if ($command[0] === 'pg_restore') {
                 $this->restores[] = $command;
-                if ($this->whenRestoring) {
+                // Only the load of the copy brings the copy's data, not the load of the safety dump (after one psql).
+                if ($this->whenRestoring && $this->loads === 0) {
                     ($this->whenRestoring)();
                 }
+            }
+            // The second load is the roll back: the present data comes back.
+            if ($command[0] === 'psql' && ++$this->loads === 2) {
+                // What the redo and the migration left, just before the roll back puts the present data back.
+                $this->beforeRollBack = $this->snapshot();
+                $this->putBack($this->present);
             }
 
             return Process::result();
         });
         // The test database is migrated already, so migrate runs and reports nothing to do.
         Event::listen(NoPendingMigrations::class, fn () => $this->ran[] = 'migrate');
+    }
+
+    /** @return array<string, list<array>> */
+    private function snapshot(): array
+    {
+        $tables = [];
+        foreach (DB::select("SELECT tablename FROM pg_tables WHERE schemaname = 'public'") as $table) {
+            $tables[$table->tablename] = array_map(fn ($row) => (array) $row, DB::table($table->tablename)->get()->all());
+        }
+
+        return $tables;
+    }
+
+    /** A row as the failed restore left it, just before the roll back; null when the table had no such row. */
+    private function beforeRollBack(string $table, int $id, string $key = 'id'): ?array
+    {
+        return collect($this->beforeRollBack[$table])->firstWhere($key, $id);
+    }
+
+    /** What loading the safety dump does: every table holds the rows it had. */
+    private function putBack(array $tables): void
+    {
+        DB::statement('SET session_replication_role = replica');
+        foreach ($tables as $table => $rows) {
+            DB::table($table)->delete();
+            foreach (array_chunk($rows, 100) as $chunk) {
+                DB::table($table)->insert($chunk);
+            }
+        }
+        DB::statement('SET session_replication_role = DEFAULT');
     }
 
     protected function tearDown(): void
@@ -428,7 +481,7 @@ class BackupsTest extends TestCase
         );
     }
 
-    public function test_a_failed_migration_after_pg_restore_still_signs_everybody_out_and_reports_the_failure(): void
+    public function test_a_failed_migration_after_pg_restore_puts_the_present_data_back_and_reports_the_failure(): void
     {
         $name = $this->copy('2026-11-04-020000');
         DB::table('sign_in_sessions')->insert(['id' => 'attacker', 'payload' => 'x', 'last_activity' => time()]);
@@ -438,12 +491,18 @@ class BackupsTest extends TestCase
 
         $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
 
-        $this->assertSame(0, DB::table('sign_in_sessions')->count());
-        $this->assertNull($member->fresh()->remember_token);
+        // Right after the load and before the roll back everybody was signed out, so a failed migration never left restored sessions alive.
+        $this->assertSame(0, count($this->beforeRollBack['sign_in_sessions']));
+        $this->assertNull($this->beforeRollBack('users', $member->id)['remember_token']);
+        $this->assertNull($this->beforeRollBack('users', $member->id)['current_session_id']);
+        // The restore changed nothing, so nobody is signed out for it: the sessions of the present data are back.
+        $this->assertSame(1, DB::table('sign_in_sessions')->where('id', 'attacker')->count());
+        $this->assertSame('remembered-device', $member->fresh()->remember_token);
         $this->assertFalse(app()->isDownForMaintenance(), 'The app comes back up.');
         $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.name', $name)
             ->assertJsonPath('last_restore.ok', false)
-            ->assertJsonPath('last_restore.prune_ok', null);
+            ->assertJsonPath('last_restore.prune_ok', null)
+            ->assertJsonPath('last_restore.rolled_back', true);
     }
 
     public function test_a_restore_keeps_the_staff_deactivations_and_password_resets_made_after_the_copy(): void
@@ -506,9 +565,13 @@ class BackupsTest extends TestCase
 
         $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
 
-        $this->assertSame('active', $first->fresh()->status(), 'The first change was rolled back with the second.');
-        $this->assertSame('active', $second->fresh()->status());
-        $this->assertSame(0, AuditLogEntry::query()->where('subject_table', 'staff_accounts')->count());
+        // Before the roll back the change was all or none: neither account was deactivated, and the redo wrote no entry.
+        $this->assertNull($this->beforeRollBack('staff_accounts', $first->id)['deactivated_at'], 'The first change was rolled back with the second.');
+        $this->assertNull($this->beforeRollBack('staff_accounts', $second->id)['deactivated_at']);
+        $this->assertSame(0, collect($this->beforeRollBack['audit_log_entries'])->where('subject_table', 'staff_accounts')->count());
+        $this->assertSame('deactivated', $first->fresh()->status(), 'The present data is back, with both changes made after the copy.');
+        $this->assertSame('deactivated', $second->fresh()->status());
+        $this->assertSame(0, AuditLogEntry::query()->where('subject_table', 'staff_accounts')->where('reason', 'like', 'Restored from%')->count());
         $this->asAdmin()->getJson('/api/staff/backups')
             ->assertJsonPath('last_restore.ok', false)
             ->assertJsonPath('last_restore.staff_deactivated', [])
@@ -1031,9 +1094,13 @@ class BackupsTest extends TestCase
 
         $this->restoreNow($name);
 
-        $this->assertNull($user->fresh()->deleted_at, 'The deletion was rolled back with the failed change.');
-        $this->assertSame('active', $otherAuthorization->fresh()->status);
-        $this->assertCount(0, $this->entriesOfTheRedo());
+        // Before the roll back the redo was all or none: the deletion went with the failed change, and no entry was written.
+        $this->assertNull($this->beforeRollBack('users', $user->id)['deleted_at']);
+        $this->assertSame('active', $this->beforeRollBack('authorizations', $otherAuthorization->id)['status']);
+        $this->assertSame(0, collect($this->beforeRollBack['audit_log_entries'])->filter(fn ($entry) => str_starts_with((string) $entry['reason'], 'Restored from'))->count());
+        $this->assertNotNull($user->fresh()->deleted_at, 'The present data is back: the deletion made after the copy is still there.');
+        $this->assertSame('revoked', $otherAuthorization->fresh()->status);
+        $this->assertCount(0, $this->entriesOfTheRedo()->filter(fn (AuditLogEntry $entry) => str_starts_with((string) $entry->reason, 'Restored from')));
         $this->asAdmin()->getJson('/api/staff/backups')
             ->assertJsonPath('last_restore.ok', false)
             ->assertJsonPath('last_restore.users_deleted', [])
@@ -1247,10 +1314,15 @@ class BackupsTest extends TestCase
 
         $this->restoreNow($name);
 
-        $this->assertNull($athlete->fresh()->removed_at, 'The withdrawal was rolled back with the failed release.');
-        $this->assertSame('active', $athleteAuthorization->fresh()->status);
-        $this->assertNotNull($paid->fresh());
-        $this->assertCount(0, $this->entriesOfTheRedo());
+        // Before the roll back the redo was all or none: the withdrawal went with the failed release, and no entry was written.
+        $this->assertNull($this->beforeRollBack('roster_records', $athlete->id)['removed_at']);
+        $this->assertSame('active', $this->beforeRollBack('authorizations', $athleteAuthorization->id)['status']);
+        $this->assertNotNull($this->beforeRollBack('authorizations', $paid->id));
+        $this->assertSame(0, collect($this->beforeRollBack['audit_log_entries'])->filter(fn ($entry) => str_starts_with((string) $entry['reason'], 'Restored from'))->count());
+        $this->assertNotNull($athlete->fresh()->removed_at, 'The present data is back: the withdrawal made after the copy is still there.');
+        $this->assertSame('revoked', $athleteAuthorization->fresh()->status);
+        $this->assertNull($paid->fresh(), 'And the release.');
+        $this->assertCount(0, $this->entriesOfTheRedo()->filter(fn (AuditLogEntry $entry) => str_starts_with((string) $entry->reason, 'Restored from')));
         $this->asAdmin()->getJson('/api/staff/backups')
             ->assertJsonPath('last_restore.ok', false)
             ->assertJsonPath('last_restore.athletes_withdrawn', [])
@@ -1324,7 +1396,8 @@ class BackupsTest extends TestCase
         $this->assertSame([], glob(Storage::disk('local')->path('.old-*')));
         $this->assertFalse(app()->isDownForMaintenance());
         $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.name', $name)
-            ->assertJsonPath('last_restore.ok', false);
+            ->assertJsonPath('last_restore.ok', false)
+            ->assertJsonPath('last_restore.rolled_back', true);
     }
 
     public function test_a_failed_restore_brings_the_app_back_keeps_the_photos_and_reports_it(): void
@@ -1391,6 +1464,178 @@ class BackupsTest extends TestCase
 
         $this->assertSame(['an old plain copy', 'an old plain copy'], $this->extracted);
         $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.ok', true);
+    }
+
+    public function test_a_state_file_that_cannot_be_written_never_hides_the_error_that_failed_the_restore(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        // After the safety copy is named in state.json: from then on state.json cannot be written (it is a folder).
+        $this->whenRestoring = function () {
+            unlink("{$this->folder}/state.json");
+            mkdir("{$this->folder}/state.json");
+        };
+        Event::listen(NoPendingMigrations::class, fn () => throw new RuntimeException('simulated migration failure'));
+
+        try {
+            app(Backups::class)->restore($name);
+            $this->fail('The restore should have failed.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('simulated migration failure', $e->getMessage());
+        }
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    public function test_the_daily_cleanup_deletes_the_safety_copies_older_than_four_weeks_and_forgets_them(): void
+    {
+        File::ensureDirectoryExists($this->folder);
+        $old = "{$this->folder}/safety-2026-10-01-020000.dump.enc";
+        $recent = "{$this->folder}/safety-2026-11-01-020000.dump.enc";
+        file_put_contents($old, 'x');
+        file_put_contents($recent, 'x');
+        touch($old, now()->subDays(29)->getTimestamp());
+        touch($recent, now()->subDays(27)->getTimestamp());
+        file_put_contents("{$this->folder}/state.json", json_encode(['safety_copy' => 'safety-2026-10-01-020000.dump.enc']));
+
+        app(Backups::class)->deleteOldSafetyCopies();
+
+        $this->assertFileDoesNotExist($old);
+        $this->assertFileExists($recent);
+        $this->assertNull(app(Backups::class)->state()['safety_copy']);
+        $this->assertContains('backup-safety-cleanup', collect(app(Schedule::class)->events())->map(fn ($event) => $event->description)->all());
+    }
+
+    public function test_the_daily_cleanup_never_deletes_the_safety_copy_a_failed_roll_back_waits_for(): void
+    {
+        File::ensureDirectoryExists($this->folder);
+        $waiting = "{$this->folder}/safety-2026-09-01-020000.dump.enc";
+        $other = "{$this->folder}/safety-2026-09-02-020000.dump.enc";
+        file_put_contents($waiting, 'x');
+        file_put_contents($other, 'x');
+        touch($waiting, now()->subDays(60)->getTimestamp());
+        touch($other, now()->subDays(60)->getTimestamp());
+        file_put_contents("{$this->folder}/state.json", json_encode(['safety_copy' => basename($waiting), 'last_restore' => ['rolled_back' => false]]));
+
+        app(Backups::class)->deleteOldSafetyCopies();
+
+        $this->assertFileExists($waiting);
+        $this->assertFileDoesNotExist($other);
+        $this->assertSame(basename($waiting), app(Backups::class)->state()['safety_copy']);
+    }
+
+    /** A work folder as a killed backup or restore leaves it, with a plain dump inside. */
+    private function leftover(string $path, int $days): string
+    {
+        File::ensureDirectoryExists($path);
+        file_put_contents("{$path}/database.dump", 'personal data');
+        touch($path, now()->subDays($days)->getTimestamp());
+
+        return $path;
+    }
+
+    public function test_the_daily_cleanup_deletes_the_work_folders_a_killed_job_left_after_one_day(): void
+    {
+        $oldWork = $this->leftover("{$this->folder}/work-2026-11-10-020000", 2);
+        $oldRestore = $this->leftover("{$this->folder}/restore-2026-11-10-020000", 2);
+        $newWork = $this->leftover("{$this->folder}/work-2026-11-18-020000", 0);
+        $newRestore = $this->leftover("{$this->folder}/restore-2026-11-18-020000", 0);
+        $oldPhotos = $this->leftover(Storage::disk('local')->path('.old-2026-11-10-020000'), 2);
+        $newPhotos = $this->leftover(Storage::disk('local')->path('.old-2026-11-18-020000'), 0);
+        $oldIncoming = $this->leftover(Storage::disk('local')->path('.restore-2026-11-10-020000'), 2);
+        $newIncoming = $this->leftover(Storage::disk('local')->path('.restore-2026-11-18-020000'), 0);
+
+        app(Backups::class)->deleteLeftovers();
+
+        $this->assertDirectoryDoesNotExist($oldWork);
+        $this->assertDirectoryDoesNotExist($oldRestore);
+        $this->assertDirectoryDoesNotExist($oldPhotos);
+        $this->assertDirectoryExists($newWork);
+        $this->assertDirectoryExists($newRestore);
+        $this->assertDirectoryExists($newPhotos);
+        $this->assertDirectoryDoesNotExist($oldIncoming);
+        $this->assertDirectoryExists($newIncoming);
+        $this->assertContains('backup-leftover-cleanup', collect(app(Schedule::class)->events())->map(fn ($event) => $event->description)->all());
+    }
+
+    public function test_the_daily_cleanup_keeps_the_old_photos_while_a_safety_copy_is_named(): void
+    {
+        $photos = $this->leftover(Storage::disk('local')->path('.old-2026-11-10-020000'), 2);
+        $work = $this->leftover("{$this->folder}/restore-2026-11-10-020000", 2);
+        $incoming = $this->leftover(Storage::disk('local')->path('.restore-2026-11-10-020000'), 2);
+        file_put_contents("{$this->folder}/state.json", json_encode(['safety_copy' => 'safety-2026-11-10-020000.dump.enc']));
+
+        app(Backups::class)->deleteLeftovers();
+
+        $this->assertDirectoryExists($photos, 'A failed roll back may still need the present photos.');
+        $this->assertDirectoryDoesNotExist($work);
+        $this->assertDirectoryDoesNotExist($incoming, 'The copy\'s photos are never needed for the way back.');
+    }
+
+    public function test_the_daily_cleanup_leaves_every_folder_alone_while_a_backup_or_restore_runs(): void
+    {
+        $work = $this->leftover("{$this->folder}/restore-2026-11-10-020000", 2);
+        $photos = $this->leftover(Storage::disk('local')->path('.old-2026-11-10-020000'), 2);
+        $incoming = $this->leftover(Storage::disk('local')->path('.restore-2026-11-10-020000'), 2);
+        app(Backups::class)->start('restore', 'backup-2026-11-04-020000.tar');
+
+        app(Backups::class)->deleteLeftovers();
+
+        $this->assertDirectoryExists($work);
+        $this->assertDirectoryExists($photos);
+        $this->assertDirectoryExists($incoming);
+        app(Backups::class)->finish();
+        app(Backups::class)->deleteLeftovers();
+        $this->assertDirectoryDoesNotExist($work);
+    }
+
+    public function test_the_daily_cleanup_deletes_the_recover_folders_older_than_a_day(): void
+    {
+        $old = $this->leftover("{$this->folder}/recover-2026-11-10-020000", 2);
+        $new = $this->leftover("{$this->folder}/recover-2026-11-18-020000", 0);
+
+        app(Backups::class)->deleteLeftovers();
+
+        $this->assertDirectoryDoesNotExist($old);
+        $this->assertDirectoryExists($new);
+    }
+
+    public function test_the_safety_copy_is_already_gone_when_the_old_photos_are_deleted(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        Storage::disk('local')->put('photos/current.jpg', 'a photo');
+        $files = new Filesystem;
+        $goneFirst = null;
+        File::partialMock()->shouldReceive('deleteDirectory')->andReturnUsing(function (string $directory, bool $preserve = false) use (&$goneFirst, $files) {
+            if (str_contains($directory, '.old-')) {
+                // A kill here must not leave the present database gone and the present photos deleted.
+                $goneFirst = glob("{$this->folder}/safety-*") === [] && app(Backups::class)->state()['safety_copy'] === null;
+            }
+
+            return $files->deleteDirectory($directory, $preserve);
+        });
+
+        app(Backups::class)->restore($name);
+
+        $this->assertTrue($goneFirst);
+        $this->assertSame([], glob(Storage::disk('local')->path('.old-*')));
+    }
+
+    public function test_a_folder_that_cannot_be_deleted_after_a_failed_restore_hides_neither_the_failure_nor_the_app_coming_back(): void
+    {
+        $name = $this->copy('2026-11-04-020000');
+        $this->failing = ['pg_restore'];
+        $files = new Filesystem;
+        File::partialMock()->shouldReceive('deleteDirectory')->andReturnUsing(fn (string $directory, bool $preserve = false) => str_contains($directory, 'restore-')
+            ? throw new RuntimeException('simulated failure deleting a folder')
+            : $files->deleteDirectory($directory, $preserve));
+
+        try {
+            app(Backups::class)->restore($name);
+            $this->fail('The restore should have failed.');
+        } catch (RuntimeException $e) {
+            $this->assertStringStartsWith('pg_restore failed: ', $e->getMessage());
+        }
+
+        $this->assertFalse(app()->isDownForMaintenance());
     }
 
     public function test_a_copy_encrypted_with_another_key_fails_the_restore_before_pg_restore(): void
