@@ -442,12 +442,12 @@ There is no import undo any more (E-127, REQ-F-31 Removed), so its old column is
 | Table or data | (a) User deletes the account (REQ-F-09) | (b) Administrator releases an Authorization Number (REQ-F-74) |
 |---|---|---|
 | `users` | Row kept with no personal data: `email`, `password`, `locale`, `current_session_id`, `remember_token` set to NULL, `deleted_at` set (decision D2). The email is free again | Kept in every release case: also when the claim created the account (E-87) and when the released authorization was the account's only one (E-106) |
-| `authorizations` | Deleted. Only expired or revoked ones can exist, because deletion needs no active authorization | Only the released one is deleted. Other authorizations of the same account stay (E-87) |
+| `authorizations` | Deleted, except revoked paid ones, so a refund stays final (E-207). Those move to a new empty `users` row with `deleted_at` set, with no photos and no typed reason. Only expired or revoked ones can exist, because deletion needs no active authorization | Only the released one is deleted. Other authorizations of the same account stay (E-87) |
 | Photo files | Deleted with their authorizations | Deleted with the released authorization, rows and files, including a new photo waiting for approval (E-57, E-87), also when the number was added to an existing account |
 | `waiver_acceptances` | Deleted, with the signature and the observations | Kept |
 | `sign_in_sessions` | All of the User's rows deleted | Kept |
-| `facility_sessions` | Kept and still linked to the anonymous `users` row, so Check In counts, paid versus athlete and distinct people do not change (REQ-F-61) | Kept; `authorization_id` set to NULL |
-| `imported_memberships` | Kept: it is a copy of the WooCommerce order, not account data. It becomes unclaimed (gap 5) | Kept and unclaimed again |
+| `facility_sessions` | Kept and still linked to the anonymous `users` row, so Check In counts, paid versus athlete and distinct people do not change (REQ-F-61). `authorization_id` is set to NULL, so no visit leads to a store order | Kept; `authorization_id` set to NULL |
+| `imported_memberships` | Kept: it is a copy of the WooCommerce order, not account data. It becomes unclaimed, except an order whose authorization was revoked: that number stays unavailable (gap 5) | Kept and unclaimed again |
 | `roster_records` | Kept: it is the department's list. It becomes unclaimed | Not affected |
 | `imports` | Not affected | Not affected |
 | `store_connections` | Not affected | Not affected |
@@ -585,7 +585,7 @@ Decided by the team on 2026-10-17 and 2026-10-19; D10 to D12 on 2026-10-20; D13 
 2. **Closed by E-127.** There is no import undo any more, so this question no longer applies.
 3. **Resolved by E-125.** Every kind of data, the audit log included, is kept 5 years, so entries between terms need no term. Earlier note: **REQ-NF-05, audit entries between terms.** Entries are kept "until the end of the term in which it happened", but REQ-F-21 allows gaps between terms. An entry in a gap has no term. What happens after the term ends is pending (G-03). CTI said no screen or button may edit or delete an entry, and that the log is wanted after an incident; CTI did not speak about retention. 
 4. **Resolved by E-91 for the session table.** IP and user agent are NULL. The `cache` counters keyed by IP and email stay for a short time; REQ-NF-21 now says so (SRS v0.7, E-91).
-5. **REQ-F-09 and revoked numbers.** Deleting an account deletes its authorizations, so a revoked current-term Authorization Number becomes claimable again. The SRS does not say if that is wanted.
+5. **Resolved by E-207.** Deleting an account keeps its revoked paid authorizations in an empty account, so a revoked Authorization Number cannot be claimed again (E-207).
 6. **Resolved by E-69.** A User with a manual authorization gives the term photo on U-02 before Check In, like an athlete.
 7. **Resolved by E-82.** `manual` is its own value in `authorization_type` and its own category in statistics.
 8. **Resolved by E-68 and E-94.** One active authorization per User and term; only active ones count, and a manual grant is rejected when the person already has an active one.

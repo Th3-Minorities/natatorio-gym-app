@@ -2,7 +2,7 @@
 
 **Project:** UPRM Weight Gym Operations and Member-Access Platform
 
-**Version:** 0.46 draft, not approved
+**Version:** 0.47 draft, not approved
 
 **Authors:** Carlos J. Pepin Delgado, Pierre G Vales Torres, Viviana V Ramos Vivoni
 
@@ -111,6 +111,7 @@
 | Team | 2026-12-13 | Team decision E-230 (`team.md`): the waiver signature is drawn on screen as a PNG of at most 100 KB, or typed as a full name by a person who cannot draw, and is kept in the waiver record; Staff do not see it (REQ-F-60, REQ-NF-21, closes the research of E-155) | 0.44 |
 | Team | 2026-12-13 | Team decision E-231 (`team.md`): the Administrator adds, edits and deletes the information topics, in Spanish and optional English, and may set an optional contact email (REQ-F-55) | 0.45 |
 | Team | 2026-12-13 | Team decision E-233 (`team.md`): saving a pasted list reinstates the withdrawn athletes marked on it, without a typed reason (REQ-F-49, REQ-NF-39, extends E-196) | 0.46 |
+| Team | 2026-12-26 | Team decision E-234 (`team.md`): deleting an account keeps its revoked paid authorizations in an empty account, so a refund stays final (REQ-F-09, extends E-207) | 0.47 |
 
 </details>
 
@@ -239,7 +240,7 @@ Each person has one account that lasts across terms, separate from the authoriza
 | REQ-F-03 | A User account (paid member or athlete) shall have at most one sign-in session. Signing in on another device ends the previous one, and the old device can no longer perform protected actions. There is no inactivity timeout: the sign-in session lasts until the User signs out or signs in elsewhere. A User who loses or changes the phone signs in on the new one; there is no staff process. The rule does not apply to staff accounts. | MVP | High | Clear. To test: cookies in the installed PWA on iPhone (E-17) | Proposal:202, 363; Team decision |
 | REQ-F-06 | The User shall be able to reset their password with a link sent to the account email. The answer to a reset request is the same whether or not the email has an account. Staff and Administrators reset their password the same way, from the staff sign-in page, with a single-use link to the account email (E-166). | N/A | High | Clear. Mail assumed available (2.5, E-61) | Review gap; Team decision (E-63, E-166) |
 | REQ-F-07 | After 10 failed sign-in attempts, counted per account and per IP address, the system shall make that account or IP address wait, and the wait shall grow with each lockout. The rejection says when to try again. | N/A | High | Clear. Exact waits: design | Review gap |
-| REQ-F-09 | A User with no active authorization shall be able to delete their account from the app. An Administrator can do the same deletion when the User asks, after checking the person's identification in person at the gym. The system deletes the personal data and photos and keeps only anonymous Check In counts. Audit log entries that mention the user stay for their retention period (REQ-NF-05), and distinct-people counts already computed (REQ-F-61) do not change. | N/A | Medium | Clear | Review gap; Team decision (E-89) |
+| REQ-F-09 | A User with no active authorization shall be able to delete their account from the app. An Administrator can do the same deletion when the User asks, after checking the person's identification in person at the gym. The system deletes the personal data and photos from the account and keeps the Check In counts, which are anonymous. The store order stays, as a copy of the store's record (REQ-NF-05), and so does a revoked paid authorization, with no link to the visits, so a refunded number cannot be claimed again (E-234). Audit log entries that mention the user stay for their retention period (REQ-NF-05), and distinct-people counts already computed (REQ-F-61) do not change. | N/A | Medium | Clear | Review gap; Team decision (E-89, E-234) |
 
 Errors not covered above: wrong credentials are rejected without saying whether the email exists; a deletion request with an active authorization is rejected with the reason.
 

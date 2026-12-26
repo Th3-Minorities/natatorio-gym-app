@@ -51,7 +51,20 @@ class UserAccountDeletion
             if ($photos !== []) {
                 DB::table('pending_photo_deletions')->insert(array_map(fn ($path) => ['path' => $path], $photos));
             }
-            Authorization::query()->where('user_id', $user->id)->delete();
+            // A refund stays final (E-207): a revoked paid authorization keeps its order, so the number cannot be claimed
+            // again and the refund still lists. Its photos go and its free-text reason, which may name the person, is dropped.
+            $refunds = $authorizations->filter(fn (Authorization $row) => $row->type === 'paid' && $row->status === 'revoked');
+            Authorization::query()->where('user_id', $user->id)->whereNotIn('id', $refunds->modelKeys())->delete();
+            if ($refunds->isNotEmpty()) {
+                // The kept rows move to an empty deleted account, and the visits forget them, so nothing links the person to the
+                // order or its buyer's name and email. toBase() leaves updated_at alone: A-07 shows it as the refund date.
+                $anonymous = User::query()->create(['deleted_at' => now()]);
+                Authorization::query()->whereKey($refunds->modelKeys())->toBase()->update([
+                    'user_id' => $anonymous->id, 'photo_path' => null, 'new_photo_path' => null, 'photo_pending_at' => null,
+                    'reason' => DB::raw("CASE WHEN reason IN ('order refunded', 'order cancelled') THEN reason END"),
+                ]);
+                DB::table('facility_sessions')->whereIn('authorization_id', $refunds->modelKeys())->update(['authorization_id' => null]);
+            }
             WaiverAcceptance::query()->where('user_id', $user->id)->delete();
             EmailLink::query()->where('user_id', $user->id)->delete();
             DB::table('password_reset_tokens')->whereRaw('lower(email) = lower(?)', [$user->email])->delete();
