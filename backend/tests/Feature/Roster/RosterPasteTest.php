@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Roster;
 
+use App\Models\AcademicTerm;
 use App\Models\AuditLogEntry;
+use App\Models\Authorization;
 use App\Models\EmailLink;
 use App\Models\RosterRecord;
 use App\Models\StaffAccount;
@@ -307,6 +309,84 @@ class RosterPasteTest extends TestCase
         $this->assertSame(['sports' => ['Judo', 'Natación', 'Taekwondo']], $update->after_values);
         // The athlete now has the sport, so the same list reports only the one left unmarked.
         $this->review($rows)->assertOk()->assertJsonPath('rows.*.line', [2]);
+    }
+
+    /** A withdrawn athlete on the coach's list is back (E-233): saving reinstates them like "Restituir" does. */
+    private function withdrawnWithAuthorization(array $data): array
+    {
+        $this->travelTo('2026-11-08 10:00:00');
+        $term = AcademicTerm::query()->create(['name' => 'Agosto - diciembre 2026', 'starts_on' => '2026-08-10', 'ends_on' => '2026-12-18']);
+        $athlete = RosterRecord::factory()->removed()->create($data);
+        $authorization = Authorization::factory()->athlete($athlete)->create([
+            'academic_term_id' => $term->id, 'status' => 'revoked', 'reason' => 'removed from roster',
+        ]);
+
+        return [$athlete, $authorization];
+    }
+
+    public function test_a_withdrawn_athlete_with_the_same_data_is_reported_and_reinstated_on_save(): void
+    {
+        [$athlete, $authorization] = $this->withdrawnWithAuthorization(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Uno', 'sports' => ['Natación'], 'institutional_email' => 'atleta.uno@upr.edu']);
+        $rows = "Atleta Ejemplo Uno\t802000101\tatleta.uno@upr.edu";
+
+        $this->review($rows)->assertOk()
+            ->assertJsonPath('rows.0.result', 'different')
+            ->assertJsonPath('rows.0.status', 'withdrawn')
+            ->assertJsonPath('rows.0.differences', []);
+        $this->save($rows, update: [1])->assertCreated()
+            ->assertJsonPath('updated.0.id', $athlete->id)
+            ->assertJsonPath('updated.0.status', 'active');
+
+        $this->assertNull($athlete->fresh()->removed_at);
+        $this->assertSame('active', $authorization->fresh()->status);
+        $entry = AuditLogEntry::query()->where('action', 'roster.reinstate')->sole();
+        $this->assertSame($athlete->id, $entry->subject_id);
+        $this->assertSame($this->admin->id, $entry->staff_account_id);
+        $this->assertNull($entry->reason);
+        $this->assertSame(['status' => 'withdrawn', 'authorizations' => [$authorization->id => 'revoked']], $entry->before_values);
+        $this->assertSame(['status' => 'active', 'authorizations' => [$authorization->id => 'active']], $entry->after_values);
+        $this->assertSame(0, AuditLogEntry::query()->where('action', 'roster.update')->count());
+    }
+
+    public function test_a_withdrawn_athlete_with_different_data_is_updated_and_reinstated_and_keeps_their_sports(): void
+    {
+        [$athlete] = $this->withdrawnWithAuthorization(['student_number' => '802000101', 'name' => 'Atleta Vieja', 'sports' => ['Judo'], 'institutional_email' => 'atleta.uno@upr.edu']);
+
+        $this->save("Atleta Ejemplo Uno\t802000101\tatleta.uno@upr.edu", update: [1])->assertCreated();
+
+        $this->assertSame('Atleta Ejemplo Uno', $athlete->fresh()->name);
+        $this->assertNull($athlete->fresh()->removed_at);
+        $this->assertSame(1, AuditLogEntry::query()->where('action', 'roster.reinstate')->count());
+        $this->assertSame(['Judo', 'Natación'], $athlete->fresh()->sportNames());
+        $this->assertEquals(['name' => 'Atleta Ejemplo Uno', 'sports' => ['Judo', 'Natación']], AuditLogEntry::query()->where('action', 'roster.update')->sole()->after_values);
+    }
+
+    /** One active authorization per User and term (E-94) holds for a pasted list too, and the refusal saves nothing. */
+    public function test_a_withdrawn_athlete_who_has_another_active_authorization_stops_the_whole_save(): void
+    {
+        [$athlete, $authorization] = $this->withdrawnWithAuthorization(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Uno', 'sports' => ['Natación'], 'institutional_email' => 'atleta.uno@upr.edu']);
+        Authorization::factory()->manual()->create(['user_id' => $authorization->user_id, 'academic_term_id' => $authorization->academic_term_id]);
+
+        $this->save("Atleta Ejemplo Uno\t802000101\tatleta.uno@upr.edu\nAtleta Ejemplo Dos\t802000202\tatleta.dos@upr.edu", update: [1])
+            ->assertConflict()->assertJsonPath('error.code', 'roster_reinstate_active_authorization')
+            ->assertJsonPath('error.details.athlete.name', 'Atleta Ejemplo Uno');
+
+        $this->assertNotNull($athlete->fresh()->removed_at);
+        $this->assertSame('revoked', $authorization->fresh()->status);
+        $this->assertSame(1, RosterRecord::query()->count());
+        $this->assertSame(0, AuditLogEntry::query()->count());
+    }
+
+    public function test_a_withdrawn_athlete_the_administrator_unmarks_stays_withdrawn(): void
+    {
+        [$athlete, $authorization] = $this->withdrawnWithAuthorization(['student_number' => '802000101', 'name' => 'Atleta Ejemplo Uno', 'sports' => ['Natación'], 'institutional_email' => 'atleta.uno@upr.edu']);
+
+        $this->save("Atleta Ejemplo Uno\t802000101\tatleta.uno@upr.edu\nAtleta Ejemplo Dos\t802000202\tatleta.dos@upr.edu")
+            ->assertCreated()->assertJsonPath('updated', [])->assertJsonPath('counts.different', 1);
+
+        $this->assertNotNull($athlete->fresh()->removed_at);
+        $this->assertSame('revoked', $authorization->fresh()->status);
+        $this->assertSame(0, AuditLogEntry::query()->where('action', 'roster.reinstate')->count());
     }
 
     public function test_the_save_refuses_a_marked_line_that_is_not_a_row_with_different_data(): void

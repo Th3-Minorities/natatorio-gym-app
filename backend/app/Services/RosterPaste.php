@@ -36,7 +36,7 @@ class RosterPaste
     ];
 
     /**
-     * @return list<array{line: int, name: ?string, student_number: ?string, institutional_email: ?string, result: string, errors: list<string>, athlete_id?: int, differences?: array<string, array{list: string, app: string}>, same_as?: int}>
+     * @return list<array{line: int, name: ?string, student_number: ?string, institutional_email: ?string, result: string, errors: list<string>, athlete_id?: int, differences?: array<string, array{list: string, app: ?string}>, status?: string, same_as?: int}>
      */
     public function review(string $text, string $sport): array
     {
@@ -85,7 +85,9 @@ class RosterPaste
                             $differences[$field] = ['list' => $value, 'app' => $current[$field]];
                         }
                     }
-                    if ($differences === []) {
+                    $status = $athlete->removed_at === null ? 'active' : 'withdrawn';
+                    // A withdrawn athlete on the coach's list is back (E-233): never left out, saving reinstates them.
+                    if ($differences === [] && $status === 'active') {
                         $row['result'] = 'unchanged';
 
                         continue;
@@ -93,6 +95,7 @@ class RosterPaste
                     $row['result'] = 'different';
                     $row['athlete_id'] = $athlete->id;
                     $row['differences'] = $differences;
+                    $row['status'] = $status;
                 } else {
                     $row['result'] = 'new';
                 }

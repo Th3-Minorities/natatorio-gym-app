@@ -7,6 +7,7 @@ use App\Models\RosterRecord;
 use App\Services\AuditLog;
 use App\Services\RosterEdit;
 use App\Services\RosterPaste;
+use App\Services\RosterWithdrawal;
 use App\Support\RosterFields;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -17,7 +18,8 @@ use Illuminate\Support\Facades\DB;
  * A-05 "Pegar lista por deporte" (E-196, #207): the Administrator pastes one sport's rows, reviews the summary, then
  * saves. The save reads the rows again and sends back the counts the review showed: if they differ from what the
  * rows give now, nothing is saved. It adds the new athletes and updates the athletes with different data the
- * Administrator marked, in one transaction. The pasted sport is added to the ones an athlete has (#346).
+ * Administrator marked, reinstating the withdrawn ones among them, in one transaction. The pasted sport is added to
+ * the ones an athlete has (#346).
  */
 class RosterPasteController extends Controller
 {
@@ -30,7 +32,7 @@ class RosterPasteController extends Controller
         return response()->json(['rows' => $rows, 'counts' => RosterPaste::counts($rows)]);
     }
 
-    public function store(Request $request, RosterEdit $edit, AuditLog $log): JsonResponse
+    public function store(Request $request, RosterEdit $edit, AuditLog $log, RosterWithdrawal $withdrawal): JsonResponse
     {
         [$sport] = $this->read($request);
         $input = $request->validate([
@@ -49,7 +51,7 @@ class RosterPasteController extends Controller
         $marked = array_map('intval', $input['update'] ?? []);
 
         try {
-            [$rows, $saved, $updated] = DB::transaction(function () use ($request, $sport, $edit, $log, $reviewed, $marked) {
+            [$rows, $saved, $updated] = DB::transaction(function () use ($request, $sport, $edit, $log, $withdrawal, $reviewed, $marked) {
                 // The sport before the roster, in the same order as a sport removal, so the two never wait on each other.
                 $sports = RosterFields::holdSports([$sport], 'sport');
                 // Another save of the same rows waits here, then finds them on the roster. The lock also waits for a save
@@ -67,8 +69,12 @@ class RosterPasteController extends Controller
                 if ($new === [] && $update === []) {
                     throw new ApiException('roster_paste_nothing_new', 422);
                 }
-                $updated = array_map(function (array $row) use ($edit) {
+                $updated = array_map(function (array $row) use ($edit, $log, $withdrawal) {
                     $athlete = RosterRecord::query()->findOrFail($row['athlete_id']);
+                    if ($row['status'] === 'withdrawn') {
+                        // The same reinstatement as "Restituir", logged the same way, without its typed reason.
+                        $withdrawal->reinstate($athlete, fn (array $before, array $after) => $log->record('roster.reinstate', $athlete, $before, $after), nameAthlete: true);
+                    }
                     $values = array_map(fn (array $difference) => $difference['list'], $row['differences']) + RosterFields::values($athlete);
                     if (isset($values['sport'])) {
                         $values['sports'][] = $values['sport'];
