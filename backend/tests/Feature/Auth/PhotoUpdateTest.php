@@ -195,6 +195,27 @@ class PhotoUpdateTest extends TestCase
         Storage::disk('local')->assertExists($authorization->fresh()->photo_path);
     }
 
+    public function test_a_manual_grant_getting_its_photo_deletes_the_earlier_terms_photos(): void
+    {
+        $this->athleteLastTerm();
+        $last = Authorization::query()->sole();
+        Storage::disk('local')->put($last->photo_path, 'x');
+        Storage::disk('local')->put('photos/waiting.jpg', 'x');
+        $last->forceFill(['new_photo_path' => 'photos/waiting.jpg'])->save();
+        $old = $last->photo_path;
+        $manual = Authorization::factory()->manual()->create(['user_id' => $this->user->id, 'academic_term_id' => $this->spring->id, 'photo_path' => null]);
+
+        $this->upload()->assertOk();
+
+        $last->refresh();
+        $this->assertNull($last->photo_path);
+        $this->assertNull($last->new_photo_path);
+        Storage::disk('local')->assertMissing($old);
+        Storage::disk('local')->assertMissing('photos/waiting.jpg');
+        Storage::disk('local')->assertExists($manual->fresh()->photo_path);
+        $this->assertSame(0, DB::table('pending_photo_deletions')->count());
+    }
+
     // Photo marked pending by Staff (REQ-F-94)
 
     public function test_a_new_photo_after_a_pending_mark_waits_for_staff_and_the_mark_stays(): void
