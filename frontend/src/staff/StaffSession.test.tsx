@@ -273,6 +273,8 @@ describe('the sign-in ending by itself', () => {
     fakeApi({ '/api/staff/me': () => json(lorena) })
     renderSession()
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('signedIn'))
+    // The text can be on the page before Probe's effect has counted that render.
+    await act(async () => {})
     const before = renders
 
     await act(() => vi.advanceTimersByTimeAsync(60_000))
