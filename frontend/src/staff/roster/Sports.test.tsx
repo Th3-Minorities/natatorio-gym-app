@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
 import { STAFF_ROSTER_PATH, STAFF_ROSTER_VIEW_PATH } from '../staffPath'
-import { apiError, callsTo, fakeApi, json, lorena } from '../team/fakeTeamApi'
+import { apiError, callsTo, fakeApi, goOffline, goOnline, json, lorena, offline } from '../team/fakeTeamApi'
 
 // Deportes on A-05, the sport filter on A-05 and S-05, and "Sin deporte" (#346).
 
@@ -331,5 +331,42 @@ describe('the sport filter and "Sin deporte"', () => {
     // Staff get no notice and no Deportes button.
     expect(screen.queryByRole('button', { name: t.viewAthletes })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t.sportsButton })).not.toBeInTheDocument()
+  })
+})
+
+describe('losing the connection while asked to remove a sport', () => {
+  it('says so in the confirmation, and stops when the connection returns', async () => {
+    await openScreen()
+    const dialog = await openSports()
+    fireEvent.click(within(dialog).getByRole('button', { name: `${t.removeSport}, Voleibol de cancha` }))
+    const confirm = screen.getByRole('dialog', { name: t.removeSportTitle('Voleibol de cancha') })
+    expect(within(confirm).queryByRole('alert')).not.toBeInTheDocument()
+
+    act(() => goOffline())
+
+    expect(await within(confirm).findByRole('alert')).toHaveTextContent(es.states.offlineRetryText)
+
+    act(() => goOnline())
+
+    await waitFor(() => expect(within(confirm).queryByRole('alert')).not.toBeInTheDocument())
+  })
+})
+
+describe('a sport that fails to save by connection', () => {
+  it('shows only the dialog notice once the browser also reports no connection', async () => {
+    await openScreen({ 'POST /api/staff/sports': offline })
+    const dialog = await openSports()
+    fireEvent.change(openAdd(dialog), { target: { value: 'Polo acuático' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: t.sportSave }))
+    expect(await within(dialog).findByText(es.states.offlineRetryText)).toBeInTheDocument()
+
+    try {
+      act(() => goOffline())
+
+      expect(within(dialog).getByText(t.offlineText)).toBeInTheDocument()
+      expect(within(dialog).queryByText(es.states.offlineRetryText)).not.toBeInTheDocument()
+    } finally {
+      act(() => goOnline())
+    }
   })
 })

@@ -63,7 +63,7 @@ export function ReplaceKeyDialog({
           {t.replaceTitle}
         </h2>
         <p className="modal__text">{t.replaceText}</p>
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={problem} offline={!online} tone="error" />
         {fields.map(([name, label, type, autoComplete, placeholder]) => (
           <TextField
             key={name}

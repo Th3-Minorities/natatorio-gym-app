@@ -142,7 +142,7 @@ export function GrantDialog({ account, onClose, onDone, onError }: DialogProps &
           {t.grant}
         </h2>
         {short && <Notice tone="error" title={t.shortTitle} />}
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={problem} offline={!online} tone="error" />
         <p className="accounts-modal-who">{account.name ?? account.email}</p>
         <div className="field">
           <label className="field__label" htmlFor={termId}>
@@ -260,7 +260,7 @@ export function RevokeDialog({
           {t.revokeTitle}
         </h2>
         {short && <Notice tone="error" title={t.shortTitle} />}
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={problem} offline={!online} tone="error" />
         <p className="accounts-modal-who">
           {account.name ?? account.email}
           <br />
@@ -363,7 +363,7 @@ export function DeleteDialog({ account, onClose, onDone, onError }: DialogProps 
         <h2 className="modal__title" id={titleId}>
           {t.deleteTitle}
         </h2>
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={problem} offline={!online} tone="error" />
         <p className="accounts-modal-lines">
           {account.name && (
             <>

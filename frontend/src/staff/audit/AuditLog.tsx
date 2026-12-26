@@ -511,7 +511,7 @@ function ExportDialog({ filters, total, onClose, onDone }: { filters: Filters; t
         <h2 className="modal__title" id={titleId}>
           {t.exportTitle}
         </h2>
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={problem} offline={!online} tone="error" />
         <p className="modal__text">{t.exportText(total)}</p>
         <div className="modal__actions">
           <Button aria-disabled={busy || !online || undefined} onClick={() => void download()}>

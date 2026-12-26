@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { formatDate, formatTimeRange } from '../../format/dateTime'
 import { es } from '../../i18n/es'
@@ -622,5 +622,29 @@ describe('"Anular"', () => {
 
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual([])
     expect(screen.getByRole('dialog', { name: t.voidTitle })).toBeInTheDocument()
+  })
+})
+
+describe('losing the connection with a dialog open', () => {
+  it.each([
+    ['Nueva entrada', async () => openNewEntry()],
+    ['Anular', async () => {
+      const voidButton = within(await row(mariela.name)).getByRole('button', { name: new RegExp(`^${t.voidAction}`) })
+      fireEvent.click(voidButton)
+      return screen.findByRole('dialog', { name: t.voidTitle })
+    }],
+  ])('says so in the %s dialog, and stops when the connection returns', async (_name, open) => {
+    await openScreen()
+    await screen.findByText(t.count(3))
+    const dialog = await open()
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+
+    act(() => goOffline())
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(es.states.offlineRetryText)
+
+    act(() => goOnline())
+
+    await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument())
   })
 })

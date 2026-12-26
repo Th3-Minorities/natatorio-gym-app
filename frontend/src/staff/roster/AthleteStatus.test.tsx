@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
 import { STAFF_ROSTER_PATH } from '../staffPath'
-import { apiError, bySearch, callsTo, fakeApi, json, lorena } from '../team/fakeTeamApi'
+import { apiError, bySearch, callsTo, fakeApi, goOffline, goOnline, json, lorena } from '../team/fakeTeamApi'
 
 // Retirar and Restituir on A-05 (Figma 101:1221, 101:1248, 101:1285 and 101:1383, #21).
 
@@ -202,5 +202,25 @@ describe('reinstating an athlete', () => {
     expect(alert.compareDocumentPosition(within(dialog).getByText(t.reinstateText)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(dialog).getByRole('heading', { name: t.reinstateTitle(darel.name) })).toBeInTheDocument()
     expect(within(dialog).getByLabelText(t.reason)).toHaveFocus()
+  })
+})
+
+describe('losing the connection with a status dialog open', () => {
+  it.each([
+    ['Retirar', `${t.withdraw}, ${alina.name}`, t.withdrawTitle(alina.name)],
+    ['Restituir', `${t.reinstate}, ${darel.name}`, t.reinstateTitle(darel.name)],
+  ])('says so in the %s dialog, and stops when the connection returns', async (_name, opener, title) => {
+    await openScreen()
+    fireEvent.click(screen.getByRole('button', { name: opener }))
+    const dialog = screen.getByRole('dialog', { name: title })
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+
+    act(() => goOffline())
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(es.states.offlineRetryText)
+
+    act(() => goOnline())
+
+    await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument())
   })
 })

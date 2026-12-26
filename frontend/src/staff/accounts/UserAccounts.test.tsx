@@ -468,3 +468,28 @@ describe('releasing a number (A-09)', () => {
     expect(document.querySelector('img[src="x"]')).toBeNull()
   })
 })
+
+describe('losing the connection with an access dialog open', () => {
+  const terms = [{ id: 2, name: 'Agosto - diciembre 2026', starts_on: '2026-08-10', ends_on: '2026-12-18', status: 'active' }]
+  const routes = { [SEARCH]: () => json({ accounts: [javier, mariela] }), '/api/staff/terms': () => json({ terms }) }
+
+  it.each([
+    ['giving access', `${t.grant}, ${javier.name}`, t.grant, javier.name],
+    ['revoking', `${t.revoke}, ${current.term}`, t.revokeTitle, mariela.name],
+    ['deleting', `${t.deleteAccount}, ${javier.name}`, t.deleteTitle, javier.name],
+  ])('says so when %s, and stops when the connection returns', async (_name, opener, title, who) => {
+    await find('a', routes)
+    await screen.findByRole('heading', { name: who })
+    fireEvent.click(screen.getByRole('button', { name: opener }))
+    const dialog = await screen.findByRole('dialog', { name: title })
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+
+    act(() => goOffline())
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(es.states.offlineRetryText)
+
+    act(() => goOnline())
+
+    await waitFor(() => expect(within(dialog).queryByRole('alert')).toBeNull())
+  })
+})

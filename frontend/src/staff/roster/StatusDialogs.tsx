@@ -61,7 +61,7 @@ export function WithdrawDialog({ athlete, onClose, onDone, onError }: StatusDial
         <h2 className="modal__title" id={titleId}>
           {t.withdrawTitle(athlete.name)}
         </h2>
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={problem} offline={!online} tone="error" />
         <p className="modal__text">{t.withdrawText}</p>
         <p className="roster-meta">{t.withdrawMeta(athlete.student_number, joinSports(athlete.sports, t.noSport))}</p>
         <div className="modal__actions">
@@ -151,7 +151,7 @@ export function ReinstateDialog({ athlete, onClose, onDone, onError }: StatusDia
           {t.reinstateTitle(athlete.name)}
         </h2>
         {short && <Notice tone="error" title={t.shortTitle}>{t.shortText}</Notice>}
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={problem} offline={!online} tone="error" />
         <p className="modal__text">{t.reinstateText}</p>
         <div className="field">
           <label className="field__label" htmlFor={reasonId}>
