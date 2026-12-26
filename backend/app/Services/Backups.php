@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -130,7 +131,7 @@ class Backups
         @unlink($this->folder().'/running');
     }
 
-    /** @return array{failed_backup_at?: string|null, last_restore?: array{name: string, ok: bool, at: string, audit_csv: string|null, staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>, staff_role_given?: list<string>, users_deleted?: list<int>, authorizations_revoked?: list<int>, athletes_withdrawn?: list<int>, authorizations_released?: list<int>, prune_ok?: bool|null}|null} */
+    /** @return array{failed_backup_at?: string|null, last_restore?: array{name: string, ok: bool, at: string, audit_csv: string|null, staff_deactivated: list<string>, staff_password_reset: list<string>, staff_role_removed: list<string>, staff_role_given?: list<string>, users_deleted?: list<int>, authorizations_revoked?: list<int>, athletes_withdrawn?: list<int>, authorizations_released?: list<int>, prune_ok?: bool|null, rolled_back?: bool|null}|null, safety_copy?: string|null} */
     public function state(): array
     {
         $file = $this->folder().'/state.json';
@@ -151,12 +152,14 @@ class Backups
      * authorizations released again (redoUserChanges): ids only, a deleted account has no name.
      * $pruneOk: false when the restore worked but the five-year cleanup after it failed (pruneAgain), so the result
      * does not say the restore failed. null when the restore failed: the cleanup did not run.
+     * $rolledBack: for a failed restore, whether the database went back to what it was (true), could not (false, the
+     * dump is in state.json's safety_copy) or never changed (null, and the key is left out). The screen shows the same failure for all three.
      *
      * @param  array<string, list<string>|list<int>>  $redone
      */
-    private function recordRestore(string $name, bool $ok, ?string $auditCsv, array $redone, ?bool $pruneOk): void
+    private function recordRestore(string $name, bool $ok, ?string $auditCsv, array $redone, ?bool $pruneOk, ?bool $rolledBack = null): void
     {
-        $this->saveState(['last_restore' => ['name' => $name, 'ok' => $ok, 'prune_ok' => $pruneOk, 'at' => Carbon::now()->toISOString(), 'audit_csv' => $auditCsv, ...$redone]]);
+        $this->saveState(['last_restore' => ['name' => $name, 'ok' => $ok, 'prune_ok' => $pruneOk, 'at' => Carbon::now()->toISOString(), 'audit_csv' => $auditCsv, ...$redone, ...($rolledBack === null ? [] : ['rolled_back' => $rolledBack])]]);
     }
 
     /** The next automatic backup: 14 days after the day of the last one, at 2:00, and never in the past. */
@@ -240,9 +243,15 @@ class Backups
      * Replaces the database and the photos with a copy on the server. The app is in maintenance meanwhile and goes
      * back to what it was whatever happens. Before anything changes, the audit entries made after the copy are saved
      * to a CSV in the backup folder (exportAuditAfter), because the restore brings the audit log back to the copy's
-     * state like every other table. The dump loads in one transaction (loadDump), so only a failed load leaves the database as it
-     * was. A later failure (the redo steps, migrate) leaves the copy's data in place, with the failure recorded in state.json.
-     * Nobody stays signed in: the restored sessions, member remember tokens, password reset links and cache are emptied right after the dump loads, so after a break-in the attacker's
+     * state like every other table. The current database is dumped first, before anything changes: a dump that cannot be written (no
+     * disk space) fails the restore with the database untouched. The copy loads in one transaction (loadDump), so a failed
+     * load leaves the database as it was. A failure after the load and before the photos are in place (the redo steps,
+     * migrate, the photo swap) loads the dump of the current database back (rollBack) and rethrows, so a failed restore
+     * never loses the present data. After the photos are swapped the database and the photos are the copy's and agree, so
+     * nothing is rolled back then. The roll back also brings back the sessions, reset links and cache the dump held: the
+     * restore changed nothing, so nobody is signed out for it. If the roll back fails, the dump stays next to the copies
+     * (keepSafetyDump) and state.json names it.
+     * Nobody stays signed in after a restore that worked: the restored sessions, member remember tokens, password reset links and cache are emptied right after the dump loads, so after a break-in the attacker's
      * session does not come back with the copy. Staff deactivations, password resets and Administrator roles given or taken away
      * after the copy are redone (redoStaffChanges). So are the User account deletions, the authorizations revoked, the
      * athletes withdrawn from the roster and the authorization numbers released after the copy, and the five-year cleanup
@@ -263,6 +272,9 @@ class Backups
         File::ensureDirectoryExists($work);
         File::ensureDirectoryExists($incoming);
 
+        $safety = "{$work}/current.dump";
+        $loaded = false;
+        $swapped = false;
         $auditCsv = null;
         $redone = ['staff_deactivated' => [], 'staff_password_reset' => [], 'staff_role_removed' => [], 'staff_role_given' => [],
             'users_deleted' => [], 'authorizations_revoked' => [], 'athletes_withdrawn' => [], 'authorizations_released' => []];
@@ -278,7 +290,11 @@ class Backups
             $this->run(['tar', '--extract', "--file={$tar}", "--directory={$incoming}", 'photos']);
             File::delete($tar);
             File::ensureDirectoryExists("{$incoming}/photos");
+            // The way back. Written before the database is touched: if it cannot be written, nothing has changed.
+            $this->run(['pg_dump', '--format=custom', "--file={$safety}", ...$this->connection()]);
             $this->loadDump("{$work}/database.dump", "{$work}/database.sql");
+            // From here the database is the copy's: a failed load above left it as it was and needs no roll back.
+            $loaded = true;
             // Right after the dump loads and before migrate, so a failed migration never leaves restored sessions alive.
             // Members sign in with "remember me", so their remember tokens and current sessions go too. Staff accounts
             // have no remember token: their sign-in lives only in sign_in_sessions. The password reset links of the
@@ -312,6 +328,7 @@ class Backups
             $this->migrateAfterRestore();
 
             $this->swapPhotos($root, $incoming, $stamp);
+            $swapped = true;
             // The photos of the deleted accounts are in the copy's folder, so their files go now that it is in place.
             app(UserPhotoCleanup::class)->deletePending();
             // The database and the photos are restored by now, so a failed cleanup does not make the restore a failure.
@@ -321,7 +338,9 @@ class Backups
 
             return $pruneOk;
         } catch (Throwable $e) {
-            $this->recordRestore($name, false, $auditCsv, $redone, null);
+            // The load committed and the photos are not the copy's yet: the database goes back to what it was.
+            $rolledBack = $loaded && ! $swapped ? $this->rollBack($safety, $work, $stamp) : null;
+            $this->recordRestore($name, false, $auditCsv, $redone, null, $rolledBack);
             throw $e;
         } finally {
             File::deleteDirectory($work);
@@ -340,15 +359,59 @@ class Backups
      * schema takes the extensions with it; the copy creates btree_gist again (a trusted extension, so the database
      * owner may). The schema gets back the owner and grants of a new database.
      */
-    private function loadDump(string $dump, string $sql): void
+    private function loadDump(string $dump, string $sql, bool $keepDump = false): void
     {
         $this->run(['pg_restore', '--no-owner', '--no-privileges', "--file={$sql}", $dump]);
-        File::delete($dump);
-        $this->run(['psql', '--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1', '--single-transaction', ...$this->connection(),
-            '--command=SET lock_timeout = \'60s\'; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
-                .' ALTER SCHEMA public OWNER TO pg_database_owner; GRANT USAGE ON SCHEMA public TO PUBLIC;'
-                ." COMMENT ON SCHEMA public IS 'standard public schema'",
-            "--file={$sql}"]);
+        if (! $keepDump) {
+            File::delete($dump);
+        }
+        try {
+            $this->run(['psql', '--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1', '--single-transaction', ...$this->connection(),
+                '--command=SET lock_timeout = \'60s\'; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+                    .' ALTER SCHEMA public OWNER TO pg_database_owner; GRANT USAGE ON SCHEMA public TO PUBLIC;'
+                    ." COMMENT ON SCHEMA public IS 'standard public schema'",
+                "--file={$sql}"]);
+        } finally {
+            // The SQL is as big as the database: free the disk for the next step.
+            File::delete($sql);
+        }
+    }
+
+    /**
+     * Loads the dump of the database as it was before the restore. Returns true when it worked. When it does not, the
+     * dump is the only copy of the present data, so it is encrypted with the app key like the stored copies, in
+     * safety-<stamp>.dump.enc in the backup folder (openssl enc -d with the same options as a copy, then pg_restore),
+     * named in state.json and in the log, and both failures are reported.
+     */
+    private function rollBack(string $safety, string $work, string $stamp): bool
+    {
+        try {
+            $this->loadDump($safety, "{$work}/current.sql", keepDump: true);
+
+            return true;
+        } catch (Throwable $rollback) {
+            report($rollback);
+            $kept = null;
+            try {
+                $kept = "safety-{$stamp}.dump.enc";
+                $out = fopen($this->folder()."/{$kept}", 'wb');
+                try {
+                    $this->writeEncrypted($safety, $this->atRestKey(), $out);
+                } finally {
+                    fclose($out);
+                }
+                Log::critical("The restore failed and the database could not be put back. The data from before it is in {$kept} in the backup folder.");
+            } catch (Throwable $keeping) {
+                // Never leave the personal data in the clear: a half-written file goes too.
+                @unlink($this->folder()."/{$kept}");
+                $kept = null;
+                report($keeping);
+                Log::critical('The restore failed and the database could not be put back, and the data from before it could not be kept.');
+            }
+            $this->saveState(['safety_copy' => $kept]);
+
+            return false;
+        }
     }
 
     private function migrateAfterRestore(): void

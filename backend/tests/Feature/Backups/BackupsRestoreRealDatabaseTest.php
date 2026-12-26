@@ -7,9 +7,11 @@ use App\Models\StaffAccount;
 use App\Services\AuditLog;
 use App\Services\Backups;
 use App\Services\RosterWithdrawal;
+use App\Services\StaffAccountChanges;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Group;
@@ -40,6 +42,10 @@ class BackupsRestoreRealDatabaseTest extends TestCase
 
     private string $role;
 
+    private string $shims;
+
+    private string|false $path;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -50,6 +56,8 @@ class BackupsRestoreRealDatabaseTest extends TestCase
         $this->role = "restore_ghost_{$id}";
         $this->folder = sys_get_temp_dir()."/backups-real-{$id}";
         $this->oldMigrations = sys_get_temp_dir()."/migrations-old-{$id}";
+        $this->shims = sys_get_temp_dir()."/shims-{$id}";
+        $this->path = getenv('PATH');
         config(['backups.path' => $this->folder]);
         Storage::fake('local');
         File::ensureDirectoryExists($this->oldMigrations);
@@ -69,6 +77,8 @@ class BackupsRestoreRealDatabaseTest extends TestCase
         DB::statement("DROP ROLE IF EXISTS {$this->role}");
         File::deleteDirectory($this->folder);
         File::deleteDirectory($this->oldMigrations);
+        File::deleteDirectory($this->shims);
+        putenv("PATH={$this->path}");
         parent::tearDown();
     }
 
@@ -144,6 +154,46 @@ class BackupsRestoreRealDatabaseTest extends TestCase
         $this->assertTrue($result->successful(), $result->errorOutput());
 
         return $file;
+    }
+
+    /**
+     * Makes this real program fail when its arguments contain $needle, and run for real otherwise: the way to run out
+     * of disk space or lose the connection at one exact step.
+     */
+    private function failWhen(string $program, string $needle, string $message): void
+    {
+        File::ensureDirectoryExists($this->shims);
+        $real = trim((string) shell_exec('command -v '.escapeshellarg($program)));
+        file_put_contents("{$this->shims}/{$program}", "#!/bin/sh\ncase \"\$*\" in *{$needle}*) echo '{$message}' >&2; exit 1;; esac\nexec {$real} \"\$@\"\n");
+        chmod("{$this->shims}/{$program}", 0755);
+        putenv("PATH={$this->shims}:{$this->path}");
+    }
+
+    /** A migration that fails, after the real pending ones have run: registered for this test only. */
+    private function failingMigration(): void
+    {
+        $dir = "{$this->shims}/migrations";
+        File::ensureDirectoryExists($dir);
+        file_put_contents("{$dir}/2099_01_01_000000_fail_for_the_test.php", "<?php\nreturn new class extends Illuminate\\Database\\Migrations\\Migration { public function up(): void { throw new RuntimeException('simulated migration failure'); } };\n");
+        app('migrator')->path($dir);
+    }
+
+    private function restoreThrows(string $name, string $fragment): void
+    {
+        try {
+            app(Backups::class)->restore($name);
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString($fragment, $e->getMessage());
+
+            return;
+        }
+        $this->fail('The restore should have failed.');
+    }
+
+    /** @return array<string, mixed> */
+    private function lastRestore(): array
+    {
+        return app(Backups::class)->state()['last_restore'];
     }
 
     /** The restore must stop in this program, not before it or somewhere else, so the rollback is what the test proves. */
@@ -252,5 +302,100 @@ class BackupsRestoreRealDatabaseTest extends TestCase
         $this->assertContains('only_after_the_copy', $this->tables());
         $this->assertSame($schema, $this->schema());
         $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    public function test_a_migration_that_fails_after_the_load_puts_the_present_data_back(): void
+    {
+        $this->migrateOld();
+        $inTheCopy = StaffAccount::factory()->admin()->create(['email' => 'in-the-copy@example.com']);
+        $name = app(Backups::class)->create();
+        $this->migrate();
+        // The present data: a new account, the copy's account gone, a session, and the schema the migrations made.
+        $present = StaffAccount::factory()->admin()->create(['email' => 'present@example.com']);
+        $inTheCopy->delete();
+        DB::table('sign_in_sessions')->insert(['id' => 'present-session', 'payload' => 'x', 'last_activity' => time()]);
+        $schema = $this->schema();
+        $migrations = DB::table('migrations')->count();
+        $this->failingMigration();
+
+        $this->restoreThrows($name, 'simulated migration failure');
+
+        $this->assertDatabaseHas('staff_accounts', ['id' => $present->id]);
+        $this->assertDatabaseMissing('staff_accounts', ['id' => $inTheCopy->id]);
+        $this->assertSame(1, DB::table('sign_in_sessions')->where('id', 'present-session')->count(), 'Nobody is signed out for a restore that changed nothing.');
+        $this->assertSame($schema, $this->schema(), 'The migrations that ran before the failing one are gone too.');
+        $this->assertSame($migrations, DB::table('migrations')->count());
+        $this->assertTrue($this->lastRestore()['rolled_back']);
+        $this->assertFalse($this->lastRestore()['ok']);
+        $this->assertFalse(app()->isDownForMaintenance());
+        $this->assertSame([], glob("{$this->folder}/safety-*"), 'A roll back that worked leaves no dump behind.');
+    }
+
+    public function test_a_redo_that_fails_twice_puts_the_present_data_back(): void
+    {
+        $this->migrate();
+        $account = StaffAccount::factory()->create(['email' => 'to-deactivate@example.com']);
+        // The copy refuses a deactivation, so the redo of the one made after it cannot work, before or after migrating.
+        DB::unprepared("CREATE FUNCTION refuse_deactivation() RETURNS trigger LANGUAGE plpgsql AS \$\$ BEGIN RAISE EXCEPTION 'simulated redo failure'; END \$\$;
+            CREATE TRIGGER refuse_deactivation BEFORE UPDATE ON staff_accounts FOR EACH ROW WHEN (NEW.deactivated_at IS NOT NULL) EXECUTE FUNCTION refuse_deactivation()");
+        $name = app(Backups::class)->create();
+        DB::unprepared('DROP TRIGGER refuse_deactivation ON staff_accounts; DROP FUNCTION refuse_deactivation()');
+        sleep(1);
+        app(StaffAccountChanges::class)->deactivate(StaffAccount::factory()->admin()->create(), $account);
+        $schema = $this->schema();
+
+        $this->restoreThrows($name, 'simulated redo failure');
+
+        $this->assertSame('deactivated', $account->fresh()->status(), 'The deactivation made after the copy is still there.');
+        $this->assertSame($schema, $this->schema(), 'The copy\'s trigger is gone with the copy.');
+        $this->assertTrue($this->lastRestore()['rolled_back']);
+    }
+
+    public function test_a_dump_of_the_present_data_that_cannot_be_written_stops_before_the_database_is_touched(): void
+    {
+        $this->migrate();
+        StaffAccount::factory()->admin()->create(['email' => 'in-the-copy@example.com']);
+        $name = app(Backups::class)->create();
+        $present = StaffAccount::factory()->admin()->create(['email' => 'present@example.com']);
+        $schema = $this->schema();
+        $this->failWhen('pg_dump', 'current.dump', 'pg_dump: error: could not write to output file: No space left on device');
+
+        $this->restoreThrows($name, 'pg_dump failed: ');
+
+        $this->assertDatabaseHas('staff_accounts', ['id' => $present->id]);
+        $this->assertSame($schema, $this->schema());
+        $this->assertArrayNotHasKey('rolled_back', $this->lastRestore());
+        $this->assertFalse($this->lastRestore()['ok']);
+        $this->assertFalse(app()->isDownForMaintenance());
+    }
+
+    public function test_a_roll_back_that_fails_keeps_the_present_data_encrypted_and_says_where(): void
+    {
+        $this->migrate();
+        StaffAccount::factory()->admin()->create(['email' => 'in-the-copy@example.com']);
+        $name = app(Backups::class)->create();
+        StaffAccount::factory()->admin()->create(['email' => 'present@example.com']);
+        $this->failingMigration();
+        $this->failWhen('psql', 'current.sql', 'psql: error: connection to server failed');
+        Log::spy();
+
+        $this->restoreThrows($name, 'simulated migration failure');
+
+        $kept = glob("{$this->folder}/safety-*.dump.enc");
+        $this->assertCount(1, $kept);
+        $this->assertSame(basename($kept[0]), app(Backups::class)->state()['safety_copy']);
+        $this->assertFalse($this->lastRestore()['rolled_back']);
+        $stored = (string) file_get_contents($kept[0]);
+        $this->assertStringStartsWith('Salted__', $stored);
+        $this->assertStringNotContainsString('present@example.com', $stored);
+        // The same openssl enc format as the copies: with the app key it is a pg_dump of the present data.
+        $derived = hash_pbkdf2('sha256', config('app.key'), substr($stored, 8, 8), 600000, 48, true);
+        $dump = "{$this->folder}/opened.dump";
+        file_put_contents($dump, openssl_decrypt(substr($stored, 16), 'aes-256-cbc', substr($derived, 0, 32), OPENSSL_RAW_DATA, substr($derived, 32, 16)));
+        $list = Process::run(['pg_restore', '--list', $dump]);
+        $this->assertTrue($list->successful(), $list->errorOutput());
+        $this->assertStringContainsString('staff_accounts', $list->output());
+        $this->assertSame([], glob("{$this->folder}/restore-*"), 'No plain dump is left in the work folder.');
+        Log::shouldHaveReceived('critical')->once();
     }
 }

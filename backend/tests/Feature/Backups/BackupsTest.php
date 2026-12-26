@@ -56,6 +56,11 @@ class BackupsTest extends TestCase
     /** Runs when pg_restore does, to break something in this test. */
     private ?\Closure $whenRestoring = null;
 
+    /** Every table as it was when the safety dump was made, and how many times psql loaded a dump. */
+    private array $present = [];
+
+    private int $loads = 0;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -79,17 +84,51 @@ class BackupsTest extends TestCase
                 $this->extracted[] = file_get_contents(substr($command[2], strlen('--file=')));
             }
 
+            // The safety dump of the present data: a copy of every table, to put back when the roll back loads it.
+            if ($command[0] === 'pg_dump' && str_ends_with($command[2], 'current.dump')) {
+                $this->present = $this->snapshot();
+                $this->loads = 0;
+            }
             if ($command[0] === 'pg_restore') {
                 $this->restores[] = $command;
-                if ($this->whenRestoring) {
+                // Only the load of the copy brings the copy's data, not the load of the safety dump (after one psql).
+                if ($this->whenRestoring && $this->loads === 0) {
                     ($this->whenRestoring)();
                 }
+            }
+            // The second load is the roll back: the present data comes back.
+            if ($command[0] === 'psql' && ++$this->loads === 2) {
+                $this->putBack($this->present);
             }
 
             return Process::result();
         });
         // The test database is migrated already, so migrate runs and reports nothing to do.
         Event::listen(NoPendingMigrations::class, fn () => $this->ran[] = 'migrate');
+    }
+
+    /** @return array<string, list<array>> */
+    private function snapshot(): array
+    {
+        $tables = [];
+        foreach (DB::select("SELECT tablename FROM pg_tables WHERE schemaname = 'public'") as $table) {
+            $tables[$table->tablename] = array_map(fn ($row) => (array) $row, DB::table($table->tablename)->get()->all());
+        }
+
+        return $tables;
+    }
+
+    /** What loading the safety dump does: every table holds the rows it had. */
+    private function putBack(array $tables): void
+    {
+        DB::statement('SET session_replication_role = replica');
+        foreach ($tables as $table => $rows) {
+            DB::table($table)->delete();
+            foreach (array_chunk($rows, 100) as $chunk) {
+                DB::table($table)->insert($chunk);
+            }
+        }
+        DB::statement('SET session_replication_role = DEFAULT');
     }
 
     protected function tearDown(): void
@@ -427,7 +466,7 @@ class BackupsTest extends TestCase
         );
     }
 
-    public function test_a_failed_migration_after_pg_restore_still_signs_everybody_out_and_reports_the_failure(): void
+    public function test_a_failed_migration_after_pg_restore_puts_the_present_data_back_and_reports_the_failure(): void
     {
         $name = $this->copy('2026-11-04-020000');
         DB::table('sign_in_sessions')->insert(['id' => 'attacker', 'payload' => 'x', 'last_activity' => time()]);
@@ -437,12 +476,14 @@ class BackupsTest extends TestCase
 
         $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
 
-        $this->assertSame(0, DB::table('sign_in_sessions')->count());
-        $this->assertNull($member->fresh()->remember_token);
+        // The restore changed nothing, so nobody is signed out for it: the sessions of the present data are back.
+        $this->assertSame(1, DB::table('sign_in_sessions')->where('id', 'attacker')->count());
+        $this->assertSame('remembered-device', $member->fresh()->remember_token);
         $this->assertFalse(app()->isDownForMaintenance(), 'The app comes back up.');
         $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.name', $name)
             ->assertJsonPath('last_restore.ok', false)
-            ->assertJsonPath('last_restore.prune_ok', null);
+            ->assertJsonPath('last_restore.prune_ok', null)
+            ->assertJsonPath('last_restore.rolled_back', true);
     }
 
     public function test_a_restore_keeps_the_staff_deactivations_and_password_resets_made_after_the_copy(): void
@@ -505,9 +546,9 @@ class BackupsTest extends TestCase
 
         $this->asAdmin()->postJson("/api/staff/backups/{$name}/restore", ['confirmation' => 'RESTAURAR'])->assertStatus(202);
 
-        $this->assertSame('active', $first->fresh()->status(), 'The first change was rolled back with the second.');
-        $this->assertSame('active', $second->fresh()->status());
-        $this->assertSame(0, AuditLogEntry::query()->where('subject_table', 'staff_accounts')->count());
+        $this->assertSame('deactivated', $first->fresh()->status(), 'The present data is back, with both changes made after the copy.');
+        $this->assertSame('deactivated', $second->fresh()->status());
+        $this->assertSame(0, AuditLogEntry::query()->where('subject_table', 'staff_accounts')->where('reason', 'like', 'Restored from%')->count());
         $this->asAdmin()->getJson('/api/staff/backups')
             ->assertJsonPath('last_restore.ok', false)
             ->assertJsonPath('last_restore.staff_deactivated', [])
@@ -961,9 +1002,9 @@ class BackupsTest extends TestCase
 
         $this->restoreNow($name);
 
-        $this->assertNull($user->fresh()->deleted_at, 'The deletion was rolled back with the failed change.');
-        $this->assertSame('active', $otherAuthorization->fresh()->status);
-        $this->assertCount(0, $this->entriesOfTheRedo());
+        $this->assertNotNull($user->fresh()->deleted_at, 'The present data is back: the deletion made after the copy is still there.');
+        $this->assertSame('revoked', $otherAuthorization->fresh()->status);
+        $this->assertCount(0, $this->entriesOfTheRedo()->filter(fn (AuditLogEntry $entry) => str_starts_with((string) $entry->reason, 'Restored from')));
         $this->asAdmin()->getJson('/api/staff/backups')
             ->assertJsonPath('last_restore.ok', false)
             ->assertJsonPath('last_restore.users_deleted', [])
@@ -1177,10 +1218,10 @@ class BackupsTest extends TestCase
 
         $this->restoreNow($name);
 
-        $this->assertNull($athlete->fresh()->removed_at, 'The withdrawal was rolled back with the failed release.');
-        $this->assertSame('active', $athleteAuthorization->fresh()->status);
-        $this->assertNotNull($paid->fresh());
-        $this->assertCount(0, $this->entriesOfTheRedo());
+        $this->assertNotNull($athlete->fresh()->removed_at, 'The present data is back: the withdrawal made after the copy is still there.');
+        $this->assertSame('revoked', $athleteAuthorization->fresh()->status);
+        $this->assertNull($paid->fresh(), 'And the release.');
+        $this->assertCount(0, $this->entriesOfTheRedo()->filter(fn (AuditLogEntry $entry) => str_starts_with((string) $entry->reason, 'Restored from')));
         $this->asAdmin()->getJson('/api/staff/backups')
             ->assertJsonPath('last_restore.ok', false)
             ->assertJsonPath('last_restore.athletes_withdrawn', [])
@@ -1254,7 +1295,8 @@ class BackupsTest extends TestCase
         $this->assertSame([], glob(Storage::disk('local')->path('.old-*')));
         $this->assertFalse(app()->isDownForMaintenance());
         $this->asAdmin()->getJson('/api/staff/backups')->assertJsonPath('last_restore.name', $name)
-            ->assertJsonPath('last_restore.ok', false);
+            ->assertJsonPath('last_restore.ok', false)
+            ->assertJsonPath('last_restore.rolled_back', true);
     }
 
     public function test_a_failed_restore_brings_the_app_back_keeps_the_photos_and_reports_it(): void
