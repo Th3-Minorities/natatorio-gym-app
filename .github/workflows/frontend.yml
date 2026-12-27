@@ -141,7 +141,7 @@ jobs:
           if [ "$browser" != msedge ]; then
             grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
           fi
-          npx playwright install --with-deps "$browser"
+          bash scripts/install-browsers.sh "$browser"
       - name: Set User browser test credentials
         run: grep -E '^E2E_USER_(EMAIL|PASSWORD)=' ../backend/.env.example >> "$GITHUB_ENV"
       # The User sign-in tests share one account and each sign-in ends the account's other sessions, so tests run one at a time.
@@ -215,7 +215,7 @@ jobs:
       - name: Install the browsers
         run: |
           grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
-          npx playwright install --with-deps ${{ steps.projects.outputs.browsers }}
+          bash scripts/install-browsers.sh ${{ steps.projects.outputs.browsers }}
       # No shared accounts here, so the tests run in parallel.
       - run: npx playwright test ${{ steps.projects.outputs.args }}
 
