@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UserApp, UserEntry } from './UserApp'
 import { es } from '../i18n/es'
@@ -573,6 +573,26 @@ describe('U-03 and U-05', () => {
     expect(screen.queryByText('Tu cuenta se eliminó')).toBeNull()
   })
 
+  it('says in the confirmation that the connection is down, with one alert, and clears it on reconnect', async () => {
+    open('/account/delete')
+    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar mi cuenta' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+    // The browser still says online, but the background profile check cannot reach the server.
+    const reachable = answer
+    answer = async () => { throw new TypeError('network') }
+    act(() => { fireEvent(window, new Event('focus')) })
+    const alert = await within(dialog).findByRole('alert')
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1)
+    expect(alert).toHaveTextContent(es.signIn.offlineTitle)
+    expect(alert).toHaveTextContent(es.states.offlineRetryText)
+    expect(within(dialog).getByRole('button', { name: 'Sí, eliminar mi cuenta' })).toBeDisabled()
+    answer = reachable
+    act(() => { fireEvent(window, new Event('online')) })
+    await waitFor(() => expect(within(dialog).queryByRole('alert')).toBeNull())
+    expect(within(dialog).getByRole('button', { name: 'Sí, eliminar mi cuenta' })).toBeEnabled()
+  })
+
   it('shows active-authorization refusal and does not offer a destructive button', async () => {
     answer = async () => json({ ...account, authorization: { type: 'paid', term: '2026' } })
     open('/account/delete')
@@ -634,6 +654,15 @@ describe('User destinations', () => {
     render(<UserEntry />)
     expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Go to start' })).toHaveAttribute('href', '/account')
+  })
+
+  it('focuses the title of a new page at once, so what the person types next keeps its field', () => {
+    window.history.replaceState({}, '', '/welcome')
+    render(<UserEntry />)
+    expandWelcome()
+    fireEvent.click(screen.getByRole('link', { name: 'Iniciar sesión' }))
+    expect(screen.getByLabelText('Correo electrónico')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
   })
 
   it('opens the welcome screen collapsed, then expands it with the Figma copy and its links', () => {

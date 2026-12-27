@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
@@ -381,5 +381,23 @@ describe('the audit log screen', () => {
 
     expect(await screen.findAllByText(script)).toHaveLength(3)
     expect(document.querySelector('script')).toBeNull()
+  })
+})
+
+describe('losing the connection with the export dialog open', () => {
+  it('says so in the dialog, and stops when the connection returns', async () => {
+    await openScreen()
+    await screen.findByText(t.count(3))
+    fireEvent.click(screen.getByRole('button', { name: t.export }))
+    const dialog = await screen.findByRole('dialog', { name: t.exportTitle })
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+
+    act(() => goOffline())
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(es.states.offlineRetryText)
+
+    act(() => goOnline())
+
+    await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument())
   })
 })

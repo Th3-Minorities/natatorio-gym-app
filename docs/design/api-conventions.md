@@ -250,6 +250,7 @@ A restore also keeps what was removed from User accounts after the copy (#246). 
 - Each change writes a system entry (`user.delete`, `authorization.revoke`, `roster.withdraw` or `authorization.release`) with the reason `Restored from <copy name>`.
 - `last_restore` in the backups list adds `users_deleted`, `authorizations_revoked`, `athletes_withdrawn` and `authorizations_released`: lists of ids, because a deleted account has no name or email to show.
 - `prune_ok` is `true` when the cleanup finished. When the database and the photos are restored and only the cleanup after them fails, `last_restore` has `ok: true` and `prune_ok: false`, and the audit entry is `backup.restore` with `prune_ok: false` in its values, not `backup.restore_failed`. When the restore itself fails, `prune_ok` is `null`, because the cleanup did not run.
+- `last_restore.rolled_back` is `true` when the restore failed and the data from before it is back, and `false` when it could not be put back. It is absent when the restore worked, when it failed before it changed the database, or when it failed after the copy's photos were in place. With `false`, the app stays in maintenance, so every API route answers 503 `service_unavailable` except the backups list, until `php artisan backups:recover` runs on the server (E-235).
 
 ### Invitation link
 

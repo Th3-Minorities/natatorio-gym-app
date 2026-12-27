@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
 import { STAFF_PATH, STAFF_SCHEDULE_PATH } from '../staffPath'
-import { apiError, callsTo, fakeApi, json, lorena, offline } from '../team/fakeTeamApi'
+import { apiError, callsTo, fakeApi, goOffline, goOnline, json, lorena, offline } from '../team/fakeTeamApi'
 
 // C-02 on the dashboard and the A-10 editor (#199).
 
@@ -174,5 +174,46 @@ describe('the schedules screen', () => {
 
     expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeInTheDocument()
     expect(document.querySelector('img[src="x"]')).toBeNull()
+  })
+})
+
+describe('losing the connection with the delete dialog open', () => {
+  it('says so in the dialog, and stops when the connection returns', async () => {
+    await openScreen(lorena)
+    fireEvent.click(await screen.findByRole('button', { name: `${t.delete}, Lunes, ${t.types.regular_hours}` }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+
+    act(() => goOffline())
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(es.states.offlineRetryText)
+
+    act(() => goOnline())
+
+    await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument())
+  })
+})
+
+describe('a save that fails by connection', () => {
+  it('shows only the dialog notice once the browser also reports no connection', async () => {
+    await openScreen(lorena, { 'POST /api/staff/schedule': offline })
+
+    fireEvent.click(await screen.findByRole('button', { name: t.add }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(t.weekday), { target: { value: '2' } })
+    fireEvent.change(within(dialog).getByLabelText(t.startTime), { target: { value: '06:00' } })
+    fireEvent.change(within(dialog).getByLabelText(t.endTime), { target: { value: '21:00' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: t.save }))
+    expect(await within(dialog).findByText(es.states.offlineRetryText)).toBeInTheDocument()
+
+    try {
+      act(() => goOffline())
+
+      expect(within(dialog).getByText(t.offlineText)).toBeInTheDocument()
+      expect(within(dialog).getAllByRole('alert')).toHaveLength(1)
+      expect(within(dialog).queryByText(es.states.offlineRetryText)).not.toBeInTheDocument()
+    } finally {
+      act(() => goOnline())
+    }
   })
 })

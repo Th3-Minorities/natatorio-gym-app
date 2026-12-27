@@ -97,9 +97,9 @@ export function Backups({ shell }: { shell: ShellProps }) {
       },
       (error: unknown) => {
         if (!current) return
-        // A restore signs everybody out, this Admin too, before it has fully ended: a migration after the data is back
-        // can still fail. So an ended sign-in goes to the usual signed-out flow, and the result (last_restore) shows
-        // once the Admin signs in again.
+        // A restore that worked signs everybody out, this Admin too, before it has fully ended: the migration after the
+        // data is back can still fail, and then the server puts the previous data back, sessions included. So an ended
+        // sign-in goes to the usual signed-out flow, and the result (last_restore) shows once the Admin signs in again.
         report(error)
         setSettled(attempt.n)
         // A failed check while the list is on screen keeps the list; the next check tries again.

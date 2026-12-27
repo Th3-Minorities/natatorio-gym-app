@@ -63,7 +63,7 @@ export function DownloadDialog({ backup, onClose, onDone, onError }: DialogProps
         <h2 className="modal__title" id={titleId}>
           {t.downloadTitle}
         </h2>
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={problem} offline={!online} tone="error" />
         <p className="backups-modal__lead">{t.copyOf(format.date(backup.created_at), format.time(backup.created_at))}</p>
         <p className="modal__text">{t.downloadText}</p>
         <TextField
@@ -136,7 +136,7 @@ export function RestoreDialog({ backup, onClose, onError, onStarted }: DialogPro
         <h2 className="modal__title" id={titleId}>
           {t.restoreTitle}
         </h2>
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={problem} offline={!online} tone="error" />
         <p className="backups-modal__lead">{t.restoreLead(format.date(backup.created_at), format.time(backup.created_at))}</p>
         <p className="modal__text">{t.restoreText}</p>
         <TextField

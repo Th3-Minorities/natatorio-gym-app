@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { es } from '../../i18n/es'
 import { StaffApp } from '../StaffApp'
 import { STAFF_PATH, STAFF_ROSTER_PATH } from '../staffPath'
-import { apiError, bySearch, callsTo, fakeApi, json, lorena, offline } from '../team/fakeTeamApi'
+import { apiError, bySearch, callsTo, fakeApi, goOffline, goOnline, json, lorena, offline } from '../team/fakeTeamApi'
 
 // A-05 "Roster de atletas" (Figma 4007:1535, 4007:1918, 4007:2301 and the states in section 170:1373, #21).
 
@@ -421,5 +421,28 @@ describe('adding and editing athletes', () => {
     expect(callsTo(fetchMock, '/api/staff/roster/1')).toEqual([
       ['PATCH', { name: alina.name, sports: ['Natación'], student_number: alina.student_number, institutional_email: alina.institutional_email }],
     ])
+  })
+})
+
+describe('a save that fails by connection', () => {
+  it('shows only the dialog notice once the browser also reports no connection', async () => {
+    await openScreen({ 'POST /api/staff/roster': offline })
+
+    fireEvent.click(await screen.findByRole('button', { name: t.add }))
+    const dialog = screen.getByRole('dialog', { name: t.addTitle })
+    await pickSports(dialog, 'Voleibol')
+    fill(dialog, { name: 'Zarela Vélez Matos', number: '802645901', email: 'zarela.velez@upr.edu' })
+    fireEvent.click(within(dialog).getByRole('button', { name: t.saveAndNext }))
+    expect(await within(dialog).findByText(es.states.offlineRetryText)).toBeInTheDocument()
+
+    try {
+      act(() => goOffline())
+
+      expect(within(dialog).getByText(t.offlineText)).toBeInTheDocument()
+      expect(within(dialog).getAllByRole('alert')).toHaveLength(1)
+      expect(within(dialog).queryByText(es.states.offlineRetryText)).not.toBeInTheDocument()
+    } finally {
+      act(() => goOnline())
+    }
   })
 })

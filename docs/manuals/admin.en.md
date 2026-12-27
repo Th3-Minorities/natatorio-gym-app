@@ -236,7 +236,8 @@ Restoring replaces **everything** saved after that copy. Do it only if the data 
 When it finishes:
 
 - Every session is closed, yours too. Sign in again.
-- In **Backups**, the notice **Restored the backup from** and the copy's date shows at the top right. If something failed, **Restore failed** shows instead.
+- In **Backups**, the notice **Restored the backup from** and the copy's date shows at the top right. If something failed, **Restore failed** shows instead and the data stays as it was before the restore.
+- If the app does not open again, call the person responsible for the server. Do not restore another copy.
 - Password reset links sent before stop working. Anyone who needs one asks for a new one with **Forgot your password?**
 - The audit log entries made after the copy are saved in a separate file on the server.
 

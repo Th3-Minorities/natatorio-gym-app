@@ -222,7 +222,7 @@ Notes:
 - Staff accounts have no recovery code (E-114). A forgotten staff password is reset with a single-use email link at `/staff/recuperar` (E-166).
 - If an external mail provider is used, the SMTP arrow leaves the VM, and student email addresses go with it (M-11).
 - VM request: CTI's usual size for a web app is 2 processors, 4 GB of memory and 40 to 60 GB of disk. The team asked for 2 processors, 8 GB of memory, a 60 GB main disk and a 40 GB second disk for backups, with a large margin on purpose (E-111). CTI approved 2 processors, 4 GB of memory and one disk on 2026-11-27, and the backups go to a folder on that disk (E-198). The VM has one 50 GB disk (E-205).
-- Restore (E-199): the Administrator panel restores a backup already on the server, with no upload, after typing RESTAURAR. The audit log entries newer than the copy are first exported to a CSV file in the backup folder; then everything is restored, the audit log included, every session is closed and the cache is emptied. The same install command restores a backup on a new server (E-123).
+- Restore (E-199): the Administrator panel restores a backup already on the server, with no upload, after typing RESTAURAR. The audit log entries newer than the copy are first exported to a CSV file in the backup folder; then everything is restored, the audit log included, every session is closed and the cache is emptied. The present database is first saved, encrypted, in the backup folder: a restore that fails loads it back, and if that also fails the app stays in maintenance until someone runs `php artisan backups:recover` on the server (E-235). The same install command restores a backup on a new server (E-123).
 
 ### Pending CTI items on these diagrams
 

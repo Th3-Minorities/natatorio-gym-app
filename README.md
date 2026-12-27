@@ -303,6 +303,18 @@ bash install.sh update natatorio-<commit>.tar.gz
 
 Each update keeps the package's code, images and PHP packages on the server. To go back to the version of a package this server installed before, name its commit: `REF=<old-commit> bash ~/app/deploy/install.sh update ~/natatorio-<any-commit>.tar.gz` (any package works there, for its media files). The commits you can name, with their descriptions: `git -C ~/app for-each-ref refs/packages --format='%(refname:lstrip=2) %(subject)'`. The server keeps the 3 newest packages by commit date, besides the one it runs, and deletes the older ones. For any other version, update with its package. Going back does not undo database changes. For that, restore the backup the update made, from the Backups screen. For a commit with no package installed here, which includes every commit from before update packages (December 12, 2026), the update says so and stops before it changes anything.
 
+### If a restore fails and the app stays in maintenance
+
+Before a restore, the app saves the present data in `~/backups/safety-<date>-<time>.dump.enc`. If the restore fails, it loads that file back by itself and the app opens again. If that fails too, the app stays in maintenance and the app log names the file. Fix the cause first (a full disk, for example), then run:
+
+```bash
+cd ~/app && docker compose -f docker-compose.yml -f ~/deploy/prod.yml exec app php artisan backups:recover
+```
+
+It asks before it changes anything, puts the data and the photos from before the restore back, and opens the app. If it fails, the file stays and you can run it again. Do not run `install.sh update` or `php artisan up` before it: either one opens the app with the wrong data, and the command refuses to run while the app is open because it would delete what people entered since.
+
+If the server or the container stopped in the middle of a restore, the command says a backup or restore is still running. Delete the file `~/backups/running` and run it again.
+
 ### Restore on a new server
 
 If the server is lost, set up a new one from the last copy downloaded from the Backups screen (the Friday copy) and its password:

@@ -66,7 +66,7 @@ export function RefundDialog({
           {t.refundTitle}
         </h2>
         <p className="modal__text">{t.refundText(membership.order_reference, membership.name)}</p>
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={problem} offline={!online} tone="error" />
         <TextField
           label={t.refundReason}
           autoComplete="off"

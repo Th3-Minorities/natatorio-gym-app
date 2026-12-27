@@ -388,7 +388,7 @@ function NewEntryDialog({ onClose, onSaved }: { onClose: () => void; onSaved: ()
     <Modal labelledBy={titleId} onClose={() => !busy.current && onClose()}>
       <form ref={form} className="modal__body manual-dialog" noValidate onSubmit={(event) => void save(event)}>
         <h2 className="modal__title" id={titleId}>{t.newTitle}</h2>
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={problem} offline={!online} tone="error" />
         <p className="modal__text">{t.newText}</p>
         <div className="field manual-kind">
           <p className="field__label" id={`${titleId}-kind`}>{t.kind}</p>
@@ -515,7 +515,7 @@ function VoidDialog({ entry, description, onClose, onVoided }: {
     <Modal labelledBy={titleId} onClose={() => !busy.current && onClose()}>
       <form ref={form} className="modal__body" noValidate onSubmit={(event) => void send(event)}>
         <h2 className="modal__title" id={titleId}>{t.voidTitle}</h2>
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={problem} offline={!online} tone="error" />
         <p className="modal__text">{t.voidText(description)}</p>
         <TextArea label={t.reason} rows={3} maxLength={1000} value={reason} error={error?.text}
           onChange={(event) => setReason(event.target.value)} />

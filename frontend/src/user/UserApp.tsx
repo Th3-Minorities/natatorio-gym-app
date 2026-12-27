@@ -150,11 +150,9 @@ export function UserApp() {
     setTitleFocus((count) => count + 1)
   }, [])
 
-  // After the new page is in the DOM: a frame that fires before React commits would focus the outgoing title, which then disappears.
-  useEffect(() => {
-    if (!titleFocus) return
-    const frame = requestAnimationFrame(() => document.querySelector<HTMLHeadingElement>('main h1')?.focus())
-    return () => cancelAnimationFrame(frame)
+  // In the commit that shows the new page, not a frame later: a late focus takes the caret from a field the person already typed in.
+  useLayoutEffect(() => {
+    if (titleFocus) document.querySelector<HTMLHeadingElement>('main h1')?.focus()
   }, [titleFocus])
 
   useEffect(() => {
@@ -353,7 +351,7 @@ function AccountView({ path, profile, loading, failed, offline, disconnected, re
 function DeleteConfirmation({ busy, offline, failed, onConfirm, onCancel }: {
   busy: boolean; offline: boolean; failed: boolean; onConfirm: () => void; onCancel: () => void
 }) {
-  const { user: t, errors } = useMessages()
+  const { user: t, errors, signIn, states } = useMessages()
   const title = useId()
   const description = useId()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -374,7 +372,8 @@ function DeleteConfirmation({ busy, offline, failed, onConfirm, onCancel }: {
       <h2 id={title}>{t.confirmDelete}</h2>
       <p id={description}>{t.permanentText}</p>
     </div>
-    {failed && <p role="alert">{errors.server_error}</p>}
+    {offline ? <UserNotice title={signIn.offlineTitle} danger>{states.offlineRetryText}</UserNotice>
+      : failed && <p role="alert">{errors.server_error}</p>}
     <Button className="user-action user-danger" disabled={busy || offline} onClick={onConfirm}>{t.yesDelete}</Button>
     <Button className="user-action" variant="secondary" data-cancel disabled={busy} onClick={onCancel}>{t.cancel}</Button>
   </dialog>

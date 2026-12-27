@@ -205,7 +205,7 @@ export function AthleteDialog({ athlete, sports, onRetrySports, onClose, onAdded
           {title}
         </h2>
         {!online && <Notice tone="error" title={texts.states.offlineTitle}>{t.offlineText}</Notice>}
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={!online && problem?.code === 'offline' ? null : problem} tone="error" />
         {athlete && <p className="modal__text">{athlete.name}</p>}
         {/* Adding starts with the sports, which stays for the next athlete (101:1084); editing starts with the name. */}
         {athlete ? nameField : sportField}

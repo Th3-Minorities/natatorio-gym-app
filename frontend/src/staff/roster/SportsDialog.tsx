@@ -177,7 +177,7 @@ export function SportsDialog({ load, onRetry, onClose, onChanged, onError }: Spo
             {t.removeSportTitle(removing.name)}
           </h2>
           {count > 0 && <p className="roster-sports-loss">{t.removeSportText(count)}</p>}
-          <ProblemNotice problem={problem} tone="error" />
+          <ProblemNotice problem={problem} offline={!online} tone="error" />
           <div className="modal__actions">
             <Button className="button--danger" aria-disabled={sending || !online || undefined} onClick={() => void remove()}>
               <X size={16} strokeWidth={2} aria-hidden="true" />
@@ -296,7 +296,7 @@ export function SportsDialog({ load, onRetry, onClose, onChanged, onError }: Spo
             <p className="state__detail">{t.offlineText}</p>
           </section>
         )}
-        <ProblemNotice problem={problem} tone="error" />
+        <ProblemNotice problem={!online && problem?.code === 'offline' ? null : problem} tone="error" />
         {load.status === 'ready' ? (
           // Scrolls on its own, so the title and Cerrar stay in view; tabIndex lets the keyboard scroll it (WCAG 2.1.1).
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
