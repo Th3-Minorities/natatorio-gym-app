@@ -4,7 +4,7 @@ name: Browser paths
 # tests can change term dates, hours and rate limits without touching another job.
 # Layers:
 # - every pull request: the main flows (rows tagged @main) on desktop, Android and iPhone, the same split as frontend.yml;
-# - every merge to main, every night and a manual run: every path on desktop and Android, split across shards, plus the
+# - every merge to main, every night and a manual run: every path on desktop and Android, split across jobs, plus the
 #   @main rows on Edge, Firefox and desktop WebKit.
 # Docs-only pull requests skip the path jobs, the same way as frontend.yml.
 on:
@@ -21,11 +21,6 @@ on:
         type: choice
         options: [full, main]
         default: full
-      shards:
-        description: 'How many parallel jobs desktop and Android each get in the full layer.'
-        type: choice
-        options: ['1', '2', '3', '4', '6', '8']
-        default: '4'
 
 permissions:
   contents: read
@@ -72,19 +67,25 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           LAYER: ${{ inputs.layer }}
-          SHARDS: ${{ inputs.shards }}
         run: |
           layer=full
-          shards=4
           if [ "$EVENT" = pull_request ]; then layer=main; fi
-          if [ "$EVENT" = workflow_dispatch ]; then layer="$LAYER"; shards="$SHARDS"; fi
+          if [ "$EVENT" = workflow_dispatch ]; then layer="$LAYER"; fi
+          # The full layer splits the files by how long they take, because Playwright's --shard splits by number of tests
+          # and leaves the slowest files together. "rest" is every file not named here, so a new file always runs.
+          desktop=("cross-device-sessions" "staff-sessions staff-accounts" "rest")
+          android=("gym-id-occupancy" "paid-registration" "end-of-visit user-sign-in" "rest")
           entries=()
           for project in desktop android; do
             if [ "$layer" = main ]; then
-              entries+=("{\"project\":\"$project\",\"shard\":1,\"total\":1,\"grep\":\"@main\"}")
+              entries+=("{\"project\":\"$project\",\"part\":1,\"total\":1,\"files\":\"\",\"grep\":\"@main\"}")
             else
-              for ((i = 1; i <= shards; i++)); do
-                entries+=("{\"project\":\"$project\",\"shard\":$i,\"total\":$shards,\"grep\":\"\"}")
+              declare -n groups="$project"
+              named="${groups[*]}"
+              for i in "${!groups[@]}"; do
+                files="${groups[$i]}"
+                if [ "$files" = rest ]; then files="rest: ${named% rest}"; fi
+                entries+=("{\"project\":\"$project\",\"part\":$((i + 1)),\"total\":${#groups[@]},\"files\":\"$files\",\"grep\":\"\"}")
               done
             fi
           done
@@ -93,14 +94,14 @@ jobs:
           others="desktop-edge desktop-firefox desktop-webkit iphone"
           if [ "$EVENT" = pull_request ]; then others=iphone; fi
           for project in $others; do
-            entries+=("{\"project\":\"$project\",\"shard\":1,\"total\":1,\"grep\":\"\"}")
+            entries+=("{\"project\":\"$project\",\"part\":1,\"total\":1,\"files\":\"\",\"grep\":\"\"}")
           done
           matrix="{\"include\":[$(IFS=,; echo "${entries[*]}")]}"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "Layer: $layer. Jobs: ${#entries[@]}." >> "$GITHUB_STEP_SUMMARY"
 
   paths:
-    name: paths (${{ matrix.project }} ${{ matrix.shard }}/${{ matrix.total }})
+    name: paths (${{ matrix.project }} ${{ matrix.part }}/${{ matrix.total }})
     needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -172,7 +173,7 @@ jobs:
             grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
           fi
           # shellcheck disable=SC2086
-          npx playwright install --with-deps $browsers
+          bash scripts/install-browsers.sh $browsers
           # The roster download rows read the PDF with pdftotext (setup-terms.ts); only the full desktop run has them.
           if [ "$PROJECT" = desktop ]; then sudo apt-get install -y --no-install-recommends poppler-utils; fi
       - name: Set User browser test credentials
@@ -181,23 +182,34 @@ jobs:
       - name: Run the path tests
         env:
           PROJECT: ${{ matrix.project }}
-          SHARD: ${{ matrix.shard }}/${{ matrix.total }}
+          FILES: ${{ matrix.files }}
           GREP: ${{ matrix.grep }}
         run: |
-          args=(--project="$PROJECT" --shard="$SHARD")
+          args=(--project="$PROJECT")
+          # No files: all of them. "rest: a b": all except a and b. A named file that is gone stops the job.
+          for name in ${FILES#rest:}; do test -f "e2e-paths/$name.spec.ts"; done
+          case "$FILES" in
+            '') ;;
+            rest:*)
+              for file in e2e-paths/*.spec.ts; do
+                name=$(basename "$file" .spec.ts)
+                case " ${FILES#rest:} " in *" $name "*) ;; *) args+=("$file") ;; esac
+              done ;;
+            *) for name in $FILES; do args+=("e2e-paths/$name.spec.ts"); done ;;
+          esac
           if [ -n "$GREP" ]; then args+=(--grep="$GREP"); fi
           npm run test:e2e:paths -- "${args[@]}"
 
       - name: Write the summary
         if: ${{ !cancelled() }}
-        run: node scripts/paths-summary.mjs paths-results.json "${{ matrix.project }} ${{ matrix.shard }}/${{ matrix.total }}"
+        run: node scripts/paths-summary.mjs paths-results.json "${{ matrix.project }} ${{ matrix.part }}/${{ matrix.total }}"
 
       # Videos, traces and the report are kept only when a row failed.
       - name: Save the report of the failed rows
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: paths-${{ matrix.project }}-${{ matrix.shard }}-of-${{ matrix.total }}
+          name: paths-${{ matrix.project }}-${{ matrix.part }}-of-${{ matrix.total }}
           path: |
             frontend/playwright-report
             frontend/test-results
