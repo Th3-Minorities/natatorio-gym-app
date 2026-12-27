@@ -31,7 +31,15 @@ return [
     'waiver' => [
         'version' => 'oficial-2026-12-12',
         'es' => $officialWaiver,
-        // E-195: the Department approves a translation before English Users see it, so English shows the official Spanish text.
-        'en' => $officialWaiver,
+        // The team's translation, approved by the Department (E-195).
+        'en' => implode("\n\n", [
+            'Informed consent and acceptance of liability',
+            'I declare that I have decided of my own free will to use the facilities of the C-Gym to do exercise and physical activities. I recognize that physical exercise carries certain risks, including falls, blows, muscle injuries, joint injuries and other situations that could affect my health. By accepting this document, I agree to the following:',
+            '1. Physical condition and health: It is my responsibility to know my physical and health conditions, and to decide whether I am fit to do the activities the gym offers.',
+            '2. Use of the facilities: I agree to use the equipment correctly, follow the instructions of the staff and comply with the safety rules set for the use of the gym.',
+            '3. Acceptance of risks: I recognize and accept the risks related to physical exercise and take responsibility for my participation and for my use of the facilities and the equipment.',
+            '4. Release of liability: I release the University of Puerto Rico, the Mayagüez Campus and its officials from liability for injuries, damages or health complications that may result from the risks that are part of these activities.',
+            'I declare that I have read and understood this document, that I have had the chance to clear up any doubts and that I accept its terms of my own free will.',
+        ]),
     ],
 ];
